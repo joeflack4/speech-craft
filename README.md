@@ -159,6 +159,29 @@ In survival, creatures come out at night, and at any time in dark places under g
 - Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
 - **Peaceful** in the menu sends them all away. Creative worlds have none.
 
+## Mods
+
+The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.
+
+### Glimmer Garden
+
+Plants that guard your home from creatures. Plant them on grass, dirt, sand or snow, one to a square, like placing a block. In creative they are free, on **E**. In survival you make them by hand in the bag screen, and **Pip** can tell you how.
+
+| Plant | What it does | Health | Grows in | Made from (survival) |
+| --- | --- | --- | --- | --- |
+| Dewcup | Gathers 1 glimmerdew every 20 s, holds 5 | 4 hearts | 10 s | 2 glimmerdew, 3 planks |
+| Breezebell | Blows a puff of wind every 1.8 s at creatures up to 9 blocks away (1 heart) | 5 | 6 s | 3 glimmerdew, 2 sticks, 2 leaves |
+| Rootknot | Stands in the way | 30 | 5 s | 2 glimmerdew, 2 logs |
+| Syrupmoss | Slows creatures within 2.2 blocks to 0.4 of their speed | 7 | 4 s | 2 glimmerdew, 2 dirt |
+| Pinchfern | Pinches a creature close by (3 hearts), then rests 3 s | 8 | 8 s | 4 glimmerdew, 2 cobblestone |
+
+- **Glimmerdew** is what plants cost. Your first comes from leaves (8 make 1), and after that from Dewcups: walk up to one to collect.
+- A new plant sits on a little mound while it grows. A hurt one droops and turns brown. Right click it with glimmerdew in your hand to mend half its health (free and whole in creative).
+- Plants only fight creatures that are hostile, raiders included. They never hurt players, friends or Pip's things, and don't shoot through walls. Players can't hurt them either.
+- Dig one up to get it back (hurt and growing are forgotten). If the ground under it goes, it drops as an item.
+- A world holds 48 plants. Plants work while a player is within 48 blocks.
+- Switching the mod off puts the plants to sleep. They stay, do nothing and can't be hurt, and wake when it is on again.
+
 ## How the helper works
 
 1. The client sends your words, where you stand and what you point at.
