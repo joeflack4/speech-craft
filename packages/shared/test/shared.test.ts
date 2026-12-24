@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  B, shapeId, CATALOGUE, FEATURES, MATERIALS, STRUCTURES, World, detectTree, findSpawn, generateArea, generateChunk, generateFeature,
+  B, shapeId, CATALOGUE, GROUPS, FEATURES, MATERIALS, STRUCTURES, World, detectTree, findSpawn, generateArea, generateChunk, generateFeature,
   generateStructure, parseClientMessage, raycast, treeShape, validateCall, type BuildArgs, type Candidate, type Edit,
 } from '../src';
 
@@ -109,5 +109,14 @@ describe('protocol', () => {
     expect(parseClientMessage(JSON.stringify({ type: 'state', pos: [0, null, 0], yaw: 0, pitch: 0 }))).toBeNull();
     expect(parseClientMessage('not json')).toBeNull();
     expect(parseClientMessage(JSON.stringify({ type: 'chat', text: 'x'.repeat(1000) }))).toBeNull();
+  });
+});
+
+describe('action groups', () => {
+  it('hold every action, and name only groups that exist', () => {
+    const ids = new Set(GROUPS.map((g) => g.id));
+    expect(ids.size).toBe(GROUPS.length);
+    for (const g of GROUPS) if (g.parent) expect(ids.has(g.parent)).toBe(true);
+    for (const a of CATALOGUE) { expect(a.groups?.length, a.id).toBeGreaterThan(0); for (const g of a.groups!) expect(ids.has(g), `${a.id}: ${g}`).toBe(true); }
   });
 });
