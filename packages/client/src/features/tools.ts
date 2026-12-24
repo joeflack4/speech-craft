@@ -27,15 +27,17 @@ const SHAPES: Record<string, { grip: number; head: Dots; light: Dots }> = {
     head: [...area(5, 2, 4, 2), ...area(8, 1, 3, 2), ...area(10, 2, 3, 3), ...area(12, 4, 2, 4), ...area(13, 7, 2, 3), ...area(3, 3, 3, 2)],
     light: [...line(5, 2, 1, 0, 3), ...line(8, 1, 1, 0, 3)],
   },
+  // A blade on one side only, with the stick showing past it.
   axe: {
-    grip: 11,
-    head: [...area(7, 1, 4, 2), ...area(5, 2, 6, 3), ...area(5, 5, 4, 2), ...area(6, 7, 2, 1), ...area(10, 4, 3, 2)],
-    light: [...line(5, 2, 0, 1, 5), ...line(7, 1, 1, 0, 4)],
+    grip: 12,
+    head: [...area(6, 1, 3, 2), ...area(4, 2, 2, 4), ...area(5, 6, 2, 1), ...area(6, 3, 4, 2), ...area(7, 5, 3, 1), ...area(9, 2, 1, 1), ...area(10, 4, 1, 2)],
+    light: line(4, 2, 0, 1, 4),
   },
+  // A narrow spade, the same on both sides of the stick.
   shovel: {
-    grip: 8,
-    head: [...area(10, 1, 4, 2), ...area(9, 2, 6, 3), ...area(9, 5, 4, 2), ...area(8, 4, 2, 3)],
-    light: [...line(10, 1, 1, 0, 4), ...line(9, 2, 0, 1, 4)],
+    grip: 9,
+    head: [...area(11, 2, 3, 3), ...area(10, 3, 3, 3), [14, 1], [13, 1], [14, 2], [9, 4], [9, 5], [11, 6], [10, 6]],
+    light: [[11, 2], [12, 2], [13, 1], [10, 3], [9, 4]],
   },
   sword: {
     grip: 4,
@@ -180,7 +182,7 @@ const view = new THREE.Group();
 view.rotation.order = 'YXZ';
 const arm = new THREE.Group();
 const nocked = new THREE.Group();
-nocked.add(arrowModel(0.2));
+nocked.add(arrowModel(0.16));
 view.add(arm, nocked);
 let swungAt = -Infinity;
 let leftHeld = false;
@@ -221,15 +223,15 @@ function poseOwn(game: ClientGame): void {
   nocked.visible = drawing > 0;
   if (drawing) {
     // Brought to the middle and turned upright, with the arrow sliding back as it is drawn.
-    arm.position.set(0.07, -0.07, -0.28);
+    arm.position.set(0.07, -0.06, -0.34);
     arm.rotation.set(0, 0, 0);
-    item?.rotation.set(0, -0.5, Math.PI / 4);
-    item?.scale.setScalar(0.2);
-    nocked.position.set(0.04, -0.07, -0.29 + pull * 0.08);
+    item?.rotation.set(0, -0.75, Math.PI / 4);
+    item?.scale.setScalar(0.19);
+    nocked.position.set(0.045, -0.06, -0.34 + pull * 0.07);
   } else {
     arm.position.set(0.19 - swing * 0.07, -0.13 - swing * 0.03, -0.29 - swing * 0.03);
     arm.rotation.set(-swing * 1.1, 0, swing * 0.25);
-    item?.rotation.set(0, solid ? 0.6 : Math.PI + 0.7, 0);
+    item?.rotation.set(0, solid ? 0.6 : Math.PI - 0.12, 0);
     item?.scale.setScalar(solid ? 0.11 : 0.17);
   }
 }
@@ -251,12 +253,14 @@ function poseOthers(): void {
     const drawn = state.act === 'draw';
     if (state.act === 'dig' && now - state.swungAt >= SWING) state.swungAt = now;
     hand.rotation.x = -swingAngle(now - state.swungAt) * 1.2;
-    hand.position.set(drawn ? 0.2 : 0.4, drawn ? 0.82 : 0.64, drawn ? -0.2 : 0);
+    hand.position.set(drawn ? 0.34 : 0.4, drawn ? 0.8 : 0.64, drawn ? -0.32 : 0);
     if (!item) continue;
     item.scale.setScalar(solid ? 0.45 : 0.65);
-    // Flat pictures are turned a little outward, so they can be seen from the front too.
-    item.rotation.set(0, solid ? 0 : Math.PI / 2 - 0.55, drawn ? Math.PI / 4 : 0);
-    item.position.set(0.05, solid ? 0 : 0.18, solid ? -0.16 : -0.18);
+    // Flat pictures stand nearly upright, turned a little outward so they can be seen from the front too. A bow is upright.
+    item.rotation.set(0, solid ? 0 : Math.PI / 2 - 0.85, solid ? 0 : drawn || state.item === 'bow' ? Math.PI / 4 : 0.5);
+    if (solid) item.position.set(0.05, 0, -0.16);
+    else if (state.item === 'bow') item.position.set(0.05, 0.05, -0.05);
+    else item.position.set(0.07, 0.28, -0.13);
   }
 }
 
