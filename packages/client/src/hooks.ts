@@ -32,6 +32,8 @@ export interface ClientGame {
   changeSettings(patch: SettingsPatch): void;
   /** Changes a block here at once, and asks the server to. */
   edit(edit: Edit): void;
+  /** How strongly Pip's lantern flickers, 0 to 1. False if Pip is hidden or the flicker is switched off. */
+  lantern(strength: number): boolean;
   /** A short line at the top of the screen. */
   hint(text: string, seconds?: number): void;
   log(text: string): void;
