@@ -5,6 +5,8 @@ export interface Settings {
   name: string;
   renderDistance: number;
   sensitivity: number;
+  /** 0 to 1: how much can be seen where there is no light. */
+  brightness: number;
   avatar: boolean;
   helperVoice: boolean;
   voiceMode: VoiceMode;
@@ -21,7 +23,7 @@ export interface Settings {
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
-  name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceMode: 'auto', showTrace: false,
+  name: '', renderDistance: 6, sensitivity: 1, brightness: 0.25, avatar: true, helperVoice: true, voiceMode: 'auto', showTrace: false,
   music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 

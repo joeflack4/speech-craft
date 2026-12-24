@@ -1,9 +1,10 @@
 /** Other players: little round explorer bots, one colour each, with name tags and smooth movement. */
 import * as THREE from 'three';
 import { hash, type PlayerInfo, type PlayerState } from '@speech-craft/shared';
+import { CellLight } from './light';
 import { textSprite } from './sprites';
 
-interface Remote { group: THREE.Group; head: THREE.Group; target: PlayerState }
+interface Remote { group: THREE.Group; head: THREE.Group; target: PlayerState; light: CellLight }
 
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color });
 function place(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
@@ -72,7 +73,7 @@ export class Remotes {
     group.add(body, head, tag, hand);
     group.position.set(...info.pos);
     this.scene.add(group);
-    this.players.set(info.id, { group, head, target: info });
+    this.players.set(info.id, { group, head, target: info, light: new CellLight() });
   }
 
   move(id: string, state: PlayerState): void {
@@ -92,8 +93,11 @@ export class Remotes {
 
   update(dt: number): void {
     const k = 1 - Math.exp(-12 * dt);
-    for (const { group, head, target } of this.players.values()) {
+    for (const { group, head, target, light } of this.players.values()) {
       group.position.lerp(new THREE.Vector3(...target.pos), k);
+      light.at(group.position.x, group.position.y + 1, group.position.z, dt);
+      // Each time, for what has just been put in its hand.
+      light.on(group);
       const turn = Math.atan2(Math.sin(target.yaw - group.rotation.y), Math.cos(target.yaw - group.rotation.y));
       group.rotation.y += turn * k;
       head.rotation.x += (target.pitch - head.rotation.x) * k;

@@ -6,6 +6,7 @@ import {
 import { registerClientFeature, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { css, itemIcon, registerItemIcon } from '../item-icons';
 import { note, settingControls } from '../menu';
+import { CellLight } from '../light';
 import { hands } from '../remote';
 import { bagCount, held, select, usableBlocks } from './survival';
 import './tools.css';
@@ -113,12 +114,12 @@ function model(id: string): THREE.Object3D | null {
   if (!object) {
     if (cubed(item)) {
       const def = BLOCKS[item.block!];
-      const faces = [def.side, def.side, def.top, def.bottom, def.side, def.side].map((color) => new THREE.MeshLambertMaterial({ color }));
+      const faces = [def.side, def.side, def.top, def.bottom, def.side, def.side].map((color) => new THREE.MeshLambertMaterial({ color, userData: { shared: true } }));
       object = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), faces);
     } else {
       const { data } = itemIcon(id).getContext('2d')!.getImageData(0, 0, 16, 16);
       const solid = area(0, 0, 16, 16).filter(([x, y]) => data[(y * 16 + x) * 4 + 3] > 100);
-      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1 / 16, 1 / 16, 1 / 12), new THREE.MeshLambertMaterial(), solid.length);
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1 / 16, 1 / 16, 1 / 12), new THREE.MeshLambertMaterial({ userData: { shared: true } }), solid.length);
       const at = new THREE.Matrix4();
       const colour = new THREE.Color();
       solid.forEach(([x, y], i) => {
@@ -142,6 +143,11 @@ const seconds = () => performance.now() / 1000;
 function holding(group: THREE.Group, id: string): THREE.Object3D | null {
   if (group.userData.item !== id) {
     group.userData.item = id;
+    // Copies made to light it go with it.
+    group.traverse((o) => {
+      const material = (o as THREE.Mesh).material;
+      for (const m of Array.isArray(material) ? material : [material]) if (m?.userData.cell) m.dispose();
+    });
     group.clear();
     const object = id ? model(id) : null;
     if (object) group.add(object);
@@ -179,6 +185,7 @@ registerEntityModel(ARROW, (entity) => {
 
 // Your own hand sits just in front of the camera, nearer than any wall can be.
 const view = new THREE.Group();
+const viewLight = new CellLight();
 view.rotation.order = 'YXZ';
 const arm = new THREE.Group();
 const nocked = new THREE.Group();
@@ -209,13 +216,15 @@ function cancelDraw(game: ClientGame): void {
   game.tell('tools:act', { act: '' });
 }
 
-function poseOwn(game: ClientGame): void {
+function poseOwn(game: ClientGame, dt: number): void {
   const now = seconds();
   const id = survival(game) ? held(game)?.item ?? '' : (game.heldBlock !== B.air && blockItem(game.heldBlock)) || '';
   view.visible = !game.me.vitals.dead;
   view.position.set(...game.player.eye);
   view.rotation.set(game.player.pitch, game.player.yaw, 0);
   const item = holding(arm, id);
+  viewLight.at(...game.player.eye, dt);
+  viewLight.on(view);
   if (leftHeld && now - swungAt >= SWING) swungAt = now;
   const swing = swingAngle(now - swungAt);
   const solid = cubed(itemDef(id));
@@ -280,7 +289,7 @@ registerClientFeature({
     drawing = 0;
     act = '';
   },
-  frame(game) {
+  frame(game, dt) {
     const playing = !game.menuOpen && !game.panelOpen && !game.me.vitals.dead;
     if (!playing) leftHeld = false;
     if (survival(game)) {
@@ -292,7 +301,7 @@ registerClientFeature({
       shownBlock = game.heldBlock;
       game.tell('tools:show', { block: shownBlock });
     }
-    poseOwn(game);
+    poseOwn(game, dt);
     poseOthers();
     const ready = drawing ? bowShot(seconds() - drawing).power : (seconds() - hitAt) / RECHARGE;
     charge.hidden = !survival(game) || (!drawing && ready >= 1);
