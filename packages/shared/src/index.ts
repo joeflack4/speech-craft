@@ -1,6 +1,7 @@
 export * from './agent-contract';
 export * from './blocks';
 export * from './catalogue';
+export * from './light';
 export * from './noise';
 export * from './protocol';
 export * from './shape-table';

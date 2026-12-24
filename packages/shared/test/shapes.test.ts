@@ -10,9 +10,11 @@ describe('shaped blocks', () => {
   it('keep their ids for good', () => {
     expect([B.door, B.ladder, B.wood_stairs, B.stone_stairs, B.wood_slab, B.stone_slab, B.fence, B.gate, B.trapdoor])
       .toEqual([100, 116, 120, 128, 136, 138, 140, 141, 149]);
+    expect([0, 1, 2, 3, 4].map((facing) => shapeId('torch', facing))).toEqual([21, 22, 23, 24, 25]);
+    expect(B.torch).toBe(21);
     expect(shapeId('door', 3, 1, 1)).toBe(115);
     expect(shapeId('trapdoor', 3, 1, 1)).toBe(164);
-    expect(shaped.map((b) => b.id)).toEqual(Array.from({ length: 65 }, (_, i) => 100 + i));
+    expect(shaped.map((b) => b.id)).toEqual([21, 22, 23, 24, 25, ...Array.from({ length: 65 }, (_, i) => 100 + i)]);
     for (const b of shaped) expect(shapeId(b.shape!.family, b.shape!.facing, b.shape!.half, b.shape!.open)).toBe(b.id);
   });
   it('are one item for each family, which is what they drop', () => {
