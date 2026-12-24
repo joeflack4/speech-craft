@@ -5,6 +5,7 @@ export * from './tools';
 export * from './shaped-blocks';
 export * from './materials';
 export * from './stations';
+export * from './farming';
 export * from './test-creature';
 export * from './creatures';
 export * from './garden';
