@@ -53,6 +53,6 @@ export function recipeAnswer(text: string, settings: WorldSettings, have: Readon
   if (!first) return null;
   const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
   const more = Object.keys(made?.inputs ?? {}).map((input) => source(input, recipes)).filter(Boolean);
-  const open = made && !made.place ? ' Press E to make it.' : '';
+  const open = made && !made.place ? ' Press Tab to make it.' : '';
   return `${settings.mode === 'creative' ? 'In survival: ' : ''}${first}${open}${more.length ? ` ${more.join(' ')}` : ''}`;
 }

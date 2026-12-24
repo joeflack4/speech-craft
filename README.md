@@ -77,7 +77,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
 | Hold right click with a bow | Draw; let go to shoot (survival) |
-| E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
+| Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |

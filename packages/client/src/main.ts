@@ -28,7 +28,7 @@ const HELPER = 'Pip';
 const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
-  ['E', 'Bag, or all blocks'],
+  ['Tab or E', 'Bag, or all blocks'],
   ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
 ];
 
@@ -322,9 +322,12 @@ function toggleFly(): void {
   flashHint(player.flying ? 'Flying: Space up, Shift down' : 'Walking');
 }
 
+/** Tab opens and closes the bag or the blocks, as E does. */
+const codeOf = (e: KeyboardEvent): string => (e.code === 'Tab' ? 'KeyE' : e.code);
+
 addEventListener('keydown', (e) => {
   if (!joined || !$('start').hidden || dead()) return;
-  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(); } else if (!e.repeat) each((f) => f.key?.(clientGame, e.code, true)); return; }
+  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true))) e.preventDefault(); return; }
   if (chatOpen()) { if (e.key === 'Escape') closeChat(false); return; }
   if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -333,7 +336,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { setMenu(true); return; }
   if (e.code === 'F4' || e.code === 'F3') { e.preventDefault(); toggleTrace(); return; }
   if (e.repeat) return;
-  if (each((f) => f.key?.(clientGame, e.code, true))) { e.preventDefault(); return; }
+  if (each((f) => f.key?.(clientGame, codeOf(e), true))) { e.preventDefault(); return; }
   if (e.code === 'KeyV') voice.start();
   if (e.code === 'KeyH') toggleAvatar();
   if (e.code === 'KeyF') toggleFly();
@@ -349,7 +352,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
   if (e.code === 'KeyV') voice.stop();
-  if (playing()) each((f) => f.key?.(clientGame, e.code, false));
+  if (playing()) each((f) => f.key?.(clientGame, codeOf(e), false));
 });
 addEventListener('blur', () => { keys.clear(); voice.stop(); });
 
@@ -688,7 +691,7 @@ function frame(now: number): void {
     send({ type: 'state', pos: player.pos as Vec3, yaw: player.yaw, pitch: player.pitch });
   }
 
-  if (now > hintUntil) $('hint').textContent = document.pointerLockElement === canvas ? 'T: ask Pip   V: talk   Esc: menu' : 'Click the world to look around';
+  if (now > hintUntil) $('hint').textContent = document.pointerLockElement === canvas ? `Tab: ${worldSettings.mode === 'survival' ? 'bag' : 'blocks'}   T: ask Pip   V: talk   Esc: menu` : 'Click the world to look around';
 
   const bubble = $('bubble');
   bubble.hidden = now > bubbleUntil || !settings.avatar;

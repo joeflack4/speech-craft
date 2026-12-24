@@ -39,7 +39,7 @@ registerMenuSection({
     const creative = game.settings.mode === 'creative';
     root.append(
       toggleControl('Creative mode', creative, (on) => game.changeSettings({ mode: on ? 'creative' : 'survival' })),
-      note(creative ? 'Build freely with every block.' : 'Survival is on. Collect blocks, press E to open your bag and recipe book, and eat when you are hungry.'),
+      note(creative ? 'Build freely with every block.' : 'Survival is on. Collect blocks, press Tab to open your bag and recipe book, and eat when you are hungry.'),
       ...(creative ? [] : settingControls(game, 'survival')),
       rowOf(buttonControl("What's the difference?", () => game.openPanel(comparison(() => game.closePanel())))),
     );
