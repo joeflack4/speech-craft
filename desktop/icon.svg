@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Pip, the lantern robot -->
+  <rect x="4" y="4" width="248" height="248" rx="46" fill="#87b9e8"/>
+  <path d="M4 196h248v10a46 46 0 0 1-46 46H50a46 46 0 0 1-46-46z" fill="#5fa653"/>
+  <rect x="121" y="34" width="14" height="30" fill="#3c4a6b"/>
+  <rect x="112" y="16" width="32" height="32" fill="#ff6f91"/>
+  <rect x="60" y="74" width="136" height="126" fill="#ffd76a"/>
+  <rect x="74" y="92" width="108" height="88" fill="#fff6dc"/>
+  <rect x="50" y="58" width="156" height="22" fill="#3c4a6b"/>
+  <rect x="50" y="194" width="156" height="22" fill="#3c4a6b"/>
+  <rect x="54" y="74" width="16" height="126" fill="#3c4a6b"/>
+  <rect x="186" y="74" width="16" height="126" fill="#3c4a6b"/>
+  <rect x="18" y="146" width="28" height="28" fill="#3c4a6b"/>
+  <rect x="210" y="146" width="28" height="28" fill="#3c4a6b"/>
+  <rect x="90" y="110" width="26" height="42" fill="#1d2433"/>
+  <rect x="140" y="110" width="26" height="42" fill="#1d2433"/>
+  <rect x="104" y="116" width="9" height="12" fill="#fff"/>
+  <rect x="154" y="116" width="9" height="12" fill="#fff"/>
+</svg>

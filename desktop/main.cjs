@@ -1,10 +1,11 @@
 // Electron wrapper: runs the game server in-process on a free localhost port and shows it.
-const { app, BrowserWindow, session, shell, Menu } = require('electron');
+const { app, BrowserWindow, session, shell, Menu, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startServer } = require('./build/server.cjs');
 
 let server;
+let win;
 
 /**
  * Keys for the helper (TYPESAFE_API_KEY, HF_TOKEN) come from the first of these files that exists:
@@ -37,10 +38,11 @@ async function main() {
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requester) => allowed.has(permission) && ours(requester));
 
   Menu.setApplicationMenu(null);
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     width: 1280,
     height: 800,
     title: 'Speech Craft',
+    icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#87b9e8',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -60,4 +62,16 @@ app.on('before-quit', (event) => {
   server = undefined;
   s.close().finally(() => app.quit());
 });
-main().catch((err) => { console.error(err); app.exit(1); });
+// One copy at a time: two would overwrite each other's saved world.
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+  main().catch((err) => {
+    console.error(err);
+    dialog.showErrorBox('Speech Craft could not start', String(err?.message ?? err));
+    app.exit(1);
+  });
+} else app.quit();

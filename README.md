@@ -17,6 +17,18 @@ More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/sc
 
 ## Run it
 
+**On Windows, with an icon:** needs Node.js. In the repo folder, run this once:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\play.ps1 -Shortcut
+```
+
+It puts **Speech Craft (latest code)** on your Desktop. Double-click it to play: it installs and rebuilds when something changed (a terminal shows while it does), then opens the game in its own window. Closing the window stops everything.
+
+**As an installed app:** `npm install`, then `npm run dist:win` makes `release/SpeechCraft-<version>-setup.exe`. It needs no admin rights, adds Desktop and Start menu icons, and starts the game. The installed copy stays as it was built until you run a newer installer. Both icons share one saved world.
+
+**In a browser, and for several players:**
+
 ```sh
 npm install
 cp .env.example .env    # then put your TYPESAFE_API_KEY in it (optional)
@@ -35,7 +47,7 @@ Browsers only allow the microphone on `localhost` or HTTPS, so voice does not wo
 | `npm test` | All tests, offline (no model is called) |
 | `npm run typecheck` | Type checks |
 | `npm run desktop` | Opens the game in its own window (Electron) |
-| `npm run dist:win` | Packages `release/SpeechCraft-<version>-portable.exe` (unsigned, so Windows SmartScreen will warn) |
+| `npm run dist:win` | Packages an installer (`...-setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
 
 Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`.
 
@@ -77,7 +89,8 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | How you run it | Where keys come from |
 | --- | --- |
 | `npm start`, `npm run dev` | `.env` in the repo root (never committed) or the environment |
-| Portable exe / `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
+| The "latest code" icon | `.env` in the repo root, else as the next row |
+| Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
 
 The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); after that Pip carries on with rules and templates. Each player may ask 20 times a minute. A turn costs about $0.0002.
