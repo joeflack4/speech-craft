@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { ARMOR_MATERIALS, ARMOR_SLOTS, SHIELD, itemDef, type ArmorSlot } from '@speech-craft/shared';
 import { css, registerItemIcon } from './item-icons';
-import { explorer, type Figure } from './remote';
+import { colours, explorer, type Figure } from './remote';
 
 const INK = '#1f2030';
 type Rect = [number, number, number?, number?];
@@ -181,7 +181,7 @@ export function portrait(hue: number, worn: readonly string[]): HTMLCanvasElemen
     camera.lookAt(0, 1.01, 0);
     studio = { renderer, scene, camera };
   }
-  const figure = explorer(hue);
+  const figure = explorer(colours(hue));
   const undress = dress(figure, worn);
   studio.scene.add(figure.body, figure.head);
   studio.renderer.render(studio.scene, studio.camera);

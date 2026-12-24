@@ -219,6 +219,8 @@ for (const c of CREATURES) {
   registerBehaviour(c.kind, {
     tick: think,
     hurt(e, game, _amount, by) {
+      // Pip's hits don't draw it, or put it off.
+      if (by.pip) return;
       const mind = mindOf(e);
       if (by.player && !mind.leavesPlayers) {
         mind.target = playerTarget(game, by.player);

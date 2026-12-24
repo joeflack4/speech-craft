@@ -33,7 +33,7 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 export async function decideStep(chain: DeciderChain, input: StepInput, trace: TraceEntry[]): Promise<StepResult> {
   const { text, step, actions, context, last } = input;
   const lastSpec = last && actions.find((a) => a.id === last.call.action);
-  const vocabulary = (a: ActionSpec) => Object.values(a.params).flatMap((p) => (p.kind === 'choice' ? p.options.map((o) => `${o.label} ${o.id.replace(/[_-]/g, ' ')} ${o.hint ?? ''}`) : []));
+  const vocabulary = (a: ActionSpec) => Object.values(a.params).flatMap((p) => (p.kind === 'choice' ? p.options.filter((o) => !o.quiet).map((o) => `${o.label} ${o.id.replace(/[_-]/g, ' ')} ${o.hint ?? ''}`) : []));
   const options: Option[] = [
     ...actions.map((a) => ({ id: a.id, label: a.title, hint: a.description, examples: a.examples.slice(0, 4), vocabulary: vocabulary(a) })),
     ...(lastSpec ? [{ id: CHANGE_LAST, label: 'Change or repeat what was made last', hint: 'The message asks for a change to the last thing that was made, such as its size or what it is made of, or for another one like it. Not moving or removing it, and not making something else', examples: ['make it bigger', 'another one'], vocabulary: vocabulary(lastSpec) }] : []),

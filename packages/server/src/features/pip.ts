@@ -1,0 +1,261 @@
+/**
+ * Pip in the game: fighting beside the player and crafting for them. The server decides all of it.
+ * Creatures never go for Pip and nothing can hurt it. Hearts and equipment of its own (issue 63) would go here:
+ * `Fighter` for what it has, `strength` for what it hits with.
+ */
+import {
+  B, PIP_CRAFT_REACH, PIP_FIGHT, blockName, bookRecipes, catalogueFor, creature, itemDef, rayToEntity,
+  type ActionSpec, type Candidate, type Vec3,
+} from '@speech-craft/shared';
+import { timeName, type TurnContext } from '../context';
+import type { Entity, Game, GamePlayer } from '../game';
+import { registerClientMessage, registerSystem } from '../hooks';
+import { bagOf, sendBag } from '../inventory';
+import { addLimits, type Limits } from '../limits';
+import { amount, missingWords, planCraft, type Plan } from '../pip-craft';
+import { listed, name, source } from '../recipe-help';
+import { heldSlot } from './survival';
+
+interface Fighter {
+  /** The player's own switches: may Pip join fights, and is it shown at all. */
+  fights: boolean;
+  shown: boolean;
+  /** Told to stop, until asked to fight again. */
+  stopped: boolean;
+  /** Asked to protect: takes on whatever comes close. */
+  guard: boolean;
+  target?: string;
+  /** What the clients were last told it is after. */
+  told?: string;
+  readyAt: number;
+}
+const fighters = new WeakMap<GamePlayer, Fighter>();
+function fighterOf(player: GamePlayer): Fighter {
+  let f = fighters.get(player);
+  if (!f) fighters.set(player, (f = { fights: true, shown: true, stopped: false, guard: false, readyAt: 0 }));
+  return f;
+}
+const willing = (f: Fighter) => f.fights && f.shown;
+
+/** Whose last request was something that can't be undone, so that "undo" doesn't reach past it. By name. */
+const lasting = (game: Game) => game.scratch('pip-lasting', () => ({ now: new Map<string, string>() })).now;
+
+// ---------- fighting ----------
+
+const apart = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const hostile = (e: Entity) => e.faction === 'hostile' && !e.def.flies && !e.def.item && !e.def.planted && e.hp > 0;
+const inSight = (game: Game, player: GamePlayer, e: Entity) => game.canSee(game.eyes(player), game.eyes(e));
+/** Close enough that the player could reach it soon. */
+const fair = (game: Game, player: GamePlayer, e: Entity | undefined): e is Entity =>
+  !!e && game.entity(e.id) === e && hostile(e) && apart(player.pos, e.pos) <= PIP_FIGHT.reach && inSight(game, player, e);
+const nearest = (game: Game, player: GamePlayer, match: (e: Entity) => boolean = () => true) =>
+  game.nearestEntity(player.pos, 'hostile', PIP_FIGHT.reach, (e) => match(e) && fair(game, player, e));
+const called = (e: Entity) => e.def.name.toLowerCase();
+
+/** A share of what the player's own hit would be with what is in their hand. */
+export function strength(game: Game, player: GamePlayer, target: Entity): number {
+  const item = game.settings.mode === 'survival' ? bagOf(game, player)[heldSlot(player)]?.item : undefined;
+  const tool = item ? itemDef(item)?.tool : undefined;
+  const night = target.faction === 'hostile' && timeName(game.state.time) === 'night' ? tool?.nightDamage ?? 0 : 0;
+  return Math.max(PIP_FIGHT.least, ((tool?.damage ?? 2) + night) * PIP_FIGHT.share);
+}
+
+function aim(game: Game, player: GamePlayer, f: Fighter, target?: Entity): void {
+  if (f.told === target?.id) return;
+  f.told = target?.id;
+  game.tell('pip:aim', { id: player.id, target: target?.id ?? null });
+}
+
+function fight(game: Game, player: GamePlayer): void {
+  const f = fighterOf(player);
+  let target: Entity | undefined;
+  if (!player.vitals.dead && willing(f) && !f.stopped) {
+    const current = f.target ? game.entity(f.target) : undefined;
+    target = fair(game, player, current) ? current : f.guard ? nearest(game, player) : undefined;
+  }
+  f.target = target?.id;
+  if (target && f.told !== target.id) f.readyAt = Math.max(f.readyAt, game.clock + PIP_FIGHT.first);
+  aim(game, player, f, target);
+  if (!target || game.clock < f.readyAt) return;
+  f.readyAt = game.clock + PIP_FIGHT.every;
+  game.tell('pip:strike', { id: player.id, target: target.id });
+  // It counts as the player's, without turning the creature round, stopping its blow or shoving it: Pip is no shield.
+  game.damageEntity(target, strength(game, player, target), { player, pip: true });
+}
+
+registerClientMessage('pip:options', (_game, player, data) => {
+  const { fights, shown } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  const f = fighterOf(player);
+  if (typeof fights === 'boolean') f.fights = fights;
+  if (typeof shown === 'boolean') f.shown = shown;
+});
+
+registerSystem({
+  id: 'pip',
+  tick(game) { for (const player of game.players) fight(game, player); },
+  playerAttacks(game, player, entity) {
+    if (hostile(entity) && fair(game, player, entity)) fighterOf(player).target = entity.id;
+  },
+  playerHurt(game, player, _amount, cause) {
+    const f = fighterOf(player);
+    // Only a creature's blow or shot: not a fall or an empty tummy.
+    const by = creature(cause.replace(/^a /, ''));
+    if (by && !fair(game, player, f.target ? game.entity(f.target) : undefined)) f.target = (nearest(game, player, (e) => e.kind === by.kind) ?? nearest(game, player))?.id;
+  },
+  playerDied(_game, player) { Object.assign(fighterOf(player), { guard: false, target: undefined }); },
+  playerJoined(game, player) {
+    for (const other of game.players) {
+      const { told } = fighterOf(other);
+      if (other !== player && told) game.tell('pip:aim', { id: other.id, target: told }, player);
+    }
+  },
+});
+
+type Done = { ok: boolean; message: string; give?: number };
+const yes = (message: string, give?: number): Done => ({ ok: true, message, ...(give === undefined ? {} : { give }) });
+const no = (message: string): Done => ({ ok: false, message });
+
+function attack(game: Game, player: GamePlayer, wanted: string | null, ctx: TurnContext): Done {
+  const f = fighterOf(player);
+  if (wanted?.startsWith('foe:player:')) return no(`${ctx.pip!.foes.get(wanted)} is a friend! I only fight creatures`);
+  if (wanted?.startsWith('foe:thing:')) return no(`I only fight creatures, so I won't hit the ${ctx.pip!.foes.get(wanted)}`);
+  if (!f.fights) return no('"Pip helps in fights" is switched off. You can turn it on in the menu');
+  if (!f.shown) return no("I'm hiding. Press H so I can come out and help");
+  const named = wanted ? game.entity(wanted) : undefined;
+  if (wanted && !named) return no("That one isn't here any more");
+  if (named && apart(player.pos, named.pos) > PIP_FIGHT.reach) return no(`That ${called(named)} is too far away. I stay close to you`);
+  if (named && !inSight(game, player, named)) return no(`I can't get to that ${called(named)} from here`);
+  const target = named ?? nearest(game, player);
+  Object.assign(f, { stopped: false, guard: !named, target: target?.id });
+  if (named) return yes(`I'm helping you fight the ${called(named)}`);
+  return yes(target ? `I'll protect you from the ${called(target)}` : "I don't see any creatures close by, so I'll keep watch");
+}
+
+function stop(player: GamePlayer): Done {
+  Object.assign(fighterOf(player), { stopped: true, guard: false, target: undefined });
+  return yes('I stopped fighting, until you ask me again');
+}
+
+// ---------- crafting ----------
+
+const BENCHES: Record<number, string> = { [B.workbench]: 'workbench', [B.furnace]: 'furnace' };
+/** The places for making things that are close to a player. */
+function placesBy(game: Game, player: GamePlayer): Set<string> {
+  const found = new Set<string>();
+  const [px, py, pz] = player.pos;
+  const r = PIP_CRAFT_REACH;
+  for (let x = Math.floor(px - r); x <= px + r; x++) {
+    for (let y = Math.floor(py - r); y <= py + r; y++) {
+      for (let z = Math.floor(pz - r); z <= pz + r; z++) {
+        const place = BENCHES[game.getBlock(x, y, z)];
+        if (place && Math.hypot(x + 0.5 - px, y - py, z + 0.5 - pz) <= r) found.add(place);
+      }
+    }
+  }
+  return found;
+}
+const envOf = (game: Game, player: GamePlayer) => ({ recipes: bookRecipes(game.settings), places: placesBy(game, player) });
+
+/** Why a plan didn't work, to say after "you need" or alone. */
+function short(game: Game, plan: Plan & { ok: false }): { needs: string } | { other: string } {
+  const recipes = bookRecipes(game.settings).filter((r) => r.output.item === plan.item);
+  // Ores and the like are dug up, not made.
+  if (recipes.every((r) => r.id.endsWith('_from_block'))) return { other: source(plan.item, recipes)?.replace(/\.$/, '') ?? "that can't be made" };
+  const needs = missingWords(plan.missing);
+  return needs ? { needs } : { other: 'your bag is too full' };
+}
+
+function craft(game: Game, player: GamePlayer, item: string, count: number): Done {
+  if (game.settings.mode !== 'survival') {
+    const block = itemDef(item)?.block;
+    if (block === undefined) return yes('In creative everything is free already, so there is nothing to make. Just build!');
+    return yes(`In creative everything is free already. I put ${blockName(block).toLowerCase()} in your hand`, block);
+  }
+  if (player.vitals.dead) return no("I can't make things while you are out of hearts");
+  const bag = bagOf(game, player);
+  const plan = planCraft(envOf(game, player), bag, item, count);
+  if (!plan.ok) {
+    const why = short(game, plan);
+    return no('needs' in why ? `To make ${amount(plan.item, count)} I need ${why.needs}` : why.other);
+  }
+  bag.splice(0, bag.length, ...plan.bag);
+  sendBag(game, player);
+  const steps = plan.steps.map((step) => name(step, 2));
+  return yes(`I made ${amount(plan.item, plan.count)} for your bag${steps.length ? `, making ${listed(steps)} on the way` : ''}`);
+}
+
+addLimits((game, player): Limits => {
+  const why: Record<string, string> = {};
+  if (game.settings.mode !== 'survival') return {};
+  const env = envOf(game, player);
+  const bag = bagOf(game, player);
+  const spec = catalogueFor(game.settings).find((a) => a.id === 'craft_item')!.params.item;
+  for (const { id } of spec.kind === 'choice' ? spec.options : []) {
+    const plan = planCraft(env, bag, id, 1);
+    if (plan.ok) continue;
+    const reason = short(game, plan);
+    why[id] = 'needs' in reason ? `you need ${reason.needs}` : reason.other;
+  }
+  return { 'craft_item.item': why };
+});
+
+// ---------- one request ----------
+
+export interface PipTurn {
+  catalogue: ActionSpec[];
+  /** Candidates that aren't creatures, by id, with their names. */
+  foes: Map<string, string>;
+  act(action: string, params: Record<string, string | number | boolean | null>): Done;
+  /** Why "undo" or "redo" can't be done just now, or null. Says it once. */
+  refuseUndo(): string | null;
+  /** Something that can be undone was done. */
+  moved(): void;
+}
+
+const VIOLENT = /\b(attack|fight|hit|kill|hurt|punch|zap)\w*/i;
+
+/** Adds to what the player sees what can be fought, and gives the turn Pip's own actions. */
+export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: string): TurnContext {
+  const { view } = ctx;
+  const eye: Vec3 = [view.pos[0], view.pos[1] + 1.62, view.pos[2]];
+  const dir: Vec3 = [-Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), -Math.cos(view.yaw) * Math.cos(view.pitch)];
+  const near = game.entities.filter((e) => hostile(e) && apart(player.pos, e.pos) <= PIP_FIGHT.hear)
+    .sort((a, b) => apart(player.pos, a.pos) - apart(player.pos, b.pos)).slice(0, 8);
+  const pointed = near.map((e) => ({ e, d: rayToEntity(e, eye, dir) })).filter((x) => x.d !== null && inSight(game, player, x.e)).sort((a, b) => a.d! - b.d!)[0]?.e;
+  // Without a position, so that Pip doesn't fly off to "work" at a creature.
+  const add = (c: Candidate) => ctx.candidates.push(c);
+  for (const e of near) {
+    const d = Math.round(apart(player.pos, e.pos));
+    add({ id: e.id, refType: 'creature', label: `a ${called(e)}, ${d} blocks away`, distance: d, focused: e === pointed });
+  }
+  const foes = new Map<string, string>();
+  // So that "attack the house" is understood, and refused. Only then: these would get in the way of building.
+  if (VIOLENT.test(text)) {
+    for (const other of game.players) {
+      if (other === player) continue;
+      foes.set(`foe:player:${other.id}`, other.name);
+      add({ id: `foe:player:${other.id}`, refType: 'creature', label: `${other.name}, a player` });
+    }
+    for (const [id, o] of ctx.objects) {
+      foes.set(`foe:thing:${id}`, o.name);
+      add({ id: `foe:thing:${id}`, refType: 'creature', label: `the ${o.name}`, focused: !pointed && !!ctx.candidates.find((c) => c.id === id)?.focused });
+    }
+  }
+  ctx.pip = {
+    catalogue: catalogueFor(game.settings), foes,
+    act(action, params) {
+      const done = action === 'craft_item' ? craft(game, player, String(params.item), Number(params.count))
+        : action === 'attack' ? attack(game, player, params.target === null ? null : String(params.target), ctx) : stop(player);
+      if (done.ok) lasting(game).set(player.name, action === 'craft_item' ? 'crafting' : 'fighting');
+      return done;
+    },
+    refuseUndo() {
+      const what = lasting(game).get(player.name);
+      if (!what) return null;
+      lasting(game).delete(player.name);
+      return `I can't undo ${what}. Ask me again if you want me to take back my building before that`;
+    },
+    moved: () => { lasting(game).delete(player.name); },
+  };
+  return ctx;
+}

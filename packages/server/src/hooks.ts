@@ -2,7 +2,8 @@
 import type { Edit, Vec3, WorldSettings } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from './game';
 
-export type HurtBy = { player?: GamePlayer; entity?: Entity; cause?: string };
+/** `pip`: the player's helper struck, on their behalf. */
+export type HurtBy = { player?: GamePlayer; entity?: Entity; cause?: string; pip?: boolean };
 
 export interface Behaviour {
   /** Called every tick while a player is near. Set where it walks with game.moveToward and friends. */

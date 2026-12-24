@@ -8,3 +8,4 @@ import './containers';
 import './creatures';
 import './garden';
 import './raid';
+import './pip';
