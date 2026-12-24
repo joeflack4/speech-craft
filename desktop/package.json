@@ -1,7 +1,7 @@
 {
   "name": "speech-craft-desktop",
   "productName": "Speech Craft",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "Speech Craft desktop app",

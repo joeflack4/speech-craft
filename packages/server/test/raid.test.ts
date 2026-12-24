@@ -278,7 +278,8 @@ describe('raiders at work', () => {
     expect(w.sent.some((m) => m.type === 'feature' && m.name === 'raid:crack')).toBe(true);
     expect(w.state.broken.size).toBeGreaterThan(0);
     w.run(20);
-    const gone = before.filter((c) => !w.snapshot().includes(c));
+    const after = new Set(w.snapshot());
+    const gone = before.filter((c) => !after.has(c));
     expect(gone.length).toBe(w.state.broken.size);
     for (const c of gone) expect(cells.map(String)).toContain(c.split(',').slice(0, 3).join(','));
     stopRaid(w.game);
