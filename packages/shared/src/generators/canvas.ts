@@ -1,6 +1,8 @@
 import { B } from '../blocks';
 import type { MaterialId } from '../catalogue';
 import { hash } from '../noise';
+import { shapeId, type ShapeFamily } from '../shape-table';
+import { FACINGS } from '../shapes';
 import { HEIGHT } from '../terrain';
 import { FACING_DIR, type Edit, type Facing } from '../types';
 
@@ -51,6 +53,17 @@ export class Canvas {
 
   fill(u0: number, v0: number, w0: number, u1: number, v1: number, w1: number, block: number): void {
     for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) for (let w = w0; w <= w1; w++) this.set(u, v, w, block);
+  }
+
+  /** A shaped block turned the way the builder faces. */
+  shaped(family: ShapeFamily, u: number, v: number, w: number, half = 0): void {
+    this.set(u, v, w, shapeId(family, FACINGS.indexOf(this.args.facing), half));
+  }
+
+  /** A door two blocks high, shut, on the side of its cell toward the player. */
+  door(u: number, v: number, w: number): void {
+    this.shaped('door', u, v, w);
+    this.shaped('door', u, v + 1, w, 1);
   }
 
   /** Ground height relative to base at a local column. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  B, CATALOGUE, FEATURES, MATERIALS, STRUCTURES, World, detectTree, findSpawn, generateArea, generateChunk, generateFeature,
+  B, shapeId, CATALOGUE, FEATURES, MATERIALS, STRUCTURES, World, detectTree, findSpawn, generateArea, generateChunk, generateFeature,
   generateStructure, parseClientMessage, raycast, treeShape, validateCall, type BuildArgs, type Candidate, type Edit,
 } from '../src';
 
@@ -55,10 +55,10 @@ describe('generators', () => {
     expect(count(house, B.glass)).toBeGreaterThan(3);
     expect(count(house, B.brick)).toBeGreaterThan(20);
     expect(count(house, B.planks)).toBeGreaterThan(40);
-    // Facing north, the player is on the +z side, so the door gap is on the largest z of the walls.
+    // Facing north, the player is on the +z side, so the door is on the largest z of the walls.
     const at = new Map(house.map((e) => [e.slice(0, 3).join(), e[3]]));
-    expect(at.get('0,31,3')).toBe(B.air);
-    expect(at.get('0,32,3')).toBe(B.air);
+    expect(at.get('0,31,3')).toBe(B.door);
+    expect(at.get('0,32,3')).toBe(shapeId('door', 0, 1));
     expect(at.get('0,31,-3')).not.toBe(B.air);
   });
   it('gives a waterfall rock and falling water', () => {

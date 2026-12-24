@@ -93,6 +93,12 @@ export class StubAgent implements Agent {
     const resize = /\b(bigger|larger|taller)\b/.test(t) ? 'bigger' : /\b(smaller|shorter|tinier)\b/.test(t) ? 'smaller' : undefined;
     const refersBack = /\b(it|that|this)\b/.test(t);
 
+    if (/\b(add|put|give|install|needs?)\b.*\bdoor\b/.test(t) && !/\b(give me|build)\b/.test(t)) {
+      const obj = this.pickObject(t, candidates);
+      if (!obj) return done('Which building? Point at it for me.', [], 'confused', 'place:crosshair', 'no-target');
+      return act('add_door', { target: obj.id }, `One door for the ${obj.label}!`, obj.id);
+    }
+
     if (verb) {
       const obj = this.pickObject(t, candidates);
       if (!obj) return done("I'm not sure which thing you mean. Point your crosshair at it and ask me again.", [], 'confused', 'place:crosshair', 'no-target');
