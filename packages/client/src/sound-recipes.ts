@@ -72,14 +72,14 @@ for (const m of MATERIALS) {
 
 const WOODEN = /^(log|planks|workbench|chest|door|ladder|fence|gate|trapdoor|wood_)/;
 const BY_KEY: [RegExp, Material][] = [
-  [/^(grass|dirt)$/, 'soil'], [/^(sand|snow)$/, 'sand'], [/^(leaves|flower)/, 'leaves'], [/^(glass|lamp|lanternstone|diamond_block)/, 'glass'],
+  [/^(grass|dirt|soil|wet_soil)$/, 'soil'], [/^(sand|snow)$/, 'sand'], [/^(leaves|flower)/, 'leaves'], [/^(glass|lamp|lanternstone|diamond_block)/, 'glass'],
   [/^wool_/, 'wool'], [/^iron_block/, 'metal'], [WOODEN, 'wood'],
 ];
 /** What a block sounds like. Air and water have no material. Anything unlisted is stone. */
 export function materialOf(block: number): Material | undefined {
   const def = BLOCKS[block];
   if (!def || def.kind === 'air' || def.kind === 'liquid') return undefined;
-  if (def.kind === 'plant') return 'leaves';
+  if (def.kind === 'plant' || def.kind === 'crop') return 'leaves';
   return BY_KEY.find(([pattern]) => pattern.test(def.key))?.[1] ?? 'stone';
 }
 
