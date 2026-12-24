@@ -6,6 +6,8 @@ export interface CraftRecipe {
   output: { item: string; count: number };
   /** Which feature or mod it belongs to, so that it can be hidden while that is off. */
   feature?: string;
+  /** Where it has to be made, such as 'workbench'. Missing means by hand. */
+  place?: string;
 }
 
 const recipes = new Map<string, CraftRecipe>();
