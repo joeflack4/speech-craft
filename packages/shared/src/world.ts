@@ -1,4 +1,4 @@
-import { B } from './blocks';
+import { B, isPlant } from './blocks';
 import { isShaped, rayBoxes, blockBoxes, fenceJoins } from './shapes';
 import { CHUNK_SIZE, GENERATOR, HEIGHT, chunkIndex, generateChunk, heightAt } from './terrain';
 import type { Edit, Vec3 } from './types';
@@ -83,7 +83,7 @@ export class World {
   groundY(x: number, z: number): number {
     for (let y = HEIGHT - 1; y > 0; y--) {
       const b = this.getBlock(x, y, z);
-      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower) return this.overCave(x, y, z);
+      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower && !isPlant(b)) return this.overCave(x, y, z);
     }
     return 0;
   }

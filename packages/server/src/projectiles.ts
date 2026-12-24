@@ -22,6 +22,8 @@ export interface Shot {
   hurtsPlayers?: boolean;
   /** Entities of this side are passed through, so creatures don't hit each other. */
   spares?: Faction;
+  /** If set, everything of other sides is passed through, such as for a plant's puff. */
+  only?: Faction;
   /** How long it may fly, and how long it lies where it stuck. */
   flySeconds?: number;
   stuckSeconds?: number;
@@ -39,10 +41,10 @@ export function launch(game: Game, kind: string, from: Vec3, velocity: Vec3, sho
   return entity;
 }
 
-/** The first block in the way, by its real shape: an open door has a gap. Water and flowers let it through. */
+/** The first block in the way, by its real shape: an open door has a gap. Water, flowers and plants let it through. */
 function wall(game: Game, from: Vec3, dir: Vec3, length: number): { distance: number; block: Vec3 } | null {
   const solid = {
-    getBlock: (x: number, y: number, z: number) => { const id = game.getBlock(x, y, z); return BLOCKS[id]?.kind === 'flower' ? B.air : id; },
+    getBlock: (x: number, y: number, z: number) => { const id = game.getBlock(x, y, z); return ['flower', 'plant'].includes(BLOCKS[id]?.kind ?? '') ? B.air : id; },
   } as World;
   const hit = raycast(solid, from, dir, length, false);
   if (!hit) return null;
@@ -63,6 +65,8 @@ function fly(arrow: Entity, game: Game, flight: Flight, dt: number): void {
   let hit: (() => void) | undefined;
   for (const target of game.entities) {
     if (target.def.flies || target.def.item || target.hp <= 0 || target === shot.by?.entity || target.faction === shot.spares) continue;
+    // Arrows go past the garden, and a puff goes past all but those it is for.
+    if ((target.def.planted && shot.by?.player) || (shot.only && target.faction !== shot.only)) continue;
     const d = rayToEntity(target, from, dir);
     if (d !== null && d <= near) { near = d; hit = () => game.damageEntity(target, shot.damage, shot.by, from); }
   }

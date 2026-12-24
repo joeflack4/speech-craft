@@ -1,8 +1,8 @@
 /** The living part of one open world: entities, health, settings and events. Features act through this class. */
 import {
-  B, EYE_HEIGHT, REACH, defaultSettings, distanceToEntity, entityKind, featureSettings, freshVitals, modOn, patchSettings, raycast,
+  B, EYE_HEIGHT, REACH, defaultSettings, distanceToEntity, entityKind, featureSettings, freshVitals, isPlant, modOn, patchSettings, raycast,
   type Edit, type EntityChange, type EntityKind, type EntityState, type EntityView, type Faction, type PlayerInfo, type ServerMessage,
-  type SettingValue, type Vec3, type Vitals, type WorldEvent, type WorldSettings,
+  type SettingValue, type Vec3, type Vitals, type World, type WorldEvent, type WorldSettings,
 } from '@speech-craft/shared';
 import { behaviours, clientMessages, systems, type HurtBy, type System } from './hooks';
 import { moveBody, type Body } from './physics';
@@ -32,6 +32,8 @@ export interface Entity extends EntityView, Body {
   push: [number, number];
   /** Seconds since it appeared, counting only while active. */
   age: number;
+  /** Times its walking speed for this tick, set by a system to slow it. */
+  slow?: number;
   /** Anything a behaviour wants to remember. Not sent or saved. */
   memory: Record<string, any>;
 }
@@ -165,8 +167,9 @@ export class Game {
   /** Adds an entity, or returns undefined when the world is full of them or the kind is unknown. */
   spawn(kind: string, pos: Vec3, options: { yaw?: number; state?: EntityState; faction?: Faction; maxHp?: number } = {}): Entity | undefined {
     const def = entityKind(kind);
-    // Items on the ground have a limit of their own.
-    if (!def || (!def.item && this.entities.filter((e) => !e.def.item).length >= MAX_ENTITIES)) return undefined;
+    // Items on the ground and planted things have limits of their own.
+    const moves = (d: EntityKind) => !d.item && !d.planted;
+    if (!def || (moves(def) && this.entities.filter((e) => moves(e.def)).length >= MAX_ENTITIES)) return undefined;
     const maxHp = options.maxHp ?? def.hp;
     const entity: Entity = {
       id: `e${this.nextId++}`, kind, def, pos: [...pos], vel: [0, 0, 0], yaw: options.yaw ?? 0, hp: maxHp, maxHp,
@@ -189,6 +192,8 @@ export class Game {
   /** Hurts an entity. `from` pushes it away from that point. */
   damageEntity(entity: Entity, amount: number, by: HurtBy = {}, from?: Vec3): void {
     if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.hp <= 0 || !(amount > 0)) return;
+    // Players never hurt what is planted, and nothing does while its mod is off.
+    if (entity.def.planted && (by.player || (entity.def.mod && !this.mod(entity.def.mod)))) return;
     entity.hp = Math.max(0, entity.hp - amount);
     if (entity.def.saved) this.markDirty();
     if (from && !entity.def.rooted) {
@@ -227,10 +232,12 @@ export class Game {
 
   /** True if no solid or leafy block is in the way. */
   canSee(from: Vec3, to: Vec3): boolean {
+    // Plants are too small to hide behind.
+    const world = { getBlock: (x: number, y: number, z: number) => { const id = this.getBlock(x, y, z); return isPlant(id) ? B.air : id; } } as World;
     const d: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     const length = Math.hypot(...d);
     if (length < 0.01) return true;
-    const hit = raycast(this.state.world, from, d, length, false);
+    const hit = raycast(world, from, d, length, false);
     // A hit in the last cell is the target's own spot.
     return !hit || hit.block.every((v, i) => v === Math.floor(to[i]));
   }
@@ -310,7 +317,7 @@ export class Game {
 
   attack(player: GamePlayer, id: string): void {
     const entity = this.all.get(id);
-    if (!entity || entity.def.flies || entity.def.item || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
+    if (!entity || entity.def.flies || entity.def.item || entity.def.planted || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
     if (!this.inReach(player, entity)) return;
     this.lastAttack.set(player, this.clock);
     let amount = ATTACK_DAMAGE;
@@ -355,12 +362,13 @@ export class Game {
       entity.age += dt;
       entity.walk = [0, 0];
       this.guard(entity.kind, () => behaviours.get(entity.kind)?.tick?.(entity, this, dt));
-      if (!this.all.has(entity.id) || entity.def.flies || entity.def.item) continue;
+      if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.def.planted) continue;
       const inWater = this.getBlock(Math.floor(entity.pos[0]), Math.floor(entity.pos[1] + 0.2), Math.floor(entity.pos[2])) === B.water;
       for (const i of [0, 1] as const) {
-        entity.vel[i * 2] = entity.walk[i] * (inWater ? 0.6 : 1) + entity.push[i];
+        entity.vel[i * 2] = entity.walk[i] * (inWater ? 0.6 : 1) * (entity.slow ?? 1) + entity.push[i];
         entity.push[i] = Math.abs(entity.push[i]) < 0.1 ? 0 : entity.push[i] * Math.exp(-6 * dt);
       }
+      entity.slow = undefined;
       moveBody(this.state.get, entity, entity.def.width, entity.def.height, dt);
       if (entity.pos[1] < -10) this.despawn(entity);
     }

@@ -1,12 +1,14 @@
 /**
  * Block registry. Ids are stored in saved worlds and sent over the network, so never change or reuse one. At most 239.
  * Ids are handed out in ranges, so features built at the same time don't clash:
- *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 100-199 shaped blocks.
+ *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
+ *   100-199 shaped blocks.
  */
 import { SHAPED_BLOCKS, type Shape, type ShapeFamily } from './shape-table';
 
 /** `shape` blocks fill only part of their cell; see shapes.ts. */
-export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower' | 'shape';
+/** A `plant` is walked through and drawn by the entity that stands in its cell. */
+export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower' | 'shape' | 'plant';
 
 export interface BlockDef {
   id: number;
@@ -24,6 +26,8 @@ export interface BlockDef {
   /** The item that places it, when several blocks share one, such as the directions of a door. */
   item?: string;
   shape?: Shape;
+  /** The mod it belongs to. Hidden while that is off. */
+  mod?: string;
 }
 
 export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears' | 'sword' | 'bow';
@@ -48,6 +52,10 @@ function ore(id: number, key: string, name: string, colour: number, tier: Tier, 
 }
 function storage(id: number, key: string, name: string, colour: number, tier: Tier): BlockDef {
   return def(id, key, name, colour, colour, colour, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier } });
+}
+
+function plant(id: number, key: string, name: string, colour: number): BlockDef {
+  return def(id, key, name, colour, colour, colour, 'plant', { mod: 'garden', dig: { seconds: 0.6 } });
 }
 
 /** Every block, in no special order. Look one up by id with `BLOCKS[id]`. */
@@ -87,6 +95,11 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   def(51, 'furnace', 'Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
   def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { item: 'furnace', dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
   def(53, 'chest', 'Chest', 0xc98a4b, 0xb0763f, 0x8a5a30, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
+  plant(70, 'dewcup', 'Dewcup', 0x5fd0b4),
+  plant(71, 'breezebell', 'Breezebell', 0x8f9cff),
+  plant(72, 'rootknot', 'Rootknot', 0x8a6a45),
+  plant(73, 'syrupmoss', 'Syrupmoss', 0xd9a63a),
+  plant(74, 'pinchfern', 'Pinchfern', 0x3fae6a),
   ...SHAPED_BLOCKS,
 ];
 
@@ -116,11 +129,12 @@ export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Rec
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
-  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | ShapeFamily,
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | ShapeFamily,
   number
 >;
 
 export const isBlockId = (id: unknown): id is number => typeof id === 'number' && Object.hasOwn(BLOCKS, id);
+export const isPlant = (id: number): boolean => BLOCKS[id]?.kind === 'plant';
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
 /** Blocks that shine, drawn at full brightness. */
 export const glows = (id: number): boolean => id === B.lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;

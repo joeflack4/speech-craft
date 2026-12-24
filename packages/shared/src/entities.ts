@@ -40,6 +40,10 @@ export interface EntityKind {
   flies?: boolean;
   /** Lies on the ground to be picked up: moved by its own behaviour, can't be hit, and isn't counted as a creature. */
   item?: boolean;
+  /** Stands in a plant block: never moves, players reach it through the block, and it has a limit of its own. */
+  planted?: boolean;
+  /** The mod it belongs to. While that is off it can't be hurt. */
+  mod?: string;
 }
 
 const kinds = new Map<string, EntityKind>();
