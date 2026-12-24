@@ -5,6 +5,7 @@ import {
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Chunks } from './chunks';
+import { Friends } from './friends';
 import { Music } from './music';
 import { Player } from './player';
 import { Remotes } from './remote';
@@ -144,7 +145,10 @@ function submit(text: string): void {
 }
 
 const music = new Music(settings);
-const title = new Title(settings);
+const title = new Title(settings, (code) => enter(code));
+const friends = new Friends();
+/** Names of the other players here, by id. */
+const others = new Map<string, string>();
 const voice = new VoiceInput({
   listening(active) {
     music.setListening(active);
@@ -357,15 +361,17 @@ function onMessage(msg: ServerMessage): void {
       player.pos = [...msg.spawn];
       chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
       applyDistance();
-      msg.players.forEach((p) => remotes.add(p));
+      msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p.name); });
+      friends.entered(msg.world, !!friendCode);
+      friends.showPlayers([...others.values()]);
       joined = true;
       drawHotbar();
       flashHint('Point somewhere, press T and say "build me a house here"', 8);
       addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
       break;
     }
-    case 'player_join': remotes.add(msg.player); break;
-    case 'player_leave': remotes.remove(msg.id); break;
+    case 'player_join': remotes.add(msg.player); others.set(msg.player.id, msg.player.name); friends.showPlayers([...others.values()]); break;
+    case 'player_leave': remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); break;
     case 'player_state': remotes.move(msg.id, msg); break;
     case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
     case 'chat': addLog(msg.role, msg.from, msg.text); break;
@@ -421,13 +427,23 @@ function tabSession(): string {
 
 /** Why the server would not let us in, if it said so. */
 let refused = '';
+/** The code we joined a friend with, or '' in our own world. */
+let friendCode = '';
+/** Kept over the reload that goes back to the title screen. */
+const GOODBYE = 'speech-craft-goodbye';
 
 function connect(): void {
   refused = '';
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`);
   ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession(), world: title.world });
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
+    if (friendCode && joined) {
+      sessionStorage.setItem(GOODBYE, "Your friend's game has closed.");
+      location.reload();
+      return;
+    }
+    if (friendCode && !refused) refused = "Couldn't join your friend's game.";
     if (refused) {
       release();
       music.leaveGame();
@@ -446,7 +462,9 @@ function connect(): void {
   };
 }
 
-$('play').addEventListener('click', () => {
+/** Leaves the title screen for the picked world, or for a friend's. */
+function enter(code = ''): void {
+  friendCode = code;
   settings.name = $<HTMLInputElement>('startname').value.trim();
   $<HTMLInputElement>('name').value = settings.name;
   saveSettings(settings);
@@ -455,7 +473,10 @@ $('play').addEventListener('click', () => {
   music.enterGame();
   connect();
   lock();
-});
+}
+$('play').addEventListener('click', () => enter());
+title.problem(sessionStorage.getItem(GOODBYE) ?? '');
+sessionStorage.removeItem(GOODBYE);
 
 bindMenu();
 drawHotbar();

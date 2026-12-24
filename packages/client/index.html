@@ -34,11 +34,19 @@
       <label>Your name <input id="startname" maxlength="20" placeholder="Builder" /></label>
       <h3 id="worldstitle">Your worlds</h3>
       <div id="worlds" role="group" aria-labelledby="worldstitle"></div>
-      <button type="button" id="newworld" class="quiet">+ New world</button>
+      <div id="worldbuttons">
+        <button type="button" id="newworld" class="quiet">+ New world</button>
+        <button type="button" id="joinfriend" class="quiet">Join a friend</button>
+      </div>
       <form id="newform" hidden>
         <input id="newname" maxlength="30" autocomplete="off" aria-label="Name of the new world" placeholder="Name your world" />
         <button type="submit" id="newcreate">Create</button>
         <button type="button" id="newcancel" class="quiet">Cancel</button>
+      </form>
+      <form id="joinform" hidden>
+        <input id="joincode" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your friend's code" placeholder="Your friend's code" />
+        <button type="submit">Join</button>
+        <button type="button" id="joincancel" class="quiet">Cancel</button>
       </form>
       <p id="startproblem" role="alert" hidden></p>
       <button id="play" class="big">Play</button>
@@ -54,6 +62,22 @@
   <div id="menu" class="overlay" hidden>
     <div class="card">
       <h2>Paused</h2>
+      <fieldset id="friends" hidden>
+        <legend>Play with friends</legend>
+        <p id="visiting" hidden>You are visiting a friend's world. It is saved on their computer.</p>
+        <button type="button" id="invite">Invite friends</button>
+        <div id="invited" hidden>
+          <p>On another computer on the same Wi-Fi, open Speech Craft, choose <b>Join a friend</b> and type:</p>
+          <p id="invitecode" aria-live="polite"></p>
+          <details id="othercodes"><summary>That code doesn't work?</summary>
+            <p>If Windows asked about the firewall, choose Allow. If you both use another network, such as a VPN, try its code:</p>
+            <div id="othercodelist"></div>
+          </details>
+          <button type="button" id="uninvite" class="quiet">Stop inviting</button>
+        </div>
+        <p id="friendnames"></p>
+        <p id="friendproblem" role="alert"></p>
+      </fieldset>
       <label>How far you can see <input type="range" id="distance" min="3" max="10" step="1" /> <output id="distanceout"></output></label>
       <label>Mouse speed <input type="range" id="sensitivity" min="0.3" max="3" step="0.1" /></label>
       <label><input type="checkbox" id="avatar" /> Show Pip in the world (H)</label>

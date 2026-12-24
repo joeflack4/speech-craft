@@ -24,6 +24,15 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 On the title screen, pick a world or make a new one, then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
+### Play with friends
+
+Everyone needs the game on their own computer, on the same Wi-Fi or network.
+
+1. The host opens a world, presses **Esc** and clicks **Invite friends**. If Windows asks about the firewall, choose **Allow**.
+2. Each friend clicks **Join a friend** on the title screen and types the host's code.
+
+Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
+
 ### Optional extras
 
 - **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
@@ -123,6 +132,7 @@ In a browser with speech recognition, that is used by default. In Chrome and Edg
 | `PORT` | `8080` | Server port |
 | `HOST` | `0.0.0.0` | Use `127.0.0.1` to keep it to this computer |
 | `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`. The desktop app uses its own user-data folder |
+| `FRIENDS_HOST` | `0.0.0.0` | Network address that **Invite friends** listens on (ports 38420 to 38423), only while inviting |
 | `WORLD_SEED` | `1337` | Seed for the first world (others get a random one) |
 | `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
 | `LLM_MAX_CALLS_PER_DAY`, `JEV_MAX_CALLS_PER_DAY` (and `..._TOKENS_...`) | `500`, `3000` | Daily limits |

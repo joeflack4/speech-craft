@@ -13,9 +13,18 @@ function when(lastPlayed: number): string {
 export class Title {
   private worlds: WorldInfo[] = [];
 
-  constructor(private readonly settings: Settings) {
-    $('newworld').onclick = () => this.showForm(true);
-    $('newcancel').onclick = () => this.showForm(false);
+  /** `join` enters a friend's world with their code. */
+  constructor(private readonly settings: Settings, join: (code: string) => void) {
+    $('newworld').onclick = () => this.showForm('newform', 'newname');
+    $('joinfriend').onclick = () => this.showForm('joinform', 'joincode');
+    $('newcancel').onclick = $('joincancel').onclick = () => this.showForm();
+    $('joinform').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = $<HTMLInputElement>('joincode').value.trim();
+      if (code) join(code);
+    });
+    // Joining only works from the game on this computer, not from a browser on another one.
+    $('joinfriend').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     $('newform').addEventListener('submit', (e) => { e.preventDefault(); void this.create(); });
     void this.load();
   }
@@ -47,11 +56,11 @@ export class Title {
     this.draw();
   }
 
-  private showForm(open: boolean): void {
-    $('newform').hidden = !open;
-    $('newworld').hidden = open;
+  private showForm(form = '', field = ''): void {
+    for (const id of ['newform', 'joinform']) $(id).hidden = id !== form;
+    $('worldbuttons').hidden = !!form;
     this.problem('');
-    if (open) $('newname').focus();
+    if (field) $(field).focus();
   }
 
   private async create(): Promise<void> {
@@ -65,7 +74,7 @@ export class Title {
       if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return; }
       this.worlds.unshift(made);
       name.value = '';
-      this.showForm(false);
+      this.showForm();
       this.pick(made.id);
       $('worlds').scrollTop = 0;
       $('play').focus();

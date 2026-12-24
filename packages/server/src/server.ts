@@ -1,16 +1,18 @@
 import { existsSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { Duplex } from 'node:stream';
 import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
-  MAX_TEXT, findSpawn, parseClientMessage,
-  type Agent, type Decision, type PlayerInfo, type PlayerView, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
+  MAX_TEXT, PROTOCOL, findSpawn, parseClientMessage,
+  type Agent, type Decision, type Hosting, type PlayerInfo, type PlayerView, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
+import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -22,6 +24,8 @@ export interface ServerOptions {
   clientDir?: string;
   seed?: number;
   agent?: Agent;
+  /** Where "Invite friends" listens. Tests use 127.0.0.1. */
+  friendsHost?: string;
 }
 
 interface Player extends PlayerInfo {
@@ -33,6 +37,8 @@ interface Player extends PlayerInfo {
   budget: number;
   budgetAt: number;
   hasState: boolean;
+  /** Came in with an invite code. */
+  guest: boolean;
 }
 
 /** A world that is open right now: its state and who is in it. */
@@ -63,6 +69,20 @@ function sameOrigin(origin: string | undefined, host: string | undefined): boole
   if (!origin) return true; // non-browser clients
   try { return new URL(origin).host === host; } catch { return false; }
 }
+
+/** True for a page on this computer. The Host check stops a web site whose name points at 127.0.0.1. */
+function isLocal(req: IncomingMessage): boolean {
+  const from = req.socket.remoteAddress ?? '';
+  return /^(::1|(::ffff:)?127\.)/.test(from) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '') && sameOrigin(req.headers.origin, req.headers.host);
+}
+
+function rejectUpgrade(socket: Duplex, status: string): void {
+  socket.on('error', () => {});
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+}
+
+/** Wrong codes allowed in a minute, over everyone. */
+const MAX_WRONG_KEYS = 30;
 
 export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
@@ -114,6 +134,20 @@ export async function startServer(options: ServerOptions = {}) {
       res.status(500).json({ message: "The new world couldn't be saved." });
     }
   });
+  app.use('/api/friends', (req, res, next) => { if (isLocal(req)) next(); else res.status(403).json({ message: 'Only the host can do this.' }); });
+  app.get('/api/friends', (_req, res) => { res.set('Cache-Control', 'no-store').json(hosting()); });
+  app.post('/api/friends', express.json({ limit: '2kb' }), async (req, res) => {
+    const room = rooms.get(String(req.body?.world));
+    if (!room?.players.size) { res.status(404).json({ message: 'Open the world first.' }); return; }
+    try {
+      await invite(room);
+      res.json(hosting());
+    } catch (err) {
+      console.error('could not open the world to friends:', err);
+      res.status(500).json({ message: "Couldn't open your world to the network." });
+    }
+  });
+  app.delete('/api/friends', (_req, res) => { uninvite(); res.json(hosting()); });
   app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
     const cfg = sttConfig();
     if (!cfg) { res.status(501).json({ error: 'stt_not_configured', message: 'Local speech-to-text is not set up on this server.' }); return; }
@@ -133,10 +167,67 @@ export async function startServer(options: ServerOptions = {}) {
   if (options.clientDir && existsSync(join(options.clientDir, 'index.html'))) app.use(express.static(options.clientDir));
 
   const http = createServer(app);
-  const wss = new WebSocketServer({
-    server: http, path: '/ws', maxPayload: 16 * 1024,
-    verifyClient: ({ req }: { req: { headers: { origin?: string; host?: string } } }) => sameOrigin(req.headers.origin, req.headers.host),
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  http.on('upgrade', (req, socket, head) => {
+    const url = new URL(req.url ?? '/', 'http://x');
+    if (url.pathname === '/ws' && sameOrigin(req.headers.origin, req.headers.host)) wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws));
+    else if (url.pathname === '/join' && isLocal(req)) wss.handleUpgrade(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? ''));
+    else rejectUpgrade(socket, '403 Forbidden');
   });
+
+  // ---- friends ----
+  let party: { world: string; key: number; http: Server; codes: Hosting['codes']; sockets: Set<WebSocket> } | undefined;
+  const hosting = (): Hosting => ({ world: party?.world ?? null, codes: party?.codes ?? [] });
+  let wrongKeys: number[] = [];
+
+  async function invite(room: Room): Promise<void> {
+    if (party?.world === room.id) return;
+    uninvite();
+    // Only the game itself is reachable here: no pages, no list of worlds.
+    const server = createServer((_req, res) => { res.writeHead(404).end(); });
+    const key = newKey();
+    const sockets = new Set<WebSocket>();
+    server.on('upgrade', (req, socket, head) => {
+      const url = new URL(req.url ?? '/', 'http://x');
+      const now = Date.now();
+      wrongKeys = wrongKeys.filter((t) => now - t < 60_000);
+      // Browsers always send an Origin; a friend's game never does.
+      if (url.pathname !== '/friend' || req.headers.origin || party?.http !== server) { rejectUpgrade(socket, '403 Forbidden'); return; }
+      if (wrongKeys.length >= MAX_WRONG_KEYS) { rejectUpgrade(socket, '429 Too Many Requests'); return; }
+      if (url.searchParams.get('key') !== String(key)) { wrongKeys.push(now); rejectUpgrade(socket, '401 Unauthorized'); return; }
+      if (url.searchParams.get('v') !== String(PROTOCOL)) { rejectUpgrade(socket, '426 Upgrade Required'); return; }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        sockets.add(ws);
+        ws.on('close', () => sockets.delete(ws));
+        onConnection(ws, room.id);
+      });
+    });
+    let failure: unknown;
+    for (const port of FRIEND_PORTS) {
+      try {
+        await new Promise<void>((resolve, reject) => {
+          server.once('error', reject);
+          server.listen({ port, host: (options.friendsHost ?? process.env.FRIENDS_HOST) || '0.0.0.0', exclusive: true }, () => { server.off('error', reject); resolve(); });
+        });
+        failure = undefined;
+        break;
+      } catch (err) { failure = err; server.removeAllListeners('error'); }
+    }
+    if (failure) throw failure;
+    server.on('error', (err) => console.error('friends server:', err));
+    const codes = await inviteCodes((server.address() as AddressInfo).port, key);
+    if (party || !room.players.size) { server.close(); return; } // changed while we were starting
+    party = { world: room.id, key, http: server, codes, sockets };
+  }
+
+  function uninvite(): void {
+    if (!party) return;
+    const { http: server, sockets } = party;
+    party = undefined;
+    for (const ws of sockets) ws.close(1000, 'closed');
+    server.close();
+    server.closeAllConnections();
+  }
 
   const send = (p: Player, msg: ServerMessage) => { if (p.ws.readyState === p.ws.OPEN) p.ws.send(JSON.stringify(msg)); };
   const broadcast = (room: Room, msg: ServerMessage, except?: string) => { for (const p of room.players.values()) if (p.id !== except) send(p, msg); };
@@ -237,7 +328,8 @@ export async function startServer(options: ServerOptions = {}) {
     }
   }
 
-  wss.on('connection', (ws) => {
+  /** `invitedTo` is the only world a guest can enter, whatever they ask for. */
+  function onConnection(ws: WebSocket, invitedTo?: string): void {
     let player: Player | undefined;
     let room: Room;
     ws.on('error', () => ws.terminate());
@@ -248,7 +340,7 @@ export async function startServer(options: ServerOptions = {}) {
         if (msg.type !== 'hello') return;
         const refuse = (message: string) => { ws.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage)); ws.close(1008, 'refused'); };
         try {
-          const found = openRoom(msg.world ?? MAIN_WORLD);
+          const found = openRoom(invitedTo ?? msg.world ?? MAIN_WORLD);
           if (!found) { refuse('That world is not here any more.'); return; }
           room = found;
         } catch (err) {
@@ -260,7 +352,7 @@ export async function startServer(options: ServerOptions = {}) {
         const { state, players, spawn } = room;
         if (players.size >= MAX_PLAYERS) { refuse('That world is full.'); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false, guest: invitedTo !== undefined };
         players.set(id, player);
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
@@ -320,8 +412,10 @@ export async function startServer(options: ServerOptions = {}) {
       broadcast(room, { type: 'player_leave', id: player.id });
       broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} left.` });
       if (!room.players.size) save(room);
+      // When the host goes, so does the invitation.
+      if (party?.world === room.id && ![...room.players.values()].some((p) => !p.guest)) uninvite();
     });
-  });
+  }
 
   function save(room: Room): void {
     if (!room.state.dirty) return;
@@ -345,6 +439,7 @@ export async function startServer(options: ServerOptions = {}) {
     port: (http.address() as AddressInfo).port,
     async close(): Promise<void> {
       clearInterval(autosave);
+      uninvite();
       for (const client of wss.clients) client.terminate();
       wss.close();
       http.closeAllConnections();

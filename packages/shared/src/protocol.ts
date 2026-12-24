@@ -16,6 +16,14 @@ export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent:
 /** A saved world, as the title screen lists it. `lastPlayed` is in milliseconds, 0 for never. */
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
 
+/** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
+export const PROTOCOL = 1;
+
+/** A code that lets friends join, and the network it works on. */
+export interface InviteCode { network: string; code: string }
+/** What "Invite friends" is doing: which world is open to others, if any. */
+export interface Hosting { world: string | null; codes: InviteCode[] }
+
 export type ClientMessage =
   /** `session` is a random id the client keeps for its tab, so the helper remembers "it" across reconnects. */
   | { type: 'hello'; name: string; session?: string; world?: string }

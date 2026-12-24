@@ -1,9 +1,11 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { B, type ClientMessage, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
+import { B, type ClientMessage, type Hosting, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
+import { FRIEND_PORTS, decodeInvite, encodeInvite } from '../src/friends';
 import { startServer } from '../src/server';
 
 type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
@@ -14,8 +16,8 @@ class Client {
   private constructor(readonly ws: WebSocket) {
     ws.on('message', (d) => { this.messages.push(JSON.parse(d.toString())); this.waiters.splice(0).forEach((w) => w()); });
   }
-  static async join(port: number, name: string, world?: string) {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  static async join(port: number, name: string, world?: string, path = '/ws') {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
     const client = new Client(ws);
     await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
     client.send({ type: 'hello', name, world });
@@ -182,5 +184,101 @@ describe('several worlds', () => {
     })).status).toBe(403);
     await own.close();
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('invite codes', () => {
+  it('hold an address, a port and a key, and forgive how they are typed', () => {
+    for (const address of ['192.168.1.20', '10.0.0.1', '255.255.255.255', '0.0.0.0', '100.101.102.103']) {
+      for (const port of FRIEND_PORTS) for (const key of [0, 1, 2 ** 26 - 1, 12_345_678]) {
+        const code = encodeInvite({ address, port, key });
+        expect(code).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){2}[0-9A-HJKMNP-TV-Z]{4}$/);
+        expect(decodeInvite(code)).toEqual({ address, port, key });
+        expect(decodeInvite(` ${code.toLowerCase().replace(/-/g, ' ').replace(/0/g, 'o').replace(/1/g, 'l')} `)).toEqual({ address, port, key });
+      }
+    }
+    for (const bad of ['', 'hello', '1234-5678', '!!!!-!!!!-!!!!', '1234-5678-9ABC-D']) expect(decodeInvite(bad)).toBeNull();
+  });
+});
+
+describe('inviting friends from another computer', () => {
+  const ask = async (port: number, method: string, world?: string, headers = {}) => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/friends`, { method, headers: { 'Content-Type': 'application/json', ...headers }, ...(world ? { body: JSON.stringify({ world }) } : {}) });
+    return { status: res.status, body: (await res.json()) as Hosting };
+  };
+  /** Codes name this computer's network address; the test server listens on 127.0.0.1 only. */
+  const local = (code: string, change = {}) => encodeInvite({ ...decodeInvite(code)!, address: '127.0.0.1', ...change });
+  const joinPath = (code: string) => `/join?code=${encodeURIComponent(code)}`;
+  const refusal = async (port: number, code: string) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${joinPath(code)}`);
+    return new Promise<string>((resolve) => ws.once('message', (d) => resolve(JSON.parse(d.toString()).message)));
+  };
+
+  it('lets a friend into that world only, and ends when the host leaves', async () => {
+    const dirs = [0, 1].map(() => mkdtempSync(join(tmpdir(), 'speechcraft-friends-')));
+    const [host, guest] = await Promise.all(dirs.map((dataDir) => startServer({ port: 0, host: '127.0.0.1', friendsHost: '127.0.0.1', dataDir })));
+    expect((await ask(host.port, 'GET')).body).toEqual({ world: null, codes: [] });
+    expect((await ask(host.port, 'POST', 'main')).status).toBe(404); // nobody is in it
+
+    const a = await Client.join(host.port, 'Ana');
+    const { body } = await ask(host.port, 'POST', 'main');
+    expect(body.world).toBe('main');
+    // One code for each network, so this test needs the computer to be on one.
+    expect(body.codes.length).toBeGreaterThan(0);
+    const code = local(body.codes[0].code);
+
+    // The guest asks for another world and still gets the one they were invited to.
+    const b = await Client.join(guest.port, 'Bo', 'w-00000000', joinPath(code));
+    expect(b.welcome).toMatchObject({ world: 'main', seed: a.welcome.seed, name: 'Bo' });
+    expect(b.welcome.players.map((p) => p.name)).toEqual(['Ana']);
+    expect((await a.client.next('player_join')).player.name).toBe('Bo');
+    const [x, y, z] = a.welcome.spawn.map(Math.floor);
+    b.client.send({ type: 'edit', x: x + 2, y: y + 2, z, block: B.brick });
+    expect((await a.client.next('edits')).edits).toEqual([[x + 2, y + 2, z, B.brick]]);
+
+    // The network door shows nothing but the game, and only to those with the key.
+    const door = decodeInvite(code)!;
+    expect((await fetch(`http://127.0.0.1:${door.port}/api/worlds`)).status).toBe(404);
+    expect(await refusal(guest.port, local(code, { key: (door.key + 1) % 2 ** 26 }))).toMatch(/not right any more/);
+    expect(await refusal(guest.port, 'nonsense')).toMatch(/isn't right/);
+    await expect(new Promise((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${door.port}/friend?key=${door.key}&v=1`, { origin: 'https://evil.example' });
+      ws.once('open', resolve); ws.once('error', reject);
+    })).rejects.toThrow();
+
+    const closed = new Promise((resolve) => b.client.ws.once('close', resolve));
+    a.client.ws.close();
+    await closed;
+    await vi.waitFor(async () => expect((await ask(host.port, 'GET')).body.world).toBeNull());
+    expect(await refusal(guest.port, code)).toMatch(/Couldn't reach/);
+    await Promise.all([host.close(), guest.close()]);
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('can only be switched on from this computer', async () => {
+    expect((await ask(server.port, 'POST', 'main', { Origin: 'https://evil.example' })).status).toBe(403);
+    // A web site whose name points at 127.0.0.1 sends its own name as the host.
+    const status = await new Promise((resolve, reject) => {
+      request({ host: '127.0.0.1', port: server.port, path: '/api/friends', headers: { Host: 'evil.example' } }, (res) => { res.resume(); resolve(res.statusCode); }).on('error', reject).end();
+    });
+    expect(status).toBe(403);
+  });
+
+  it('stops answering after many wrong codes', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'speechcraft-keys-'));
+    const own = await startServer({ port: 0, host: '127.0.0.1', friendsHost: '127.0.0.1', dataDir });
+    const a = await Client.join(own.port, 'Ana');
+    const door = decodeInvite((await ask(own.port, 'POST', 'main')).body.codes[0].code)!;
+    const attempt = (key: number) => new Promise<number>((resolve) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${door.port}/friend?key=${key}&v=1`);
+      ws.once('unexpected-response', (_req, res) => { resolve(res.statusCode ?? 0); ws.terminate(); });
+      ws.on('error', () => {});
+      ws.once('open', () => { resolve(101); ws.close(); });
+    });
+    for (let i = 0; i < 30; i++) expect(await attempt((door.key + 1 + i) % 2 ** 26)).toBe(401);
+    expect(await attempt(door.key)).toBe(429);
+    a.client.ws.close();
+    await own.close();
+    rmSync(dataDir, { recursive: true, force: true });
   });
 });
