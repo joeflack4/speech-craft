@@ -9,6 +9,7 @@ const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Pip builds with', creative: 'Anything, for free', survival: 'Blocks you have collected' },
   { what: 'Food', creative: 'Not needed', survival: 'You get hungry' },
   { what: 'Tools', creative: 'Not needed', survival: 'You craft them' },
+  { what: 'Armor and shield', creative: 'Not needed', survival: 'They soften blows' },
   { what: 'Workbench and recipe book', creative: 'Not needed', survival: 'Make things from what you collect' },
   { what: 'Chests and furnaces', creative: 'They work too', survival: 'Store things and bake them' },
   { what: 'Flying', creative: 'Press F', survival: 'No flying' },

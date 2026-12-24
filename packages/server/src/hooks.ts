@@ -23,8 +23,8 @@ export interface System {
   playerLeft?(game: Game, player: GamePlayer): void;
   playerDied?(game: Game, player: GamePlayer, cause: string): void;
   playerRespawned?(game: Game, player: GamePlayer): void;
-  /** Return a different amount to change the damage, such as for armour. 0 stops it. */
-  playerHurt?(game: Game, player: GamePlayer, amount: number, cause: string): number | void;
+  /** Return a different amount to change the damage, such as for armor. 0 stops it. `from` is where the blow came from. */
+  playerHurt?(game: Game, player: GamePlayer, amount: number, cause: string, from?: Vec3): number | void;
   /** Return a different amount, such as for a sword. */
   playerAttacks?(game: Game, player: GamePlayer, entity: Entity, amount: number): number | void;
   /** A player wants to change a block by hand. Return false to refuse it. */

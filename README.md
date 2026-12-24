@@ -77,6 +77,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
 | Hold right click with a bow | Draw; let go to shoot (survival) |
+| Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
 | Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
@@ -157,6 +158,25 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 - **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
 - **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
 - **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
+
+### Armor and shield
+
+Four pieces (helmet or cap, chest, legs, boots), made at a workbench from the table in `packages/shared/src/features/armor.ts`. In the bag, click an empty armor box to put on the best piece you have, or Shift click a piece. Shift click a worn one to take it off. A row of shields above your hearts shows how much it helps, and friends see what you wear.
+
+| Set | Made from | A full set takes off | Blows each piece lasts | Its own power |
+| --- | --- | --- | --- | --- |
+| Cloth | White wool | 24% | 40 | |
+| Iron | Iron | 50% | 150 | |
+| Diamond | Diamonds | 70% | 400 | |
+| Breezestone | Breezestone | 36% | 100 | Each piece takes an eighth off a fall (half with all four) |
+| Lanternstone | Lanternstone | 40% | 150 | Each piece makes creatures notice you from 10% nearer (40% with all four) |
+
+- **Pieces:** the helmet gives 20% of its set's share, the chest 40%, legs 25% and boots 15%. They take 4, 7, 5 and 3 of the material, and can be mixed.
+- **Limits:** no mix takes off more than 70%, and at least half a heart point (one of your 20) always gets through. Falls, drowning and hunger are not reduced by ordinary armor.
+- **Why these numbers:** a mossling's 3 points become about 2.3 in cloth, 1.5 in iron and 1 in diamond, so each step is felt while creatures still matter. Cloth is cheap and helps on the first night. The two ore sets protect less than iron and give a reason to choose them instead.
+- **Shield** (5 planks and 1 iron): hold it and hold the right button. It stops three quarters of what comes from in front (70 degrees to each side), before your armor takes its share. Raised within 0.4 seconds before a creature's blow, it pushes the creature back. It lasts 150 blocked blows. Doors and chests still open when you point at them.
+- **Wear** follows **Tools wear out**, with a warning before a piece breaks. Worn armor is kept or dropped by the same rule as your bag.
+- **Creative** has no armor: nothing is shown or worn, and what you wore is there again in survival.
 
 ## Creatures
 

@@ -2,7 +2,7 @@
  * Grids of item slots, for the bag, chests and furnaces. Clicking picks a stack up and clicking again puts it down; the
  * right button picks up half; Shift click sends it across. Nothing moves until the server says so.
  */
-import { itemDef, type Stack } from '@speech-craft/shared';
+import { itemDef, usesOf, type Stack } from '@speech-craft/shared';
 import { itemIcon } from './item-icons';
 
 /** `area` names a row of slots, such as 'bag' or 'chest'. */
@@ -17,7 +17,7 @@ export function slotContents(stack: Stack | null): Node[] {
     count.textContent = String(stack.count);
     out.push(count);
   }
-  const uses = itemDef(stack.item)?.tool?.uses;
+  const uses = usesOf(itemDef(stack.item));
   if (uses && stack.used) {
     const wear = document.createElement('u');
     wear.style.width = `${Math.max(8, 80 * (1 - stack.used / uses))}%`;
@@ -45,6 +45,8 @@ export class SlotPicker {
   ) {}
 
   clear(): void { this.picked = null; }
+  /** Whether something is being carried from slot to slot. */
+  get holding(): boolean { return !!this.picked; }
 
   /** The slots from `start` to `end` of an area, nine to a row. */
   grid(area: string, slots: readonly (Stack | null)[], start = 0, end = slots.length): HTMLElement {

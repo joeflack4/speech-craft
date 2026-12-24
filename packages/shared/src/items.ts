@@ -1,5 +1,6 @@
 /** Things a player can carry in survival. Every block is an item too, under its key ("planks"). */
 import { BLOCKS, BLOCK_LIST, type Tier, type ToolKind } from './blocks';
+import type { ArmorPiece } from './features/armor';
 import { modOn, type WorldSettings } from './world-settings';
 
 export interface Tool {
@@ -28,6 +29,10 @@ export interface ItemDef {
   /** How much hunger it fills, out of 20. */
   food?: number;
   tool?: Tool;
+  /** Worn on the body. */
+  armor?: ArmorPiece;
+  /** How many uses it lasts, for what wears out and is neither tool nor armor. */
+  uses?: number;
   /** sRGB hex, for a simple picture until it has its own. */
   colour?: number;
   /** The mod it belongs to. Hidden while that is off. */

@@ -104,11 +104,19 @@ registerItemIcon('arrow', (ctx) => {
 /** Whether it is held as a little cube. Shaped blocks look better as their picture. */
 const cubed = (item: ItemDef | undefined) => item?.block !== undefined && !['shape', 'plant'].includes(BLOCKS[item.block].kind);
 const made = new Map<string, THREE.Object3D>();
+/** An item with a solid shape and a way of being held that are its own, such as a shield. */
+export const heldThings = new Map<string, {
+  make(): THREE.Object3D;
+  own(arm: THREE.Group, item: THREE.Object3D): void;
+  other(id: string, hand: THREE.Group, item: THREE.Object3D): void;
+}>();
 
 /** An item as a solid thing about one block across: a cube for a block, and otherwise its picture made thick. */
 function model(id: string): THREE.Object3D | null {
   const item = itemDef(id);
   if (!item) return null;
+  const own = heldThings.get(id);
+  if (own) return own.make();
   let object = made.get(id);
   if (!object) {
     if (cubed(item)) {
@@ -234,6 +242,7 @@ function poseOwn(game: ClientGame): void {
     item?.rotation.set(0, solid ? 0.6 : Math.PI - 0.12, 0);
     item?.scale.setScalar(solid ? 0.11 : 0.17);
   }
+  if (item) heldThings.get(id)?.own(arm, item);
 }
 
 // ---------- other players ----------
@@ -261,6 +270,7 @@ function poseOthers(): void {
     if (solid) item.position.set(0.05, 0, -0.16);
     else if (state.item === 'bow') item.position.set(0.05, 0.05, -0.05);
     else item.position.set(0.07, 0.28, -0.13);
+    heldThings.get(state.item)?.other(id, hand, item);
   }
 }
 

@@ -2,6 +2,7 @@
 import './test-creature';
 import './survival';
 import './tools';
+import './armor';
 import './shaped-blocks';
 import './containers';
 import './creatures';

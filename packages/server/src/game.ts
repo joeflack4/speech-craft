@@ -112,7 +112,7 @@ export class Game {
   damagePlayer(player: GamePlayer, amount: number, cause: string, from?: Vec3): boolean {
     if (player.vitals.dead || !(amount > 0) || this.clock < (this.safeUntil.get(player) ?? -1)) return false;
     let real = amount;
-    this.each((s) => { real = s.playerHurt?.(this, player, real, cause) ?? real; });
+    this.each((s) => { real = s.playerHurt?.(this, player, real, cause, from) ?? real; });
     if (!(real > 0)) return false;
     this.safeUntil.set(player, this.clock + SAFE_AFTER_HIT);
     this.lastHurt.set(player, this.clock);

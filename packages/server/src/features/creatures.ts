@@ -9,6 +9,7 @@ import {
 import { step, standAt, walkTo } from '../creature-path';
 import { isCovered, isDark, isNight, sunIsUp } from '../darkness';
 import { dropItem } from '../dropped-items';
+import { sneaking } from './armor';
 import type { Entity, Game, GamePlayer } from '../game';
 import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
 import { launch, registerProjectile } from '../projectiles';
@@ -128,9 +129,12 @@ export function chooseTarget(game: Game, e: Entity): Target | undefined {
     .filter(({ d, t }) => d <= range && t.alive() && !(t.player && mind.leavesPlayers))
     .sort((a, b) => a.d - b.d);
   for (const { t, d } of near) {
+    // Some armor makes a player harder to notice.
+    const quiet = t.player ? sneaking(game, t.player) : 1;
+    if (d > range * quiet) continue;
     const seen = sees(game, e, t);
     if (seen) mind.seenAt = e.age;
-    if (seen || d <= HEARD || (same(t, mind.target) && e.age - mind.seenAt < MEMORY)) return t;
+    if (seen || d <= HEARD * quiet || (same(t, mind.target) && e.age - mind.seenAt < MEMORY)) return t;
   }
   const old = mind.target;
   if (old?.alive() && e.age - mind.seenAt < MEMORY && flat(e.pos, old.pos) < SIGHT * 1.5) return old;

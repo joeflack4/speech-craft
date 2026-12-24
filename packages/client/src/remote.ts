@@ -20,7 +20,9 @@ export function playerHue(id: string): number {
   return (hash(3, n) + Number(id.replace(/\D/g, '')) * 0.381966) % 1;
 }
 
-function explorer(hue: number): { body: THREE.Group; head: THREE.Group } {
+/** A player's figure, feet at the origin of the body, facing -z. */
+export interface Figure { body: THREE.Group; head: THREE.Group }
+export function explorer(hue: number): Figure {
   const suit = lit(new THREE.Color().setHSL(hue, 0.72, 0.56));
   const accent = lit(new THREE.Color().setHSL((hue + 0.45) % 1, 0.8, 0.62));
   const cream = lit(0xfff2d8);
@@ -55,6 +57,8 @@ function explorer(hue: number): { body: THREE.Group; head: THREE.Group } {
 
 /** Each other player's right hand, for features to put things in. */
 export const hands = new Map<string, THREE.Group>();
+/** And their figure, to be dressed. */
+export const figures = new Map<string, Figure>();
 
 export class Remotes {
   private players = new Map<string, Remote>();
@@ -69,6 +73,7 @@ export class Remotes {
     const hand = new THREE.Group();
     hand.position.set(0.37, 0.64, 0);
     hands.set(info.id, hand);
+    figures.set(info.id, { body, head });
     group.add(body, head, tag, hand);
     group.position.set(...info.pos);
     this.scene.add(group);
@@ -86,6 +91,7 @@ export class Remotes {
     this.scene.remove(p.group);
     this.players.delete(id);
     hands.delete(id);
+    figures.delete(id);
   }
 
   get count(): number { return this.players.size; }

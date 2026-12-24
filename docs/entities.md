@@ -40,7 +40,7 @@ Never change what a released version makes, or the ground moves under people's b
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
-- `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` and `playerAttacks` can return a different amount; `allowEdit` can return false.
+- `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` (which is told where a blow came from) and `playerAttacks` can return a different amount; `allowEdit` can return false.
 - `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it.
 
 The `game` object (one for each open world):
@@ -72,6 +72,12 @@ For anything that flies: arrows now, and thrown or shot things for other feature
 ## Tools (`features/tools.ts`)
 
 `TOOL_MATERIALS` and `KINDS` in the shared file make every tool. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
+
+## Armor and shield (`features/armor.ts`)
+
+`ARMOR_MATERIALS` and `ARMOR_PIECES` in the shared file make every piece; `item.armor` has its slot and share, and `usesOf(item)` how long anything lasts. The server keeps the four worn slots in the player's survival record (`wornOf`), and its `playerHurt` hook takes off `softened(amount, shield, armor)`. Causes in `UNARMORED` go past it, so give a new harm of that sort a name listed there. Only harm with a `from` can be blocked.
+
+On the client, `dress(figure, itemIds)` in `armor-art.ts` puts pieces on any `Figure` (`{ body, head }`, as `explorer` in `remote.ts` makes) and returns how to take them off. `heldThings` in `features/tools.ts` gives an item a shape and pose of its own, and `bagAddon` in `features/survival.ts` adds to the bag window.
 
 ## Hostile creatures (`features/creatures.ts`)
 
