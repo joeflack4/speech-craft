@@ -76,6 +76,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Left / right click | Break / place a block; right click also opens and shuts doors, gates and trapdoors, and opens chests, furnaces and workbenches. In survival, hold left to dig, and right click also eats |
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
+| Hold right click with a bow | Draw; let go to shoot (survival) |
 | E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
@@ -111,7 +112,7 @@ Worlds saved before caves were added keep their ground exactly as it was. Make a
 Pick **Survival** when you make a world, or switch **Creative mode** off in the menu at any time. What you have built and what is in your bag stay.
 
 - **Digging** takes a moment, quicker with the right tool. What you dig goes into your bag. Stone gives cobblestone, and needs a pickaxe.
-- **Bag** (**E**): 9 hotbar slots and 27 more. Click to pick up and put down, right click for half, Shift click to move across.
+- **Bag** (**E**): 9 hotbar slots and 27 more. Click to pick up and put down, right click for half, Shift click to move across. Craft planks, sticks, wooden tools, a stone pickaxe, a bow and arrows there.
 - **Recipe book** (in the bag): pictures of what you can make and what is missing. Click to make one, Shift click to make as many as you can. A recipe appears, with a star, the first time you hold one of its materials.
 - **Workbench** (4 planks): right click it to make chests, furnaces, glow lamps and wool as well. There are no sheep: wool is pressed out of leaves, then coloured.
 - **Furnace** (8 cobblestone, at a workbench): put something on top and coal, logs, planks or sticks below. Raw iron becomes iron, sand glass, cobblestone stone, dirt brick and logs coal. It carries on while closed, as long as someone is in the world.
@@ -121,6 +122,25 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 - **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
 - **Pip and chests:** moving a build takes the chests and furnaces in it along, contents and all. Pip won't remove, resize, recolour, undo or build over one with things in it.
+
+### Tools and weapons
+
+Every one comes from the table in `packages/shared/src/features/tools.ts`. **Wood** ones are made by hand (so is the first stone pickaxe); the rest need a workbench.
+
+| Material | Speed (hand is 1) | Uses | Pickaxe can mine | Sword / axe / pickaxe / shovel damage |
+| --- | --- | --- | --- | --- |
+| Wood | 2 | 60 | Stone, coal | 5 / 4 / 3 / 3 |
+| Stone | 4 | 130 | and iron, lanternstone | 6 / 5 / 4 / 4 |
+| Iron | 6 | 250 | and diamond | 7 / 6 / 5 / 5 |
+| Diamond | 8 | 600 | everything | 8 / 7 / 6 / 6 |
+| Breezestone (pickaxe, axe, shovel) | 12 | 45 | as stone | - / 5 / 4 / 4 |
+| Lanternstone (pickaxe, sword) | 4 | 180 | as stone | 6 / - / 4 / - |
+
+- Each step up is better at everything. Breezestone is the fastest there is and wears out soon. A lanternstone pickaxe finds one more in an ore about one time in three; a lanternstone sword does 3 more to hostile creatures at night.
+- **Shears** (2 iron) take leaves and wool five times faster, and leaves always come away whole.
+- **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
+- **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
+- **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
 
 ## How the helper works
 
@@ -194,6 +214,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
+- Tools: there is no hoe until farming comes, and no bucket until water flows. Iron tools and shears wait for a furnace, and recipes above wood for a workbench. There are no hostile creatures to fight yet apart from the test one. Other players see your tool and swing, but not an arrow on your bowstring.
 - Water does not flow. There are no mobs, and no sound effects (there is [music](#music)).
 - A full bag loses what you dig.
 - Food can't be cooked yet. Old worlds, made before caves, have no ores, so they have no iron or diamond.

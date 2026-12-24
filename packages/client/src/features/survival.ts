@@ -32,10 +32,10 @@ meter.setAttribute('aria-label', 'Digging');
 const survival = (game: ClientGame) => game.settings.mode === 'survival';
 export const bagIsOpen = () => !!panel && panel.isConnected && !panel.closest('[hidden]');
 export const bagCount = (item: string) => bag.reduce((n, s) => n + (s?.item === item ? s.count : 0), 0);
-const held = (game: ClientGame) => bag[game.selectedSlot];
+export const held = (game: ClientGame) => bag[game.selectedSlot];
 
 /** Tells the server which slot is in hand, before doing something with it. */
-function select(game: ClientGame): number {
+export function select(game: ClientGame): number {
   if (sentSlot !== game.selectedSlot) { sentSlot = game.selectedSlot; game.tell('survival:select', { slot: sentSlot }); }
   return sentSlot;
 }

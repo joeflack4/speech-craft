@@ -53,6 +53,9 @@ function explorer(hue: number): { body: THREE.Group; head: THREE.Group } {
   return { body, head };
 }
 
+/** Each other player's right hand, for features to put things in. */
+export const hands = new Map<string, THREE.Group>();
+
 export class Remotes {
   private players = new Map<string, Remote>();
   constructor(private scene: THREE.Scene) {}
@@ -63,7 +66,10 @@ export class Remotes {
     const { body, head } = explorer(playerHue(info.id));
     const tag = textSprite(info.name, 0.24);
     tag.position.y = 2.25;
-    group.add(body, head, tag);
+    const hand = new THREE.Group();
+    hand.position.set(0.37, 0.64, 0);
+    hands.set(info.id, hand);
+    group.add(body, head, tag, hand);
     group.position.set(...info.pos);
     this.scene.add(group);
     this.players.set(info.id, { group, head, target: info });
@@ -79,6 +85,7 @@ export class Remotes {
     if (!p) return;
     this.scene.remove(p.group);
     this.players.delete(id);
+    hands.delete(id);
   }
 
   get count(): number { return this.players.size; }

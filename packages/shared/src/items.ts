@@ -10,6 +10,12 @@ export interface Tool {
   damage: number;
   /** How many uses it lasts. */
   uses: number;
+  /** What its head is made of, such as 'iron'. */
+  material?: string;
+  /** Chance of one more from an ore. */
+  extraFinds?: number;
+  /** More damage to hostile creatures at night. */
+  nightDamage?: number;
 }
 export interface ItemDef {
   id: string;

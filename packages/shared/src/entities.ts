@@ -36,6 +36,8 @@ export interface EntityKind {
   saved?: boolean;
   /** Not pushed by hits, for things rooted in the ground. */
   rooted?: boolean;
+  /** Moved by its own behaviour, wherever it is: no gravity, walking or knockback, and it can't be hit. For projectiles. */
+  flies?: boolean;
 }
 
 const kinds = new Map<string, EntityKind>();

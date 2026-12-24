@@ -17,7 +17,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 
 ## Shared
 
-- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. Faction is `hostile`, `friendly` or `neutral`.
+- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. `flies` is for projectiles (below). Faction is `hostile`, `friendly` or `neutral`.
 - `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
 - `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
@@ -57,6 +57,20 @@ The `game` object (one for each open world):
 `entity.state` is sent to clients (keep it small). `entity.memory` stays on the server. `entity.age` is in seconds, so it works as a timer.
 
 The world ticks 15 times a second while someone is in it. Entities further than 48 blocks from every player stand still.
+
+## Projectiles (`packages/server/src/projectiles.ts`)
+
+For anything that flies: arrows now, and thrown or shot things for other features.
+
+1. Shared: `registerEntityKind({ kind: 'raid_bolt', ..., speed: 0, flies: true })`. A flying kind has no gravity, walking or knockback of its own, can't be hit, moves however far the players are, and isn't saved.
+2. Server: `registerProjectile('raid_bolt')` once. Client: `registerEntityModel('raid_bolt', ...)`, pointing toward -z; `entity.vel` gives its tilt, and `state.stuck` and `state.pitch` once it has landed.
+3. `launch(game, kind, from, velocity, { damage, by, gravity, pickup, hurtsPlayers, flySeconds, stuckSeconds })`.
+
+`by` is who shot it (`{ entity }`, `{ player }` or `{ cause }`) and is never hit. Players are passed through unless `hurtsPlayers` is set; a raid's shots would set it. `pickup` is an item left lying after a miss. Each tick the whole path is checked against block shapes and entity boxes, so nothing is skipped over at any speed. There are at most 40 in a world; the oldest goes.
+
+## Tools (`features/tools.ts`)
+
+`TOOL_MATERIALS` and `KINDS` in the shared file make every tool. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
 
 ## Client (`hooks.ts`, `menu.ts`)
 

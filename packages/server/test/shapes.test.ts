@@ -84,6 +84,8 @@ describe('doors and the rest', () => {
       game.changeSettings({ features: { 'test-creature': { chase: false } } });
       for (let i = 0; i < 45; i++) {
         e.vel = [0, e.vel[1], 0];
+        // It wanders sideways at random, so keep it off the door posts.
+        e.pos[0] = 0.55;
         e.push = [0, -3];
         game.tick();
       }

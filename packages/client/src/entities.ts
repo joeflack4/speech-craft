@@ -79,6 +79,7 @@ export class Entities {
   pick(origin: Vec3, dir: Vec3, reach: number): { entity: EntityView; distance: number } | null {
     let best: { entity: EntityView; distance: number } | null = null;
     for (const entity of this.views.values()) {
+      if (entityKind(entity.kind)?.flies) continue;
       const distance = rayToEntity(entity, origin, dir);
       if (distance !== null && distance <= (best?.distance ?? reach)) best = { entity, distance };
     }

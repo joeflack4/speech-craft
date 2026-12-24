@@ -1,5 +1,4 @@
-/** Survival: the bag's size, food, the starter tools and what can be crafted by hand. */
-import type { ToolKind, Tier } from '../blocks';
+/** Survival: the bag's size, food and the first things that can be crafted by hand. Tools are in tools.ts. */
 import { craftRecipes, registerRecipe, type CraftRecipe } from '../crafting';
 import { registerItem } from '../items';
 import { allMods, modOn, type WorldSettings } from '../world-settings';
@@ -17,19 +16,6 @@ const recipe = (item: string, name: string, count: number, inputs: Record<string
 
 recipe('planks', 'Planks', 4, { log: 1 });
 recipe('stick', 'Sticks', 4, { planks: 2 });
-
-/** The starter tools: id, name, kind, tier, times faster than a hand, damage, uses, and what one is made of. */
-const TOOLS: [string, string, ToolKind, Tier, number, number, number, Record<string, number>][] = [
-  ['wooden_pickaxe', 'Wooden pickaxe', 'pickaxe', 1, 2, 3, 60, { planks: 3, stick: 2 }],
-  ['wooden_axe', 'Wooden axe', 'axe', 1, 2, 4, 60, { planks: 3, stick: 2 }],
-  ['wooden_shovel', 'Wooden shovel', 'shovel', 1, 2, 3, 60, { planks: 1, stick: 2 }],
-  ['wooden_sword', 'Wooden sword', 'sword', 1, 1.5, 5, 60, { planks: 2, stick: 1 }],
-  ['stone_pickaxe', 'Stone pickaxe', 'pickaxe', 2, 4, 4, 130, { cobble: 3, stick: 2 }],
-];
-for (const [id, name, kind, tier, speed, damage, uses, inputs] of TOOLS) {
-  registerItem({ id, name, tool: { kind, tier, speed, damage, uses }, colour: tier > 1 ? 0x9aa3b8 : 0xc4935a });
-  recipe(id, name, 1, inputs);
-}
 
 /** Every recipe, leaving out those of mods that are off. */
 export const bookRecipes = (settings: WorldSettings): CraftRecipe[] =>

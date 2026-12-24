@@ -9,9 +9,7 @@ function obtainable(gen: number): Set<string> {
   const ground = new Set<number>();
   for (let cx = -12; cx <= 12; cx += 2) for (let cz = -12; cz <= 12; cz += 2) for (const b of generateChunk(1337, cx, cz, gen)) ground.add(b);
   const have = new Set<string>(['berries', 'apple']);
-  // The iron pickaxe is made of iron; it is stood in for here, so that diamond can be reached before it is in.
-  const tools = () => [undefined, ...[...have].map((id) => itemDef(id)!).filter((i) => i.tool),
-    ...(have.has('iron') ? [{ id: 'p', name: 'p', stack: 1, tool: { kind: 'pickaxe' as const, tier: 3 as const, speed: 6, damage: 4, uses: 1 } }] : [])];
+  const tools = () => [undefined, ...[...have].map((id) => itemDef(id)!).filter((i) => i.tool)];
   for (let size = -1; size !== have.size;) {
     size = have.size;
     for (const block of ground) for (const tool of tools()) for (const drop of blockDrops(block, tool)) have.add(drop.item);

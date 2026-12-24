@@ -16,7 +16,7 @@ import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
 import { forgetFall } from './features/survival';
-import { bagOf, sendBag } from './inventory';
+import { bagOf, countItems, sendBag } from './inventory';
 import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
@@ -277,7 +277,7 @@ export async function startServer(options: ServerOptions = {}) {
     thinking();
     try {
       // "How do I make a pickaxe?" is answered from the recipe list, with no model.
-      const known = !moderate(text) && recipeAnswer(text, room.game.settings);
+      const known = !moderate(text) && recipeAnswer(text, room.game.settings, room.game.settings.mode === 'survival' ? countItems(bagOf(room.game, player)) : {});
       if (known) {
         broadcast(room, { type: 'chat', role: 'user', from: player.name, text }, player.id);
         remember(room, 'user', player.name, text);

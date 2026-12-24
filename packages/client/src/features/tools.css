@@ -1,0 +1,4 @@
+#charge { left: 50%; top: calc(50% + 11px); transform: translateX(-50%); width: 26px; height: 4px; border-radius: 2px; background: rgba(20, 28, 50, 0.75); pointer-events: none; overflow: hidden; }
+#charge i { display: block; height: 100%; background: #fff; }
+#charge.full i { background: #7ff0c0; }
+.slot u.low { background: #ff6f91; }
