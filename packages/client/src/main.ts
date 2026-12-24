@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  B, BLOCKS, DAY_SECONDS, REACH, World, defaultSettings, featureSettings, modOn, raycast,
+  B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
   type ClientMessage, type Edit, type PlayerView, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
@@ -12,6 +12,7 @@ import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame } from './hooks';
 import { drawMenuSections } from './menu';
 import { Music } from './music';
+import { Outline } from './outline';
 import { Player } from './player';
 import { Remotes } from './remote';
 import { loadSettings, saveSettings } from './settings';
@@ -26,7 +27,8 @@ import './style.css';
 const HELPER = 'Pip';
 const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
-  ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place'], ['1-9, wheel', 'Pick a block'],
+  ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
+  ['E', 'All blocks (creative)'],
   ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
 ];
 
@@ -56,9 +58,7 @@ const sky = new Sky(scene);
 const remotes = new Remotes(scene);
 const avatar = new Avatar(scene);
 const entities = new Entities(scene);
-const highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)), new THREE.LineBasicMaterial({ color: 0xffe28a }));
-highlight.visible = false;
-scene.add(highlight);
+const highlight = new Outline(scene);
 
 let world: World;
 let player: Player;
@@ -237,6 +237,9 @@ const clientGame: ClientGame = {
   get entities() { return entities.views; },
   get heldBlock() { return hotbar[selected]; },
   get dayTime() { return dayTime; },
+  blockIcon: (block) => blockIcon(atlas, block),
+  holdBlock: (block) => { hotbar[selected] = block; drawHotbar(); flashHint(BLOCKS[block].name); },
+  selectSlot: (slot) => select(slot),
   get panelOpen() { return panelOpen(); },
   get menuOpen() { return menuOpen(); },
   closeMenu: () => { if (menuOpen()) setMenu(false); },
@@ -368,8 +371,12 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button === 0) {
     if (hit.block[1] > 1) localEdit(...hit.block, B.air);
   } else if (e.button === 2) {
-    const block = hotbar[selected];
-    if (BLOCKS[block].kind !== 'cube' || !player.overlaps(hit.adjacent)) localEdit(...hit.adjacent, block);
+    // Doors, gates and trapdoors are opened by the server, so that everyone sees it.
+    if (canOpen(world.getBlock(...hit.block))) return send({ type: 'interact', block: hit.block });
+    const edits = placement((x, y, z) => world.getBlock(x, y, z), hotbar[selected], facingFromYaw(player.yaw), hit);
+    if (typeof edits === 'string') { if (edits) flashHint(edits); return; }
+    // Only the first is sent: the server adds the top of a door.
+    if (!player.blockedBy(edits)) localEdit(...edits[0]);
   }
 });
 addEventListener('mouseup', (e) => { if (playing()) { const target = aim(); each((f) => f.mouse?.(clientGame, e.button, false, target)); } });
@@ -660,8 +667,7 @@ function frame(now: number): void {
   avatar.update(dt, camera.position, player.yaw);
 
   const hit = raycast(world, player.eye, player.direction, 6, false);
-  highlight.visible = !!hit;
-  if (hit) highlight.position.set(hit.block[0] + 0.5, hit.block[1] + 0.5, hit.block[2] + 0.5);
+  highlight.show(world, hit?.block);
 
   sinceState += dt;
   if (sinceState > 0.1 && joined) {

@@ -3,7 +3,10 @@
  * Ids are handed out in ranges, so features built at the same time don't clash:
  *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 100-199 shaped blocks.
  */
-export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower';
+import { SHAPED_BLOCKS, type Shape, type ShapeFamily } from './shape-table';
+
+/** `shape` blocks fill only part of their cell; see shapes.ts. */
+export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower' | 'shape';
 
 export interface BlockDef {
   id: number;
@@ -18,6 +21,9 @@ export interface BlockDef {
   tile?: number;
   /** For survival: how it is dug. Missing means 1 second by hand, dropping itself. */
   dig?: Dig;
+  /** The item that places it, when several blocks share one, such as the directions of a door. */
+  item?: string;
+  shape?: Shape;
 }
 
 export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears' | 'sword' | 'bow';
@@ -60,6 +66,7 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   def(18, 'wool_blue', 'Blue Wool', 0x3f66cf),
   def(19, 'wool_purple', 'Purple Wool', 0x8e56c2),
   def(20, 'flower', 'Flower', 0xff6f91, 0xff6f91, 0xff6f91, 'flower'),
+  ...SHAPED_BLOCKS,
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -85,7 +92,7 @@ export const BLOCKS: Readonly<Record<number, BlockDef>> = Object.fromEntries(BLO
 
 export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Record<
   | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'glass' | 'water' | 'brick' | 'snow'
-  | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower',
+  | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower' | ShapeFamily,
   number
 >;
 

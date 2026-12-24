@@ -3,6 +3,8 @@ export * from './blocks';
 export * from './catalogue';
 export * from './noise';
 export * from './protocol';
+export * from './shape-table';
+export * from './shapes';
 export * from './terrain';
 export * from './types';
 export * from './world';

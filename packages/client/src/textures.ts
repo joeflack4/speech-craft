@@ -1,5 +1,5 @@
 /** Original block art, drawn procedurally into one atlas at startup. */
-import { B, BLOCKS, BLOCK_LIST, hash } from '@speech-craft/shared';
+import { B, BLOCKS, BLOCK_LIST, blockBoxes, hash, shapeId } from '@speech-craft/shared';
 import { ATLAS_COLS, TILE_GRASS_TOP, TILE_LOG_TOP, tileFor } from './mesher';
 
 const S = 16;
@@ -115,7 +115,8 @@ export function makeAtlas(): HTMLCanvasElement {
         };
         break;
       default:
-        if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
+        if (block.shape) paint = shapePaint(block.shape.family, block.shape.half, c);
+        else if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
     }
     tile(block.id, paint);
   }
@@ -127,11 +128,50 @@ export function makeAtlas(): HTMLCanvasElement {
   return canvas;
 }
 
+/** Pictures for the shaped blocks that don't share one. Where nothing is painted, you can see through. */
+function shapePaint(family: string, half: number, c: number): Paint {
+  const wood: Paint = (x, y) => rgb(c, 0.95 + hash(14, x >> 2, y >> 3) * 0.12);
+  return (x, y) => {
+    if (family === 'ladder') {
+      const rail = x === 2 || x === 3 || x === 12 || x === 13;
+      return rail ? rgb(c, x % 2 ? 0.7 : 0.86) : x > 3 && x < 12 && y % 4 === 1 ? rgb(c, 1.05) : x > 3 && x < 12 && y % 4 === 2 ? rgb(c, 0.72) : null;
+    }
+    if (family === 'trapdoor') {
+      const frame = x < 2 || x > 13 || y < 2 || y > 13 || x === 7 || x === 8;
+      return frame ? rgb(c, 0.75) : y % 4 === 0 ? null : wood(x, y);
+    }
+    if (x === 0 || x === 15 || (half ? y === 0 : y === 15)) return rgb(c, 0.6);
+    // A round window in the top half, and a round knob on the side away from the hinge.
+    if (half) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      return d < 3.6 ? (x === 7 || y === 7 ? rgb(c, 0.6) : null) : d < 4.8 ? rgb(c, 0.6) : wood(x, y);
+    }
+    if (Math.hypot(x - 12, y - 2) < 1.5) return rgb(0xffd76a);
+    return x > 2 && x < 13 && y > 4 && y < 13 ? rgb(c, x === 3 || y === 5 ? 0.72 : 1.08) : wood(x, y);
+  };
+}
+
 /** A little square icon of a block for the hotbar. */
 export function blockIcon(atlas: HTMLCanvasElement, block: number): HTMLCanvasElement {
   const icon = document.createElement('canvas');
   icon.width = icon.height = S;
-  const tile = tileFor(block, 0);
-  icon.getContext('2d')!.drawImage(atlas, (tile % ATLAS_COLS) * S, Math.floor(tile / ATLAS_COLS) * S, S, S, 0, 0, S, S);
+  const ctx = icon.getContext('2d')!;
+  const draw = (id: number, sx: number, sy: number, w: number, h: number, dx: number, dy: number, dw = w, dh = h) => {
+    const tile = tileFor(id, 0);
+    ctx.drawImage(atlas, (tile % ATLAS_COLS) * S + sx, Math.floor(tile / ATLAS_COLS) * S + sy, w, h, dx, dy, dw, dh);
+  };
+  const family = BLOCKS[block].shape?.family;
+  if (family === 'door') {
+    draw(shapeId('door', 0, 1), 0, 0, S, S, 4, 0, 8, 8);
+    draw(block, 0, 0, S, S, 4, 8, 8, 8);
+  } else if (!family || family === 'ladder' || family === 'trapdoor') draw(block, 0, 0, S, S, 0, 0);
+  else {
+    // Seen from the front, or from the side for stairs, so that the step shows.
+    for (const [x0, y0, z0, x1, y1, z1] of blockBoxes(block, family === 'fence' ? 10 : 0)) {
+      const [from, to] = family.endsWith('stairs') ? [1 - z1, 1 - z0] : [x0, x1];
+      const [x, y, w, h] = [from * S, (1 - y1) * S, (to - from) * S, (y1 - y0) * S];
+      draw(block, x, y, w, h, x, y);
+    }
+  }
   return icon;
 }

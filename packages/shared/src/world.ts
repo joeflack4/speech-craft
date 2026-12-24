@@ -1,4 +1,5 @@
 import { B } from './blocks';
+import { isShaped, rayBoxes, blockBoxes, fenceJoins } from './shapes';
 import { CHUNK_SIZE, HEIGHT, chunkIndex, generateChunk } from './terrain';
 import type { Edit, Vec3 } from './types';
 
@@ -87,6 +88,8 @@ export interface RayHit {
   block: Vec3;
   /** The empty cell just in front of the hit face (where a new block would go). */
   adjacent: Vec3;
+  /** Exactly where the ray met it. */
+  point: Vec3;
 }
 
 /** Voxel DDA. `dir` need not be normalised. */
@@ -99,9 +102,17 @@ export function raycast(world: World, origin: Vec3, dir: Vec3, maxDist: number, 
   const tMax = d.map((v, i) => (v === 0 ? Infinity : (v > 0 ? cell[i] + 1 - origin[i] : origin[i] - cell[i]) / Math.abs(v)));
   let prev: Vec3 = [...cell];
   let t = 0;
+  const at = (s: number): Vec3 => [origin[0] + d[0] * s, origin[1] + d[1] * s, origin[2] + d[2] * s];
   while (t <= maxDist) {
     const b = world.getBlock(cell[0], cell[1], cell[2]);
-    if (b !== B.air && (hitLiquid || b !== B.water)) return { block: [...cell], adjacent: prev };
+    if (isShaped(b)) {
+      // Only its real shape counts, so the ray can pass through an open door or between fence posts.
+      const hit = rayBoxes(blockBoxes(b, fenceJoins((x, y, z) => world.getBlock(x, y, z), b, ...cell)), cell, origin, d as Vec3);
+      if (hit && hit.t <= maxDist) {
+        const adjacent: Vec3 = hit.normal ? [cell[0] + hit.normal[0], cell[1] + hit.normal[1], cell[2] + hit.normal[2]] : prev;
+        return { block: [...cell], adjacent, point: at(hit.t) };
+      }
+    } else if (b !== B.air && (hitLiquid || b !== B.water)) return { block: [...cell], adjacent: prev, point: at(t) };
     const axis = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
     prev = [...cell];
     t = tMax[axis];

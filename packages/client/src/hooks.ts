@@ -1,6 +1,6 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
-import type { CallResult, ClientMessage, Edit, EntityView, SettingValue, SettingsPatch, Vec3, Vitals, World, WorldSettings } from '@speech-craft/shared';
+import type { CallResult, ClientMessage, Edit, EntityView, RayHit, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
 /** What a feature can see and do. Only valid once a world has been entered. */
@@ -13,6 +13,12 @@ export interface ClientGame {
   readonly entities: ReadonlyMap<string, EntityView>;
   /** The block picked in the hotbar. */
   readonly heldBlock: number;
+  /** The picture of a block, as the hotbar shows it. */
+  blockIcon(block: number): HTMLCanvasElement;
+  /** Puts a block in the picked hotbar slot. */
+  holdBlock(block: number): void;
+  /** Picks a hotbar slot, 0 to 8. */
+  selectSlot(slot: number): void;
   /** 0 to 1; 0.5 is noon. */
   readonly dayTime: number;
   mod(id: string): boolean;
@@ -69,7 +75,7 @@ export interface ClientFeature {
   /** Button 0 is left, 2 is right. `block` and `entity` are what is under the crosshair. Return true to stop the usual action. */
   mouse?(game: ClientGame, button: number, down: boolean, aim: Aim): boolean | void;
 }
-export interface Aim { entity: EntityView | null; block: { block: Vec3; adjacent: Vec3 } | null }
+export interface Aim { entity: EntityView | null; block: RayHit | null }
 
 export type MessageHandler = (game: ClientGame, data: any) => void;
 export interface EventHandler {
