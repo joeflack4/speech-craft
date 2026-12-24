@@ -1,6 +1,7 @@
 /** The server part of each feature. One line each. */
 import './test-creature';
 import './survival';
+import './farming';
 import './tools';
 import './armor';
 import './shaped-blocks';

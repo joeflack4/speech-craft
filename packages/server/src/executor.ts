@@ -7,6 +7,7 @@ import {
 } from '@speech-craft/shared';
 import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, roomFor, type Lifted } from './containers';
 import type { TurnContext } from './context';
+import { plantField } from './field';
 import type { Slots } from './inventory';
 import { settle, settleReplay } from './materials';
 import { mendChange, mendObject } from './raid-damage';
@@ -259,6 +260,13 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         const cells = generate(state, recipe);
         for (const [x, y, z, b] of cells.slice(0, MAX_EDITS)) state.set(x, y, z, b, step);
         ok('I cleared the space', { position: place(p.at) });
+        break;
+      }
+      case 'plant_field': {
+        const spot = spotFor(p.at);
+        const made = plantField(state, spot, String(p.crop), step, bag);
+        if (typeof made === 'string') fail(made);
+        else ok(`I planted a field with ${made} ${made === 1 ? 'plant' : 'plants'}`, { position: spot });
         break;
       }
       case 'move_object':
