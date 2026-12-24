@@ -83,7 +83,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold V, or the Talk button | Speak to Pip |
 | H | Show or hide Pip |
 | F4 | Show how Pip decided (also in the menu) |
-| Esc or P | Menu (Creative mode on or off, tutorial, settings, music, home screen, exit game) |
+| Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
 
 ## Caves and ores
 
@@ -142,6 +142,22 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 - **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
 - **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
 - **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
+
+## Creatures
+
+In survival, creatures come out at night, and at any time in dark places under ground. They can hurt you, and you can fight back with your hands, a tool, a sword or a bow. Before each attack a yellow **!** appears and the eyes glow orange: step back, or hit a small one to stop it.
+
+| Creature | What it does | Hearts it takes | Hits from a hand (2 each) | Leaves you | From night |
+| --- | --- | --- | --- | --- | --- |
+| Mossling | A mossy stump that chases you | 1.5 | 6 | Berries | 1 |
+| Dustnip | Little fast dust fluffs, in threes | 0.5 | 2 | Sticks | 2 |
+| Glumcap | A sulky mushroom that lobs glowing spores and backs away | 1.5 | 5 | A glowcap (2 and a stick make a lamp) | 3 |
+| Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Coal | 4 |
+
+- The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
+- They never appear close by, in plain sight, near where you start, near lamps or lanternstone, or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
+- Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
+- **Peaceful** in the menu sends them all away. Creative worlds have none.
 
 ## How the helper works
 
@@ -215,8 +231,10 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
-- Tools: there is no hoe until farming comes, and no bucket until water flows. Iron tools and shears wait for a furnace, and recipes above wood for a workbench. There are no hostile creatures to fight yet apart from the test one. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow. There are no mobs, and no sound effects (there is [music](#music)).
+- Tools: there is no hoe until farming comes, and no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
+- Water does not flow. There are no animals, and no sound effects (there is [music](#music)).
+- A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
+- Dark is worked out roughly (night, or three blocks overhead, and no lamp within 7), not from real light.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
 - Food can't be cooked yet. Old worlds, made before caves, have no ores, so they have no iron or diamond.
 - A chest's picture is hidden if a block is right on top of it. Chests, furnaces and workbenches look the same from every side.

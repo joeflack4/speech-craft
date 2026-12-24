@@ -1,7 +1,7 @@
 # Entities, health, settings and mods: where features plug in
 
 Everything here runs on the server and is drawn by the clients. With no feature switched on, the game is plain creative building.
-The test creature (`features/test-creature.ts` in all three packages) is a small working example of nearly every hook. It can be deleted when real creatures exist.
+The hostile creatures (`features/creatures.ts` in all three packages) use nearly every hook. `features/test-creature.ts` is a smaller example that only the tests spawn.
 
 ## Adding a feature
 
@@ -72,6 +72,21 @@ For anything that flies: arrows now, and thrown or shot things for other feature
 
 `TOOL_MATERIALS` and `KINDS` in the shared file make every tool. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
 
+## Hostile creatures (`features/creatures.ts`)
+
+Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids), `NIGHTS` and `WORLD_LIMIT`. The server file has:
+
+- `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it at sunrise and far from players. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
+- `Target` is `{ pos, height, alive(), hurt(game, amount, cause, from) }`. `placeTarget(pos, hit)` makes one for a spot or a block (the blow only calls `hit`; breaking anything is up to you), `entityTarget(game, entity)` for an entity.
+- `addTargets((game, creature) => Target[])`: more things for every creature to go for, such as plants. `chooseTarget` is the one place that decides. Creatures have `faction: 'hostile'`, so plants find them with `game.nearestEntity(pos, 'hostile', range)`.
+- `mayAppear(game, kind, pos)` is the rule for appearing by itself. Darkness is `isDark` in `server/src/darkness.ts`, for real light to replace.
+- `loot(game, pos, stack, killer)` leaves drops on the ground if a player won.
+- `dice.roll` is where every random choice comes from; tests replace it.
+
+`creature-path.ts` has `walkTo(game, entity, to)`: straight there if the way is clear, else a search of at most `SEARCH_LIMIT` squares, `SEARCHES_PER_TICK` searches in a tick. It steps up one, drops at most three, swims, and never opens doors.
+
+A projectile's `spares` is a faction it passes through. A client model may have `leaving(left, dt)` to draw its own way of going.
+
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
@@ -131,7 +146,7 @@ The tutorial's tasks are in `packages/client/src/tutorial-steps.ts`. Each one wa
 
 ## Not here yet
 
-- No path finding. Creatures walk straight at things, step up one block, and feel their way round small walls.
+- `game.moveToward` has no path finding: it walks straight and feels its way round small walls. The creatures' `walkTo` does find a way.
 - Health and hunger are only saved in survival.
 - Any player, guests too, can change settings and use Developer (#37).
 - Players' positions come from their own game, so falls are measured from what that game says.

@@ -107,8 +107,11 @@ export class Entities {
     this.leaving = this.leaving.filter((l) => {
       l.left -= dt;
       if (l.left <= 0) { this.discard(l.group, l.model); return false; }
-      l.group.scale.setScalar(l.left / LEAVE);
-      l.group.rotation.z += dt * 4;
+      if (l.model.leaving) l.model.leaving(l.left / LEAVE, dt);
+      else {
+        l.group.scale.setScalar(l.left / LEAVE);
+        l.group.rotation.z += dt * 4;
+      }
       return true;
     });
   }

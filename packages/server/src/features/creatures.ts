@@ -1,0 +1,396 @@
+/**
+ * Hostile creatures: when they appear and go, how they move and attack, and what they leave. All the numbers are in the
+ * shared file. A raid or a mod uses `spawnCreature`, and `addTargets` to give them something else to go for.
+ */
+import {
+  B, BLOCKS, CREATURES, DUSTNIP, NIGHTS, SPORE, WORLD_LIMIT, DAY_SECONDS, creature, forwardFromYaw, isSolid,
+  type Creature, type Stack, type Vec3,
+} from '@speech-craft/shared';
+import { step, standAt, walkTo } from '../creature-path';
+import { isCovered, isDark, isNight, sunIsUp } from '../darkness';
+import { dropItem } from '../dropped-items';
+import type { Entity, Game, GamePlayer } from '../game';
+import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
+import { launch, registerProjectile } from '../projectiles';
+
+/** Creatures appear this far from players, and never nearer than the first. */
+export const NEAR = 16;
+export const FAR = 32;
+/** And not this close to where players start and come back. */
+export const SPAWN_SAFE = 24;
+/** Beyond this from everyone they are gone. */
+export const GONE = 56;
+/** How far away a player is noticed when in sight, and when not. */
+const SIGHT = 16;
+const HEARD = 7;
+/** Seconds a creature keeps after someone it can no longer see. */
+const MEMORY = 8;
+/** With somewhere else to be, only players this close distract it. */
+const DISTRACTED = 8;
+
+/** Every random choice goes through here, so tests can fix it. */
+export const dice = { roll: (): number => Math.random() };
+
+/** Something a creature can go for: a player, or for a raid or mod a plant, a place or a block. */
+export interface Target {
+  /** The middle of its feet. */
+  readonly pos: Vec3;
+  height: number;
+  alive(): boolean;
+  /** A blow landed. */
+  hurt(game: Game, amount: number, cause: string, from: Vec3): void;
+  /** Set for players and entities, to know the same one again. */
+  player?: GamePlayer;
+  entity?: Entity;
+}
+
+export const playerTarget = (game: Game, player: GamePlayer): Target => ({
+  player, height: 1.8,
+  get pos() { return player.pos; },
+  alive: () => !player.vitals.dead && game.players.includes(player),
+  hurt: (g, amount, cause, from) => { g.damagePlayer(player, amount, cause, from); },
+});
+export const entityTarget = (game: Game, entity: Entity): Target => ({
+  entity, height: entity.def.height,
+  get pos() { return entity.pos; },
+  alive: () => game.entity(entity.id) === entity && entity.hp > 0,
+  hurt: (g, amount, _cause, from) => g.damageEntity(entity, amount, {}, from),
+});
+/** A spot to make for, such as a building. `hit` is called for each blow. */
+export const placeTarget = (pos: Vec3, hit: (game: Game, amount: number) => void = () => {}, height = 1, alive = () => true): Target =>
+  ({ pos, height, alive, hurt: (game, amount) => hit(game, amount) });
+
+type Provider = (game: Game, creature: Entity) => Target[];
+const providers: Provider[] = [(game) => game.alive.map((p) => playerTarget(game, p))];
+/** More things for creatures to go for, such as a mod's plants. */
+export function addTargets(provider: Provider): void { providers.push(provider); }
+
+export interface SpawnOptions {
+  yaw?: number;
+  /** Where to go when no player is close. */
+  target?: Target | Vec3;
+  /** Stays at sunrise and far from players. */
+  stays?: boolean;
+  noDrops?: boolean;
+}
+interface Mind {
+  /** Appeared by itself, so it counts toward the limits and goes by itself. */
+  natural: boolean;
+  stays: boolean;
+  noDrops: boolean;
+  goal?: Target;
+  target?: Target;
+  seenAt: number;
+  chooseAt: number;
+  strikeAt?: number;
+  readyAt: number;
+  doneAt: number;
+  wander?: Vec3;
+  wanderAt: number;
+}
+const mindOf = (e: Entity): Mind => (e.memory.mind ??= { natural: false, stays: false, noDrops: false, seenAt: 0, chooseAt: 0, readyAt: 0, doneAt: 0, wanderAt: 0 } satisfies Mind);
+
+/** Makes a creature of a kind. Undefined if the kind isn't one or the world is full. */
+export function spawnCreature(game: Game, kind: string, pos: Vec3, options: SpawnOptions = {}): Entity | undefined {
+  if (!creature(kind)) return undefined;
+  const e = game.spawn(kind, pos, { yaw: options.yaw });
+  if (!e) return undefined;
+  const mind = mindOf(e);
+  mind.stays = options.stays === true;
+  mind.noDrops = options.noDrops === true;
+  setTarget(e, options.target);
+  return e;
+}
+export function setTarget(e: Entity, target?: Target | Vec3): void {
+  const mind = mindOf(e);
+  mind.goal = Array.isArray(target) ? placeTarget(target) : target;
+  mind.target = undefined;
+  mind.chooseAt = 0;
+}
+
+// ---------- thinking ----------
+
+const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const chest = (t: Target): Vec3 => [t.pos[0], t.pos[1] + t.height * 0.8, t.pos[2]];
+const sees = (game: Game, e: Entity, t: Target) => game.canSee(game.eyes(e), chest(t));
+const same = (a: Target, b?: Target) => !!b && (a.player ? a.player === b.player : a.entity ? a.entity === b.entity : a === b);
+
+/** The one place that decides what a creature goes for. */
+export function chooseTarget(game: Game, e: Entity): Target | undefined {
+  const mind = mindOf(e);
+  const range = mind.goal?.alive() ? DISTRACTED : SIGHT;
+  const near = providers.flatMap((provide) => provide(game, e))
+    .map((t) => ({ t, d: Math.hypot(...t.pos.map((v, i) => v - e.pos[i])) }))
+    .filter(({ d, t }) => d <= range && t.alive())
+    .sort((a, b) => a.d - b.d);
+  for (const { t, d } of near) {
+    const seen = sees(game, e, t);
+    if (seen) mind.seenAt = e.age;
+    if (seen || d <= HEARD || (same(t, mind.target) && e.age - mind.seenAt < MEMORY)) return t;
+  }
+  const old = mind.target;
+  if (old?.alive() && e.age - mind.seenAt < MEMORY && flat(e.pos, old.pos) < SIGHT * 1.5) return old;
+  return mind.goal?.alive() ? mind.goal : undefined;
+}
+
+/** The gap between a creature's side and its target's. */
+const gap = (e: Entity, t: Target) => flat(e.pos, t.pos) - e.def.width / 2 - 0.3;
+const level = (e: Entity, t: Target) => t.pos[1] - e.pos[1] < 1.6 && e.pos[1] - t.pos[1] < 1.6;
+
+function throwSpore(game: Game, e: Entity, c: Creature, t: Target): void {
+  const from: Vec3 = [e.pos[0], e.pos[1] + e.def.height + 0.2, e.pos[2]];
+  const to: Vec3 = [t.pos[0], t.pos[1] + t.height / 2, t.pos[2]];
+  const { speed, gravity } = c.throws!;
+  const time = Math.max(0.3, flat(from, to) / speed);
+  const vel: Vec3 = [(to[0] - from[0]) / time, (to[1] - from[1]) / time + (gravity * (time + 1 / 15)) / 2, (to[2] - from[2]) / time];
+  launch(game, SPORE, from, vel, { damage: c.damage, by: { entity: e, cause: `a ${c.name.toLowerCase()}` }, gravity, hurtsPlayers: true, spares: 'hostile', flySeconds: 3, stuckSeconds: 0.6 });
+}
+
+function strike(game: Game, e: Entity, c: Creature, t: Target): void {
+  if (c.throws) throwSpore(game, e, c, t);
+  else if (gap(e, t) <= c.reach + 0.6 && level(e, t) && sees(game, e, t)) t.hurt(game, c.damage, `a ${c.name.toLowerCase()}`, [...e.pos]);
+}
+
+function wander(game: Game, e: Entity, mind: Mind): void {
+  if (e.age >= mind.wanderAt) {
+    mind.wanderAt = e.age + 3 + dice.roll() * 4;
+    const angle = dice.roll() * Math.PI * 2;
+    mind.wander = dice.roll() < 0.4 ? undefined : [e.pos[0] + Math.cos(angle) * 6, e.pos[1], e.pos[2] + Math.sin(angle) * 6];
+  }
+  if (mind.wander) step(game, e, mind.wander, e.def.speed / 2);
+}
+
+function think(e: Entity, game: Game): void {
+  const c = creature(e.kind)!;
+  const mind = mindOf(e);
+  if (e.age >= mind.chooseAt || (mind.target && !mind.target.alive())) {
+    mind.chooseAt = e.age + 0.3;
+    mind.target = chooseTarget(game, e);
+  }
+  const t = mind.target;
+  if (mind.strikeAt !== undefined) {
+    // Winding up: it stands still, so there is time to step away.
+    if (!t) mind.strikeAt = undefined;
+    else {
+      game.face(e, t.pos);
+      if (e.age < mind.strikeAt) return;
+      mind.strikeAt = undefined;
+      mind.doneAt = e.age + 0.3;
+      mind.readyAt = e.age + c.rest;
+      e.state.act = 'strike';
+      strike(game, e, c, t);
+      return;
+    }
+  }
+  if (e.age < mind.doneAt) return;
+  e.state.act = '';
+  if (!t) return wander(game, e, mind);
+  const d = gap(e, t);
+  const windUp = () => {
+    game.face(e, t.pos);
+    if (e.age < mind.readyAt) return;
+    mind.strikeAt = e.age + c.windup;
+    e.state.act = 'wind';
+  };
+  if (c.throws) {
+    if (d < c.throws.near) step(game, e, [2 * e.pos[0] - t.pos[0], e.pos[1], 2 * e.pos[2] - t.pos[2]], c.speed);
+    // Backed into a corner, it throws anyway.
+    if ((e.walk[0] || e.walk[1]) && !e.blocked) return;
+    if (d <= c.throws.far && sees(game, e, t)) windUp();
+    else walkTo(game, e, t.pos);
+  } else if (d <= c.reach && level(e, t) && sees(game, e, t)) windUp();
+  else walkTo(game, e, t.pos);
+}
+
+/** What a beaten creature leaves on the ground, if a player beat it. */
+export function loot(game: Game, pos: Vec3, stack: Stack, killer?: GamePlayer): void {
+  if (killer && game.settings.mode === 'survival') dropItem(game, pos, stack);
+}
+
+for (const c of CREATURES) {
+  registerBehaviour(c.kind, {
+    tick: think,
+    hurt(e, game, _amount, by) {
+      const mind = mindOf(e);
+      if (by.player) {
+        mind.target = playerTarget(game, by.player);
+        mind.seenAt = e.age;
+        mind.chooseAt = e.age + 1;
+      }
+      if (!c.flinches || mind.strikeAt === undefined) return;
+      mind.strikeAt = undefined;
+      mind.readyAt = e.age + 0.6;
+      e.state.act = '';
+    },
+    died(e, game, by) {
+      if (mindOf(e).noDrops) return;
+      const { item, min, max } = c.drop;
+      loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, by.player);
+    },
+  });
+}
+registerProjectile(SPORE);
+
+// ---------- appearing and going ----------
+
+interface Days { seconds: number }
+const daysOf = (game: Game) => game.data<Days>('creatures', () => ({ seconds: 0 }));
+/** Which night of this world it is, from 0, counting only time played with creatures about. */
+export const nightNumber = (game: Game): number => Math.floor(daysOf(game).seconds / DAY_SECONDS);
+const rules = (game: Game) => NIGHTS[Math.min(NIGHTS.length - 1, nightNumber(game))];
+
+interface Scratch { check: number; played: number; next: Map<GamePlayer, number> }
+const scratch = (game: Game) => game.scratch<Scratch>('creatures', () => ({ check: 0, played: 0, next: new Map() }));
+
+const about = (game: Game) => game.settings.mode === 'survival' && !game.settings.peaceful;
+const isCreature = (e: Entity) => !!creature(e.kind);
+const natural = (game: Game) => game.entities.filter((e) => isCreature(e) && mindOf(e).natural);
+
+/** A roof somebody built, a floor somebody laid, or something Pip made close by. */
+function inBuilding(game: Game, [x, y, z]: Vec3): boolean {
+  const [bx, by, bz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  const { world } = game.state;
+  if (world.placed(bx, by - 1, bz)) return true;
+  for (let up = by; up < by + 16; up++) if (world.placed(bx, up, bz) && !['liquid', 'flower'].includes(BLOCKS[game.getBlock(bx, up, bz)]?.kind ?? '')) return true;
+  return !!game.nearestStructure([x, y, z], 3);
+}
+
+/** Behind the player, or with blocks in between. */
+function hidden(game: Game, player: GamePlayer, pos: Vec3, height: number): boolean {
+  const [fx, fz] = forwardFromYaw(player.yaw);
+  const [dx, dz] = [pos[0] - player.pos[0], pos[2] - player.pos[2]];
+  if ((dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) < 0.3) return true;
+  const eye = game.eyes(player);
+  return [0.3, height * 0.9].every((up) => !game.canSee(eye, [pos[0], pos[1] + up, pos[2]]));
+}
+
+/** Whether a creature of this kind may appear by itself with its feet here. */
+export function mayAppear(game: Game, kind: string, pos: Vec3): boolean {
+  const c = creature(kind);
+  if (!c || !about(game)) return false;
+  const [x, y, z] = pos;
+  if (flat(pos, game.spawnPoint) < SPAWN_SAFE) return false;
+  if (game.players.some((p) => Math.hypot(p.pos[0] - x, p.pos[1] - y, p.pos[2] - z) < NEAR)) return false;
+  const floor = game.getBlock(Math.floor(x), Math.floor(y - 0.5), Math.floor(z));
+  if (!isSolid(floor) || floor === B.leaves || floor === B.log) return false;
+  if (standAt(game, x, z, y, c) !== y || game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)) === B.water) return false;
+  return !inBuilding(game, pos) && isDark(game, pos) && game.players.every((p) => hidden(game, p, pos, c.height));
+}
+
+/** A spot to try near a player: on the land above ground, or at about their height below it. */
+function somewhere(game: Game, player: GamePlayer): Vec3 | undefined {
+  const angle = dice.roll() * Math.PI * 2;
+  const far = NEAR + dice.roll() * (FAR - NEAR);
+  const x = Math.floor(player.pos[0] + Math.cos(angle) * far) + 0.5;
+  const z = Math.floor(player.pos[2] + Math.sin(angle) * far) + 0.5;
+  if (!isCovered(game, player.pos)) return [x, game.state.ground(Math.floor(x), Math.floor(z)) + 1, z];
+  const top = Math.floor(player.pos[1]) + Math.floor(dice.roll() * 9) - 3;
+  for (let y = top; y > top - 8 && y > 2; y--) {
+    if (!isSolid(game.getBlock(Math.floor(x), y, Math.floor(z))) && isSolid(game.getBlock(Math.floor(x), y - 1, Math.floor(z)))) return [x, y, z];
+  }
+  return undefined;
+}
+
+function pick(game: Game): Creature {
+  const list = CREATURES.filter((c) => c.fromNight <= nightNumber(game));
+  let roll = dice.roll() * list.reduce((n, c) => n + c.chance, 0);
+  return list.find((c) => (roll -= c.chance) < 0) ?? list[0];
+}
+
+/** Tries to bring one (or a little group) near a player. Returns what appeared. */
+function arrive(game: Game, player: GamePlayer): Entity[] {
+  const here = natural(game);
+  const room = Math.min(WORLD_LIMIT - here.length, rules(game).perPlayer - here.filter((e) => flat(e.pos, player.pos) <= GONE).length);
+  if (room <= 0) return [];
+  const c = pick(game);
+  for (let tries = 0; tries < 8; tries++) {
+    const at = somewhere(game, player);
+    if (!at || !mayAppear(game, c.kind, at)) continue;
+    const made: Entity[] = [];
+    // The very first nights bring smaller groups.
+    const count = Math.min(room, c.kind === DUSTNIP && nightNumber(game) < 2 ? 2 : c.group);
+    for (let i = 0; i < count; i++) {
+      const e = spawnCreature(game, c.kind, [at[0] + (i % 2) * 0.2, at[1], at[2] + (i >> 1) * 0.2]);
+      if (!e) break;
+      mindOf(e).natural = true;
+      made.push(e);
+    }
+    return made;
+  }
+  return [];
+}
+
+/** Those that have had their time: far from everyone, or out under the sun. */
+function leave(game: Game): void {
+  const day = sunIsUp(game.state.time);
+  for (const e of game.entities) {
+    if (!isCreature(e) || mindOf(e).stays) continue;
+    if (game.players.every((p) => flat(p.pos, e.pos) > GONE)) game.despawn(e);
+    // The ones called from the Developer menu are left to be looked at.
+    else if (day && mindOf(e).natural && !isCovered(game, e.pos)) game.despawn(e, true);
+  }
+}
+
+/** Nudges apart those standing in each other, so a group looks like one. */
+function spread(game: Game): void {
+  const list = game.entities.filter(isCreature);
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const [a, b] = [list[i], list[j]];
+      const d = flat(a.pos, b.pos);
+      if (d >= (a.def.width + b.def.width) / 2 || Math.abs(a.pos[1] - b.pos[1]) > 1) continue;
+      const [x, z] = d > 0.01 ? [(a.pos[0] - b.pos[0]) / d, (a.pos[2] - b.pos[2]) / d] : [1, 0];
+      a.push = [a.push[0] + x * 0.25, a.push[1] + z * 0.25];
+      b.push = [b.push[0] - x * 0.25, b.push[1] - z * 0.25];
+    }
+  }
+}
+
+function clear(game: Game): void {
+  for (const e of game.entities) if (isCreature(e) || e.kind === SPORE) game.despawn(e, true);
+}
+
+registerSystem({
+  id: 'creatures',
+  tick(game, dt) {
+    spread(game);
+    const s = scratch(game);
+    if ((s.check += dt) < 0.5) return;
+    const passed = s.check;
+    s.check = 0;
+    leave(game);
+    if (!about(game)) return;
+    if ((s.played += passed) >= 10) {
+      daysOf(game).seconds += s.played;
+      s.played = 0;
+      game.markDirty();
+    }
+    for (const player of game.alive) {
+      const next = s.next.get(player) ?? game.clock + 10;
+      s.next.set(player, next);
+      // Above ground there is nothing to try by day.
+      if (game.clock < next || (!isNight(game.state.time) && !isCovered(game, player.pos))) continue;
+      // Sooner again if nowhere would do.
+      s.next.set(player, game.clock + (arrive(game, player).length ? rules(game).every * (0.75 + dice.roll() / 2) : 2));
+    }
+  },
+  playerLeft(game, player) { scratch(game).next.delete(player); },
+  playerRespawned(game) {
+    for (const e of natural(game)) if (flat(e.pos, game.spawnPoint) < SPAWN_SAFE) game.despawn(e, true);
+  },
+  settingsChanged(game, before) {
+    const { mode, peaceful } = game.settings;
+    if ((peaceful && !before.peaceful) || (mode === 'creative' && before.mode !== 'creative')) clear(game);
+  },
+});
+
+registerClientMessage('creatures:spawn', (game, player, data) => {
+  const c = creature(String((data as { kind?: unknown } | null)?.kind));
+  if (!c) return;
+  const far = c.throws ? 9 : 6;
+  const [fx, fz] = forwardFromYaw(player.yaw);
+  const [x, z] = [player.pos[0] + fx * far, player.pos[2] + fz * far];
+  const y = standAt(game, x, z, player.pos[1] + 1, c) ?? player.pos[1] + 1;
+  for (let i = 0; i < c.group; i++) spawnCreature(game, c.kind, [x + i * 0.3, y, z], { yaw: player.yaw + Math.PI });
+});
+registerClientMessage('creatures:clear', (game) => clear(game));

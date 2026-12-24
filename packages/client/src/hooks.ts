@@ -58,6 +58,8 @@ export interface EntityModel {
   /** Every frame. `speed` is how fast it is walking, in blocks a second; `time` is in seconds. */
   update?(entity: EntityView, dt: number, info: { speed: number; time: number }): void;
   dispose?(): void;
+  /** Its own way of going once beaten, instead of shrinking. `left` runs from 1 to 0. */
+  leaving?(left: number, dt: number): void;
 }
 
 export interface ClientFeature {

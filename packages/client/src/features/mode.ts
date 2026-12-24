@@ -2,8 +2,7 @@
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
 import { buttonControl, note, rowOf, settingControls, toggleControl } from '../menu';
 
-/** `soon` rows are planned and not in the game yet. Take the mark off when they are. */
-const ROWS: { what: string; creative: string; survival: string; soon?: boolean }[] = [
+const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Hearts', creative: 'Hidden until you get hurt', survival: 'Always shown' },
   { what: 'Healing', creative: 'By itself, after a moment', survival: 'Not by itself' },
   { what: 'Blocks', creative: 'As many as you like', survival: 'You collect them' },
@@ -14,7 +13,7 @@ const ROWS: { what: string; creative: string; survival: string; soon?: boolean }
   { what: 'Chests and furnaces', creative: 'They work too', survival: 'Store things and bake them' },
   { what: 'Flying', creative: 'Press F', survival: 'No flying' },
   { what: 'Falls and deep water', creative: 'Harmless', survival: 'They can hurt you' },
-  { what: 'Creatures at night', creative: 'Only if you switch them on', survival: 'Yes, unless the world is peaceful', soon: true },
+  { what: 'Creatures at night', creative: 'None', survival: 'Yes, unless the world is peaceful' },
 ];
 
 const cell = (tag: 'th' | 'td', text: string) => { const el = document.createElement(tag); el.textContent = text; return el; };
@@ -27,7 +26,7 @@ export function comparison(close: () => void): HTMLElement {
   table.className = 'compare';
   const row = (...cells: HTMLElement[]) => { const tr = document.createElement('tr'); tr.append(...cells); return tr; };
   table.append(row(cell('th', ''), cell('th', 'Creative'), cell('th', 'Survival')));
-  for (const r of ROWS) table.append(row(cell('th', r.what), cell('td', r.creative), cell('td', r.survival + (r.soon ? ' (coming soon)' : ''))));
+  for (const r of ROWS) table.append(row(cell('th', r.what), cell('td', r.creative), cell('td', r.survival)));
   const done = buttonControl('Got it', close);
   done.className = 'big';
   root.append(heading, table, note('You can switch at any time in the menu, and what you have built stays.'), done);

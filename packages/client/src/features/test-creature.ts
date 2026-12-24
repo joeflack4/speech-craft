@@ -1,8 +1,7 @@
-/** Throwaway: a round ball of fluff with two feet, and the Developer buttons that make one. */
+/** Throwaway: a round ball of fluff with two feet, only the tests spawn one. */
 import * as THREE from 'three';
 import { TEST_CREATURE } from '@speech-craft/shared';
-import { registerDeveloperSection, registerEntityModel } from '../hooks';
-import { buttonControl, rowOf, settingControls } from '../menu';
+import { registerEntityModel } from '../hooks';
 
 registerEntityModel(TEST_CREATURE, () => {
   const object = new THREE.Group();
@@ -34,14 +33,4 @@ registerEntityModel(TEST_CREATURE, () => {
       for (const brow of brows) brow.visible = entity.state.angry === true;
     },
   };
-});
-
-registerDeveloperSection({
-  id: 'test-creature', title: 'Test creature', order: 90,
-  render(root, game) {
-    root.append(
-      rowOf(buttonControl('Spawn test creature', () => game.tell('test-creature:spawn')), buttonControl('Remove them all', () => game.tell('test-creature:clear'))),
-      ...settingControls(game, 'test-creature'),
-    );
-  },
 });
