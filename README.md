@@ -9,6 +9,10 @@ More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/sc
 
 ## Install and play (Windows)
 
+**Just want to play? [Download for Windows](https://github.com/joeflack4/speech-craft/releases/latest/download/SpeechCraft-Setup.exe)** and run it. No Node.js or admin rights needed. It is not code-signed, so if Windows SmartScreen warns, choose **More info**, then **Run anyway**.
+
+To run the latest code instead:
+
 1. Install [Node.js](https://nodejs.org) 22 or newer (the LTS download is fine).
 2. Get the code: `git clone https://github.com/joeflack4/speech-craft.git`, or **Code > Download ZIP** on GitHub and unzip it.
 3. In that folder, double-click **`Install and Play.cmd`**.
@@ -23,7 +27,7 @@ In the game: click the world to look around, press **T** to type to Pip or hold 
 
 - **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
 - **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead.
-- **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-<version>-setup.exe`. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
+- **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
 ## Play in a browser, or with other players
 
@@ -46,7 +50,7 @@ Browsers only allow the microphone on `localhost` or HTTPS, so voice does not wo
 | `npm test` | All tests, offline (no model is called) |
 | `npm run typecheck` | Type checks |
 | `npm run desktop` | Opens the game in its own window (Electron) |
-| `npm run dist:win` | Packages an installer (`...-setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
+| `npm run dist:win` | Packages an installer (`SpeechCraft-Setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
 
 Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`.
 
