@@ -81,6 +81,10 @@ export const CATALOGUE: ActionSpec[] = [
     examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']) } },
   },
   {
+    id: 'add_door', title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
+    examples: ['add a door to the house', 'give that cabin a door'], params: { target },
+  },
+  {
     id: 'fill_area', title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
     examples: ['make a stone floor here'],
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, material, size, at },

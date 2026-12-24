@@ -2,7 +2,7 @@
  * Survival's rule for Pip: blocks come out of the bag, and go back only when something paid for is taken down, so none
  * are ever made from nothing. Water, leaves and flowers are free.
  */
-import { BLOCKS, itemDef } from '@speech-craft/shared';
+import { BLOCKS, blockItem, closedForm, itemDef } from '@speech-craft/shared';
 import { addItem, copySlots, countItems, takeItems, type Slots } from './inventory';
 import type { Change, Transaction } from './state';
 
@@ -12,10 +12,12 @@ const FREE = new Set(['air', 'water', 'leaves', 'flower']);
 /** Things that can't be collected as they are may be paid for with what you do get. */
 const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt' };
 
-export const costs = (block: number): boolean => { const key = BLOCKS[block]?.key; return !!key && !FREE.has(key) && !!itemDef(key); };
+/** The top of a door comes with the bottom. */
+const isTop = (block: number) => { const s = BLOCKS[block]?.shape; return s?.family === 'door' && s.half === 1; };
+export const costs = (block: number): boolean => { const key = blockItem(block); return !!key && !FREE.has(key) && !isTop(block) && !!itemDef(key); };
 const payers = (block: string): string[] => (ALSO[block] ? [block, ALSO[block]] : [block]);
 const add = (to: Counts, item: string, n: number) => { if (n) to[item] = (to[item] ?? 0) + n; };
-const keyOf = (block: number) => BLOCKS[block].key;
+const keyOf = (block: number) => blockItem(block)!;
 
 function listed(missing: Counts): string {
   const parts = Object.entries(missing).map(([key, n]) => {
@@ -103,7 +105,11 @@ export function settle(bag: Slots, step: Transaction, tx: Transaction, clearing:
   const problem = pay(bag, need, paid, delta) ?? apply(bag, delta);
   if (problem) return { problem, returned: false };
   const made = step.added.at(-1);
-  if (made) made.paid = paid;
+  if (made) {
+    // Something only added to, such as a house given a door, is still paid for as before.
+    if (!step.restored) for (const [item, n] of Object.entries(old)) add(paid, item, n);
+    made.paid = paid;
+  }
   tx.spent ??= {};
   for (const [item, n] of Object.entries(delta)) add(tx.spent, item, -n);
   return { problem: null, returned };
@@ -120,7 +126,7 @@ export function settleReplay(bag: Slots, tx: Transaction, backwards: boolean, ge
   for (const [x, y, z, prev, next] of backwards ? [...tx.changes].reverse() : tx.changes) {
     const [from, to] = backwards ? [next, prev] : [prev, next];
     const key = `${x},${y},${z}`;
-    if ((now.get(key) ?? get(x, y, z)) !== from) {
+    if (closedForm(now.get(key) ?? get(x, y, z)) !== closedForm(from)) {
       if (tx.spent && (costs(from) || costs(to))) return 'some of it has changed since, so I can\'t do that';
       continue;
     }

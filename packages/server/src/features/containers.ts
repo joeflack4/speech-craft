@@ -197,7 +197,7 @@ registerSystem({
     if (!contents.length) return;
     // Everything inside has to fit, with the block itself.
     const bag = copySlots(bagOf(game, player));
-    const drops = game.settings.mode === 'survival' ? blockDrops(previous === B.furnace_lit ? B.furnace : previous) : [];
+    const drops = game.settings.mode === 'survival' ? blockDrops(previous) : [];
     if (![...contents, ...drops].every((s) => !addItem(bag, { ...s }))) {
       hint(game, player, `Your bag is too full for what is in the ${boxKind(previous)}. Make room first.`);
       return false;

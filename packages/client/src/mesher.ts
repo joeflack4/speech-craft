@@ -1,5 +1,7 @@
 /** Culled-face voxel mesher with simple ambient occlusion. No DOM, so it runs in a worker and in tests. */
-import { B, BLOCKS, CHUNK_SIZE, HEIGHT, chunkIndex, glows, hash, isOpaque, type World } from '@speech-craft/shared';
+import {
+  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, fenceJoins, glows, hash, isOpaque, type Box, type GetBlock, type Shape, type World,
+} from '@speech-craft/shared';
 import { daylight } from './light';
 
 /** 256 tiles: block ids up to 239, then the extra pictures that some blocks need. */
@@ -63,6 +65,43 @@ class Builder {
   }
 }
 
+/** Where a corner of a box face lands on its picture. A door's runs from the hinge, whichever way it stands. */
+function shapeUv(shape: Shape, p: V3, n: V3): [number, number] {
+  if (shape.family === 'door' && n[1] === 0) {
+    const [fx, fz] = FACING_DIR[FACINGS[shape.facing]];
+    const [ax, az] = shape.open ? [fx, fz] : [-fz, fx];
+    if (n[0] * ax + n[2] * az === 0) return [(p[0] - 0.5) * ax + (p[2] - 0.5) * az + 0.5, p[1]];
+  }
+  return n[1] !== 0 ? [p[0], p[2]] : [n[0] !== 0 ? p[2] : p[0], p[1]];
+}
+
+/** Doors, stairs and other shaped blocks: the faces of each of their boxes. */
+function meshShape(layers: Record<Layer, Builder>, get: GetBlock, b: number, [x, y, z]: V3, [wx, wz]: [number, number], light: number): void {
+  const shape = BLOCKS[b].shape!;
+  const layer = shape.family === 'door' || shape.family === 'ladder' || shape.family === 'trapdoor' ? layers.cutout : layers.solid;
+  let boxes: readonly Box[] = blockBoxes(b, fenceJoins(get, b, x, y, z));
+  // A ladder is one flat picture, just off its wall.
+  const flat = shape.family === 'ladder' ? (shape.facing + 2) % 4 : -1;
+  if (flat >= 0) {
+    const [x0, y0, z0, x1, y1, z1] = boxes[0];
+    const mid = (a: number, c: number) => (c - a < 0.5 ? [(a + c) / 2, (a + c) / 2] : [a, c]);
+    const [mx0, mx1] = mid(x0, x1);
+    const [mz0, mz1] = mid(z0, z1);
+    boxes = [[mx0, y0, mz0, mx1, y1, mz1]];
+  }
+  for (const box of boxes) {
+    for (const { n, corners } of FACES) {
+      if (flat >= 0 && (n[0] !== FACING_DIR[FACINGS[flat]][0] || n[2] !== FACING_DIR[FACINGS[flat]][1])) continue;
+      const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
+      const edge = n[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
+      if (edge && isOpaque(get(x + n[0], y + n[1], z + n[2]))) continue;
+      const local = corners.map((c): V3 => [box[c[0] * 3], box[c[1] * 3 + 1], box[c[2] * 3 + 2]]);
+      const shade = (n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9) * light;
+      layer.quad(local.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, tileFor(b, n[1]), local.map((p) => shapeUv(shape, p, n)), [shade, shade, shade, shade]);
+    }
+  }
+}
+
 export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
   const around: Uint8Array[] = [];
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) around.push(world.chunk(cx + dx, cz + dz));
@@ -99,6 +138,10 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
             const l = lit(x, y, z);
             layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [l, l, l, l]);
           }
+          continue;
+        }
+        if (kind === 'shape') {
+          meshShape(layers, get, b, [x, y, z], [wx, wz], (0.94 + hash(5, wx, y, wz) * 0.1) * lit(x, y, z));
           continue;
         }
 

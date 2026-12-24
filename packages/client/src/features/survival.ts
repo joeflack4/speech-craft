@@ -1,5 +1,5 @@
 /** Survival on screen: the hotbar with your things, digging that takes a while, the bag and crafting. */
-import { B, BAG_SLOTS, HOTBAR_SLOTS, digSeconds, handRecipes, itemDef, raycast, type Stack, type Vec3 } from '@speech-craft/shared';
+import { B, BAG_SLOTS, HOTBAR_SLOTS, canOpen, digSeconds, facingFromYaw, handRecipes, itemDef, placement, raycast, type Stack, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerServerMessage, type Aim, type ClientGame } from '../hooks';
 import { itemIcon } from '../item-icons';
 import { note } from '../menu';
@@ -117,14 +117,18 @@ function keepDigging(game: ClientGame): void {
 }
 
 function use(game: ClientGame, aim: Aim): void {
-  if (aim.block && usableBlocks.has(game.world.getBlock(...aim.block.block))) { game.send({ type: 'interact', block: aim.block.block }); return; }
+  const aimed = aim.block ? game.world.getBlock(...aim.block.block) : B.air;
+  if (aim.block && (usableBlocks.has(aimed) || canOpen(aimed))) { game.send({ type: 'interact', block: aim.block.block }); return; }
   const stack = held(game);
   const item = stack ? itemDef(stack.item) : undefined;
   if (item?.food) { game.tell('survival:eat', { slot: select(game) }); return; }
   if (!aim.block || item?.block === undefined) return;
-  if (game.player.overlaps(aim.block.adjacent) && item.block !== B.flower) return;
+  const edits = placement((x, y, z) => game.world.getBlock(x, y, z), item.block, facingFromYaw(game.player.yaw), aim.block);
+  if (typeof edits === 'string') { if (edits) game.hint(edits); return; }
+  if (game.player.blockedBy(edits)) return;
   select(game);
-  game.edit([...aim.block.adjacent, item.block]);
+  // The server adds the top of a door.
+  game.edit(edits[0]);
 }
 
 registerClientFeature({

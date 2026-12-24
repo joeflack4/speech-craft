@@ -1,9 +1,12 @@
 /** First-person movement with box collision against the voxel world. */
-import { B, HEIGHT, isSolid, type Vec3, type World } from '@speech-craft/shared';
+import { B, BLOCKS, FACINGS, FACING_DIR, HEIGHT, bodyBumps, inTheWay, unstick, type Box, type Edit, type Vec3, type World } from '@speech-craft/shared';
 
 export const EYE = 1.62;
 const HALF = 0.3;
 const TALL = 1.8;
+/** Stairs and slabs this high are walked up without jumping. */
+const STEP = 0.6;
+const CLIMB = 3;
 
 export class Player {
   pos: Vec3 = [0, 40, 0]; // feet
@@ -14,25 +17,17 @@ export class Player {
   onGround = false;
   /** Sideways shove from being hit. Fades away. */
   private shove: [number, number] = [0, 0];
+  /** How far the eyes still lag behind a step up, so that stairs feel smooth. */
+  private lag = 0;
 
   constructor(private world: World) {}
 
-  private collides(x: number, y: number, z: number): boolean {
-    for (let bx = Math.floor(x - HALF); bx <= Math.floor(x + HALF); bx++) {
-      for (let by = Math.floor(y); by <= Math.floor(y + TALL - 0.001); by++) {
-        for (let bz = Math.floor(z - HALF); bz <= Math.floor(z + HALF); bz++) {
-          if (by < HEIGHT && isSolid(this.world.getBlock(bx, by, bz))) return true;
-        }
-      }
-    }
-    return false;
-  }
+  private get = (x: number, y: number, z: number): number => this.world.getBlock(x, y, z);
 
-  /** Would a solid block at this cell overlap the player? */
-  overlaps([x, y, z]: Vec3): boolean {
-    const [px, py, pz] = this.pos;
-    return px + HALF > x && px - HALF < x + 1 && py + TALL > y && py < y + 1 && pz + HALF > z && pz - HALF < z + 1;
-  }
+  private collides(x: number, y: number, z: number): Box | null { return bodyBumps(this.get, [x, y, z], HALF * 2, TALL); }
+
+  /** Would any of these blocks, once placed, overlap the player? */
+  blockedBy(edits: readonly Edit[]): boolean { return inTheWay(this.get, edits, this.pos, HALF * 2, TALL); }
 
   private moveAxis(axis: 0 | 1 | 2, amount: number): boolean {
     const steps = Math.ceil(Math.abs(amount) / 0.4) || 1;
@@ -40,15 +35,37 @@ export class Player {
     for (let i = 0; i < steps; i++) {
       const next: Vec3 = [...this.pos];
       next[axis] += step;
-      if (this.collides(...next)) {
+      const hit = this.collides(...next);
+      if (hit) {
+        if (axis !== 1 && this.stepUp(next, hit)) continue;
         // Close the remaining gap.
-        if (axis === 1) this.pos[1] = step < 0 ? Math.floor(next[1]) + 1 : Math.floor(next[1] + TALL) - TALL - 0.001;
-        else this.pos[axis] = step > 0 ? Math.floor(next[axis] + HALF) - HALF - 0.001 : Math.floor(next[axis] - HALF) + 1 + HALF + 0.001;
+        if (axis === 1) this.pos[1] = step < 0 ? hit[4] : hit[1] - TALL - 0.001;
+        else this.pos[axis] = step > 0 ? hit[axis] - HALF - 0.001 : hit[axis + 3] + HALF + 0.001;
         return true;
       }
       this.pos = next;
     }
     return false;
+  }
+
+  /** Walks up onto something low in the way, such as a stair. */
+  private stepUp([x, , z]: Vec3, hit: Box): boolean {
+    const y = this.pos[1];
+    if (!this.onGround || this.flying || hit[4] - y > STEP + 0.001) return false;
+    if (this.collides(this.pos[0], hit[4], this.pos[2]) || this.collides(x, hit[4], z)) return false;
+    this.lag += hit[4] - y;
+    this.pos = [x, hit[4], z];
+    return true;
+  }
+
+  /** The way to the wall of a ladder the player is on, or undefined. */
+  private ladder(): [number, number] | undefined {
+    const [x, y, z] = this.pos;
+    for (const up of [0.01, 1]) {
+      const shape = BLOCKS[this.get(Math.floor(x), Math.floor(y + up), Math.floor(z))]?.shape;
+      if (shape?.family === 'ladder') return FACING_DIR[FACINGS[shape.facing]];
+    }
+    return undefined;
   }
 
   push([x, y, z]: Vec3): void {
@@ -57,8 +74,9 @@ export class Player {
   }
 
   update(dt: number, keys: ReadonlySet<string>): void {
-    // If something was built around us, climb out on top of it.
-    for (let i = 0; i < HEIGHT && this.collides(...this.pos); i++) this.pos[1] = Math.floor(this.pos[1]) + 1;
+    // If something was built around us, climb out of it.
+    unstick(this.get, this.pos, HALF * 2, TALL);
+    this.lag *= Math.exp(-14 * dt);
 
     const forward = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const strafe = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
@@ -75,8 +93,15 @@ export class Player {
 
     const inWater = this.world.getBlock(Math.floor(this.pos[0]), Math.floor(this.pos[1] + 0.4), Math.floor(this.pos[2])) === B.water;
     const up = keys.has('Space');
+    const wall = this.flying ? undefined : this.ladder();
     if (this.flying) {
       this.vel[1] = (up ? 9 : 0) - (keys.has('ShiftLeft') || keys.has('KeyC') ? 9 : 0);
+    } else if (wall) {
+      // Space climbs, and so does walking into the ladder's wall. Shift holds still; otherwise it is a slow slide down.
+      const into = this.vel[0] * wall[0] + this.vel[2] * wall[1] > 1;
+      this.vel[1] = up || into ? CLIMB : keys.has('ShiftLeft') ? 0 : -1.5;
+      this.vel[0] *= 0.6;
+      this.vel[2] *= 0.6;
     } else if (inWater) {
       this.vel[1] = up ? 3.5 : Math.max(this.vel[1] - 10 * dt, -2.5);
       this.vel[0] *= 0.65;
@@ -93,7 +118,7 @@ export class Player {
     const blockedX = this.moveAxis(0, this.vel[0] * dt);
     const blockedZ = this.moveAxis(2, this.vel[2] * dt);
     const hitY = this.moveAxis(1, this.vel[1] * dt);
-    this.onGround = hitY && this.vel[1] < 0;
+    this.onGround = (hitY && this.vel[1] < 0) || (!!wall && this.vel[1] === 0);
     if (hitY) this.vel[1] = 0;
 
     // Auto-jump up single steps, which is friendlier for younger players.
@@ -105,7 +130,7 @@ export class Player {
     if (this.pos[1] < -10) this.pos[1] = HEIGHT;
   }
 
-  get eye(): Vec3 { return [this.pos[0], this.pos[1] + EYE, this.pos[2]]; }
+  get eye(): Vec3 { return [this.pos[0], this.pos[1] + EYE - this.lag, this.pos[2]]; }
 
   get direction(): Vec3 {
     return [-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)];

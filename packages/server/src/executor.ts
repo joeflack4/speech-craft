@@ -1,6 +1,7 @@
 /** Validates the agent's calls against the catalogue and applies them to the world. */
 import {
-  B, forwardFromYaw, facingFromYaw, generateArea, generateFeature, generateStructure, seaLevel, validateCall,
+  B, BLOCKS, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
+  inTheWay, isReplaceable, isSolid, seaLevel, shapeId, validateCall,
   type ActionCall, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
   type StructureId, type Vec3,
 } from '@speech-craft/shared';
@@ -122,6 +123,45 @@ function destination(state: GameState, ctx: TurnContext, target: WorldObject, to
     at = [x, state.ground(x, z) + 1, z];
   }
   return { at, note };
+}
+
+/**
+ * Where a door would fit in a wall of this, looking from the player's side and starting at the middle: an open doorway,
+ * or two wall blocks with room on both sides.
+ */
+function doorSpot(state: GameState, ctx: TurnContext, obj: WorldObject): Edit[] | undefined {
+  const [px, , pz] = ctx.view.pos;
+  const towardX = (obj.min[0] + obj.max[0] + 1) / 2 - px;
+  const towardZ = (obj.min[2] + obj.max[2] + 1) / 2 - pz;
+  const facing = Math.abs(towardX) > Math.abs(towardZ) ? (towardX > 0 ? 'e' : 'w') : towardZ > 0 ? 's' : 'n';
+  const [fx, fz] = FACING_DIR[facing];
+  const along = fx ? 0 : 2;
+  const across = 2 - along;
+  const forward = fx || fz;
+  const middle = Math.floor((obj.min[across] + obj.max[across]) / 2);
+  const own = new Set(obj.cells.map(([x, y, z]) => `${x},${y},${z}`));
+  const depth = obj.max[along] - obj.min[along];
+  for (let off = 0; off <= obj.max[across] - obj.min[across]; off++) {
+    const side = middle + (off % 2 ? (off + 1) / 2 : -off / 2);
+    for (let i = 0; i <= depth; i++) {
+      for (let y = obj.min[1]; y <= Math.min(obj.max[1], obj.min[1] + 4); y++) {
+        const cell: Vec3 = [0, y, 0];
+        cell[along] = forward > 0 ? obj.min[along] + i : obj.max[along] - i;
+        cell[across] = side;
+        const [x, , z] = cell;
+        const fits = holdsUp(state.get(x, y - 1, z)) && [y, y + 1].every((h) => {
+          const here = state.get(x, h, z);
+          return own.has(`${x},${h},${z}`) && (isSolid(here) || here === B.air)
+            && [-1, 1].every((s) => isSolid(state.get(x + Math.abs(fz) * s, h, z + Math.abs(fx) * s)))
+            && [-1, 1].every((s) => isReplaceable(state.get(x + fx * s, h, z + fz * s)));
+        });
+        const way = FACINGS.indexOf(facing);
+        const door: Edit[] = [[x, y, z, shapeId('door', way)], [x, y + 1, z, shapeId('door', way, 1)]];
+        if (fits && !inTheWay(state.get, door, ctx.view.pos, 0.6, 1.8)) return door;
+      }
+    }
+  }
+  return undefined;
 }
 
 /** `bag` is given in survival: Pip then only builds with what is in it. */
@@ -276,6 +316,18 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         current.set(String(p.target), obj);
         state.lastBy.set(player, obj.id);
         ok(`I rebuilt the ${obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: obj.id, position: centreOf(obj) });
+        break;
+      }
+      case 'add_door': {
+        const target = object(p.target);
+        if (!target || target.natural) { fail(target ? `A ${target.name} can't have a door` : "I can't find that any more"); break; }
+        if (state.intact(target).some((c) => BLOCKS[c[3]]?.shape?.family === 'door')) { fail(`The ${target.name} already has a door`); break; }
+        const door = doorSpot(state, ctx, target);
+        if (!door) { fail(`I can't find a wall on this side of the ${target.name} where a door fits`); break; }
+        const obj = state.amend(target, door, step);
+        current.set(String(p.target), obj);
+        state.lastBy.set(player, obj.id);
+        ok(`I put a door on the ${obj.name}`, { objectId: obj.id, position: [door[0][0] + 0.5, door[0][1] + 1, door[0][2] + 0.5] });
         break;
       }
       case 'set_time': {

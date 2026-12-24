@@ -110,3 +110,6 @@ progress::-moz-progress-bar { background: #7ff0c0; }
 .compare { width: 100%; border-collapse: collapse; font-size: 16px; }
 .compare th, .compare td { text-align: left; vertical-align: top; padding: 7px 8px 7px 0; border-top: 1px solid rgba(255,255,255,0.15); }
 .compare tr:first-child th { border: 0; color: #ffd76a; }
+.picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 52vh; overflow: auto; margin-bottom: 10px; }
+.picker button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; font-size: 13px; }
+.picker canvas { width: 40px; height: 40px; image-rendering: pixelated; }

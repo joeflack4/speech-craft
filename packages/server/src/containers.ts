@@ -2,7 +2,7 @@
  * Blocks that hold items: chests and furnaces. What is in them is saved with the world by position. The block and its
  * contents only ever move together, so nothing is lost or copied. The rules for players are in features/containers.ts.
  */
-import { B, BLOCKS, fuelSeconds, itemDef, smeltRecipe, type Vec3 } from '@speech-craft/shared';
+import { B, fuelSeconds, isReplaceable, itemDef, smeltRecipe, type Vec3 } from '@speech-craft/shared';
 import { newSlots, type Slots } from './inventory';
 import type { Change, GameState, Transaction, WorldObject } from './state';
 
@@ -113,7 +113,7 @@ export function overwritten(state: GameState, changes: readonly Change[]): strin
 }
 
 /** Whether a block being carried somewhere can be put down there. */
-export const roomFor = (state: GameState, at: Vec3): boolean => at[1] > 0 && (BLOCKS[state.get(...at)]?.kind !== 'cube' || state.get(...at) === B.leaves);
+export const roomFor = (state: GameState, at: Vec3): boolean => at[1] > 0 && (isReplaceable(state.get(...at)) || state.get(...at) === B.leaves);
 
 export interface Lifted { at: Vec3; block: number; box?: Box }
 
@@ -149,6 +149,8 @@ export function replayProblem(state: GameState, tx: Transaction, backwards: bool
     if (!freed && !roomFor(state, to)) return `Something is where the ${named(state.get(...from))} was, so I can't do that`;
   }
   for (const obj of backwards ? tx.added : tx.removed) {
+    // Something only added to, such as a house given a door, is not being taken down.
+    if (!tx.restored && (backwards ? tx.removed : tx.added).some((o) => o.id === obj.id)) continue;
     const problem = fullInside(state, obj, moving);
     if (problem) return problem;
   }

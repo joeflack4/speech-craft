@@ -3,7 +3,10 @@
  * Ids are handed out in ranges, so features built at the same time don't clash:
  *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 100-199 shaped blocks.
  */
-export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower';
+import { SHAPED_BLOCKS, type Shape, type ShapeFamily } from './shape-table';
+
+/** `shape` blocks fill only part of their cell; see shapes.ts. */
+export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower' | 'shape';
 
 export interface BlockDef {
   id: number;
@@ -18,6 +21,9 @@ export interface BlockDef {
   tile?: number;
   /** For survival: how it is dug. Missing means 1 second by hand, dropping itself. */
   dig?: Dig;
+  /** The item that places it, when several blocks share one, such as the directions of a door. */
+  item?: string;
+  shape?: Shape;
 }
 
 export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears' | 'sword' | 'bow';
@@ -79,8 +85,9 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   storage(39, 'breezestone_block', 'Breezestone Block', 0xd6e8fb, 1),
   def(50, 'workbench', 'Workbench', 0xd9a866, 0xb98350, 0x8a6236, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
   def(51, 'furnace', 'Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
-  def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1, drops: [{ item: 'furnace', count: 1 }] } }),
+  def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { item: 'furnace', dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
   def(53, 'chest', 'Chest', 0xc98a4b, 0xb0763f, 0x8a5a30, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
+  ...SHAPED_BLOCKS,
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -109,7 +116,7 @@ export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Rec
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
-  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest',
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | ShapeFamily,
   number
 >;
 
