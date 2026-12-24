@@ -1,4 +1,5 @@
 /** The part of each feature that client and server share: entity kinds, settings, mods and recipes. One line each. */
+export * from './survival';
+export * from './shaped-blocks';
 export * from './materials';
 export * from './test-creature';
-export * from './survival';

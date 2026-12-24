@@ -25,6 +25,9 @@ export interface ItemDef {
   colour?: number;
 }
 
+/** The item that places a block: one for all the directions of a door. */
+export const blockItem = (block: number): string | undefined => BLOCKS[block]?.item ?? BLOCKS[block]?.key;
+
 const items = new Map<string, ItemDef>();
 export function registerItem(item: Omit<ItemDef, 'stack'> & { stack?: number }): ItemDef {
   if (items.has(item.id)) throw new Error(`Item "${item.id}" is registered twice`);
@@ -32,7 +35,7 @@ export function registerItem(item: Omit<ItemDef, 'stack'> & { stack?: number }):
   items.set(item.id, full);
   return full;
 }
-for (const b of BLOCK_LIST) if (b.kind !== 'air' && b.kind !== 'liquid') registerItem({ id: b.key, name: b.name, block: b.id, colour: b.side });
+for (const b of BLOCK_LIST) if (b.kind !== 'air' && b.kind !== 'liquid' && blockItem(b.id) === b.key) registerItem({ id: b.key, name: b.name, block: b.id, colour: b.side });
 
 /** Safe for names from outside: undefined if there is no such item. */
 export const itemDef = (id: string): ItemDef | undefined => items.get(id);
@@ -52,7 +55,8 @@ export function digSeconds(block: number, held?: ItemDef): number {
 /** What breaking a block gives, which is nothing if it needs a better tool. */
 export function blockDrops(block: number, held?: ItemDef): { item: string; count: number }[] {
   const def = BLOCKS[block];
-  if (!def || !itemDef(def.key)) return [];
+  const own = blockItem(block);
+  if (!def || !itemDef(own!)) return [];
   if (def.dig?.tier && !(rightTool(block, held) && held!.tool!.tier >= def.dig.tier)) return [];
-  return def.dig?.drops ?? [{ item: def.key, count: 1 }];
+  return def.dig?.drops ?? [{ item: own!, count: 1 }];
 }

@@ -28,6 +28,8 @@ Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?,
 The ores' items (`coal`, `raw_iron`, `diamond`, `lanternstone`, `breezestone`, and the metal `iron`) and the nine-to-a-block recipes are in `features/materials.ts`. A furnace has still to turn `raw_iron` into `iron`.
 A block that shines is listed in `glows` (`blocks.ts`) and, for how far its light reaches, in `packages/client/src/light.ts`.
 
+Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors and ladders, so code that breaks blocks for a player should use it. `raycast` hits the real shape.
+
 ## Terrain and its versions
 
 `GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 in version 2). Left out, it is the newest.

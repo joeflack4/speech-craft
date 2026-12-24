@@ -31,6 +31,7 @@ function room(c: Canvas, p: Palette, hu: number, hw: number, h: number, v0 = 0):
   // Door frame and a step.
   for (const u of [-1, 1]) { c.set(u, v0 + 1, -hw, p.trim); c.set(u, v0 + 2, -hw, p.trim); }
   c.set(0, v0 + 3, -hw, p.trim);
+  c.door(0, v0 + 1, -hw);
 }
 
 function gableRoof(c: Canvas, p: Palette, hu: number, hw: number, base: number): void {
@@ -99,8 +100,11 @@ const tower: Gen = (c) => {
       if ((u + w + 64) % 2 === 0) c.set(u, h + 3, w, p.trim);
     }
   });
-  for (let v = 1; v <= 2; v++) c.set(0, v, -r, B.air);
-  c.set(0, h + 2, 0, B.lamp);
+  c.door(0, 1, -r);
+  // A ladder up a middle post, through a hole to the roof.
+  c.fill(0, 1, 1, 0, h, 1, p.trim);
+  for (let v = 1; v <= h + 1; v++) c.shaped('ladder', 0, v, 0);
+  c.set(-1, h + 2, -1, B.lamp);
 };
 
 const castleWall: Gen = (c) => {
@@ -208,6 +212,7 @@ const pyramid: Gen = (c) => {
   c.set(0, r + 2, 0, B.lamp);
   for (let w = -r; w <= 0; w++) c.fill(0, 1, w, 0, 2, w, B.air);
   c.set(0, 1, 0, B.lamp);
+  c.door(0, 1, -r);
 };
 
 const igloo: Gen = (c) => {
@@ -228,6 +233,7 @@ const igloo: Gen = (c) => {
     }
   }
   c.set(0, 1, r - 1, B.lamp);
+  c.door(0, 1, -r - 2);
 };
 
 const treehouse: Gen = (c) => {
@@ -238,11 +244,11 @@ const treehouse: Gen = (c) => {
   for (let u = -2; u <= 2; u++) for (let w = -1; w <= 3; w++) {
     if (Math.abs(u) !== 2 && w !== -1 && w !== 3) continue;
     for (let v = h + 1; v <= h + 3; v++) {
-      const door = u === 0 && w === -1 && v <= h + 2;
       const win = v === h + 2 && (u === 0 || w === 1);
-      c.set(u, v, w, door ? B.air : win ? B.glass : p.wall);
+      c.set(u, v, w, win ? B.glass : p.wall);
     }
   }
+  c.door(0, h + 1, -1);
   c.fill(-3, h + 4, -2, 3, h + 4, 4, p.roof);
   c.fill(-2, h + 5, -1, 2, h + 5, 3, p.roof);
   c.fill(-1, h + 6, 0, 1, h + 6, 2, p.roof);
@@ -277,15 +283,20 @@ const path: Gen = (c) => {
 const fencePen: Gen = (c) => {
   const p = palette(c.args.material, { wall: B.planks, trim: B.log, roof: B.planks, floor: B.grass });
   const r = pick(c.args.size, [2, 3, 4, 6, 8]);
+  // Wooden fences when that fits; any other material makes a low wall of it.
+  const fences = c.args.material === 'auto' || c.args.material === 'wood';
   c.level(r, r);
   for (let u = -r; u <= r; u++) {
     for (let w = -r; w <= r; w++) {
       if (Math.abs(u) !== r && Math.abs(w) !== r) continue;
-      if (w === -r && u === 0) continue;
       const g = c.groundAt(u, w);
       const post = (u + w + 64) % 2 === 0;
-      c.set(u, g + 1, w, post ? p.trim : p.wall);
-      if (post) c.set(u, g + 2, w, p.trim);
+      if (w === -r && u === 0) c.shaped('gate', u, g + 1, w);
+      else if (fences) c.set(u, g + 1, w, B.fence);
+      else {
+        c.set(u, g + 1, w, post ? p.trim : p.wall);
+        if (post) c.set(u, g + 2, w, p.trim);
+      }
     }
   }
 };
@@ -326,9 +337,9 @@ const lighthouse: Gen = (c) => {
     if (edge) for (let v = h + 2; v <= h + 3; v++) c.set(u, v, w, B.glass);
     c.set(u, h + 4, w, stripe);
   });
-  for (let v = 1; v <= 2; v++) c.set(0, v, -r, B.air);
   c.fill(0, h + 2, 0, 0, h + 3, 0, B.lamp);
   c.set(0, h + 5, 0, stripe);
+  c.door(0, 1, -r);
 };
 
 const GENERATORS: Record<StructureId, Gen> = {

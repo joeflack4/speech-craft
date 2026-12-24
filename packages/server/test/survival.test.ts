@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  B, BAG_SLOTS, digSeconds, freshVitals, handRecipes, defaultSettings, itemDef, type ActionCall, type PlayerView, type ServerMessage, type Stack, type Vec3,
+  B, BAG_SLOTS, BLOCKS, shapeId, digSeconds, freshVitals, handRecipes, defaultSettings, itemDef, type ActionCall, type PlayerView, type ServerMessage, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
 import { buildContext } from '../src/context';
@@ -11,7 +11,8 @@ import { executeCalls } from '../src/executor';
 import { BREATH_SECONDS, HUNGER_SECONDS, forgetFall } from '../src/features/survival';
 import { Game, type GamePlayer } from '../src/game';
 import { addItem, bagOf, countItems, moveSlot, newSlots, quickMove, takeItems } from '../src/inventory';
-import { GameState } from '../src/state';
+import { settle } from '../src/materials';
+import { GameState, newTransaction } from '../src/state';
 import { Worlds } from '../src/worlds';
 
 let now = 1_000_000;
@@ -356,6 +357,37 @@ describe("Pip's blocks in survival", () => {
     expect([count(B.planks), have().planks]).toEqual([9, 1]);
   });
 
+  it('charges one door for a doorway, and still hands everything back afterwards', () => {
+    const w = pip();
+    for (const [item, n] of [['planks', 300], ['log', 128], ['glass', 60], ['lamp', 10], ['brick', 200], ['cobble', 200], ['door', 5]] as const) w.give(item, n);
+    const before = w.have();
+    const built = w.say('build_structure', { structure: 'house', at: 'here', size: 3, material: 'wood' });
+    expect(built.message).toMatch(/^I built/);
+    expect(w.have().door).toBe(4);
+    const id = w.state.lastBy.get('Ana')!;
+    // An opened door is still the one that was paid for.
+    const [x, y, z, block] = w.state.objects.get(id)!.cells.find((c) => BLOCKS[c[3]].shape?.family === 'door')!;
+    w.state.set(x, y, z, block + 8);
+    expect(w.say('undo_last').ok).toBe(true);
+    expect(w.have()).toEqual(before);
+  });
+
+  it('charges for a door it adds, and keeps what the building already cost', () => {
+    const w = pip();
+    for (let y = 1; y <= 3; y++) for (let x = -2; x <= 2; x++) w.state.set(x, FLOOR + y, -10, B.air);
+    w.give('planks', 200);
+    expect(w.say('fill_area', { shape: 'flat_square', material: 'wood', size: 1, at: 'here' }).ok).toBe(true);
+    const obj = w.state.objects.get(w.state.lastBy.get('Ana')!)!;
+    const tx = newTransaction('Ana');
+    w.give('door');
+    const [x, y, z] = obj.cells[0];
+    w.state.amend(obj, [[x, y + 1, z, shapeId('door')], [x, y + 2, z, shapeId('door', 0, 1)]], tx);
+    expect(settle(w.bag(), tx, newTransaction('Ana'), false).problem).toBeNull();
+    expect(w.have()).toEqual({ planks: 191 });
+    expect(w.say('remove_object', { target: 'it' }).ok).toBe(true);
+    expect(w.have()).toEqual({ planks: 200, door: 1 });
+  });
+
   it('gives no free blocks', () => {
     const { say, have } = pip();
     expect(say('give_block', { block: 'glass' })).toMatchObject({ ok: false });
@@ -450,5 +482,42 @@ describe("Pip's blocks in survival", () => {
     expect(count(B.planks)).toBe(9);
     // That undo put back what Pip had taken away without paying out, so it costs nothing.
     expect(have()).toEqual({});
+  });
+});
+
+describe('doors, ladders and stairs in survival', () => {
+  const at: Vec3 = [2, FLOOR + 1, 0];
+
+  it('places any direction from one item, and gives back one door for both halves', () => {
+    const { state, game, player, tell, give, have, dig } = world();
+    give('door');
+    tell('select', { slot: 0 });
+    expect(game.edit(player, [...at, B.ladder])).toBe(false);
+    expect(game.edit(player, [...at, shapeId('door', 1)])).toBe(true);
+    expect(state.get(2, FLOOR + 2, 0)).toBe(shapeId('door', 1, 1));
+    expect(have()).toEqual({});
+    game.interact(player, { block: at });
+    expect(BLOCKS[state.get(...at)].shape!.open).toBe(1);
+    expect(dig([2, FLOOR + 2, 0])).toBe(true);
+    expect(state.get(...at)).toBe(B.air);
+    expect(have()).toEqual({ door: 1 });
+  });
+
+  it('puts what falls in the bag', () => {
+    const { state, have, dig } = world();
+    state.set(...at, shapeId('door'));
+    state.set(2, FLOOR + 2, 0, shapeId('door', 0, 1));
+    expect(dig([2, FLOOR, 0])).toBe(true);
+    expect(have()).toEqual({ dirt: 1, door: 1 });
+  });
+
+  it('does not hurt to climb down a ladder or stairs', () => {
+    const { state, player, run, move } = world();
+    for (let y = 1; y <= 8; y++) state.set(0, FLOOR + y, 0, shapeId('ladder'));
+    run(3);
+    for (let y = 9; y >= 1; y -= 0.5) move([0.5, FLOOR + y, 0.5]);
+    for (let i = 0; i < 8; i++) state.set(i, FLOOR + 8 - i, 5, B.wood_stairs);
+    for (let i = 0; i < 8; i++) move([i + 0.5, FLOOR + 8.5 - i, 5.5]);
+    expect(player.vitals.hp).toBe(player.vitals.maxHp);
   });
 });

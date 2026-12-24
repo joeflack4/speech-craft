@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  B, DAY_SECONDS, GENERATOR, HEIGHT, World, detectTree, isSolid,
+  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isShaped, isSolid,
   type BuildArgs, type Edit, type Vec3,
 } from '@speech-craft/shared';
 
@@ -48,6 +48,8 @@ export const isEmpty = (tx: Transaction) => !tx.changes.length && !tx.added.leng
 
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
 const MAX_HISTORY = 30;
+/** The same block, even if someone has since opened it. */
+const same = (a: number | undefined, b: number) => a !== undefined && closedForm(a) === closedForm(b);
 
 export function bounds(cells: readonly Edit[]): { min: Vec3; max: Vec3 } {
   const min: Vec3 = [Infinity, Infinity, Infinity];
@@ -150,7 +152,7 @@ export class GameState {
       if (y < 1 || y >= HEIGHT) continue;
       const prev = this.get(x, y, z);
       // A transplanted tree's leaves should not eat into hills or walls.
-      if (meta.natural && b === B.leaves && isSolid(prev)) continue;
+      if (meta.natural && b === B.leaves && (isSolid(prev) || isShaped(prev))) continue;
       placed.push([x, y, z, b]);
       if (this.set(x, y, z, b, tx)) replaced.push([x, y, z, prev]);
     }
@@ -159,13 +161,29 @@ export class GameState {
     return obj;
   }
 
+  /** Adds blocks to something already built, so that moving and removing take them along. */
+  amend(obj: WorldObject, edits: Edit[], tx: Transaction): WorldObject {
+    const at = (e: Edit) => key(e[0], e[1], e[2]);
+    const fresh = new Set(edits.map(at));
+    const known = new Set(obj.replaced.map(at));
+    const replaced = [...obj.replaced];
+    for (const [x, y, z, b] of edits) {
+      const prev = this.get(x, y, z);
+      if (this.set(x, y, z, b, tx) && !known.has(key(x, y, z))) replaced.push([x, y, z, prev]);
+    }
+    const next = { ...obj, replaced, cells: [...obj.cells.filter((c) => !fresh.has(at(c))), ...edits] };
+    this.dropObject(obj, tx);
+    this.addObject(next, tx);
+    return next;
+  }
+
   /** Put back what was there before, leaving any blocks players have changed since. */
   erase(obj: WorldObject, tx: Transaction): void {
     const want = new Map(obj.cells.map((c) => [key(c[0], c[1], c[2]), c[3]]));
     const from = tx.changes.length;
     for (let i = obj.replaced.length - 1; i >= 0; i--) {
       const [x, y, z, prev] = obj.replaced[i];
-      if (this.get(x, y, z) === want.get(key(x, y, z))) this.set(x, y, z, prev, tx);
+      if (same(want.get(key(x, y, z)), this.get(x, y, z))) this.set(x, y, z, prev, tx);
     }
     (tx.restored ??= []).push(...tx.changes.slice(from));
     this.dropObject(obj, tx);
@@ -173,7 +191,7 @@ export class GameState {
 
   /** The cells of an object that still look the way it left them. */
   intact(obj: WorldObject): Edit[] {
-    return obj.cells.filter(([x, y, z, b]) => this.get(x, y, z) === b);
+    return obj.cells.filter(([x, y, z, b]) => same(b, this.get(x, y, z)));
   }
 
   /** Move or copy an object so its centre lands on (x, z). */
@@ -229,7 +247,7 @@ export class GameState {
     const changes = backwards ? [...tx.changes].reverse() : tx.changes;
     for (const [x, y, z, prev, next] of changes) {
       const [from, to] = backwards ? [next, prev] : [prev, next];
-      if (this.get(x, y, z) === from) this.set(x, y, z, to);
+      if (same(from, this.get(x, y, z))) this.set(x, y, z, to);
     }
     for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
     for (const obj of backwards ? tx.removed : tx.added) this.index(obj);

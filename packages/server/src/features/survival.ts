@@ -3,7 +3,7 @@
  * is checked here, and nothing here does anything in creative.
  */
 import {
-  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, blockDrops, digSeconds, handRecipes, isBlockId, itemDef,
+  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, blockDrops, bodyBumps, blockItem, digSeconds, handRecipes, isBlockId, itemDef,
   type Edit, type ItemDef, type Vec3,
 } from '@speech-craft/shared';
 import type { Game, GamePlayer } from '../game';
@@ -206,8 +206,9 @@ function remember(game: Game, player: GamePlayer): void {
   game.markDirty();
 }
 
-const standing = (game: Game, [x, y, z]: Vec3): boolean =>
-  [-0.3, 0.3].some((dx) => [-0.3, 0.3].some((dz) => !replaceable(game.getBlock(Math.floor(x + dx), Math.floor(y - 0.05), Math.floor(z + dz)))));
+/** On something, or holding on to a ladder. */
+const standing = (game: Game, [x, y, z]: Vec3): boolean => !!bodyBumps(game.state.get, [x, y - 0.05, z], 0.6, 0.1)
+  || [0.01, 1].some((up) => BLOCKS[game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z))]?.shape?.family === 'ladder');
 const water = (game: Game, [x, y, z]: Vec3, up: number): boolean => game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z)) === B.water;
 
 /** Falls are worked out from the positions the player's own game reports. */
@@ -308,7 +309,7 @@ registerSystem({
     const previous = game.getBlock(edit[0], edit[1], edit[2]);
     if (edit[3] === B.air) return dugLongEnough(game, player, edit);
     if (!isBlockId(edit[3]) || !replaceable(previous) || !reaches(game, player, [edit[0], edit[1], edit[2]])) return false;
-    return heldItem(game, player)?.block === edit[3];
+    return heldItem(game, player)?.id === blockItem(edit[3]);
   },
   edited(game, player, edit, previous) {
     if (!survival(game)) return;

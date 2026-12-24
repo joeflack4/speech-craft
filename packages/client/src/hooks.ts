@@ -1,6 +1,6 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
-import type { CallResult, ClientMessage, Edit, EntityView, SettingValue, SettingsPatch, Vec3, Vitals, World, WorldSettings } from '@speech-craft/shared';
+import type { CallResult, ClientMessage, Edit, EntityView, RayHit, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
 /** What a feature can see and do. Only valid once a world has been entered. */
@@ -16,6 +16,12 @@ export interface ClientGame {
   /** Which hotbar slot is picked, from 0. */
   readonly selectedSlot: number;
   redrawHotbar(): void;
+  /** The picture of a block, as the hotbar shows it. */
+  blockIcon(block: number): HTMLCanvasElement;
+  /** Puts a block in the picked hotbar slot. */
+  holdBlock(block: number): void;
+  /** Picks a hotbar slot, 0 to 8. */
+  selectSlot(slot: number): void;
   /** 0 to 1; 0.5 is noon. */
   readonly dayTime: number;
   mod(id: string): boolean;
@@ -76,7 +82,7 @@ export interface ClientFeature {
 }
 /** One slot of a feature's own hotbar. `block` is the block it places, or 0. */
 export interface HotbarSlot { name: string; block: number; contents: Node[] }
-export interface Aim { entity: EntityView | null; block: { block: Vec3; adjacent: Vec3 } | null }
+export interface Aim { entity: EntityView | null; block: RayHit | null }
 
 export type MessageHandler = (game: ClientGame, data: any) => void;
 export interface EventHandler {
