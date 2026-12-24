@@ -8,6 +8,9 @@ import { daylight } from './light';
 export const ATLAS_COLS = 16;
 export const TILE_GRASS_TOP = 240;
 export const TILE_LOG_TOP = 241;
+export const TILE_WORKBENCH_TOP = 242;
+export const TILE_FURNACE_TOP = 243;
+export const TILE_CHEST_TOP = 244;
 
 export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; indices: Uint32Array }
 export type Layer = 'solid' | 'cutout' | 'water' | 'glass' | 'glow';
@@ -28,6 +31,11 @@ export const FACES: { n: V3; corners: V3[] }[] = [
 export function tileFor(block: number, ny: number): number {
   if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
   if (block === B.log && ny !== 0) return TILE_LOG_TOP;
+  if (ny !== 0) {
+    if (block === B.workbench) return ny > 0 ? TILE_WORKBENCH_TOP : B.planks;
+    if (block === B.furnace || block === B.furnace_lit) return TILE_FURNACE_TOP;
+    if (block === B.chest) return TILE_CHEST_TOP;
+  }
   return BLOCKS[block]?.tile ?? block;
 }
 

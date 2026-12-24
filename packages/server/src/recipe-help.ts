@@ -1,0 +1,49 @@
+/**
+ * "How do I make a pickaxe?", answered from the recipe list without a model. Every word of the answer comes from the
+ * game's own names; none of the player's words are repeated.
+ */
+import { BLOCK_LIST, blockItem, bookRecipes, itemDef, allItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
+
+const QUESTION = /^(?:(?:hey|hi|ok|okay|so|and)[, ]+)?(?:pip[,:]? +)?(?:how +(?:(?:do|can|would|should) +(?:i|you|we)|to) +(?:make|craft|get|build)|(?:what(?: +do +i +need|'?s +the +recipe| +is +the +recipe) +|recipe +)(?:to +make|for)) +(?:(?:a|an|some|the|more|my) +)?([a-z ]{2,30}?)(?: +please)?(?: +pip)?[ ?.!]*$/;
+/** Other words children use. */
+const ALSO: Record<string, string> = { wood: 'log', 'crafting table': 'workbench', 'work bench': 'workbench', light: 'lamp' };
+
+const one = (word: string) => word.replace(/s$/, '');
+const plain = (text: string) => one(text.toLowerCase().replace(/_/g, ' '));
+
+/** The item meant: by its whole name first, then by its last word, so that "pickaxe" finds the simplest one. */
+function find(said: string): string | undefined {
+  const wanted = plain([said, one(said)].map((w) => (Object.hasOwn(ALSO, w) ? ALSO[w] : '')).find(Boolean) ?? said);
+  if (wanted === 'block') return;
+  const items = allItems();
+  return (items.find((i) => plain(i.name) === wanted || plain(i.id) === wanted) ?? items.find((i) => plain(i.name.split(' ').at(-1)!) === wanted))?.id;
+}
+
+const name = (item: string) => itemDef(item)!.name.toLowerCase();
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]) => `${n} ${name(item)}`));
+
+/** Where an item comes from, in one sentence. Storage blocks are not counted as a way to get what is in them. */
+function source(item: string, recipes: CraftRecipe[]): string | undefined {
+  const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
+  const title = itemDef(item)!.name;
+  if (made?.place === 'furnace') return `${title}: put ${name(Object.keys(made.inputs)[0])} in a furnace, with coal or wood to burn.`;
+  if (made) return `${title}: you need ${needs(made)}${made.place ? `, at a ${made.place}` : ''}.`;
+  if (item === 'berries' || item === 'apple') return `${title}: dig leaves, and sometimes you find some.`;
+  const block = BLOCK_LIST.find((b) => blockItem(b.id) !== item && b.dig?.drops?.some((d) => d.item === item)) ?? BLOCK_LIST.find((b) => b.key === item);
+  return block && `${title}: dig ${block.name.toLowerCase()}${block.dig?.tier ? ' with a pickaxe' : ''}.`;
+}
+
+/** The answer, or null if this isn't a question about making something the game knows. */
+export function recipeAnswer(text: string, settings: WorldSettings): string | null {
+  const said = QUESTION.exec(text.trim().toLowerCase())?.[1];
+  const item = said && find(said);
+  if (!item) return null;
+  const recipes = bookRecipes(settings);
+  const first = source(item, recipes);
+  if (!first) return null;
+  const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
+  const more = Object.keys(made?.inputs ?? {}).map((input) => source(input, recipes)).filter(Boolean);
+  const open = made && !made.place ? ' Press E to make it.' : '';
+  return `${settings.mode === 'creative' ? 'In survival: ' : ''}${first}${open}${more.length ? ` ${more.join(' ')}` : ''}`;
+}

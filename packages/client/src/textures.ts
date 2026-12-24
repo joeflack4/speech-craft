@@ -1,6 +1,8 @@
 /** Original block art, drawn procedurally into one atlas at startup. */
 import { B, BLOCKS, BLOCK_LIST, blockBoxes, hash, shapeId } from '@speech-craft/shared';
-import { ATLAS_COLS, TILE_GRASS_TOP, TILE_LOG_TOP, tileFor } from './mesher';
+import {
+  ATLAS_COLS, TILE_CHEST_TOP, TILE_FURNACE_TOP, TILE_GRASS_TOP, TILE_LOG_TOP, TILE_WORKBENCH_TOP, tileFor,
+} from './mesher';
 
 const S = 16;
 
@@ -87,6 +89,52 @@ export function makeAtlas(): HTMLCanvasElement {
     [B.breezestone_block]: panel(curl, 0xffffff, BLOCKS[B.breezestone_block].side, 1.9),
   };
 
+  // Things you use: a workbench with tools hung on it, a round stone oven and a chest with a gold button.
+  const wood = BLOCKS[B.workbench].side;
+  const workbench: Paint = (x, y) => {
+    if (y < 4) return rgb(BLOCKS[B.workbench].top, y === 3 ? 0.7 : y === 0 ? 1.12 : 1);
+    if (x < 3 || x > 12) return rgb(BLOCKS[B.workbench].bottom, x === 0 || x === 15 ? 0.8 : 1);
+    // A round-headed mallet and a ring.
+    if (Math.hypot((x - 5.5) / 1.3, y - 7) < 1.7) return rgb(0xd9dfee);
+    if (x >= 5 && x <= 6 && y > 8 && y < 13) return rgb(0x5f4023);
+    if (Math.abs(Math.hypot(x - 10, y - 9.5) - 1.8) < 0.7) return rgb(0xffd76a);
+    return rgb(wood, 0.82 + hash(15, x >> 1, y >> 2) * 0.1);
+  };
+  const stones = dotted(BLOCKS[B.furnace].side, 36, 6, 2.6, 1.13);
+  const furnace = (lit: boolean): Paint => (x, y) => {
+    // An arched mouth with a rim.
+    const d = y < 9 ? Math.hypot(x - 7.5, y - 9) : Math.abs(x - 7.5);
+    if (y > 13 || d > 5.6) return stones(x, y);
+    if (d > 4.2 || y === 13) return rgb(0x5a5f74);
+    if (!lit) return rgb(0x252a3d, y > 11 ? 1.5 : 1);
+    const flame = Math.hypot((x - 7.5) * (1 + (13 - y) / 7), (y - 11) * 0.8);
+    return flame < 1.8 ? rgb(0xfff3a6) : flame < 3.6 ? rgb(0xffa23c) : rgb(0x7a2f24);
+  };
+  const chest: Paint = (x, y) => {
+    const corner = Math.min(x, 15 - x) + Math.min(y, 15 - y);
+    if (corner < 2 || x === 0 || x === 15 || y === 0 || y === 15) return rgb(BLOCKS[B.chest].bottom, 0.75);
+    if (Math.hypot(x - 7.5, y - 7) < 2.2) return rgb(0xffd76a, x + y < 14 ? 1.12 : 0.88);
+    if (y === 6) return rgb(BLOCKS[B.chest].bottom, 0.7);
+    return rgb(y < 6 ? BLOCKS[B.chest].top : BLOCKS[B.chest].side, 0.96 + hash(16, x >> 3, y >> 2) * 0.1);
+  };
+  const used: Record<number, Paint> = { [B.workbench]: workbench, [B.furnace]: furnace(false), [B.furnace_lit]: furnace(true), [B.chest]: chest };
+  tile(TILE_WORKBENCH_TOP, (x, y) => {
+    if (x === 0 || y === 0 || x === 15 || y === 15) return rgb(wood, 0.75);
+    // Nine rounded places to set things down.
+    const [a, b] = [(x - 1) % 5, (y - 1) % 5];
+    const square = x > 0 && a < 4 && b < 4 && !((a === 0 || a === 3) && (b === 0 || b === 3));
+    return rgb(BLOCKS[B.workbench].top, square ? 0.86 : 1.08);
+  });
+  tile(TILE_FURNACE_TOP, (x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    return d < 3 ? rgb(0x3a3f55) : d < 4.3 ? rgb(0x5a5f74) : stones(x, y);
+  });
+  tile(TILE_CHEST_TOP, (x, y) => {
+    const edge = Math.min(x, y, 15 - x, 15 - y);
+    if (edge === 0) return rgb(BLOCKS[B.chest].bottom, 0.75);
+    return x === 7 || x === 8 ? rgb(0xffd76a, x === 7 ? 1.05 : 0.9) : rgb(BLOCKS[B.chest].top, edge === 1 ? 1.14 : 0.98 + hash(17, x >> 2, y >> 3) * 0.08);
+  });
+
   for (const block of BLOCK_LIST) {
     if (block.tile !== undefined) continue;
     const c = block.side;
@@ -161,6 +209,7 @@ export function makeAtlas(): HTMLCanvasElement {
         break;
       default:
         if (ores[block.id]) paint = ores[block.id];
+        else if (used[block.id]) paint = used[block.id];
         else if (block.shape) paint = shapePaint(block.shape.family, block.shape.half, c);
         else if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
     }

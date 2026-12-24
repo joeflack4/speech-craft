@@ -17,6 +17,7 @@ import './features';
 import { Game, TICK, type GamePlayer } from './game';
 import { forgetFall } from './features/survival';
 import { bagOf, sendBag } from './inventory';
+import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -275,6 +276,15 @@ export async function startServer(options: ServerOptions = {}) {
     const thinking = (detail?: string) => broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'thinking', detail });
     thinking();
     try {
+      // "How do I make a pickaxe?" is answered from the recipe list, with no model.
+      const known = !moderate(text) && recipeAnswer(text, room.game.settings);
+      if (known) {
+        broadcast(room, { type: 'chat', role: 'user', from: player.name, text }, player.id);
+        remember(room, 'user', player.name, text);
+        remember(room, 'agent', PERSONA.name, known);
+        broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: known, emote: 'happy', results: [], trace: [] });
+        return;
+      }
       const ctx = buildContext(state, view, player.name);
       const input: TurnInput = {
         text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: history.slice(-12),

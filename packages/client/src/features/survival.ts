@@ -1,8 +1,8 @@
 /** Survival on screen: the hotbar with your things, digging that takes a while, the bag and crafting. */
-import { B, BAG_SLOTS, HOTBAR_SLOTS, canOpen, digSeconds, facingFromYaw, handRecipes, itemDef, placement, raycast, type Stack, type Vec3 } from '@speech-craft/shared';
+import { B, BAG_SLOTS, HOTBAR_SLOTS, bookRecipes, canOpen, digSeconds, facingFromYaw, itemDef, knowsRecipe, placement, raycast, type Stack, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerServerMessage, type Aim, type ClientGame } from '../hooks';
-import { itemIcon } from '../item-icons';
 import { note } from '../menu';
+import { recipeBook } from '../recipe-book';
 import { SlotPicker, slotContents, slotLabel } from '../slots';
 import './survival.css';
 
@@ -13,6 +13,11 @@ let bag: (Stack | null)[] = Array.from({ length: BAG_SLOTS }, () => null);
 /** The bag window while it is open. */
 let panel: HTMLElement | null = null;
 let picker: SlotPicker | null = null;
+/** Every item this player has held, and recipes that are new to their book. */
+let seen: Set<string> | undefined;
+const fresh = new Set<string>();
+/** Where the bag window is crafting, such as 'workbench'. */
+let place: string | undefined;
 let dig: { block: Vec3; started: number; seconds: number } | null = null;
 let digging = false;
 let sentSlot = -1;
@@ -45,36 +50,28 @@ addEventListener('mouseup', (e) => { if (e.button === 0) stopDigging(); });
 function drawBag(game: ClientGame): void {
   if (!panel || !picker) return;
   const heading = document.createElement('h2');
-  heading.textContent = 'Your bag';
+  heading.textContent = place === 'workbench' ? 'Workbench' : 'Your bag';
   const hotbar = picker.grid('bag', bag, 0, HOTBAR_SLOTS);
   hotbar.classList.add('hotbarrow');
   const title = document.createElement('h3');
-  title.textContent = 'Make something';
-  const list = document.createElement('div');
-  list.className = 'recipes';
-  for (const recipe of handRecipes(game.settings)) {
-    const inputs = Object.entries(recipe.inputs);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.recipe = recipe.id;
-    button.disabled = !inputs.every(([item, count]) => bagCount(item) >= count);
-    const name = document.createElement('b');
-    name.textContent = recipe.output.count > 1 ? `${recipe.name} ×${recipe.output.count}` : recipe.name;
-    const needs = document.createElement('small');
-    needs.textContent = `Needs ${inputs.map(([item, count]) => `${count} × ${itemDef(item)?.name.toLowerCase() ?? item}`).join(', ')}`;
-    const words = document.createElement('span');
-    words.append(name, needs);
-    button.append(itemIcon(recipe.output.item), words);
-    button.onclick = () => game.tell('survival:craft', { id: recipe.id });
-    list.append(button);
-  }
-  const scroll = list.scrollTop;
-  panel.replaceChildren(heading, picker.grid('bag', bag, HOTBAR_SLOTS), hotbar, note('Click to pick up and put down. Right click takes half. Shift click moves it across.'), title, list);
+  title.textContent = 'Recipe book';
+  const list = recipeBook({
+    recipes: bookRecipes(game.settings).filter((r) => knowsRecipe(r, seen ?? new Set())),
+    have: bagCount, place, fresh,
+    craft: (id, all) => game.tell('survival:craft', { id, all }),
+  });
+  const scroll = panel.querySelector('.recipes')?.scrollTop ?? 0;
+  panel.replaceChildren(
+    heading, picker.grid('bag', bag, HOTBAR_SLOTS), hotbar, note('Click to pick up and put down. Right click takes half. Shift click moves it across.'),
+    title, list, note('Click a picture to make one. Shift click makes lots.'),
+  );
   list.scrollTop = scroll;
 }
 
-function openBag(game: ClientGame): void {
+export function openBag(game: ClientGame, at?: string, closed?: () => void): void {
   stopDigging();
+  if (panel) game.closePanel();
+  place = at;
   panel = document.createElement('div');
   panel.id = 'bag';
   picker = new SlotPicker(
@@ -82,12 +79,19 @@ function openBag(game: ClientGame): void {
     (from) => game.tell('survival:quick', { index: from.index }),
     () => drawBag(game),
   );
-  game.openPanel(panel, () => { panel = null; picker = null; });
+  game.openPanel(panel, () => { panel = null; picker = null; fresh.clear(); closed?.(); });
   drawBag(game);
 }
 
 registerServerMessage('survival:bag', (game, data) => {
   bag = data.slots;
+  const before = seen;
+  const now = new Set<string>(data.seen);
+  seen = now;
+  // Not on arriving, when everything already known would count as new.
+  const found = before ? bookRecipes(game.settings).filter((r) => knowsRecipe(r, now) && !knowsRecipe(r, before)) : [];
+  for (const r of found) fresh.add(r.id);
+  if (found.length) game.hint('⭐ New in your recipe book! Press E.', 5);
   game.redrawHotbar();
   drawBag(game);
 });

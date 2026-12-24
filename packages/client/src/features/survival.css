@@ -7,11 +7,35 @@
 .slots .slot.picked { border-color: #7ff0c0; background: rgba(127, 240, 192, 0.3); }
 .slots .slot.half { border-style: dashed; }
 .hotbarrow { margin-top: 10px; }
-.recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 190px; overflow: auto; }
-.recipes button { display: flex; align-items: center; gap: 10px; text-align: left; }
-.recipes button:disabled { opacity: 0.45; cursor: default; }
-.recipes canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
-.recipes span { display: grid; }
+.recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 230px; overflow: auto; }
+.recipes button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 4px 4px; }
+.recipes button:disabled { opacity: 0.55; cursor: default; }
+.recipes button.new { outline: 3px solid #ffd76a; outline-offset: -3px; }
+.recipes button.new::before { content: '⭐'; position: absolute; left: 4px; top: 2px; font-size: 13px; }
 .recipes small { font-weight: 400; }
+.recipes .how { display: flex; align-items: center; gap: 6px; }
+.recipes i { font-style: normal; }
+.recipes .start { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.pic { position: relative; display: inline-block; flex: none; }
+.pic canvas { display: block; width: 26px; height: 26px; image-rendering: pixelated; }
+.pic em { position: absolute; right: -5px; bottom: -5px; padding: 0 2px; border-radius: 4px; background: #1a2140; font: 700 10px system-ui, sans-serif; color: #fff; }
+.pic.got em { color: #7ff0c0; }
+.pic.short canvas { opacity: 0.4; }
+.pic.short em { color: #ff9a8a; }
+.pic.made canvas { width: 36px; height: 36px; }
+.pic.where { position: absolute; right: 4px; top: 3px; }
+.pic.where canvas { width: 18px; height: 18px; }
+/* A big chest and the bag together have ten rows. */
+.box .slots { grid-template-columns: repeat(9, minmax(0, 46px)); }
+.box .slots.one { grid-template-columns: 52px; }
+.stove { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 6px 0 10px; }
+.stove > div:not(.slots) { display: grid; justify-items: center; gap: 6px; }
+.stove progress { width: 90px; height: 12px; }
+.stove .flame { width: 52px; accent-color: #ff9d3c; }
+.stove .flame::-webkit-progress-value { background: #ff9d3c; }
+.stove .flame::-moz-progress-bar { background: #ff9d3c; }
+.bakes { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 4px 0; }
+.bakes .pair { display: inline-flex; align-items: center; gap: 4px; }
+.bakes canvas { width: 20px; height: 20px; }
 /* Room under the chat box for both rows of icons. */
 #hud:has(#hunger:not([hidden])) #chat { bottom: 120px; }
