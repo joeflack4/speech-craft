@@ -317,6 +317,10 @@ function bindMenu(): void {
   $('trace').replaceChildren('Ask Pip something to see how it decides.');
   $('showtrace').onchange = () => toggleTrace();
   $('resume').onclick = () => setMenu(false);
+  // A web page can't close its own tab, so in a browser this goes back to the title screen. The world is saved on the way out.
+  const inApp = navigator.userAgent.includes('Electron/');
+  $('exit').textContent = inApp ? 'Exit game' : 'Exit to title screen';
+  $('exit').onclick = () => (inApp ? window.close() : location.reload());
 }
 
 function applyDistance(): void {

@@ -70,7 +70,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold V, or the Talk button | Speak to Pip |
 | H | Show or hide Pip |
 | F4 | Show how Pip decided (also in the menu) |
-| Esc or P | Menu (view distance, mouse speed, Pip's voice, music, your name) |
+| Esc or P | Menu (view distance, mouse speed, Pip's voice, music, your name, exit game) |
 
 ## Music
 
