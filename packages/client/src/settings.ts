@@ -7,6 +7,12 @@ export interface Settings {
   sensitivity: number;
   avatar: boolean;
   helperVoice: boolean;
+  /** 0 to 1. */
+  voiceVolume: number;
+  /** Sound effects. */
+  sounds: boolean;
+  /** 0 to 1. */
+  soundVolume: number;
   voiceMode: VoiceMode;
   showTrace: boolean;
   /** Pip's lantern flickers near rare ore. */
@@ -23,7 +29,7 @@ export interface Settings {
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
-  name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceMode: 'auto', showTrace: false, lantern: true,
+  name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
   music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 
