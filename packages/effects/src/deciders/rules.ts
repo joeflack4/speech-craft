@@ -92,13 +92,15 @@ function choice(options: Option[], text: string): Answer | null {
 }
 
 function pick(options: Option[], said: string[]): Answer | null {
-  let found: { id: string; points: number; at: number } | null = null;
+  let found: { id: string; points: number; at: number; hits: number } | null = null;
   for (const o of options) {
     const names = [...content(o.label), ...content(o.id.replace(/[_-]/g, ' '))];
     const hints = content(o.hint ?? '');
-    said.forEach((w, at) => {
-      const points = Math.max(0, ...names.map((n) => alike(w, n)), ...hints.map((h) => alike(w, h) * 0.8));
-      if (points > 0 && (!found || points > found.points + 0.05)) found = { id: o.id, points, at };
+    const scored = said.map((w) => Math.max(0, ...names.map((n) => alike(w, n)), ...hints.map((h) => alike(w, h) * 0.8)));
+    // Between equals, the one that more of the words fit: "diamond ore" is not just any ore.
+    const hits = scored.filter((n) => n > 0).length;
+    scored.forEach((points, at) => {
+      if (points > 0 && (!found || points > found.points + 0.05 || (points > found.points - 0.05 && hits > found.hits))) found = { id: o.id, points, at, hits };
     });
   }
   // "Huge", where the largest there is is "Large".
