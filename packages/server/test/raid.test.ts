@@ -287,6 +287,16 @@ describe('raiders at work', () => {
     expect(w.snapshot()).toEqual(before);
   });
 
+  it('go for buildings under a player who is flying', () => {
+    const w = world({ mode: 'creative' });
+    w.wall();
+    only(w);
+    w.ana.pos = [0.5, UP + 9, 6.5];
+    startRaid(w.game);
+    w.run(60);
+    expect(w.state.broken.size).toBeGreaterThan(0);
+  });
+
   it('get through a fence and a door', () => {
     const w = world({ mode: 'creative' });
     for (let x = -3; x <= 3; x++) w.state.set(x, UP, -8, B.fence);

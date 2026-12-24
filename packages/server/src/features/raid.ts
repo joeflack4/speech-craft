@@ -3,7 +3,7 @@
  * built near the players, who chase them off. What is broken goes on a list (raid-damage.ts) and can all be put back.
  */
 import {
-  B, BLOCKS, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, doorPartner, entityKind, heightAt, unstick,
+  B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, doorPartner, entityKind, heightAt, unstick,
   waveKinds, waveSizes, type RaidOptions, type Vec3,
 } from '@speech-craft/shared';
 import { standAt } from '../creature-path';
@@ -37,7 +37,7 @@ export interface RaidResult {
 }
 
 interface Raider { entity: Entity; block?: string; since: number; skip: Set<string> }
-interface Cell { at: Vec3; block: number; feet: number }
+interface Cell { at: Vec3; block: number; feet: number; high: number }
 interface Raid {
   at: number;
   seconds: number;
@@ -103,16 +103,22 @@ export function breakable(game: Game, at: Vec3): boolean {
   return !holdsSomeone(game, at) && !(half && holdsSomeone(game, half));
 }
 
-/** Where a raider would stand to hit a block: beside it, level with it or one below. */
-function beside(game: Game, [x, y, z]: Vec3): number | null {
+/**
+ * Where a raider would stand to hit a block: beside it, level with it or one below. `high` is how far that is above the
+ * lie of the land, such as up on a roof: the lowest is what can be walked to.
+ */
+function beside(game: Game, [x, y, z]: Vec3): { feet: number; high: number } | null {
+  let best: { feet: number; high: number } | null = null;
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const [nx, nz] = [x + dx + 0.5, z + dz + 0.5];
     for (const feet of [y, y - 1]) {
       const body = bumps(game.state.get, nx - 0.3, feet, nz - 0.3, nx + 0.3, feet + 1.1, nz + 0.3);
-      if (!body && bumps(game.state.get, nx - 0.3, feet - 0.2, nz - 0.3, nx + 0.3, feet, nz + 0.3)) return feet;
+      if (body || !bumps(game.state.get, nx - 0.3, feet - 0.2, nz - 0.3, nx + 0.3, feet, nz + 0.3)) continue;
+      const high = Math.max(0, feet - 1 - lie(game.state, x + dx, z + dz));
+      if (!best || high < best.high) best = { feet, high };
     }
   }
-  return null;
+  return best;
 }
 
 /** The blocks near the players that a raider could get at. */
@@ -125,13 +131,13 @@ function lookAround(game: Game): Cell[] {
     if (done.some((p) => flat(p, player.pos) < 8)) continue;
     done.push(player.pos);
     for (const at of game.state.world.placedNear(player.pos[0], player.pos[2], REACH)) {
-      // Nothing far overhead or deep down is in a raider's reach.
-      if (at[1] - player.pos[1] > 6 || player.pos[1] - at[1] > 6) continue;
+      // A player may be flying, or up a tower, so this is generous.
+      if (Math.abs(at[1] - player.pos[1]) > 16) continue;
       const key = cellKey(...at);
       if (seen.has(key)) continue;
       seen.add(key);
-      const feet = beside(game, at);
-      if (feet !== null && breakable(game, at)) found.push({ at, block: game.getBlock(...at), feet });
+      const spot = beside(game, at);
+      if (spot && breakable(game, at)) found.push({ at, block: game.getBlock(...at), ...spot });
     }
   }
   return found;
@@ -185,7 +191,7 @@ function aim(game: Game, raid: Raid, r: Raider): void {
       const family = BLOCKS[cell.block].shape?.family;
       // Doors and fences first, to get in. Raiders spread out a little.
       const score = flat([cell.at[0] + 0.5, 0, cell.at[2] + 0.5], e.pos) * (family === 'door' || family === 'gate' || family === 'fence' ? 0.6 : 1)
-        + Math.abs(cell.feet - e.pos[1]) * 2 + (busy.get(key) ?? 0) * 2;
+        + (busy.get(key) ?? 0) * 2 + (cell.high > 1 ? 30 + cell.high * 3 : 0);
       if (score < least) { least = score; best = cell; }
     }
     if (best) {
@@ -250,7 +256,9 @@ function arrivals(game: Game, raid: Raid): void {
 function nextWave(game: Game, raid: Raid): void {
   const sizes = waveSizes(options(game), playerCount(game));
   const wave = raid.wave++;
-  raid.queue.push(...waveKinds(sizes[wave] ?? 0, wave, sizes.length, options(game).strength));
+  const kinds = waveKinds(sizes[wave] ?? 0, wave, sizes.length, options(game).strength);
+  // Throwers only throw at people: where people are left alone, others come instead.
+  raid.queue.push(...(hunting(game) ? kinds : kinds.map((k) => (creature(k)!.throws ? MOSSLING : k))));
   raid.waveAt = game.clock;
   raid.angle = dice.roll() * Math.PI * 2;
 }

@@ -214,7 +214,7 @@ registerMenuSection({
   id: 'creatures', title: 'Creatures', order: -10,
   render(root, game) {
     if (game.settings.mode !== 'survival') {
-      root.append(note('Creative worlds have no creatures.'));
+      root.append(note('Creative worlds have no creatures, except in an enemy raid.'));
       return;
     }
     root.append(
