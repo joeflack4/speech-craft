@@ -5,7 +5,7 @@ import {
 } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { css, itemIcon, registerItemIcon } from '../item-icons';
-import { note, settingControls } from '../menu';
+import { para, settingControls, withInfo } from '../menu';
 import { hands } from '../remote';
 import { bagCount, held, select, usableBlocks } from './survival';
 import './tools.css';
@@ -343,6 +343,9 @@ registerClientFeature({
 registerMenuSection({
   id: 'tools', title: 'Tools', order: 20,
   render(root, game) {
-    root.append(...settingControls(game, 'tools'), note('In survival, tools slowly wear out and break. Turn this off for younger players.'));
+    root.append(...settingControls(game, 'tools').map((control) => withInfo(control, 'tools that wear out', () => [
+      para('**On:** in survival, each tool and weapon lasts for a number of uses and then breaks. A bar under it shows how much is left, and you get a warning before it breaks. Better materials last longer.'),
+      para('**Off:** tools last forever. Good for younger players.'),
+    ])));
   },
 });

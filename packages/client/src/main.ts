@@ -7,6 +7,7 @@ import { Avatar } from './avatar';
 import { Chunks } from './chunks';
 import { Entities } from './entities';
 import './features';
+import { bindFullscreen } from './fullscreen';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
@@ -17,6 +18,7 @@ import { Player } from './player';
 import { Remotes } from './remote';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
+import { initSounds, setListening } from './sounds';
 import { Title } from './title';
 import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
@@ -29,7 +31,7 @@ const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
   ['Tab or E', 'Bag, or all blocks'],
-  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
+  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
 ];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -162,6 +164,7 @@ function submit(text: string): void {
 }
 
 const music = new Music(settings);
+initSounds(settings);
 const vitals = new VitalsHud(() => send({ type: 'respawn' }));
 const title = new Title(settings, (code) => enter(code));
 const friends = new Friends();
@@ -170,6 +173,7 @@ const others = new Map<string, string>();
 const voice = new VoiceInput({
   listening(active) {
     music.setListening(active);
+    setListening(active);
     $('mic').classList.toggle('on', active);
     if (active) { avatar.setMood('listening'); flashHint('Listening… let go when you finish', 30); }
     else { avatar.setMood('idle'); hintUntil = 0; }
@@ -369,6 +373,7 @@ addEventListener('mousemove', (e) => {
 });
 
 function localEdit(x: number, y: number, z: number, block: number): void {
+  each((f) => f.editing?.(clientGame, [x, y, z, block]));
   chunks.apply([[x, y, z, block]]);
   send({ type: 'edit', x, y, z, block });
   each((f) => f.edited?.(clientGame, [x, y, z, block]));
@@ -426,6 +431,11 @@ function bindMenu(): void {
   const lanternBox = $<HTMLInputElement>('lantern');
   lanternBox.checked = settings.lantern;
   lanternBox.onchange = () => { settings.lantern = lanternBox.checked; saveSettings(settings); };
+  const voiceVolume = $<HTMLInputElement>('voicevolume');
+  const showVoiceVolume = () => { $('voicevolumeout').textContent = `${voiceVolume.value}%`; };
+  voiceVolume.value = String(Math.round(settings.voiceVolume * 100));
+  showVoiceVolume();
+  voiceVolume.oninput = () => { settings.voiceVolume = Number(voiceVolume.value) / 100; showVoiceVolume(); saveSettings(settings); };
   mode.value = settings.voiceMode;
   name.value = $<HTMLInputElement>('startname').value = settings.name;
   distance.oninput = () => {
@@ -443,6 +453,7 @@ function bindMenu(): void {
   $('trace').hidden = !settings.showTrace;
   $('trace').replaceChildren('Ask Pip something to see how it decides.');
   $('showtrace').onchange = () => toggleTrace();
+  bindFullscreen($<HTMLInputElement>('fullscreen'));
   $('resume').onclick = () => setMenu(false);
   // The server saves the world when its last player leaves.
   $('home').onclick = () => location.reload();
@@ -472,6 +483,7 @@ function queueEdits(edits: Edit[], animate: boolean): void {
 }
 
 function onMessage(msg: ServerMessage): void {
+  if (joined) each((f) => f.message?.(clientGame, msg));
   switch (msg.type) {
     case 'welcome': {
       myId = msg.id;
@@ -576,7 +588,8 @@ function onMessage(msg: ServerMessage): void {
       // Fly over only when something changed; for plain chat, stay by the player and face them.
       avatar.lookAtThing(msg.results.length ? (msg.focusPosition ?? null) : null, 4);
       showBubble(msg.reply);
-      if (settings.helperVoice) speak(msg.reply);
+      // A moment later than Pip's chirp, so they don't talk over each other.
+      if (settings.helperVoice) speak(msg.reply, settings.voiceVolume, msg.emote === 'neutral' ? 0 : 350);
       renderTrace($('trace'), { text: asked.text, reply: msg.reply, results: msg.results, trace: msg.trace, ms: performance.now() - asked.at });
       break;
     }

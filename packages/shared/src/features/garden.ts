@@ -1,5 +1,5 @@
 /**
- * Glimmer Garden, a mod: plants that guard a home. Every number about them is here. Our own designs: a leaf cup that
+ * Defense plants, a mod: plants that guard a home. Every number about them is here. Our own designs: a leaf cup that
  * gathers glimmerdew, a bellflower that blows puffs of wind, a knot of roots that stands in the way, a sticky moss,
  * and a fern that pinches with its two fronds.
  */
@@ -66,7 +66,7 @@ export const MEND = 0.5;
 /** Plants grow in these. */
 export const isSoil = (block: number): boolean => block === B.grass || block === B.dirt || block === B.sand || block === B.snow;
 
-registerMod({ id: GARDEN, name: 'Glimmer Garden', description: 'Grow plants that guard your home from creatures.' });
+registerMod({ id: GARDEN, name: 'Defense plants', description: 'Grow plants that guard your home from creatures.' });
 registerItem({ id: DEW, name: 'Glimmerdew', colour: 0x8ef6e4, mod: GARDEN });
 registerRecipe({ id: 'garden:dew', name: 'Glimmerdew', inputs: { leaves: LEAVES_PER_DEW }, output: { item: DEW, count: 1 }, feature: GARDEN });
 for (const p of PLANTS) {

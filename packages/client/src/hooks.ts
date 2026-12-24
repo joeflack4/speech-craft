@@ -1,6 +1,6 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
-import type { CallResult, ClientMessage, Edit, EntityView, RayHit, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
+import type { CallResult, ClientMessage, Edit, EntityView, RayHit, ServerMessage, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
 /** What a feature can see and do. Only valid once a world has been entered. */
@@ -75,6 +75,10 @@ export interface ClientFeature {
   vitalsChanged?(game: ClientGame): void;
   died?(game: ClientGame, cause: string): void;
   respawned?(game: ClientGame): void;
+  /** Every message from the server, before the game acts on it: the world and entities are still as they were. */
+  message?(game: ClientGame, msg: ServerMessage): void;
+  /** This player is about to change a block by hand: the old one is still there. */
+  editing?(game: ClientGame, edit: Edit): void;
   /** This player changed a block by hand. The server can still refuse it. */
   edited?(game: ClientGame, edit: Edit): void;
   /** Pip finished something this player asked for. */
