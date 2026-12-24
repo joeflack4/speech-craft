@@ -2,7 +2,7 @@
  * THE SEAM between the game and its helper. The helper is @speech-craft/effects (Jev, then a Hugging Face model, then
  * offline rules). The keyword stub is only for tests (AGENT=stub) or if the library cannot be loaded.
  */
-import { CATALOGUE, FEATURES, STRUCTURES, type Agent, type AgentPersona } from '@speech-craft/shared';
+import { CATALOGUE, FEATURES, GROUPS, STRUCTURES, type Agent, type AgentPersona } from '@speech-craft/shared';
 import { StubAgent } from './stub-agent';
 
 export const PERSONA: AgentPersona = {
@@ -60,7 +60,7 @@ export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = proc
   const merged = { ...DAILY_LIMITS, ...(dataDir ? { EFFECTS_BUDGET_DIR: dataDir } : {}), ...set(env) };
   return {
     // The library's own persona for Pip already fits a children's building game.
-    agent: lib.createAgent({ actions: CATALOGUE, persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, help: HELP, env: merged }) as Agent,
+    agent: lib.createAgent({ actions: CATALOGUE, groups: GROUPS, persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, help: HELP, env: merged }) as Agent,
     kind: 'effects',
     deciders: lib.backendsFromEnv(merged).deciders.map((d) => d.name),
   };

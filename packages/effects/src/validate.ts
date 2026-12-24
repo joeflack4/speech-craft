@@ -1,14 +1,14 @@
-import { CHANGE_LAST, CHAT, UNCLEAR } from './intents.js';
-import type { ActionCall, ActionSpec, Candidate, ParamValue } from './types.js';
+import { RESERVED } from './intents.js';
+import type { ActionCall, ActionGroup, ActionSpec, Candidate, ParamValue } from './types.js';
 
 /** Checks the app's own catalogue once, at the start, so that a mistake shows up early. */
-export function checkCatalogue(actions: readonly ActionSpec[]): void {
+export function checkCatalogue(actions: readonly ActionSpec[], groups: readonly ActionGroup[] = []): void {
   const wrong = (why: string) => { throw new TypeError(`Catalogue: ${why}`); };
   if (!actions.length) wrong('needs at least one action');
   const ids = new Set<string>();
   for (const a of actions) {
     if (!/^[a-zA-Z][\w-]{0,63}$/.test(a.id)) wrong(`"${a.id}" is not a usable id`);
-    if ([CHAT, UNCLEAR, CHANGE_LAST].includes(a.id)) wrong(`the id "${a.id}" is taken`);
+    if (RESERVED.includes(a.id)) wrong(`the id "${a.id}" is taken`);
     if (ids.has(a.id)) wrong(`"${a.id}" is there twice`);
     ids.add(a.id);
     for (const [name, p] of Object.entries(a.params)) {
@@ -22,6 +22,18 @@ export function checkCatalogue(actions: readonly ActionSpec[]): void {
       if (p.kind === 'score' && !([p.min, p.max, p.default].every(Number.isInteger) && p.min < p.max && p.default >= p.min && p.default <= p.max)) wrong(`${at} needs whole numbers with min < max and the default between them`);
     }
   }
+  const known = new Map(groups.map((g) => [g.id, g]));
+  if (known.size !== groups.length) wrong('two groups have the same id');
+  for (const g of groups) {
+    if (RESERVED.includes(g.id) || g.id === 'kind' || ids.has(g.id)) wrong(`the group id "${g.id}" is taken`);
+    if (g.parent !== undefined && !known.has(g.parent)) wrong(`the group "${g.id}" has an unknown parent`);
+    let up = g.parent;
+    for (let i = 0; up !== undefined; i++) {
+      if (i > groups.length) wrong(`the group "${g.id}" is inside itself`);
+      up = known.get(up)?.parent;
+    }
+  }
+  if (groups.length) for (const a of actions) for (const g of a.groups ?? []) if (!known.has(g)) wrong(`${a.id} is in an unknown group "${g}"`);
 }
 
 /**

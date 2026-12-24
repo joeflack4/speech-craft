@@ -29,6 +29,9 @@ export interface ActionGroup { id: string; label: string; hint: string; examples
 
 export interface Candidate { id: string; refType: string; label: string; focused?: boolean; distance?: number; meta?: Record<string, unknown> }
 
+/** See `Thinking` in the library. */
+export interface Thinking { style?: string; hopLimit?: number; filter?: boolean; deciders?: string[] }
+
 export interface TurnInput {
   text: string;
   speaker: string;
@@ -39,6 +42,8 @@ export interface TurnInput {
    * `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. What isn't listed is fine.
    */
   limits?: Record<string, Record<string, string>>;
+  /** How to work out what the message asks for. The agent's own way by default. */
+  thinking?: Thinking;
   /** Whose memory to use for "it" and "make it bigger". */
   sessionId?: string;
 }
@@ -79,6 +84,8 @@ export interface Decision {
   focus?: string;
   blocked?: { reason: string };
   question?: string;
+  /** What was asked for but can't be done now, and why. */
+  limited?: { action: string; param: string; option: string; reason: string }[];
   trace: unknown[];
 }
 

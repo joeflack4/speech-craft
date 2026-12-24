@@ -12,4 +12,6 @@ export { checkReply, checkText, type BlockReason, type GuardOptions } from './gu
 export { SessionMemory, type MemoryOptions } from './memory.js';
 export { PIP, type Persona } from './persona.js';
 export { AgentServiceClient, type AgentServiceOptions } from './service.js';
+export { DEFAULT_STYLE, HOPS, STYLES, type Style } from './styles/index.js';
+export type { StepInput, StepResult } from './steps.js';
 export { checkCall, checkCatalogue } from './validate.js';

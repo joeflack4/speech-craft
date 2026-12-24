@@ -7,3 +7,5 @@ import './containers';
 import './creatures';
 import './garden';
 import './raid';
+// What Pip can't build with what is in the bag.
+import '../build-limits';
