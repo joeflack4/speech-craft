@@ -2,7 +2,9 @@
  * Keyword-rules stand-in for the real agent library. It implements the same `Agent` interface, so swapping it out
  * only touches ./index.ts. Deliberately simple.
  */
-import type { ActionCall, Agent, AgentPersona, AgentProgress, Candidate, Emote, TurnInput, TurnResult } from '@speech-craft/shared';
+import {
+  CATALOGUE, type ActionCall, type Agent, type AgentPersona, type AgentProgress, type Candidate, type Emote, type TurnInput, type TurnResult,
+} from '@speech-craft/shared';
 
 const STRUCTURE_WORDS: [RegExp, string][] = [
   [/\btree ?house\b/, 'treehouse'], [/\blight ?house\b/, 'lighthouse'], [/\b(house|home|hut)\b/, 'house'], [/\bcabin\b/, 'cabin'],
@@ -61,6 +63,16 @@ export class StubAgent implements Agent {
     if (BLOCKED.test(t)) {
       return { ...done("Let's keep it friendly! I can build things, move trees, or change the time of day.", [], 'sorry', undefined, 'guard'), blocked: { reason: 'inappropriate' } };
     }
+    if (/\bstop (fighting|attacking)\b|\bleave (it|them|him|her) alone\b/.test(t)) return act('stop_fighting', {}, 'Okay, no more fighting.', undefined, 'neutral');
+    if (/\b(attack|fight|protect me|off me|hit)\b/.test(t)) {
+      const foes = candidates.filter((c) => c.refType === 'creature');
+      const foe = foes.find((c) => t.includes(c.label.replace(/^(a|an|the) /, '').split(',')[0].toLowerCase()))
+        ?? (/\b(it|that|this)\b/.test(t) ? foes.find((c) => c.focused) : undefined);
+      return act('attack', { target: foe?.id ?? null }, 'On it!');
+    }
+    const wish = /\b(?:craft|make me|make) (?:(\d+) )?(?:(?:a|an|some|more) )?([a-z ]+?)(?: please)?$/.exec(t);
+    const item = wish && this.pickItem(wish[2]);
+    if (item) return act('craft_item', { item, count: Number(wish[1] ?? 1) }, 'Let me make that.');
     if (/\bundo\b|take (that|it) back|put it back/.test(t)) return act('undo_last', {}, 'Okay, undoing my last change.', undefined, 'neutral');
     if (/\bredo\b/.test(t)) return act('redo_last', {}, 'Bringing it back!');
     if (/^(hi|hello|hey|howdy|yo|good (morning|evening|afternoon))\b/.test(t) && t.split(' ').length <= 5) {
@@ -133,6 +145,13 @@ export class StubAgent implements Agent {
     if (feature) return act('add_feature', { feature, size, at }, `Adding ${feature === 'flowers' ? 'flowers' : `a ${pretty(feature)}`}!`, at);
 
     return done("I'm only good at things in this world. Try \"add a waterfall here\" or \"move this tree\".", [], 'confused', undefined, 'fallback');
+  }
+
+  /** An item of the crafting list, by its name. */
+  private pickItem(said: string): string | undefined {
+    const spec = CATALOGUE.find((a) => a.id === 'craft_item')?.params.item;
+    const options = spec?.kind === 'choice' ? spec.options : [];
+    return (options.find((o) => o.label === said) ?? options.find((o) => `${o.label}s` === said))?.id;
   }
 
   private pickObject(t: string, candidates: Candidate[]): Picked | undefined {

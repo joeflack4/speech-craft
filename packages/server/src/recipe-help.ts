@@ -27,12 +27,12 @@ function find(said: string, settings: WorldSettings, makeable: (item: string) =>
 
 /** Names that take an "s" when there are several. */
 const COUNTED = new Set(['stick', 'log', 'flower', 'diamond', 'apple', 'arrow']);
-const name = (item: string, n = 1) => `${itemDef(item)!.name.toLowerCase()}${n > 1 && COUNTED.has(item) ? 's' : ''}`;
-const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+export const name = (item: string, n = 1) => `${itemDef(item)!.name.toLowerCase()}${n > 1 && COUNTED.has(item) ? 's' : ''}`;
+export const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]) => `${n} ${name(item, n)}`));
 
 /** Where an item comes from, in one sentence. Storage blocks are not counted as a way to get what is in them. */
-function source(item: string, recipes: CraftRecipe[]): string | undefined {
+export function source(item: string, recipes: CraftRecipe[]): string | undefined {
   const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
   const title = itemDef(item)!.name;
   if (made?.place === 'furnace') return `${title}: put ${name(Object.keys(made.inputs)[0])} in a furnace, with coal or wood to burn.`;

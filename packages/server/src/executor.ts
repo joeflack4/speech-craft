@@ -188,7 +188,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       call.params.at = 'place:previous';
     }
 
-    const v = validateCall(call, candidates);
+    const v = validateCall(call, candidates, ctx.pip?.catalogue);
     if (!v.ok) { fail(v.error); continue; }
     const p = v.params;
     const place = (id: unknown) => ctx.places.get(String(id));
@@ -338,6 +338,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'set_time': {
         const next = TIMES[String(p.time)];
         tx.time = [tx.time?.[0] ?? state.time, next];
+        ctx.pip?.moved();
         state.setTime(next);
         out.timeChanged = true;
         ok(`I made it ${String(p.time)}`);
@@ -357,6 +358,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'undo_last':
       case 'redo_last': {
         const redo = v.action === 'redo_last';
+        const kept = ctx.pip?.refuseUndo();
+        if (kept) { fail(kept); break; }
         const next = state.peek(player, redo);
         if (next) mendChange(state, next, !redo);
         // A carried chest stands where this change left air, as far as the price is concerned.
@@ -370,6 +373,15 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (!bag) delete done.spent;
         if (done.time) out.timeChanged = true;
         ok(redo ? 'I brought it back' : 'I put it back how it was');
+        break;
+      }
+      case 'attack':
+      case 'stop_fighting':
+      case 'craft_item': {
+        if (!ctx.pip) { fail("I can't do that here"); break; }
+        const { give, ...done } = ctx.pip.act(v.action, p);
+        if (give !== undefined) out.give = give;
+        out.results.push({ action: v.action, ...done });
         break;
       }
       default:
@@ -389,6 +401,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       continue;
     }
     if (returned && result.ok) result.message += ' and put the spare blocks in your bag';
+    ctx.pip?.moved();
     tx.changes.push(...step.changes);
     tx.added.push(...step.added);
     tx.removed.push(...step.removed);
