@@ -1,5 +1,5 @@
 /** The tutorial's tasks, and how far a player has got. Knows nothing about the page, so it can be tested. */
-import type { CallResult, Edit } from '@speech-craft/shared';
+import type { CallResult, Edit, GameMode } from '@speech-craft/shared';
 
 /** What the tutorial looks at, sampled every frame. */
 export interface Look {
@@ -9,6 +9,10 @@ export interface Look {
   flying: boolean;
   heldBlock: number;
   survival: boolean;
+  /** Survival: what is in the bag, and whether it is open. */
+  logs: number;
+  planks: number;
+  bagOpen: boolean;
 }
 export type Happening = { edit: Edit } | { pip: CallResult[] } | { compared: true };
 
@@ -19,6 +23,8 @@ export interface Step {
   /** Done when this turns true. `first` is how things were when the step began. */
   see?(now: Look, first: Look): boolean;
   hear?(what: Happening): boolean;
+  /** The mode this is done in; the tutorial switches to it. The tasks that change mode leave it out. */
+  mode?: GameMode;
 }
 export interface Part { title: string; steps: Step[] }
 
@@ -46,9 +52,14 @@ export const PARTS: Part[] = [
   { title: 'Creative and survival', steps: [
     { id: 'compare', title: 'Two ways to play', text: 'Read how they differ, then close the window.', hear: (what) => 'compared' in what },
     { id: 'survival', title: 'Try survival', text: 'Press Esc and switch Creative mode off. Your hearts appear above the blocks.', see: (now) => now.survival },
+    { id: 'dig', mode: 'survival', title: 'Dig', text: 'In survival, hold the left button on a block until it breaks.', hear: (what) => 'edit' in what && what.edit[3] === 0 },
+    { id: 'collect', mode: 'survival', title: 'Collect wood', text: 'Find a tree and dig its trunk, so a Wood Log goes into your bag.', see: (now) => now.logs > 0 },
+    { id: 'bag', mode: 'survival', title: 'Open your bag', text: 'Press E to see what you have collected.', see: (now) => now.bagOpen },
+    { id: 'planks', mode: 'survival', title: 'Craft planks', text: 'Open your bag with E and click Planks. Then close it.', see: (now) => now.planks > 0 },
     { id: 'creative', title: 'Back to creative', text: 'Press Esc and switch Creative mode on again. You can do this whenever you like.', see: (now) => !now.survival },
   ] },
 ];
+for (const part of PARTS.slice(0, 2)) for (const step of part.steps) step.mode = 'creative';
 export const STEPS: Step[] = PARTS.flatMap((p) => p.steps);
 export const TOTAL = STEPS.length;
 

@@ -21,7 +21,7 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-On the title screen, pick a world or make a new one, then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. New here? **Tutorial** on the title screen shows you the game in 16 short tasks.
+On the title screen, pick a world or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
 ### Play with friends
@@ -73,8 +73,9 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Space | Jump, swim up, fly up |
 | Shift | Run; fly down |
 | F, or Space twice | Fly on/off |
-| Left / right click | Break / place a block |
+| Left / right click | Break / place a block. In survival, hold left to dig; right click also eats |
 | 1-9, mouse wheel | Pick a block |
+| E | Bag and crafting (survival) |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
@@ -88,6 +89,16 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 - **In the game:** a tune drifts in at random, with 10 to 20 quiet minutes between, so music plays about 18% of the time. That copies Minecraft's timing ([the sums](docs/music.md)).
 - **Menu (Esc):** on/off, volume, how often, and a list of the six in-game tunes to play or stop at any time.
 - Music drops while you hold V and while Pip speaks.
+
+## Survival
+
+Pick **Survival** when you make a world, or switch **Creative mode** off in the menu at any time. What you have built and what is in your bag stay.
+
+- **Digging** takes a moment, quicker with the right tool. What you dig goes into your bag. Stone gives cobblestone, and needs a pickaxe.
+- **Bag** (**E**): 9 hotbar slots and 27 more. Click to pick up and put down, right click for half, Shift click to move across. Craft planks, sticks, wooden tools and a stone pickaxe there.
+- **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
+- **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag.
+- **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
 
 ## How the helper works
 
@@ -161,7 +172,10 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
-- Water does not flow. There is no inventory, crafting or mobs, and no sound effects (there is [music](#music)).
+- Water does not flow. There are no mobs, and no sound effects (there is [music](#music)).
+- Survival: there is no furnace or workbench yet, so Pip builds that need glass, lamps, brick or wool can't be paid for. A full bag loses what you dig.
+- Survival bags are saved by player name, whatever the capitals. Without accounts, anyone who joins with your name gets your bag, and everyone called "Builder" shares one.
+- Falls and drowning are worked out from positions each player's own game reports, so a changed game can avoid them.
 - Moving things does not rotate them. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
 - The whole edit history of the world is sent to each joining player, which will slow down very large worlds.

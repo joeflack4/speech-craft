@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOGUE } from '@speech-craft/shared';
 import { PARTS, STEPS, TOTAL, freshTutorial, partOf, readTutorial, type Look } from '../src/tutorial-steps';
 
-const still: Look = { pos: [0, 30, 0], yaw: 3, onGround: true, flying: false, heldBlock: 1, survival: false };
+const still: Look = { pos: [0, 30, 0], yaw: 3, onGround: true, flying: false, heldBlock: 1, survival: false, logs: 0, planks: 0, bagOpen: false };
 const step = (id: string) => STEPS.find((s) => s.id === id)!;
 
 describe('tutorial', () => {

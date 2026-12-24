@@ -3,6 +3,7 @@ import { registerClientFeature, registerMenuSection, type ClientGame } from '../
 import { buttonControl, note, rowOf } from '../menu';
 import { STEPS, TOTAL, freshTutorial, partOf, readTutorial, type Happening, type Look, type Saved } from '../tutorial-steps';
 import { comparison } from './mode';
+import { bagCount, bagIsOpen } from './survival';
 
 const KEY = 'speech-craft-tutorial';
 const WORLD_NAME = 'Tutorial world';
@@ -32,7 +33,8 @@ card.append(part, bar, title, text, help);
 
 const here = (game: ClientGame) => progress.running && progress.world === game.worldId;
 const look = ({ player, heldBlock, settings }: ClientGame): Look =>
-  ({ pos: [...player.pos], yaw: player.yaw, onGround: player.onGround, flying: player.flying, heldBlock, survival: settings.mode === 'survival' });
+  ({ pos: [...player.pos], yaw: player.yaw, onGround: player.onGround, flying: player.flying, heldBlock, survival: settings.mode === 'survival',
+    logs: bagCount('log'), planks: bagCount('planks'), bagOpen: bagIsOpen() });
 
 function draw(game: ClientGame): void {
   card.hidden = !here(game);
@@ -49,15 +51,20 @@ function draw(game: ClientGame): void {
 function begin(game: ClientGame): void {
   first = look(game);
   moveOnIn = null;
+  const mode = STEPS[progress.at]?.mode;
+  if (mode && game.settings.mode !== mode) game.changeSettings({ mode });
   draw(game);
   if (STEPS[progress.at]?.id === 'compare') {
     game.openPanel(comparison(() => game.closePanel()), () => happened(game, { compared: true }));
   }
 }
 
+/** Whether the current task is one the tutorial itself puts in survival. */
+const triedSurvival = () => STEPS[progress.at]?.id === 'creative' || STEPS[progress.at]?.mode === 'survival';
+
 function stop(game: ClientGame): void {
   // Don't leave someone in survival because the tutorial asked them to try it.
-  if (STEPS[progress.at]?.id === 'creative' && game.settings.mode === 'survival') game.changeSettings({ mode: 'creative' });
+  if (triedSurvival() && game.settings.mode === 'survival') game.changeSettings({ mode: 'creative' });
   progress.running = false;
   moveOnIn = null;
   save();

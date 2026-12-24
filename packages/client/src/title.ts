@@ -69,7 +69,7 @@ export class Title {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value }) });
+      const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value, mode: $<HTMLSelectElement>('newmode').value }) });
       const made = await res.json();
       if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return; }
       this.worlds.unshift(made);

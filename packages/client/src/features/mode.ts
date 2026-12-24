@@ -6,10 +6,12 @@ import { buttonControl, note, rowOf, toggleControl } from '../menu';
 const ROWS: { what: string; creative: string; survival: string; soon?: boolean }[] = [
   { what: 'Hearts', creative: 'Hidden until you get hurt', survival: 'Always shown' },
   { what: 'Healing', creative: 'By itself, after a moment', survival: 'Not by itself' },
-  { what: 'Blocks', creative: 'As many as you like', survival: 'You collect them', soon: true },
-  { what: 'Pip builds with', creative: 'Anything, for free', survival: 'Blocks you have collected', soon: true },
-  { what: 'Food', creative: 'Not needed', survival: 'You get hungry', soon: true },
-  { what: 'Tools', creative: 'Not needed', survival: 'You craft them', soon: true },
+  { what: 'Blocks', creative: 'As many as you like', survival: 'You collect them' },
+  { what: 'Pip builds with', creative: 'Anything, for free', survival: 'Blocks you have collected' },
+  { what: 'Food', creative: 'Not needed', survival: 'You get hungry' },
+  { what: 'Tools', creative: 'Not needed', survival: 'You craft them' },
+  { what: 'Flying', creative: 'Press F', survival: 'No flying' },
+  { what: 'Falls and deep water', creative: 'Harmless', survival: 'They can hurt you' },
   { what: 'Creatures at night', creative: 'Only if you switch them on', survival: 'Yes, unless the world is peaceful', soon: true },
 ];
 
@@ -36,7 +38,7 @@ registerMenuSection({
     const creative = game.settings.mode === 'creative';
     root.append(
       toggleControl('Creative mode', creative, (on) => game.changeSettings({ mode: on ? 'creative' : 'survival' })),
-      note(creative ? 'Build freely with every block.' : 'Survival is on. It is still being made: so far it only adds hearts that do not heal by themselves.'),
+      note(creative ? 'Build freely with every block.' : 'Survival is on. Collect blocks, press E to open your bag and craft, and eat when you are hungry.'),
       rowOf(buttonControl("What's the difference?", () => game.openPanel(comparison(() => game.closePanel())))),
     );
   },

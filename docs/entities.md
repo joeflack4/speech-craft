@@ -20,7 +20,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 - `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. Faction is `hostile`, `friendly` or `neutral`.
 - `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
-- `registerRecipe({ id, name, inputs, output, feature? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. There is no crafting screen yet.
+- `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`.
 - World settings are `{ mode, peaceful, mods, features }`. Changing the mode also sets `peaceful` (creative: on, survival: off) unless the same change sets it.
 
 Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?, tool?, colour? })`, `itemDef(id)`; every block is already an item under its key. `digSeconds(block, held)` and `blockDrops(block, held)` say how survival digging works, from the `dig` part of each block. Block ids come in ranges for each feature, listed at the top of `blocks.ts`.
@@ -62,7 +62,17 @@ The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player
 
 ## Health
 
-20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival nothing heals by itself; that is for the survival feature. Damage has half a second of safety after each hit, and three seconds after a respawn.
+20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Damage has half a second of safety after each hit, and three seconds after a respawn.
+
+## Survival: bags, slots and Pip
+
+- Server (`inventory.ts`): `Slots` is `(Stack | null)[]`. `newSlots(n)`, `addItem(slots, stack, from?, to?)` (returns what didn't fit), `takeItems(slots, item, count)` (all or nothing), `countItems(slots)`, `moveSlot(from, i, to, j, half?)` and `quickMove(from, i, to, start?, end?)`. `bagOf(game, player)` is the player's 36 slots, the first 9 the hotbar; call `sendBag(game, player)` after changing it.
+- Client: `slots.ts` has `new SlotPicker(move, quick, redraw)` with `.grid(area, slots, start?, end?)`, shared by all the grids of one window; `slotContents(stack)`. `item-icons.ts` has `itemIcon(id)` and `registerItemIcon(id, (ctx, item) => ...)` on a 16 by 16 canvas. The bag window only moves within `'bag'`: a chest or furnace window sends its own message and uses `moveSlot` with `bagOf`.
+- To make right click use a block instead of placing against it, add its id to `usableBlocks` in the client's `features/survival.ts`; the server's `useBlock` hook then runs.
+- A hotbar of your own: the client feature hook `hotbar(game)`.
+- Breaking by hand arrives as an ordinary edit to air, allowed after `survival:dig` and long enough. The `edited` hook sees the block that was there.
+- Pip (`materials.ts`): `executeCalls` takes the bag in survival. Each object remembers what was `paid` for it and each undo entry what it `spent`, so nothing is made from nothing. A change dug into since can't be undone.
+- Saved in `game.data('survival')`: bag, health and hunger by lower-case player name. There are no accounts, so a reused name gets the same bag.
 
 ## Creative, survival and the tutorial
 
@@ -72,9 +82,8 @@ The tutorial's tasks are in `packages/client/src/tutorial-steps.ts`. Each one wa
 ## Not here yet
 
 - No path finding. Creatures walk straight at things, step up one block, and feel their way round small walls.
-- Health and hunger are not saved for each player: joining again starts at full health.
-- The hotbar only holds blocks, without counts.
+- Health and hunger are only saved in survival.
 - Any player, guests too, can change settings and use Developer (#37).
-- Players' positions come from their own game, so the server can't measure falls by itself.
+- Players' positions come from their own game, so falls are measured from what that game says.
 - The Music and Play with friends parts of the menu are still plain HTML, above the registered sections.
 - When messages or blocks change, raise `PROTOCOL` in `packages/shared/src/protocol.ts`.
