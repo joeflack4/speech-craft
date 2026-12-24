@@ -1,0 +1,136 @@
+# Speech Craft
+
+A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper.
+Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". Kid friendly, multiplayer, runs on your own computer.
+
+![Two players by a house and waterfall built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
+
+More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/screenshots/decision-trace.jpg). Open questions: [docs/questions.md](docs/questions.md).
+
+## What you need
+
+- Node.js 22 or newer (developed on 24) and npm.
+- A desktop browser with WebGL (Chrome or Edge recommended), or the desktop app below.
+- Optional, for the smart helper: a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
+- Optional, for voice on the desktop app or without browser speech recognition:
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH.
+
+## Run it
+
+```sh
+npm install
+cp .env.example .env    # then put your TYPESAFE_API_KEY in it (optional)
+npm run build
+npm start               # http://localhost:8080
+```
+
+Other players on your network can join at `http://<your-ip>:8080`. The server listens on all interfaces and has no password, so only run it on a network you trust.
+Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those network players yet.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Server with reload on :8080 plus Vite on http://localhost:5173 |
+| `npm run build` | Builds the agent library first, then client and server |
+| `npm start` | Runs the built server, which also serves the game |
+| `npm test` | All tests, offline (no model is called) |
+| `npm run typecheck` | Type checks |
+| `npm run desktop` | Opens the game in its own window (Electron) |
+| `npm run dist:win` | Packages `release/SpeechCraft-<version>-portable.exe` (unsigned, so Windows SmartScreen will warn) |
+
+Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D | Walk |
+| Mouse (click the world first) or arrow keys left/right | Look |
+| Space | Jump, swim up, fly up |
+| Shift | Run; fly down |
+| F, or Space twice | Fly on/off |
+| Left / right click | Break / place a block |
+| 1-9, mouse wheel | Pick a block |
+| T or Enter | Type to Pip |
+| /say hello | Chat to other players |
+| Hold V, or the Talk button | Speak to Pip |
+| H | Show or hide Pip |
+| F4 | Show how Pip decided (also in the menu) |
+| Esc or P | Menu (view distance, mouse speed, Pip's voice, your name) |
+
+## How the helper works
+
+1. The client sends your words, where you stand and what you point at.
+2. The server turns that into a short summary and a list of **candidates**: places ("where you are pointing", "by the water") and objects ("the stone house you built", "a tree 6 blocks away").
+3. The agent library ([packages/effects](packages/effects/README.md)) breaks the request into steps and answers small closed questions: which action from the **catalogue** (`packages/shared/src/catalogue.ts`), which size, which object. It can only choose; it never writes code or coordinates.
+4. Who answers, in order: **Jev** (TypeSafe's decision model, about 0.1-0.2 s), then a **Hugging Face chat model**, then **offline rules**. Fixed safety checks run first, then a model check.
+5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change can be undone.
+6. The chat model writes Pip's reply from what really happened. Refusals and bad news use fixed words.
+
+A typical request takes 1-2 seconds. Press **F4** to see every question, who answered it, how sure it was and how long it took.
+
+Pip also follows on: "make it bigger", "actually make it out of stone", "now move it over there", "add a waterfall next to it", "build a house here and put a pond next to it".
+
+The code that connects the game to the library is `packages/server/src/agent/index.ts`. `AGENT=stub` swaps in a keyword helper, which the tests use.
+
+### Keys, limits and where they are read
+
+| How you run it | Where keys come from |
+| --- | --- |
+| `npm start`, `npm run dev` | `.env` in the repo root (never committed) or the environment |
+| Portable exe / `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
+| Docker / Cloud Run | Environment variables |
+
+The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); after that Pip carries on with rules and templates. Each player may ask 20 times a minute. A turn costs about $0.0002.
+
+### Privacy
+
+- With keys set, **what you type or say to Pip, a short description of your surroundings and the last few messages are sent to TypeSafe and Hugging Face** (and its inference provider). Without keys nothing leaves your computer.
+- Messages with phone numbers, addresses, passwords or worrying content are stopped before any model sees them, by short English word lists. This is a careful start for a children's game, not a finished safeguard.
+- Player-to-player `/say` chat and player names are never sent to a model; rude or private ones are hidden.
+
+### Voice
+
+In a browser with speech recognition, that is used by default. In Chrome and Edge it **sends audio to the browser maker's online service**. To keep audio on your computer, pick "On this computer (whisper)" in the menu. The desktop app always uses whisper. Spoken replies use the operating system's voices.
+
+## Settings (environment variables, or a `.env` file)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8080` | Server port |
+| `HOST` | `0.0.0.0` | Use `127.0.0.1` to keep it to this computer |
+| `DATA_DIR` | `./data` | Where the world is saved (`world.json`, every 10 s). The desktop app uses its own user-data folder |
+| `WORLD_SEED` | `1337` | Seed for a new world |
+| `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
+| `LLM_MAX_CALLS_PER_DAY`, `JEV_MAX_CALLS_PER_DAY` (and `..._TOKENS_...`) | `500`, `3000` | Daily limits |
+| `EFFECTS_DECIDERS`, `EFFECTS_REPLIES`, `AGENT` | `jev,llm,rules`, `llm` | Who decides; `templates` replies; `AGENT=stub` |
+| `WHISPER_CPP_BIN` | `~/tools/whisper.cpp/Release/whisper-cli.exe` | whisper.cpp program |
+| `WHISPER_MODEL` | first `ggml-base.en.bin` or `ggml-small.en.bin` in `~/.cache/whisper.cpp` | Speech model |
+| `FFMPEG_BIN` | `ffmpeg` | Audio converter |
+
+## Layout
+
+```
+packages/shared    blocks, terrain, world, generators, action catalogue, protocol, agent contract
+packages/server    express + WebSocket server, saved state, context builder, executor, agent seam, speech-to-text
+packages/client    three.js client: meshing worker, player, other players, Pip, chat, voice
+packages/effects   generic "user says something, app changes" agent library (its own README)
+desktop            Electron wrapper
+```
+
+## Known gaps
+
+- Safety checks are English-only and word-list based in front of the models. Do not run this for strangers yet.
+- One shared world, no accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
+- Pip remembers "it" only while the server runs, and cannot name a sign or add doors, windows, furniture or animals.
+- It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
+- The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
+- A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
+- Water does not flow. There is no inventory, crafting, mobs or sound effects.
+- Moving things does not rotate them. Only things Pip built can be resized or recoloured.
+- Natural trees are recognised by their logs and leaves, so two touching trees can move together.
+- The whole edit history of the world is sent to each joining player, which will slow down very large worlds.
+- Windows is the only platform tried. Touch screens are not supported.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the helper character and the code are original to this project.

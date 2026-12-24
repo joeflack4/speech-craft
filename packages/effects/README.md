@@ -1,0 +1,147 @@
+# @speech-craft/effects
+
+**User says something -> an agent picks from a fixed set of actions -> the app applies them -> the agent replies.**
+
+Many apps want a chat window that can change the app. The risky way is to let a language model write free text and hope that it means something. Here the app hands over a list of actions with typed parameters, and the things the user could be pointing at. Each decision is then a small closed question ("which of these 6 actions?", "which of these 4 sizes?"), answered by a fast decision model, a language model or plain rules. An answer that wasn't on the list is thrown away. The library knows nothing about games. No runtime dependencies.
+
+```mermaid
+flowchart TD
+    U["What the user said<br/>+ candidates the app can see"] --> G1["Fixed checks<br/>length, rude words, tricks, private details"]
+    G1 -->|refused| T["Kind refusal, fixed words"]
+    G1 --> G2["Model check<br/>suitable? on topic?"]
+    G1 --> S["Split into steps (4 at most)"]
+    S --> I["Intent<br/>an action, chat, unclear"]
+    I --> P["Parameters<br/>one closed question each"]
+    P --> V{"In the catalogue?<br/>A real candidate?"}
+    V -->|no| D["Dropped, noted in the trace"]
+    G2 -->|refused| T
+    G2 -->|fine| X
+    V -->|yes| X["The app runs each call"]
+    X --> R["Reply + emote"]
+    I -->|not sure| Q["Asks a question"] --> R
+    R --> O["Check of the reply<br/>else a template"]
+    subgraph deciders["Who answers the questions, in this order"]
+        J["Jev"] --> L["Chat model"] --> K["Rules, offline"]
+    end
+```
+
+The model check and the decisions run at the same time. Nothing is done before the check says yes.
+
+## Use it in any app
+
+A to-do app:
+
+```ts
+import { createAgent } from '@speech-craft/effects';
+
+const agent = createAgent({
+  persona: {
+    name: 'Dot', character: 'a calm, tidy assistant', audience: 'busy adults',
+    about: 'The to-do list: adding, finishing and prioritizing tasks.', smallTalk: 'Greetings and thanks.', avoid: 'Anything unrelated to tasks.',
+  },
+  actions: [
+    { id: 'finish_task', title: 'Finish a task', description: 'Marks a task as done.', examples: ['tick off the milk'], done: 'I finished "{task}"',
+      params: { task: { kind: 'ref', label: 'Task', refType: 'task' } } },
+    { id: 'set_priority', title: 'Set a priority', description: 'Changes how urgent a task is.', examples: ['make this urgent'],
+      params: {
+        task: { kind: 'ref', label: 'Task', refType: 'task' },
+        priority: { kind: 'choice', label: 'Priority', options: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High', hint: 'urgent, important' }] },
+      } },
+  ],
+  async execute(call, { input }) {
+    await db.apply(input.sessionId, call); // Your code. It still checks what this user may do.
+    return { ok: true };                   // Or { ok: false, message: 'That task is locked' }
+  },
+});
+
+const result = await agent.handle({
+  text: 'make this urgent', speaker: 'Joe', sessionId: 'user-7', history: [],
+  context: {
+    summary: 'A list of 2 tasks.',
+    candidates: [{ id: 't1', refType: 'task', label: 'Buy milk' }, { id: 't2', refType: 'task', label: 'Call the bank', focused: true }],
+  },
+}, (event) => socket.send(JSON.stringify(event)));
+// result.calls: [{ action: 'set_priority', params: { task: 't2', priority: 'high' } }]
+```
+
+- **In two parts:** `decide(input)`, then your own code, then `reply(input, decision, results)`. `handle` does all three.
+- **`focus`** is the candidate that the agent thinks you mean, so an avatar can look at it. It comes as a progress event before anything is done.
+- **`amends: true`** on a call means "make it bigger": replace what the last call made, in the same position.
+- **`near`** means "next to it" or "by the tree": beside call number n of this turn, or beside a candidate.
+- **`defaulted`** lists the parameters that the user didn't mention.
+- **`execute` can return `object`,** what it made. Then "it" means that in the next message, if it's among the candidates.
+- **`agent.describe()`** lists what the agent can do, for a help panel. It's also the answer to "what can you do?", unless you give `help`, a shorter text of your own.
+
+## Settings
+
+`createAgent` reads the process's variables, and then the nearest `.env` up to the root of the repo. Options in code win.
+
+| Variable | Default | |
+|---|---|---|
+| `TYPESAFE_API_KEY` | | Switches Jev on. From [console.typesafe.ai/keys](https://console.typesafe.ai/keys) |
+| `JEV_MODEL` | `jev-1.16.0` | |
+| `HF_TOKEN` | the token that `hf auth login` saved | Switches the chat model on. Sent to `huggingface.co` only |
+| `LLM_BASE_URL` | `https://router.huggingface.co/v1` | Any OpenAI-compatible address, https only |
+| `LLM_API_KEY` | | Needed for any other address |
+| `LLM_MODEL` | `deepseek-ai/DeepSeek-V4.1-Flash-1214:fireworks-ai` | |
+| `EFFECTS_DECIDERS` | `jev,llm,rules` | Order. The rules are always last |
+| `EFFECTS_REPLIES` | `llm` | `templates` writes replies without a model |
+| `LLM_MAX_CALLS_PER_DAY`, `LLM_MAX_TOKENS_PER_DAY` | 2000, 1500000 | After that, rules and templates. `JEV_MAX_...` too (20000, 20000000) |
+| `EFFECTS_BUDGET_DIR` | | Keeps the daily counts over a restart |
+| `AGENT_SERVICE_URL`, `AGENT_SERVICE_KEY` | | Asks a separate agent service instead ([below](#a-separate-agent-service)) |
+
+## Safety
+
+1. **A model can only choose.** Each answer is checked against the question's options, and each call against the catalogue and candidates. Nothing a model writes is ever used as an id.
+2. **Fixed checks come first and need no model:** length, rude words, attempts to change the rules, homework and code, and private details, which are never sent to a provider.
+3. **Then a model check.** Text can talk Jev or a chat model into a wrong answer, so it isn't the only check. If no model answers, the fixed checks stand alone. `guard: { requireModel: true }` refuses instead. **Use that in a public app.**
+4. **Not sure means asking.** `minProbability` is 0.5, and an action can ask for more.
+5. **Written replies are checked** for links, personal questions, rude words, and for saying that something was done when it wasn't. A bad one becomes a template. Refusals and bad news always use fixed words.
+6. **Limits:** 4 steps and 4 calls a message, and a daily budget. **The app adds its own limit for each user,** and checks what the user may do in `execute`.
+
+This is a careful start for a children's app, not a finished one: the word lists are short and English.
+
+## Deciders
+
+| | Speed | Cost of deciding | Phrases right |
+|---|---|---|---|
+| Jev | 0.14 s | about $0.00006 | 22 of 22 |
+| Chat model (DeepSeek V4.1 Flash) | 0.8 s | about $0.00008 | 22 of 22 |
+| Rules | 0 s | 0 | 13 of 22: all 11 plain ones, 2 of 11 with unusual wording |
+
+From `npm run compare -- jev llm rules` on 2026-12-24, median time. We wrote the phrases ourselves and tuned Jev's wording on one of them, so try real ones.
+
+**Add one:** implement `Decider` and pass it in `deciders`.
+
+```ts
+const mine: Decider = {
+  name: 'mine',
+  isModel: true, // It can also judge what is unsuitable or off topic.
+  async ask(questions, text, context) {
+    return { answers: { intent: { value: 'set_time', probability: 0.9 } } }; // Leave out what you can't answer. Throw if you can't be reached.
+  },
+};
+```
+
+What it leaves out or gets wrong goes to the next decider. After two failures in a row, a decider is left alone for 30 seconds.
+
+## A separate agent service
+
+By default all of this runs in the app's server. Later it can move behind a service such as [MultiPaaS](https://github.com/joeflack4/MultiPaaS), so that several apps share keys, limits and records. `AgentServiceClient` is the place for that: it sends the turn with an app key, and the app still checks each call that comes back and still runs it. If the service is down, the pipeline here takes over. **No service speaks this yet.** The two requests are described in [service.ts](src/service.ts).
+
+## Try it
+
+```bash
+npm test                                    # offline
+npm run demo -- "build me a house here"     # with whatever keys there are
+npm run compare -- jev rules
+```
+
+## Limits
+
+- The rules, the fixed checks and the splitting of steps know only English.
+- Memory is in this process: a restart forgets what "it" is, apart from what the history says.
+- No free text parameters, such as a name for a sign.
+- Jev takes at most 255 options, and scores of at most 10 levels. Longer scores need a number in the text, or go to the next decider.
+- The chat model's probabilities are its own guesses. Jev's are calibrated.
+- Replies come whole, not word by word.

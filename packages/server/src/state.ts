@@ -1,0 +1,274 @@
+/** Authoritative game state: the world, helper-built objects, undo history and the clock. */
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  B, DAY_SECONDS, HEIGHT, World, detectTree, isSolid,
+  type BuildArgs, type Edit, type Vec3,
+} from '@speech-craft/shared';
+
+export interface Recipe { type: 'structure' | 'feature' | 'area'; kind: string; args: BuildArgs; shape?: string }
+
+export interface WorldObject {
+  id: string;
+  kind: string;
+  /** e.g. "stone house" */
+  name: string;
+  by: string;
+  natural: boolean;
+  /** Every cell the object wants, including air it carved out. */
+  cells: Edit[];
+  /** What those cells held before (only the ones that changed). */
+  replaced: Edit[];
+  /** Ground level the object stands on. */
+  baseY: number;
+  center: [number, number];
+  min: Vec3;
+  max: Vec3;
+  recipe?: Recipe;
+}
+
+type Change = [number, number, number, number, number]; // x, y, z, previous, next
+
+export interface Transaction {
+  by: string;
+  changes: Change[];
+  added: WorldObject[];
+  removed: WorldObject[];
+  time?: [number, number];
+}
+
+export const newTransaction = (by: string): Transaction => ({ by, changes: [], added: [], removed: [] });
+export const isEmpty = (tx: Transaction) => !tx.changes.length && !tx.added.length && !tx.removed.length && !tx.time;
+
+const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+const MAX_HISTORY = 30;
+
+export function bounds(cells: readonly Edit[]): { min: Vec3; max: Vec3 } {
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  const solid = cells.filter((c) => c[3] !== B.air);
+  for (const c of solid.length ? solid : cells) {
+    for (let i = 0; i < 3; i++) { min[i] = Math.min(min[i], c[i]); max[i] = Math.max(max[i], c[i]); }
+  }
+  return { min, max };
+}
+
+export class GameState {
+  world: World;
+  objects = new Map<string, WorldObject>();
+  private cellIndex = new Map<string, string>();
+  undoStack: Transaction[] = [];
+  redoStack: Transaction[] = [];
+  nextObject = 1;
+  lastObjectId?: string;
+  /** The last thing the helper made or moved for each player, for "make it bigger". */
+  lastBy = new Map<string, string>();
+  dirty = false;
+  private timeAt = 0.35;
+  private timeSet = Date.now();
+  /** Cells changed since the last drain, for broadcasting. */
+  private pending = new Map<string, Edit>();
+
+  constructor(seed: number) {
+    this.world = new World(seed);
+  }
+
+  get seed(): number { return this.world.seed; }
+
+  get time(): number { return (this.timeAt + (Date.now() - this.timeSet) / 1000 / DAY_SECONDS) % 1; }
+
+  setTime(t: number): void {
+    this.timeAt = t;
+    this.timeSet = Date.now();
+    this.dirty = true;
+  }
+
+  get = (x: number, y: number, z: number): number => this.world.getBlock(x, y, z);
+  ground = (x: number, z: number): number => this.world.groundY(x, z);
+
+  set(x: number, y: number, z: number, b: number, tx?: Transaction): boolean {
+    const prev = this.get(x, y, z);
+    if (prev === b || !this.world.setBlock(x, y, z, b)) return false;
+    tx?.changes.push([x, y, z, prev, b]);
+    this.pending.set(key(x, y, z), [x, y, z, b]);
+    this.dirty = true;
+    return true;
+  }
+
+  drainEdits(): Edit[] {
+    const out = [...this.pending.values()];
+    this.pending.clear();
+    return out;
+  }
+
+  // ---- objects ----
+
+  private index(obj: WorldObject): void {
+    this.objects.set(obj.id, obj);
+    for (const [x, y, z, b] of obj.cells) if (b !== B.air) this.cellIndex.set(key(x, y, z), obj.id);
+  }
+
+  private unindex(id: string): void {
+    const obj = this.objects.get(id);
+    if (!obj) return;
+    this.objects.delete(id);
+    for (const [x, y, z] of obj.cells) if (this.cellIndex.get(key(x, y, z)) === id) this.cellIndex.delete(key(x, y, z));
+  }
+
+  addObject(obj: WorldObject, tx: Transaction): void {
+    this.index(obj);
+    tx.added.push(obj);
+    this.lastObjectId = obj.id;
+    this.dirty = true;
+  }
+
+  private dropObject(obj: WorldObject, tx: Transaction): void {
+    if (!this.objects.has(obj.id)) return;
+    this.unindex(obj.id);
+    tx.removed.push(obj);
+    if (this.lastObjectId === obj.id) this.lastObjectId = undefined;
+    this.dirty = true;
+  }
+
+  newId(): string { return `obj-${this.nextObject++}`; }
+
+  /** Apply cells to the world and record them as a new object. */
+  stamp(cells: Edit[], meta: Pick<WorldObject, 'kind' | 'name' | 'by' | 'baseY' | 'center' | 'recipe' | 'natural'>, tx: Transaction, id = this.newId()): WorldObject {
+    const replaced: Edit[] = [];
+    const placed: Edit[] = [];
+    for (const [x, y, z, b] of cells) {
+      if (y < 1 || y >= HEIGHT) continue;
+      const prev = this.get(x, y, z);
+      // A transplanted tree's leaves should not eat into hills or walls.
+      if (meta.natural && b === B.leaves && isSolid(prev)) continue;
+      placed.push([x, y, z, b]);
+      if (this.set(x, y, z, b, tx)) replaced.push([x, y, z, prev]);
+    }
+    const obj: WorldObject = { id, ...meta, cells: placed, replaced, ...bounds(placed) };
+    this.addObject(obj, tx);
+    return obj;
+  }
+
+  /** Put back what was there before, leaving any blocks players have changed since. */
+  erase(obj: WorldObject, tx: Transaction): void {
+    const want = new Map(obj.cells.map((c) => [key(c[0], c[1], c[2]), c[3]]));
+    for (let i = obj.replaced.length - 1; i >= 0; i--) {
+      const [x, y, z, prev] = obj.replaced[i];
+      if (this.get(x, y, z) === want.get(key(x, y, z))) this.set(x, y, z, prev, tx);
+    }
+    this.dropObject(obj, tx);
+  }
+
+  /** The cells of an object that still look the way it left them. */
+  intact(obj: WorldObject): Edit[] {
+    return obj.cells.filter(([x, y, z, b]) => this.get(x, y, z) === b);
+  }
+
+  /** Move or copy an object so its centre lands on (x, z). */
+  transplant(obj: WorldObject, x: number, z: number, by: string, tx: Transaction, keepOriginal: boolean): WorldObject {
+    const cells = this.intact(obj);
+    if (!keepOriginal) this.erase(obj, tx);
+    const dx = x - obj.center[0];
+    const dz = z - obj.center[1];
+    const dy = this.ground(x, z) - obj.baseY;
+    const moved = cells.map(([cx, cy, cz, b]): Edit => [cx + dx, cy + dy, cz + dz, b]);
+    const recipe = obj.recipe && { ...obj.recipe, args: { ...obj.recipe.args, x: obj.recipe.args.x + dx, z: obj.recipe.args.z + dz } };
+    return this.stamp(
+      moved,
+      { kind: obj.kind, name: obj.name, by, baseY: obj.baseY + dy, center: [x, z], recipe, natural: obj.natural },
+      tx,
+      keepOriginal ? this.newId() : obj.natural && obj.id.startsWith('tree@') ? this.newId() : obj.id,
+    );
+  }
+
+  /** The object (built or natural tree) that owns the block at p. */
+  objectAt(p: Vec3): WorldObject | undefined {
+    if (this.get(...p) === B.air) return undefined;
+    const id = this.cellIndex.get(key(...p));
+    if (id) return this.objects.get(id);
+    return this.treeAt(p);
+  }
+
+  /** Natural trees are found on demand and only registered if the helper changes them. */
+  treeAt(p: Vec3): WorldObject | undefined {
+    const tree = detectTree(this.get, p);
+    if (!tree) return undefined;
+    const owned = this.cellIndex.get(key(...tree.root));
+    if (owned) return this.objects.get(owned);
+    const [rx, ry, rz] = tree.root;
+    const cells = tree.cells.filter(([x, y, z]) => !this.cellIndex.has(key(x, y, z)));
+    return {
+      id: `tree@${rx},${ry},${rz}`, kind: 'tree', name: 'tree', by: 'nature', natural: true,
+      cells, replaced: cells.map(([x, y, z]): Edit => [x, y, z, B.air]), baseY: ry - 1, center: [rx, rz], ...bounds(cells),
+    };
+  }
+
+  // ---- history ----
+
+  commit(tx: Transaction): void {
+    if (isEmpty(tx)) return;
+    this.undoStack.push(tx);
+    if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
+    this.redoStack = this.redoStack.filter((t) => t.by !== tx.by);
+    this.dirty = true;
+  }
+
+  private replay(tx: Transaction, backwards: boolean): void {
+    const changes = backwards ? [...tx.changes].reverse() : tx.changes;
+    for (const [x, y, z, prev, next] of changes) {
+      const [from, to] = backwards ? [next, prev] : [prev, next];
+      if (this.get(x, y, z) === from) this.set(x, y, z, to);
+    }
+    for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
+    for (const obj of backwards ? tx.removed : tx.added) this.index(obj);
+    if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);
+  }
+
+  /** Undo (or redo) the newest helper change made for this player. */
+  step(by: string, redo: boolean): Transaction | undefined {
+    const from = redo ? this.redoStack : this.undoStack;
+    const i = from.map((t) => t.by).lastIndexOf(by);
+    if (i < 0) return undefined;
+    const [tx] = from.splice(i, 1);
+    this.replay(tx, !redo);
+    (redo ? this.undoStack : this.redoStack).push(tx);
+    this.dirty = true;
+    return tx;
+  }
+
+  // ---- persistence ----
+
+  save(dir: string): void {
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, 'world.json');
+    const data = {
+      version: 1, seed: this.seed, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
+      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack,
+    };
+    writeFileSync(`${file}.tmp`, JSON.stringify(data));
+    renameSync(`${file}.tmp`, file);
+    this.dirty = false;
+  }
+
+  static load(dir: string, defaultSeed: number): GameState {
+    let raw: string;
+    try {
+      raw = readFileSync(join(dir, 'world.json'), 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      return new GameState(defaultSeed);
+    }
+    const data = JSON.parse(raw); // a corrupt save should stop the server, not be silently overwritten
+    const state = new GameState(data.seed);
+    state.world.apply(data.edits);
+    state.setTime(data.time ?? 0.35);
+    state.nextObject = data.nextObject ?? 1;
+    state.lastObjectId = data.lastObjectId;
+    state.lastBy = new Map(data.lastBy ?? []);
+    for (const obj of data.objects ?? []) state.index(obj);
+    state.undoStack = data.undo ?? [];
+    state.redoStack = data.redo ?? [];
+    state.dirty = false;
+    return state;
+  }
+}

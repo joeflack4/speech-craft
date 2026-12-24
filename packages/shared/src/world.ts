@@ -1,0 +1,112 @@
+import { B } from './blocks';
+import { CHUNK_SIZE, HEIGHT, chunkIndex, generateChunk } from './terrain';
+import type { Edit, Vec3 } from './types';
+
+export const chunkKey = (cx: number, cz: number): string => `${cx},${cz}`;
+const mod = (n: number, m: number) => ((n % m) + m) % m;
+
+/** World = seed + edit map. Chunks are generated lazily and cached. */
+export class World {
+  private chunks = new Map<string, Uint8Array>();
+  private edits = new Map<string, Map<number, number>>();
+  // Most lookups hit the same chunk as the one before; skip building a key for those.
+  private last?: { cx: number; cz: number; data: Uint8Array };
+
+  constructor(readonly seed: number) {}
+
+  chunk(cx: number, cz: number): Uint8Array {
+    const key = chunkKey(cx, cz);
+    let data = this.chunks.get(key);
+    if (!data) {
+      data = generateChunk(this.seed, cx, cz);
+      for (const [i, b] of this.edits.get(key) ?? []) data[i] = b;
+      this.chunks.set(key, data);
+    }
+    return data;
+  }
+
+  /** Drop a cached chunk (edits are kept). */
+  unload(cx: number, cz: number): void {
+    this.last = undefined;
+    this.chunks.delete(chunkKey(cx, cz));
+  }
+
+  getBlock(x: number, y: number, z: number): number {
+    if (y < 0) return B.stone;
+    if (y >= HEIGHT) return B.air;
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    if (!this.last || this.last.cx !== cx || this.last.cz !== cz) this.last = { cx, cz, data: this.chunk(cx, cz) };
+    return this.last.data[chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE))];
+  }
+
+  setBlock(x: number, y: number, z: number, b: number): boolean {
+    if (y < 1 || y >= HEIGHT) return false;
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const key = chunkKey(cx, cz);
+    const i = chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE));
+    let chunkEdits = this.edits.get(key);
+    if (!chunkEdits) this.edits.set(key, (chunkEdits = new Map()));
+    chunkEdits.set(i, b);
+    const data = this.chunks.get(key);
+    if (data) data[i] = b;
+    return true;
+  }
+
+  apply(edits: readonly Edit[]): void {
+    for (const [x, y, z, b] of edits) this.setBlock(x, y, z, b);
+  }
+
+  serializeEdits(): Edit[] {
+    const out: Edit[] = [];
+    for (const [key, chunkEdits] of this.edits) {
+      const [cx, cz] = key.split(',').map(Number);
+      for (const [i, b] of chunkEdits) {
+        const lx = i % CHUNK_SIZE;
+        const lz = Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE;
+        const y = Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE));
+        out.push([cx * CHUNK_SIZE + lx, y, cz * CHUNK_SIZE + lz, b]);
+      }
+    }
+    return out;
+  }
+
+  /** Highest "ground" block in a column: ignores air, plants, leaves and tree trunks. */
+  groundY(x: number, z: number): number {
+    for (let y = HEIGHT - 1; y > 0; y--) {
+      const b = this.getBlock(x, y, z);
+      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower) return y;
+    }
+    return 0;
+  }
+}
+
+export interface RayHit {
+  /** The block that was hit. */
+  block: Vec3;
+  /** The empty cell just in front of the hit face (where a new block would go). */
+  adjacent: Vec3;
+}
+
+/** Voxel DDA. `dir` need not be normalised. */
+export function raycast(world: World, origin: Vec3, dir: Vec3, maxDist: number, hitLiquid = true): RayHit | null {
+  const len = Math.hypot(...dir) || 1;
+  const d = dir.map((v) => v / len);
+  const cell: Vec3 = [Math.floor(origin[0]), Math.floor(origin[1]), Math.floor(origin[2])];
+  const step = d.map((v) => Math.sign(v));
+  const tDelta = d.map((v) => (v === 0 ? Infinity : Math.abs(1 / v)));
+  const tMax = d.map((v, i) => (v === 0 ? Infinity : (v > 0 ? cell[i] + 1 - origin[i] : origin[i] - cell[i]) / Math.abs(v)));
+  let prev: Vec3 = [...cell];
+  let t = 0;
+  while (t <= maxDist) {
+    const b = world.getBlock(cell[0], cell[1], cell[2]);
+    if (b !== B.air && (hitLiquid || b !== B.water)) return { block: [...cell], adjacent: prev };
+    const axis = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
+    prev = [...cell];
+    t = tMax[axis];
+    cell[axis] += step[axis];
+    tMax[axis] += tDelta[axis];
+  }
+  return null;
+}

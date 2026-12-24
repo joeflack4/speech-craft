@@ -1,0 +1,188 @@
+/** "Pip", an original little lantern robot: hovers by the player, looks at what it thinks you mean, and emotes. */
+import * as THREE from 'three';
+import type { Emote, Vec3 } from '@speech-craft/shared';
+
+export type Mood = 'idle' | 'listening' | 'thinking' | Emote;
+
+const CORE: Record<Mood, number> = {
+  idle: 0xffd76a, neutral: 0xffd76a, happy: 0xffd76a, listening: 0x7ff0c0, thinking: 0xb99bff, confused: 0xffa44d,
+  excited: 0xff86b6, sorry: 0x7fa8ff,
+};
+
+const basic = (color: number, extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, ...extra });
+const cube = (w: number, h: number, d: number, material: THREE.Material, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  return m;
+};
+
+interface Eye { open: THREE.Mesh; arc: THREE.Group }
+
+export class Avatar {
+  readonly root = new THREE.Group(); // position and facing
+  private body = new THREE.Group(); // tilt, hop, spin
+  private core = basic(CORE.idle);
+  private eyes: Eye[] = [];
+  private bulb: THREE.Mesh;
+  private dots = new THREE.Group();
+  private ring: THREE.Mesh;
+  private question: THREE.Group;
+  private hands: THREE.Mesh[] = [];
+  private beam: THREE.Mesh;
+  private sparkles = new THREE.Group();
+  private mood: Mood = 'idle';
+  private moodUntil = 0;
+  private moodStart = 0;
+  private focus: THREE.Vector3 | null = null;
+  private focusUntil = 0;
+  private clock = 0;
+  private placed = false;
+  visible = true;
+
+  constructor(scene: THREE.Scene) {
+    const shell = basic(0x3c4a6b);
+    this.body.add(cube(0.62, 0.56, 0.56, this.core));
+    for (const x of [-0.33, 0.33]) for (const z of [-0.3, 0.3]) this.body.add(cube(0.08, 0.66, 0.08, shell, x, 0, z));
+    this.body.add(cube(0.76, 0.1, 0.7, shell, 0, 0.35, 0), cube(0.76, 0.1, 0.7, shell, 0, -0.35, 0), cube(0.06, 0.18, 0.06, shell, 0, 0.49, 0));
+    this.bulb = cube(0.13, 0.13, 0.13, basic(0xff6f91), 0, 0.62, 0);
+    this.body.add(this.bulb, cube(0.58, 0.38, 0.04, basic(0xfff6dc), 0, 0.02, 0.29));
+    const ink = basic(0x1d2433);
+    for (const x of [-0.14, 0.14]) {
+      const open = cube(0.11, 0.17, 0.03, ink, x, 0.04, 0.32);
+      open.add(cube(0.04, 0.05, 0.01, basic(0xffffff), 0.02, 0.04, 0.02));
+      const arc = new THREE.Group();
+      const a = cube(0.1, 0.035, 0.03, ink, -0.036, 0, 0);
+      const b = cube(0.1, 0.035, 0.03, ink, 0.036, 0, 0);
+      a.rotation.z = 0.7;
+      b.rotation.z = -0.7;
+      arc.add(a, b);
+      arc.position.set(x, 0.05, 0.32);
+      this.body.add(open, arc);
+      this.eyes.push({ open, arc });
+    }
+    for (const x of [-0.52, 0.52]) {
+      const hand = cube(0.14, 0.14, 0.14, shell, x, -0.18, 0.05);
+      this.hands.push(hand);
+      this.body.add(hand);
+    }
+    for (let i = 0; i < 3; i++) this.dots.add(cube(0.1, 0.1, 0.1, basic(0xffffff), Math.cos((i * Math.PI * 2) / 3) * 0.62, 0, Math.sin((i * Math.PI * 2) / 3) * 0.62));
+    this.dots.position.y = 0.75;
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.025, 6, 32), basic(0x7ff0c0, { transparent: true, opacity: 0.8 }));
+    this.question = new THREE.Group();
+    const white = basic(0xffffff);
+    for (const [x, y] of [[-0.08, 0.2], [0, 0.26], [0.08, 0.2], [0.04, 0.12], [0, 0.05], [0, -0.09]]) this.question.add(cube(0.07, 0.07, 0.07, white, x, y, 0));
+    this.question.position.set(0.45, 0.75, 0);
+    this.root.add(this.body, this.dots, this.ring, this.question);
+    this.root.scale.setScalar(0.55);
+
+    const beamGeometry = new THREE.CylinderGeometry(0.02, 0.07, 1, 8, 1, true);
+    beamGeometry.rotateX(Math.PI / 2);
+    this.beam = new THREE.Mesh(beamGeometry, basic(0xfff2a8, { transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    for (let i = 0; i < 24; i++) this.sparkles.add(cube(0.09, 0.09, 0.09, basic(i % 2 ? 0xfff2a8 : 0xffffff, { transparent: true })));
+    this.root.visible = this.beam.visible = this.sparkles.visible = false; // until the first update
+    scene.add(this.root, this.beam, this.sparkles);
+  }
+
+  setMood(mood: Mood, seconds = Infinity): void {
+    if (mood !== this.mood) this.moodStart = this.clock;
+    this.mood = mood;
+    this.moodUntil = this.clock + seconds;
+  }
+
+  /** Look at (and drift toward) the thing the helper thinks the player means. */
+  lookAtThing(position: Vec3 | null, seconds = 4): void {
+    this.focus = position ? new THREE.Vector3(position[0] + 0.5, position[1] + 0.5, position[2] + 0.5) : null;
+    this.focusUntil = this.clock + seconds;
+  }
+
+  get headPosition(): THREE.Vector3 {
+    return this.root.position.clone().add(new THREE.Vector3(0, 0.55, 0));
+  }
+
+  update(dt: number, eye: THREE.Vector3, yaw: number): void {
+    this.clock += dt;
+    const t = this.clock;
+    if (t > this.moodUntil) this.setMood('idle');
+    if (t > this.focusUntil) this.focus = null;
+    const mood = this.mood;
+    const age = t - this.moodStart;
+
+    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const home = eye.clone().addScaledVector(forward, 2.7).addScaledVector(right, 1.6);
+    home.y -= 0.25;
+    let target = home;
+    const acting = this.focus && mood !== 'thinking' && mood !== 'listening';
+    if (acting) {
+      // Fly part of the way toward the spot, staying where the player can see it.
+      const toward = this.focus!.clone().sub(eye).setY(0);
+      const distance = toward.length();
+      // Stay inside the player's view, even when the spot is off to one side.
+      const angle = Math.atan2(toward.dot(right), toward.dot(forward));
+      const seen = THREE.MathUtils.clamp(angle, -0.6, 0.6);
+      const range = THREE.MathUtils.clamp(distance - 2.5, 3, 9);
+      target = eye.clone()
+        .addScaledVector(forward, Math.cos(seen) * range)
+        .addScaledVector(right, Math.sin(seen) * range + 0.8);
+      target.y = eye.y + 0.4;
+    }
+    // Snap after teleports rather than flying across the world.
+    if (!this.placed || this.root.position.distanceTo(eye) > 20) { this.root.position.copy(home); this.placed = true; }
+    this.root.position.lerp(target, 1 - Math.exp(-(acting ? 3.5 : 6) * dt));
+
+    const lookAt = mood === 'listening' || !this.focus ? eye : this.focus;
+    const aim = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(lookAt, this.root.position, new THREE.Vector3(0, 1, 0)));
+    this.root.quaternion.slerp(aim, 1 - Math.exp(-8 * dt));
+
+    // Body language.
+    const hop = mood === 'excited' || mood === 'happy' ? Math.abs(Math.sin(age * 9)) * Math.max(0, 1 - age / 1.6) * 0.45 : 0;
+    this.body.position.y = Math.sin(t * 2.2) * 0.07 + hop - (mood === 'sorry' ? 0.12 : 0);
+    this.body.rotation.set(
+      mood === 'sorry' ? 0.3 : mood === 'thinking' ? -0.2 : 0,
+      mood === 'excited' && age < 0.8 ? (age / 0.8) * Math.PI * 2 : mood === 'thinking' ? Math.sin(t * 3) * 0.35 : 0,
+      mood === 'confused' ? 0.32 : mood === 'thinking' ? Math.sin(t * 2) * 0.18 : 0,
+    );
+    this.hands.forEach((h, i) => {
+      h.position.y = mood === 'excited' ? 0.1 + Math.sin(t * 14 + i * Math.PI) * 0.12 : -0.18 + Math.sin(t * 2.2 + i * 2) * 0.04;
+    });
+
+    const blink = t % 3.7 > 3.55 ? 0.12 : 1;
+    const arcs = mood === 'happy' || mood === 'excited';
+    this.eyes.forEach(({ open, arc }, i) => {
+      open.visible = !arcs;
+      arc.visible = arcs;
+      let sx = 1;
+      let sy = blink;
+      if (mood === 'listening') { sx = 1.2; sy = 1.2 * blink; }
+      if (mood === 'confused') { sx = sy = i === 0 ? 1.35 : 0.65; }
+      if (mood === 'sorry') sy = 0.45;
+      open.scale.set(sx, sy, 1);
+      open.position.y = mood === 'thinking' ? 0.1 : 0.04;
+    });
+
+    this.core.color.lerp(new THREE.Color(CORE[mood]), 1 - Math.exp(-10 * dt));
+    this.bulb.scale.setScalar(1 + (mood === 'thinking' ? Math.abs(Math.sin(t * 8)) * 0.6 : 0));
+    this.dots.visible = mood === 'thinking';
+    this.dots.rotation.y = t * 4;
+    this.ring.visible = mood === 'listening';
+    this.ring.scale.setScalar(1 + (t % 1) * 0.45);
+    (this.ring.material as THREE.MeshBasicMaterial).opacity = 1 - (t % 1);
+    this.question.visible = mood === 'confused';
+
+    this.root.visible = this.visible;
+    const showBeam = this.visible && !!acting;
+    this.beam.visible = this.sparkles.visible = showBeam;
+    if (showBeam) {
+      const from = this.root.position;
+      this.beam.position.copy(from).add(this.focus!).multiplyScalar(0.5);
+      this.beam.scale.set(1, 1, from.distanceTo(this.focus!));
+      this.beam.lookAt(this.focus!);
+      this.sparkles.children.forEach((s, i) => {
+        const phase = (t * 0.8 + i / this.sparkles.children.length) % 1;
+        const a = i * 2.4 + t;
+        s.position.set(this.focus!.x + Math.cos(a) * (0.4 + (i % 4) * 0.35), this.focus!.y - 0.4 + phase * 2.6, this.focus!.z + Math.sin(a) * (0.4 + (i % 4) * 0.35));
+        ((s as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 1 - phase;
+      });
+    }
+  }
+}

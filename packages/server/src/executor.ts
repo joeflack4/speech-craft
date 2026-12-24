@@ -1,0 +1,290 @@
+/** Validates the agent's calls against the catalogue and applies them to the world. */
+import {
+  B, forwardFromYaw, facingFromYaw, generateArea, generateFeature, generateStructure, validateCall,
+  type ActionCall, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
+  type StructureId, type Vec3,
+} from '@speech-craft/shared';
+import type { TurnContext } from './context';
+import { bounds, newTransaction, type GameState, type Recipe, type Transaction, type WorldObject } from './state';
+
+export const MAX_EDITS = 20_000;
+const blockIds: Record<string, number> = B;
+const TIMES: Record<string, number> = { morning: 0.3, noon: 0.5, sunset: 0.755, night: 0.98 };
+
+export interface ExecuteOutcome {
+  results: CallResult[];
+  teleport?: Vec3;
+  give?: number;
+  timeChanged: boolean;
+}
+
+function generate(state: GameState, r: Recipe): Edit[] {
+  const env = { get: state.get, ground: state.ground };
+  if (r.type === 'structure') return generateStructure(r.kind as StructureId, env, r.args);
+  if (r.type === 'feature') return generateFeature(r.kind as FeatureId, env, r.args);
+  return generateArea(r.kind as 'fill' | 'clear', r.shape as AreaShape, env, r.args);
+}
+
+/** Generate, but push the build forward if the player would end up inside it. */
+function generateClear(state: GameState, recipe: Recipe, ctx: TurnContext): { cells: Edit[]; recipe: Recipe } {
+  const cells = generate(state, recipe);
+  if (!cells.length) return { cells, recipe };
+  const [px, , pz] = ctx.view.pos;
+  const { min, max } = bounds(cells);
+  if (px < min[0] - 1 || px > max[0] + 2 || pz < min[2] - 1 || pz > max[2] + 2) return { cells, recipe };
+  const [fx, fz] = forwardFromYaw(ctx.view.yaw);
+  const [dx, dz] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+  let nearest = Infinity;
+  for (const [x, , z, b] of cells) if (b !== 0) nearest = Math.min(nearest, (x + 0.5 - px) * dx + (z + 0.5 - pz) * dz);
+  const shift = Math.ceil(2.5 - nearest);
+  if (!(shift > 0)) return { cells, recipe };
+  const moved = { ...recipe, args: { ...recipe.args, x: recipe.args.x + dx * shift, z: recipe.args.z + dz * shift } };
+  return { cells: generate(state, moved), recipe: moved };
+}
+
+const centreOf = (o: WorldObject): Vec3 => [o.center[0] + 0.5, (o.min[1] + o.max[1]) / 2, o.center[1] + 0.5];
+const label = (s: string) => s.replace('wool_', '').replace(/_/g, ' ');
+
+type Box = { min: Vec3; max: Vec3 };
+const overlaps = (a: Box, b: Box) => a.min[0] <= b.max[0] && a.max[0] >= b.min[0] && a.min[2] <= b.max[2] && a.max[2] >= b.min[2];
+
+/** The object a `near` or a "next to the X" place refers to, if any. */
+function anchor(state: GameState, ctx: TurnContext, id: string | undefined): WorldObject | undefined {
+  if (!id) return undefined;
+  const plain = id.replace(/^place:near:/, '');
+  return state.objects.get(plain) ?? ctx.objects.get(plain);
+}
+
+/** A free spot beside `ref` for this recipe: right of it, then left, behind, and in front. */
+function besideSpot(state: GameState, ctx: TurnContext, recipe: Recipe, ref: WorldObject): Recipe {
+  const sample = bounds(generate(state, recipe));
+  const half = Math.ceil(Math.max(sample.max[0] - sample.min[0], sample.max[2] - sample.min[2]) / 2);
+  const reach = Math.ceil(Math.max(ref.max[0] - ref.min[0], ref.max[2] - ref.min[2]) / 2) + half + 2;
+  const [fx, fz] = forwardFromYaw(ctx.view.yaw);
+  const [dx, dz] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+  const others = [...state.objects.values(), ref];
+  const [px, , pz] = ctx.view.pos;
+  let first: Recipe | undefined;
+  for (const extra of [0, 3, 7]) {
+    for (const [ox, oz] of [[-dz, dx], [dz, -dx], [dx, dz], [-dx, -dz]]) {
+      const x = ref.center[0] + ox * (reach + extra);
+      const z = ref.center[1] + oz * (reach + extra);
+      const moved = { ...recipe, args: { ...recipe.args, x, z } };
+      first ??= moved;
+      const box = bounds(generate(state, moved));
+      const onPlayer = px > box.min[0] - 1 && px < box.max[0] + 2 && pz > box.min[2] - 1 && pz < box.max[2] + 2;
+      if (!onPlayer && !others.some((o) => overlaps(o, box))) return moved;
+    }
+  }
+  return first!;
+}
+
+/** Things that are meant to lie over or through what is already there. */
+const MAY_OVERLAP = new Set(['flowers', 'rainbow', 'path', 'bridge', 'river_segment', 'fill']);
+
+/** Nudge a build to the nearest spot where it doesn't run into something the helper already made. */
+function clearOfOthers(state: GameState, ctx: TurnContext, recipe: Recipe): Recipe {
+  if (MAY_OVERLAP.has(recipe.kind) || !state.objects.size) return recipe;
+  const free = (r: Recipe) => {
+    const box = bounds(generate(state, r));
+    return ![...state.objects.values()].some((o) => overlaps(o, box));
+  };
+  if (free(recipe)) return recipe;
+  const [fx, fz] = forwardFromYaw(ctx.view.yaw);
+  const [dx, dz] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+  for (let step = 3; step <= 21; step += 3) {
+    for (const [ox, oz] of [[-dz, dx], [dz, -dx], [dx, dz], [-dx, -dz]]) {
+      const moved = { ...recipe, args: { ...recipe.args, x: recipe.args.x + ox * step, z: recipe.args.z + oz * step } };
+      if (free(moved)) return moved;
+    }
+  }
+  return recipe;
+}
+
+/** Where a moved or copied thing goes: not onto itself and not onto the player. */
+function destination(state: GameState, ctx: TurnContext, target: WorldObject, to: Vec3 | undefined): { at: Vec3; note: string } {
+  const [px, , pz] = ctx.view.pos;
+  const half = Math.ceil(Math.max(target.max[0] - target.min[0], target.max[2] - target.min[2]) / 2);
+  const inside = (p: Vec3) => p[0] >= target.min[0] - 1 && p[0] <= target.max[0] + 1 && p[2] >= target.min[2] - 1 && p[2] <= target.max[2] + 1;
+  let at = to;
+  let note = '';
+  if (!at || inside(at)) {
+    at = ctx.places.get('place:right')!;
+    note = ' just to your right';
+  }
+  if (Math.hypot(at[0] - px, at[2] - pz) < half + 2) {
+    const [fx, fz] = forwardFromYaw(ctx.view.yaw);
+    const x = Math.floor(px + fx * (half + 4));
+    const z = Math.floor(pz + fz * (half + 4));
+    at = [x, state.ground(x, z) + 1, z];
+  }
+  return { at, note };
+}
+
+export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx: TurnContext, player: string): ExecuteOutcome {
+  const out: ExecuteOutcome = { results: [], timeChanged: false };
+  const tx: Transaction = newTransaction(player);
+  const current = new Map(ctx.objects);
+
+  for (const given of calls.slice(0, 8)) {
+    const call: ActionCall = { ...given, params: { ...given?.params } };
+    const fail = (message: string) => out.results.push({ action: String(call.action), ok: false, message });
+    const ok = (message: string, extra: Partial<CallResult> = {}) => out.results.push({ action: call.action, ok: true, message, ...extra });
+    const isBuild = call.action === 'build_structure' || call.action === 'add_feature';
+
+    // "Make it bigger": rebuild this player's last build where it stands.
+    const previous = call.amends && isBuild ? state.objects.get(state.lastBy.get(player) ?? '') : undefined;
+    const replaced = previous?.by === player && previous.recipe ? previous : undefined;
+    let candidates = ctx.candidates;
+    if (replaced) {
+      const spot: Vec3 = [replaced.recipe!.args.x, replaced.baseY + 1, replaced.recipe!.args.z];
+      ctx.places.set('place:previous', spot);
+      candidates = [...candidates, { id: 'place:previous', refType: 'place', label: 'where it was' }];
+      call.params.at = 'place:previous';
+    }
+
+    const v = validateCall(call, candidates);
+    if (!v.ok) { fail(v.error); continue; }
+    const p = v.params;
+    const place = (id: unknown) => ctx.places.get(String(id));
+    // "Next to it", or a "next to the X" place.
+    const nearId = call.near
+      ? ('call' in call.near ? out.results[call.near.call]?.objectId : call.near.candidate)
+      : String(p.at ?? p.to ?? '').startsWith('place:near:') ? String(p.at ?? p.to) : undefined;
+    const ref = replaced ? undefined : anchor(state, ctx, nearId);
+    const object = (id: unknown): WorldObject | undefined => {
+      const o = current.get(String(id));
+      if (!o) return undefined;
+      return o.natural && o.id.startsWith('tree@') ? o : state.objects.get(o.id);
+    };
+    const args = (at: Vec3, size: number, material: MaterialId = 'auto'): BuildArgs => ({
+      x: Math.floor(at[0]), z: Math.floor(at[2]), facing: facingFromYaw(ctx.view.yaw), size, material,
+      seed: Math.floor(Math.random() * 1e9),
+    });
+
+    const build = (wanted: Recipe, name: string) => {
+      let recipe = wanted;
+      if (replaced) {
+        recipe = { ...recipe, args: { ...recipe.args, facing: replaced.recipe!.args.facing } };
+        state.erase(replaced, tx);
+      } else recipe = ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe);
+      const g = generateClear(state, recipe, ctx);
+      if (g.cells.length > MAX_EDITS) return fail("That's too big for me to build in one go");
+      if (!g.cells.length) return fail("I couldn't fit anything there");
+      const obj = state.stamp(g.cells, {
+        kind: recipe.kind, name, by: player, natural: false, recipe: g.recipe,
+        // Read before stamping, so it is the ground level and not the new roof.
+        baseY: state.ground(g.recipe.args.x, g.recipe.args.z), center: [g.recipe.args.x, g.recipe.args.z],
+      }, tx, replaced?.id);
+      state.lastBy.set(player, obj.id);
+      const size = ['tiny ', 'small ', '', 'big ', 'huge '][recipe.args.size - 1];
+      const what = `${size}${name}`;
+      ok(replaced ? `I rebuilt it as a ${what}` : `I built a ${what}${ref ? ` next to the ${ref.name}` : ''}`, { objectId: obj.id, position: centreOf(obj) });
+    };
+    const spotFor = (id: unknown): Vec3 => (call.near && !ref && 'candidate' in call.near ? place(call.near.candidate) : undefined) ?? place(id)!;
+
+    switch (v.action) {
+      case 'build_structure': {
+        const material = p.material as MaterialId;
+        const name = `${material === 'auto' ? '' : `${label(material)} `}${label(String(p.structure))}`;
+        build({ type: 'structure', kind: String(p.structure), args: args(spotFor(p.at), Number(p.size), material) }, name);
+        break;
+      }
+      case 'add_feature':
+        build({ type: 'feature', kind: String(p.feature), args: args(spotFor(p.at), Number(p.size)) }, label(String(p.feature)));
+        break;
+      case 'fill_area':
+      case 'clear_area': {
+        const mode = v.action === 'fill_area' ? 'fill' : 'clear';
+        const material = (p.material ?? 'auto') as MaterialId;
+        const recipe: Recipe = { type: 'area', kind: mode, shape: String(p.shape), args: args(spotFor(p.at), Number(p.size), material) };
+        if (mode === 'fill') { build(recipe, `${material === 'auto' ? 'wood' : label(material)} ${recipe.shape === 'cube' ? 'block' : 'floor'}`); break; }
+        const cells = generate(state, recipe);
+        for (const [x, y, z, b] of cells.slice(0, MAX_EDITS)) state.set(x, y, z, b, tx);
+        ok('I cleared the space', { position: place(p.at) });
+        break;
+      }
+      case 'move_object':
+      case 'copy_object': {
+        const target = object(p.target);
+        if (!target) { fail("I can't find that any more"); break; }
+        const copy = v.action === 'copy_object';
+        let wanted = p.to === null ? undefined : place(p.to);
+        if (ref && ref.id !== target.id) {
+          const [fx, fz] = forwardFromYaw(ctx.view.yaw);
+          const gap = Math.ceil((Math.max(ref.max[0] - ref.min[0], ref.max[2] - ref.min[2]) + Math.max(target.max[0] - target.min[0], target.max[2] - target.min[2])) / 2) + 2;
+          wanted = [Math.floor(ref.center[0] - fz * gap), 0, Math.floor(ref.center[1] + fx * gap)];
+        }
+        const dest = destination(state, ctx, target, wanted);
+        const moved = state.transplant(target, Math.floor(dest.at[0]), Math.floor(dest.at[2]), player, tx, copy);
+        if (!copy) current.set(String(p.target), moved);
+        state.lastBy.set(player, moved.id);
+        ok(`I ${copy ? 'copied' : 'moved'} the ${target.name}${ref && ref.id !== target.id ? ` next to the ${ref.name}` : dest.note}`, { objectId: moved.id, position: centreOf(moved) });
+        break;
+      }
+      case 'remove_object': {
+        const target = object(p.target);
+        if (!target) { fail("I can't find that any more"); break; }
+        state.erase(target, tx);
+        ok(`I removed the ${target.name}`, { position: centreOf(target) });
+        break;
+      }
+      case 'recolor_object':
+      case 'resize_object': {
+        const target = object(p.target);
+        if (!target) { fail("I can't find that any more"); break; }
+        const recipe = target.recipe;
+        if (!recipe || (v.action === 'recolor_object' && recipe.type === 'feature')) {
+          fail(`I can only do that to things I've built, not a natural ${target.name}`);
+          break;
+        }
+        const size = recipe.args.size + (p.change === 'bigger' ? 1 : p.change === 'smaller' ? -1 : 0);
+        if (size < 1 || size > 5) { fail(`It's already as ${size > 5 ? 'big' : 'small'} as I can make it`); break; }
+        const material = (v.action === 'recolor_object' ? p.material : recipe.args.material) as MaterialId;
+        const next: Recipe = { ...recipe, args: { ...recipe.args, size, material } };
+        state.erase(target, tx);
+        const g = generateClear(state, next, ctx);
+        const name = v.action === 'recolor_object' ? `${label(material)} ${label(recipe.kind)}` : target.name;
+        const obj = state.stamp(g.cells, {
+          kind: target.kind, name, by: player, natural: false, recipe: g.recipe, baseY: target.baseY,
+          center: [g.recipe.args.x, g.recipe.args.z],
+        }, tx, target.id);
+        current.set(String(p.target), obj);
+        state.lastBy.set(player, obj.id);
+        ok(`I rebuilt the ${obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: obj.id, position: centreOf(obj) });
+        break;
+      }
+      case 'set_time': {
+        const next = TIMES[String(p.time)];
+        tx.time = [tx.time?.[0] ?? state.time, next];
+        state.setTime(next);
+        out.timeChanged = true;
+        ok(`I made it ${String(p.time)}`);
+        break;
+      }
+      case 'teleport_player': {
+        const to = place(p.to)!;
+        out.teleport = [to[0] + 0.5, state.ground(Math.floor(to[0]), Math.floor(to[2])) + 1, to[2] + 0.5];
+        ok('I zapped you there', { position: out.teleport });
+        break;
+      }
+      case 'give_block':
+        out.give = blockIds[String(p.block)];
+        ok(`I put ${label(String(p.block))} in your hand`);
+        break;
+      case 'undo_last':
+      case 'redo_last': {
+        const redo = v.action === 'redo_last';
+        const done = state.step(player, redo);
+        if (!done) { fail(`There's nothing for me to ${redo ? 'redo' : 'undo'}`); break; }
+        if (done.time) out.timeChanged = true;
+        ok(redo ? 'I brought it back' : 'I put it back how it was');
+        break;
+      }
+      default:
+        fail("I don't know how to do that yet");
+    }
+  }
+  state.commit(tx);
+  return out;
+}

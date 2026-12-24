@@ -1,0 +1,85 @@
+/**
+ * Contract between the game and the agent library (to be provided by @speech-craft/effects).
+ * The game declares a catalogue of discrete actions; the agent picks from it; the game executes.
+ */
+export interface ChoiceOption { id: string; label: string; hint?: string }
+
+export type ParamSpec =
+  | { kind: 'choice'; label: string; options: ChoiceOption[]; default?: string }
+  | { kind: 'score'; label: string; min: number; max: number; default: number }
+  | { kind: 'flag'; label: string; default: boolean }
+  | { kind: 'ref'; label: string; refType: string; optional?: boolean };
+
+export interface ActionSpec {
+  id: string;
+  title: string;
+  description: string;
+  examples: string[];
+  params: Record<string, ParamSpec>;
+  /** What was done, in words. Braces hold parameter names. */
+  done?: string;
+  /** How sure (0 to 1) the agent has to be before doing this. For actions that are hard to take back. */
+  minProbability?: number;
+}
+
+export interface Candidate { id: string; refType: string; label: string; focused?: boolean; distance?: number; meta?: Record<string, unknown> }
+
+export interface TurnInput {
+  text: string;
+  speaker: string;
+  history: { role: 'user' | 'agent'; speaker?: string; text: string }[];
+  context: { summary: string; candidates: Candidate[] };
+  /** Whose memory to use for "it" and "make it bigger". */
+  sessionId?: string;
+}
+
+export interface ActionCall {
+  action: string;
+  params: Record<string, string | number | boolean | null>;
+  /** This changes what the previous call made ("make it bigger"): replace that instead of adding another. */
+  amends?: true;
+  /** Put it beside what an earlier call of this turn made (its index), or beside a candidate. */
+  near?: { call: number } | { candidate: string };
+  /** Parameters the user didn't mention, so they hold a default. */
+  defaulted?: string[];
+}
+
+export type Emote = 'happy' | 'thinking' | 'confused' | 'excited' | 'sorry' | 'neutral';
+
+export interface TurnResult {
+  calls: ActionCall[];
+  reply: string;
+  emote: Emote;
+  focus?: string;
+  blocked?: { reason: string };
+  trace: unknown[];
+}
+
+export interface AgentProgress { stage: string; detail?: string }
+
+/** Outcome of one ActionCall, reported back to the agent. */
+export interface CallResult { action: string; ok: boolean; message: string; objectId?: string; position?: [number, number, number] }
+
+/** What the game says happened to one call, in the shape the agent library takes it. */
+export interface ExecResult { ok: boolean; message?: string; object?: { id: string; refType: string; label?: string } }
+
+export interface Decision {
+  kind: 'act' | 'chat' | 'clarify' | 'blocked';
+  calls: ActionCall[];
+  focus?: string;
+  blocked?: { reason: string };
+  question?: string;
+  trace: unknown[];
+}
+
+export interface Agent {
+  handle(input: TurnInput, onProgress?: (e: AgentProgress) => void): Promise<TurnResult>;
+  /**
+   * Optional two-step form. When an agent has both, the game decides, runs the calls, then asks for the reply,
+   * so the reply can describe what really happened.
+   */
+  decide?(input: TurnInput, onProgress?: (e: AgentProgress) => void): Promise<Decision>;
+  reply?(input: TurnInput, decision: Decision, results?: ExecResult[]): Promise<{ reply: string; emote: Emote; trace: unknown[] }>;
+}
+
+export interface AgentPersona { name: string; description: string; scope: string }

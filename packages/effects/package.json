@@ -1,0 +1,22 @@
+{
+  "name": "@speech-craft/effects",
+  "version": "0.1.0",
+  "description": "User says something, an agent picks from a fixed set of actions, the app applies them, the agent replies. For any app.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.check.json",
+    "test": "vitest run",
+    "predemo": "tsc -p tsconfig.json",
+    "demo": "node demo/demo.ts",
+    "precompare": "tsc -p tsconfig.json",
+    "compare": "node demo/compare.ts"
+  },
+  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.3", "vitest": "^5.1.0" }
+}

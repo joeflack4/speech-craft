@@ -1,0 +1,30 @@
+{
+  "name": "speech-craft",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "A voxel sandbox where you talk to a helper to change the world.",
+  "workspaces": [
+    "packages/*",
+    "desktop"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run build -w @speech-craft/effects && concurrently -k -n server,client -c blue,green \"tsx watch packages/server/src/index.ts\" \"npm run dev -w @speech-craft/client\"",
+    "build": "npm run build -w @speech-craft/effects && npm run build -w @speech-craft/client -w @speech-craft/server",
+    "start": "node packages/server/dist/server.cjs",
+    "test": "npm run build -w @speech-craft/effects && vitest run && npm test -w @speech-craft/effects",
+    "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present",
+    "desktop": "npm run build && npm run start -w speech-craft-desktop",
+    "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "concurrently": "^10.0.0",
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
+  }
+}

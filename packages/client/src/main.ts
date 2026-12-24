@@ -1,0 +1,500 @@
+import * as THREE from 'three';
+import {
+  B, BLOCKS, DAY_SECONDS, World, raycast,
+  type ClientMessage, type Edit, type PlayerView, type ServerMessage, type Vec3,
+} from '@speech-craft/shared';
+import { Avatar } from './avatar';
+import { Chunks } from './chunks';
+import { Player } from './player';
+import { Remotes } from './remote';
+import { loadSettings, saveSettings } from './settings';
+import { Sky } from './sky';
+import { renderTrace } from './trace';
+import { blockIcon, makeAtlas } from './textures';
+import { VoiceInput, speak } from './voice';
+import './style.css';
+
+const HELPER = 'Pip';
+const CONTROLS: [string, string][] = [
+  ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
+  ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place'], ['1-9, wheel', 'Pick a block'],
+  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
+];
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const settings = loadSettings();
+const atlas = makeAtlas();
+
+for (const el of document.querySelectorAll('.controls')) {
+  el.innerHTML = CONTROLS.map(([k, what]) => `<kbd>${k}</kbd><span>${what}</span>`).join('');
+}
+
+const canvas = $<HTMLCanvasElement>('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, 1, 0.08, 800);
+camera.rotation.order = 'YXZ';
+const resize = () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+};
+addEventListener('resize', resize);
+resize();
+
+const sky = new Sky(scene);
+const remotes = new Remotes(scene);
+const avatar = new Avatar(scene);
+const highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)), new THREE.LineBasicMaterial({ color: 0xffe28a }));
+highlight.visible = false;
+scene.add(highlight);
+
+let world: World;
+let player: Player;
+let chunks: Chunks;
+let ws: WebSocket;
+let myId = '';
+let joined = false;
+let dayTime = 0.35;
+
+const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
+
+// ---------- HUD ----------
+const hotbar: number[] = [B.grass, B.dirt, B.stone, B.planks, B.log, B.glass, B.brick, B.lamp, B.wool_red];
+let selected = 0;
+
+function drawHotbar(): void {
+  $('hotbar').replaceChildren(...hotbar.map((block, i) => {
+    const slot = document.createElement('button');
+    slot.className = `slot${i === selected ? ' selected' : ''}`;
+    slot.title = BLOCKS[block].name;
+    const number = document.createElement('span');
+    number.textContent = String(i + 1);
+    slot.append(blockIcon(atlas, block), number);
+    slot.onclick = () => select(i);
+    return slot;
+  }));
+}
+
+function select(i: number): void {
+  selected = (i + hotbar.length) % hotbar.length;
+  drawHotbar();
+  flashHint(BLOCKS[hotbar[selected]].name);
+}
+
+let hintUntil = 0;
+function flashHint(text: string, seconds = 2): void {
+  $('hint').textContent = text;
+  hintUntil = performance.now() + seconds * 1000;
+}
+
+function addLog(role: 'user' | 'agent' | 'system', from: string, text: string): void {
+  const line = document.createElement('div');
+  line.className = role;
+  if (role !== 'system') {
+    const who = document.createElement('b');
+    who.textContent = `${from}: `;
+    line.append(who);
+  }
+  line.append(text); // text nodes only, never HTML
+  $('log').append(line);
+  while ($('log').children.length > 12) $('log').firstChild!.remove();
+  setTimeout(() => line.classList.add('old'), 14_000);
+}
+
+let bubbleUntil = 0;
+function showBubble(text: string): void {
+  $('bubble').textContent = text;
+  bubbleUntil = performance.now() + 3000 + text.length * 55;
+}
+
+// ---------- talking ----------
+const chatInput = $<HTMLInputElement>('chatinput');
+
+function currentView(): PlayerView {
+  const hit = raycast(world, player.eye, player.direction, 60);
+  return { pos: player.pos, yaw: player.yaw, pitch: player.pitch, hit };
+}
+
+let asked = { text: '', at: 0 };
+/** True once the helper has turned to what was meant, so later progress doesn't turn it away. */
+let looking = false;
+
+function toggleTrace(): void {
+  settings.showTrace = !settings.showTrace;
+  $('trace').hidden = !settings.showTrace;
+  $<HTMLInputElement>('showtrace').checked = settings.showTrace;
+  saveSettings(settings);
+}
+
+function submit(text: string): void {
+  const clean = text.trim();
+  if (!clean || !joined) return;
+  if (clean.startsWith('/')) {
+    const say = /^\/say\s+(.+)/i.exec(clean);
+    if (say) send({ type: 'chat', text: say[1].slice(0, 300) });
+    else addLog('system', '', 'Type to talk to Pip, or "/say hello" to talk to other players. Press Esc for help.');
+    return;
+  }
+  asked = { text: clean.slice(0, 300), at: performance.now() };
+  send({ type: 'agent_request', text: asked.text, view: currentView() });
+}
+
+const voice = new VoiceInput({
+  listening(active) {
+    $('mic').classList.toggle('on', active);
+    if (active) { avatar.setMood('listening'); flashHint('Listening… let go when you finish', 30); }
+    else { avatar.setMood('idle'); hintUntil = 0; }
+  },
+  interim(text) { chatInput.value = text; },
+  final(text) { chatInput.value = ''; submit(text); },
+  problem(message) { chatInput.value = ''; addLog('system', '', message); },
+});
+voice.mode = settings.voiceMode;
+
+$('mic').addEventListener('pointerdown', (e) => { e.preventDefault(); voice.start(); });
+for (const type of ['pointerup', 'pointerleave', 'pointercancel']) $('mic').addEventListener(type, () => voice.stop());
+
+// ---------- input state ----------
+const keys = new Set<string>();
+let lastSpace = 0;
+const menuOpen = () => !$('menu').hidden;
+const chatOpen = () => document.activeElement === chatInput;
+const playing = () => joined && !menuOpen() && $('start').hidden && !chatOpen();
+
+function lock(): void {
+  // Refused in some embedded browsers; keyboard controls still work there.
+  try { void Promise.resolve(canvas.requestPointerLock()).catch(() => {}); } catch { /* ignore */ }
+}
+
+/** True when we let go of the mouse ourselves, so that is not taken as "open the menu". */
+let releasing = false;
+
+function release(): void {
+  releasing = true;
+  document.exitPointerLock();
+}
+
+function openChat(): void {
+  keys.clear();
+  release();
+  $('chat').classList.add('open');
+  chatInput.focus();
+}
+
+function closeChat(relock = true): void {
+  chatInput.blur();
+  $('chat').classList.remove('open');
+  if (relock) lock();
+}
+
+chatInput.addEventListener('focus', () => $('chat').classList.add('open'));
+chatInput.addEventListener('blur', () => $('chat').classList.remove('open'));
+$('chatform').addEventListener('submit', (e) => {
+  e.preventDefault();
+  submit(chatInput.value);
+  chatInput.value = '';
+  closeChat();
+});
+
+function setMenu(open: boolean): void {
+  keys.clear();
+  $('menu').hidden = !open;
+  if (open) release();
+  else lock();
+}
+
+function toggleAvatar(): void {
+  settings.avatar = !settings.avatar;
+  avatar.visible = settings.avatar;
+  $<HTMLInputElement>('avatar').checked = settings.avatar;
+  saveSettings(settings);
+  flashHint(settings.avatar ? 'Pip is here' : 'Pip is hiding (still listening to chat)');
+}
+
+function toggleFly(): void {
+  player.flying = !player.flying;
+  player.vel[1] = 0;
+  flashHint(player.flying ? 'Flying: Space up, Shift down' : 'Walking');
+}
+
+addEventListener('keydown', (e) => {
+  if (!joined || !$('start').hidden) return;
+  if (chatOpen()) { if (e.key === 'Escape') closeChat(false); return; }
+  if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
+  if (e.code === 'Slash') { e.preventDefault(); openChat(); chatInput.value = '/'; return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { setMenu(true); return; }
+  if (e.code === 'F4' || e.code === 'F3') { e.preventDefault(); toggleTrace(); return; }
+  if (e.repeat) return;
+  if (e.code === 'KeyV') voice.start();
+  if (e.code === 'KeyH') toggleAvatar();
+  if (e.code === 'KeyF') toggleFly();
+  if (/^Digit[1-9]$/.test(e.code)) select(Number(e.code.slice(5)) - 1);
+  if (e.code === 'Space') {
+    e.preventDefault();
+    const now = performance.now();
+    if (now - lastSpace < 280) toggleFly();
+    lastSpace = now;
+  }
+  keys.add(e.code);
+});
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'KeyV') voice.stop();
+});
+addEventListener('blur', () => { keys.clear(); voice.stop(); });
+
+addEventListener('mousemove', (e) => {
+  if (document.pointerLockElement !== canvas) return;
+  const k = 0.0023 * settings.sensitivity;
+  player.yaw -= e.movementX * k;
+  player.pitch = Math.max(-1.55, Math.min(1.55, player.pitch - e.movementY * k));
+});
+
+function localEdit(x: number, y: number, z: number, block: number): void {
+  chunks.apply([[x, y, z, block]]);
+  send({ type: 'edit', x, y, z, block });
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  if (!playing()) { if (chatOpen()) closeChat(); return; }
+  if (document.pointerLockElement !== canvas) { lock(); return; }
+  const hit = raycast(world, player.eye, player.direction, 6, false);
+  if (!hit) return;
+  if (e.button === 0) {
+    if (hit.block[1] > 1) localEdit(...hit.block, B.air);
+  } else if (e.button === 2) {
+    const block = hotbar[selected];
+    if (BLOCKS[block].kind !== 'cube' || !player.overlaps(hit.adjacent)) localEdit(...hit.adjacent, block);
+  }
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('wheel', (e) => { if (playing()) select(selected + Math.sign(e.deltaY)); }, { passive: true });
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  // Esc releases the mouse; treat that as "open the menu" unless we released it for chat.
+  // The flag matters because this event can arrive before the chat box has taken focus.
+  if (locked) releasing = false;
+  else if (hadLock && !releasing && playing()) setMenu(true);
+  hadLock = locked;
+});
+
+// ---------- menu ----------
+function bindMenu(): void {
+  const distance = $<HTMLInputElement>('distance');
+  const sensitivity = $<HTMLInputElement>('sensitivity');
+  const avatarBox = $<HTMLInputElement>('avatar');
+  const voiceBox = $<HTMLInputElement>('helpervoice');
+  const mode = $<HTMLSelectElement>('voicemode');
+  const name = $<HTMLInputElement>('name');
+  distance.value = String(settings.renderDistance);
+  $('distanceout').textContent = distance.value;
+  sensitivity.value = String(settings.sensitivity);
+  avatarBox.checked = avatar.visible = settings.avatar;
+  voiceBox.checked = settings.helperVoice;
+  mode.value = settings.voiceMode;
+  name.value = $<HTMLInputElement>('startname').value = settings.name;
+  distance.oninput = () => {
+    settings.renderDistance = Number(distance.value);
+    $('distanceout').textContent = distance.value;
+    applyDistance();
+    saveSettings(settings);
+  };
+  sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
+  avatarBox.onchange = () => toggleAvatar();
+  voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) speechSynthesis?.cancel(); saveSettings(settings); };
+  mode.onchange = () => { settings.voiceMode = voice.mode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
+  name.onchange = () => { settings.name = name.value.trim(); saveSettings(settings); };
+  $<HTMLInputElement>('showtrace').checked = settings.showTrace;
+  $('trace').hidden = !settings.showTrace;
+  $('trace').replaceChildren('Ask Pip something to see how it decides.');
+  $('showtrace').onchange = () => toggleTrace();
+  $('resume').onclick = () => setMenu(false);
+}
+
+function applyDistance(): void {
+  sky.setDistance(settings.renderDistance);
+  if (chunks) chunks.distance = settings.renderDistance;
+}
+
+// ---------- network ----------
+// Big builds appear over about a second; later edits wait their turn so order is kept.
+const editQueue: Edit[][] = [];
+let nextSlice = 0;
+
+function queueEdits(edits: Edit[], animate: boolean): void {
+  if (animate && edits.length > 60) {
+    const sorted = [...edits].sort((a, b) => a[1] - b[1]);
+    const size = Math.ceil(sorted.length / 12);
+    if (!editQueue.length) nextSlice = 0;
+    for (let i = 0; i < sorted.length; i += size) editQueue.push(sorted.slice(i, i + size));
+  } else if (editQueue.length) editQueue.push(edits);
+  else chunks.apply(edits);
+}
+
+function onMessage(msg: ServerMessage): void {
+  switch (msg.type) {
+    case 'welcome': {
+      myId = msg.id;
+      dayTime = msg.time;
+      world = new World(msg.seed);
+      world.apply(msg.edits);
+      player = new Player(world);
+      player.pos = [...msg.spawn];
+      chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
+      applyDistance();
+      msg.players.forEach((p) => remotes.add(p));
+      joined = true;
+      drawHotbar();
+      flashHint('Point somewhere, press T and say "build me a house here"', 8);
+      addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
+      break;
+    }
+    case 'player_join': remotes.add(msg.player); break;
+    case 'player_leave': remotes.remove(msg.id); break;
+    case 'player_state': remotes.move(msg.id, msg); break;
+    case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
+    case 'chat': addLog(msg.role, msg.from, msg.text); break;
+    case 'time': dayTime = msg.time; break;
+    case 'teleport': player.pos = [...msg.pos]; player.vel = [0, 0, 0]; break;
+    case 'give': hotbar[selected] = msg.block; drawHotbar(); break;
+    case 'error': addLog('system', '', msg.message); break;
+    case 'agent_event': {
+      const mine = msg.requesterId === myId;
+      if (msg.stage === 'thinking') {
+        if (!mine) break;
+        $('thinking').hidden = false;
+        $('thinking').textContent = `${HELPER} is thinking…`;
+        if (looking) break;
+        avatar.setMood('thinking', 60);
+        const hit = raycast(world, player.eye, player.direction, 60);
+        avatar.lookAtThing(hit?.block ?? null, 30);
+        break;
+      }
+      if (msg.stage === 'focus') {
+        if (!mine) break;
+        looking = true;
+        avatar.setMood('neutral', 30);
+        avatar.lookAtThing(msg.focusPosition, 30);
+        break;
+      }
+      addLog('agent', HELPER, msg.reply);
+      if (!mine) break;
+      looking = false;
+      $('thinking').hidden = true;
+      avatar.setMood(msg.emote === 'neutral' ? 'idle' : msg.emote, 4);
+      // Fly over only when something changed; for plain chat, stay by the player and face them.
+      avatar.lookAtThing(msg.results.length ? (msg.focusPosition ?? null) : null, 4);
+      showBubble(msg.reply);
+      if (settings.helperVoice) speak(msg.reply);
+      renderTrace($('trace'), { text: asked.text, reply: msg.reply, results: msg.results, trace: msg.trace, ms: performance.now() - asked.at });
+      break;
+    }
+  }
+}
+
+/** A random id for this tab, so Pip still knows what "it" is after a reconnect. */
+function tabSession(): string {
+  const key = 'speech-craft-session';
+  let id = sessionStorage.getItem(key);
+  // getRandomValues, unlike randomUUID, also works over plain http on a home network.
+  if (!id) sessionStorage.setItem(key, (id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')));
+  return id;
+}
+
+function connect(): void {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession() });
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onclose = () => {
+    joined = false;
+    addLog('system', '', 'Lost the connection to the world. Trying again…');
+    // A reload gets a clean copy of the world once the server is back.
+    const retry = async () => {
+      try { if ((await fetch('/api/health')).ok) return location.reload(); } catch { /* still down */ }
+      setTimeout(retry, 2000);
+    };
+    setTimeout(retry, 2000);
+  };
+}
+
+$('play').addEventListener('click', () => {
+  settings.name = $<HTMLInputElement>('startname').value.trim();
+  $<HTMLInputElement>('name').value = settings.name;
+  saveSettings(settings);
+  $('start').hidden = true;
+  connect();
+  lock();
+});
+
+bindMenu();
+drawHotbar();
+
+// ---------- loop ----------
+let last = performance.now();
+let sinceState = 0;
+let fps = 60;
+let worstFrame = 0;
+
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const elapsed = (now - last) / 1000;
+  const dt = Math.min(0.05, Math.max(0, elapsed));
+  last = now;
+  if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
+  worstFrame = Math.max(worstFrame, elapsed * 1000);
+  if (!player) { renderer.render(scene, camera); return; }
+
+  // Catch up if frames are slow (for example a background tab), so builds never crawl.
+  if (editQueue.length && now >= nextSlice) {
+    const due = Math.max(1, Math.floor((now - nextSlice) / 80));
+    chunks.apply(editQueue.splice(0, nextSlice ? due : 1).flat());
+    nextSlice = now + 80;
+  }
+  player.update(dt, playing() ? keys : new Set());
+  camera.position.set(...player.eye);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  chunks.update(player.pos[0], player.pos[2]);
+  dayTime = (dayTime + dt / DAY_SECONDS) % 1;
+  sky.update(dayTime, camera.position);
+  remotes.update(dt);
+  avatar.update(dt, camera.position, player.yaw);
+
+  const hit = raycast(world, player.eye, player.direction, 6, false);
+  highlight.visible = !!hit;
+  if (hit) highlight.position.set(hit.block[0] + 0.5, hit.block[1] + 0.5, hit.block[2] + 0.5);
+
+  sinceState += dt;
+  if (sinceState > 0.1 && joined) {
+    sinceState = 0;
+    send({ type: 'state', pos: player.pos as Vec3, yaw: player.yaw, pitch: player.pitch });
+  }
+
+  if (now > hintUntil) $('hint').textContent = document.pointerLockElement === canvas ? 'T: ask Pip   V: talk   Esc: menu' : 'Click the world to look around';
+
+  const bubble = $('bubble');
+  bubble.hidden = now > bubbleUntil || !settings.avatar;
+  if (!bubble.hidden) {
+    const p = avatar.headPosition.project(camera);
+    const behind = p.z > 1;
+    const x = behind ? innerWidth - 180 : ((p.x + 1) / 2) * innerWidth;
+    const y = behind ? innerHeight / 2 : ((1 - p.y) / 2) * innerHeight;
+    bubble.style.left = `${Math.max(170, Math.min(innerWidth - 170, x))}px`;
+    bubble.style.top = `${Math.max(150, Math.min(innerHeight - 170, y))}px`;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+
+/** Handy in the browser console when debugging. */
+(window as any).speechcraft = {
+  get player() { return player; },
+  get world() { return world; },
+  submit,
+  stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  resetWorst: () => { worstFrame = 0; },
+};

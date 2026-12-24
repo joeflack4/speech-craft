@@ -1,0 +1,210 @@
+/** One step of a request: which action, and with which values. */
+import type { Answer, AskContext, DeciderChain, Option, Question } from './decider.js';
+import { describeBriefly } from './describe.js';
+import { CHANGE_LAST, CHAT, UNCLEAR } from './intents.js';
+import { findNear, isWhere, resolveRef } from './refs.js';
+import type { ActionCall, ActionSpec, Candidate, ParamSpec, ParamValue, TraceEntry } from './types.js';
+import { AGAIN, BIGGER, content, core, SMALLER, statedNumber } from './words.js';
+
+export interface StepInput {
+  text: string;
+  step: number;
+  actions: readonly ActionSpec[];
+  candidates: readonly Candidate[];
+  context: AskContext;
+  /** What "it" means for a kind of thing. */
+  previous: (refType: string) => string | undefined;
+  /** The call that "make it bigger" would change. `index`: it's from this same turn. */
+  last?: { call: ActionCall; index?: number };
+  /** The index of the call before this one in the same turn, if there is one. */
+  earlierCall?: number;
+  sure: number;
+  helper: string;
+}
+
+export type StepResult =
+  | { kind: 'call'; call: ActionCall; replaces?: number }
+  | { kind: 'chat' }
+  | { kind: 'clarify'; question: string };
+
+const listed = (options: string[]) => (options.length < 2 ? options.join('') : `${options.slice(0, -1).join(', ')} or ${options.at(-1)}`);
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+export async function decideStep(chain: DeciderChain, input: StepInput, trace: TraceEntry[]): Promise<StepResult> {
+  const { text, step, actions, context, last } = input;
+  const lastSpec = last && actions.find((a) => a.id === last.call.action);
+  const vocabulary = (a: ActionSpec) => Object.values(a.params).flatMap((p) => (p.kind === 'choice' ? p.options.map((o) => `${o.label} ${o.id.replace(/[_-]/g, ' ')} ${o.hint ?? ''}`) : []));
+  const options: Option[] = [
+    ...actions.map((a) => ({ id: a.id, label: a.title, hint: a.description, examples: a.examples.slice(0, 4), vocabulary: vocabulary(a) })),
+    ...(lastSpec ? [{ id: CHANGE_LAST, label: 'Change or repeat what was made last', hint: 'The message asks for a change to the last thing that was made, such as its size or what it is made of, or for another one like it. Not moving or removing it, and not making something else', examples: ['make it bigger', 'another one'], vocabulary: vocabulary(lastSpec) }] : []),
+    { id: CHAT, label: 'Just talking', hint: 'A greeting, a question, thanks, an opinion, or asking not to do something. Nothing should change' },
+    { id: UNCLEAR, label: 'Not clear', hint: 'It asks for something, but not clearly one of the other options' },
+  ];
+  const answers = await chain.ask([{ id: 'intent', kind: 'choice', role: 'intent', ask: 'What does the `message` ask the helper to do?', options }], text, context, trace, { stage: 'intent', step });
+  const intent = answers.intent ?? { value: UNCLEAR, probability: 0 };
+  if (intent.value === CHAT) return { kind: 'chat' };
+  if (intent.value === CHANGE_LAST && last && lastSpec) {
+    return intent.probability >= input.sure ? changeLast(chain, input, last, lastSpec, trace) : { kind: 'clarify', question: `Should I change what I just made? Tell me how, like "make it bigger".` };
+  }
+  const spec = actions.find((a) => a.id === intent.value);
+  if (!spec) return { kind: 'clarify', question: `I'm not sure what you'd like. ${describeBriefly(actions)}` };
+  if (intent.probability < Math.max(input.sure, spec.minProbability ?? 0)) {
+    trace.push({ stage: 'intent', step, decider: 'code', answer: UNCLEAR, note: `not sure enough about ${spec.id}` });
+    return { kind: 'clarify', question: `Did you want me to ${lower(spec.title)}? Tell me a little more, like "${spec.examples[0] ?? spec.title}".` };
+  }
+  return fill(chain, input, spec, trace);
+}
+
+const askFor = (name: string, p: ParamSpec): string => `Which "${p.label || name}" does the \`message\` ask for?`;
+
+/** Asks for the values that aren't references, all in one call. Null: the user didn't say. */
+async function askValues(chain: DeciderChain, input: StepInput, spec: ActionSpec, skip: ReadonlySet<string>, extra: Question[], trace: TraceEntry[]): Promise<Record<string, Answer>> {
+  const known: Record<string, Answer> = {};
+  const questions: Question[] = [...extra];
+  const scores = Object.values(spec.params).filter((p) => p.kind === 'score').length;
+  for (const [name, p] of Object.entries(spec.params)) {
+    if (skip.has(name) || p.kind === 'ref') continue;
+    if (p.kind === 'score') {
+      // Reading a number is code's work. A model is asked only when no number is there.
+      const stated = scores === 1 ? statedNumber(input.text) : null;
+      if (stated !== null) {
+        known[name] = { value: Math.min(p.max, Math.max(p.min, stated)), probability: 1 };
+        trace.push({ stage: 'params', step: input.step, decider: 'code', question: name, answer: known[name].value, probability: 1 });
+      } else questions.push({ id: name, kind: 'score', ask: askFor(name, p), min: p.min, max: p.max, mayBeUnstated: true });
+    } else if (p.kind === 'choice') {
+      questions.push({ id: name, kind: 'choice', role: 'param', ask: askFor(name, p), options: p.options, mayBeUnstated: true });
+    } else {
+      questions.push({ id: name, kind: 'yesno', ask: `Does the \`message\` ask for this: ${p.label}?`, mayBeUnstated: true });
+    }
+  }
+  // Without the surroundings: "something out of glass" became a bridge because there was a river.
+  const { summary: _, ...context } = input.context;
+  const asked = questions.length ? await chain.ask(questions, input.text, context, trace, { stage: 'params', step: input.step }) : {};
+  return { ...known, ...asked };
+}
+
+/** Below this, a value is a guess, and the default is better. */
+const LIKELY = 0.4;
+const stated = (a: Answer | undefined): ParamValue | undefined => (a && a.value !== null && (typeof a.value === 'boolean' || a.probability >= LIKELY) ? a.value : undefined);
+
+async function fill(chain: DeciderChain, input: StepInput, spec: ActionSpec, trace: TraceEntry[]): Promise<StepResult> {
+  const { text, step, candidates } = input;
+  const note = (question: string, answer: unknown, how: string) => trace.push({ stage: 'params', step, decider: 'code', question, answer, note: how });
+
+  const params: Record<string, ParamValue> = {};
+  const defaulted: string[] = [];
+  const extra: Question[] = [];
+  const guesses: Record<string, string | undefined> = {};
+  for (const [name, p] of Object.entries(spec.params)) {
+    if (p.kind !== 'ref') continue;
+    const fitting = candidates.filter((c) => c.refType === p.refType);
+    const found = resolveRef(name, p, text, candidates, input.previous(p.refType), input.helper);
+    if ('id' in found) {
+      params[name] = found.id;
+      note(name, found.id, found.how);
+    } else if ((found.how === 'ask' || found.how === 'unknown') && fitting.length) {
+      const among = found.how === 'ask' ? found.among : fitting;
+      guesses[name] = found.how === 'ask' ? found.guess : undefined;
+      // Close ones first: a model gets at most 40.
+      const sorted = [...among].sort((a, b) => Number(b.focused ?? false) - Number(a.focused ?? false) || (a.distance ?? Infinity) - (b.distance ?? Infinity)).slice(0, 40);
+      extra.push({
+        id: name, kind: 'choice', role: 'ref', ask: `Which "${p.label || name}" does the \`message\` mean?`, mayBeUnstated: true,
+        options: sorted.map((c) => ({ id: c.id, label: c.label, hint: [c.focused ? 'The user points at this one' : '', c.distance !== undefined ? `${Math.round(c.distance)} away` : ''].filter(Boolean).join(', ') })),
+      });
+      if (found.how === 'unknown') guesses[`${name}?`] = found.words;
+    }
+  }
+
+  const values = await askValues(chain, input, spec, new Set(), extra, trace);
+  for (const [name, p] of Object.entries(spec.params)) {
+    if (name in params) continue;
+    const value = stated(values[name]);
+    if (value !== undefined) {
+      params[name] = value;
+      continue;
+    }
+    if (p.kind === 'ref') {
+      const unknown = guesses[`${name}?`];
+      if (guesses[name]) params[name] = guesses[name]!;
+      else if (unknown) return { kind: 'clarify', question: `I can't see "${unknown}". Can you point at what you mean?` };
+      else if (p.optional) params[name] = null;
+      else {
+        const usual = candidates.find((c) => c.refType === p.refType && c.focused)?.id ?? input.previous(p.refType);
+        if (!usual) return { kind: 'clarify', question: isWhere(name, p) ? 'Where should I do that? Point at a spot and tell me again.' : 'Which one do you mean? Point at it and tell me again.' };
+        params[name] = usual;
+      }
+    } else if (p.kind === 'choice') {
+      if (p.default === undefined && p.options.length > 1) {
+        return { kind: 'clarify', question: `Which ${lower(p.label || name)} would you like: ${listed(p.options.slice(0, 6).map((o) => lower(o.label)))}?` };
+      }
+      params[name] = p.default ?? p.options[0]!.id;
+    } else params[name] = p.default;
+    defaulted.push(name);
+    note(name, params[name], 'default: the user didn\'t say');
+  }
+
+  const call: ActionCall = { action: spec.id, params, ...(defaulted.length ? { defaulted } : {}) };
+  const place = Object.entries(spec.params).find(([name, p]) => isWhere(name, p));
+  if (place && (defaulted.includes(place[0]) || params[place[0]] === null)) {
+    const near = findNear(text, candidates, input.previous('object'), input.earlierCall);
+    if (near) {
+      call.near = near;
+      note('near', near, 'beside what the user named');
+    }
+  }
+  return { kind: 'call', call };
+}
+
+const isOrdered = (name: string, p: ParamSpec) =>
+  p.kind === 'score' || (p.kind === 'choice' && (p.ordered ?? /\b(size|scale|height|length|width|depth|amount|speed)\b/i.test(`${name} ${p.label}`)));
+
+/** "Make it bigger", "make it stone", "another one". */
+async function changeLast(chain: DeciderChain, input: StepInput, last: { call: ActionCall; index?: number }, spec: ActionSpec, trace: TraceEntry[]): Promise<StepResult> {
+  const { step, candidates } = input;
+  const said = core(input.text, input.helper).text;
+  const params = { ...last.call.params };
+  const again = AGAIN.test(said);
+  const direction = BIGGER.test(said) ? 1 : SMALLER.test(said) ? -1 : 0;
+  const compared = new Set<string>();
+  let atLimit = false;
+  if (direction) {
+    const entry = Object.entries(spec.params).find(([name, p]) => isOrdered(name, p));
+    if (entry) {
+      const [name, p] = entry;
+      compared.add(name);
+      if (p.kind === 'choice') {
+        const at = p.options.findIndex((o) => o.id === params[name]);
+        const next = p.options[at + direction];
+        if (next) params[name] = next.id;
+        else atLimit = true;
+      } else if (p.kind === 'score') {
+        const by = Math.max(1, Math.round((p.max - p.min) / 5));
+        const next = Math.min(p.max, Math.max(p.min, (params[name] as number) + direction * by));
+        atLimit = next === params[name];
+        params[name] = next;
+      }
+      trace.push({ stage: 'params', step, decider: 'code', question: name, answer: params[name], note: direction > 0 ? 'one more' : 'one less' });
+    }
+  }
+  const rest = content(said).filter((w) => !['large', 'small', 'set', 'build', 'add'].includes(w) && !BIGGER.test(w) && !SMALLER.test(w));
+  if (rest.length || !direction) {
+    const values = await askValues(chain, input, spec, compared, [], trace);
+    for (const [name, p] of Object.entries(spec.params)) {
+      const value = p.kind === 'ref' ? undefined : stated(values[name]);
+      if (value !== undefined) params[name] = value;
+    }
+  }
+  if (again) {
+    // Another one goes where the user points now, not on top of the first.
+    for (const [name, p] of Object.entries(spec.params)) {
+      if (p.kind === 'ref') params[name] = candidates.find((c) => c.refType === p.refType && c.focused)?.id ?? params[name]!;
+    }
+    return { kind: 'call', call: { action: spec.id, params } };
+  }
+  if (Object.keys(params).every((name) => params[name] === last.call.params[name])) {
+    return { kind: 'clarify', question: atLimit ? `That's as ${direction > 0 ? 'big' : 'small'} as I can make it!` : 'What should I change about it?' };
+  }
+  return last.index !== undefined
+    ? { kind: 'call', call: { ...last.call, params }, replaces: last.index }
+    : { kind: 'call', call: { action: spec.id, params, amends: true } };
+}

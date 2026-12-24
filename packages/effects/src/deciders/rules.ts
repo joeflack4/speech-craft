@@ -1,0 +1,119 @@
+import type { Answer, AskContext, AskResult, Decider, Option, Question } from '../decider.js';
+import { CHANGE_LAST, CHAT, UNCLEAR } from '../intents.js';
+import { AGAIN, alike, BIGGER, clean, content, core, parts, PLAIN_VERBS, REFUSES, same, SMALLER, statedNumber, verbOf, words } from '../words.js';
+
+const TALK = /^(hi|hiya|hello|hey|yo|good (morning|evening|night|afternoon)|bye|goodbye|see you|thanks|thank you|thx|cool|wow|nice|awesome|great|yay|lol|haha+|yes|no|nope|yeah|ok|okay|sorry|i love you|you('re| are) )\b/;
+const QUESTION = /^(what|who|why|how|when|where|which|is|are|do|does|did|was|were|have you|tell me|knock)\b/;
+
+/** Works offline: words, small typos, and the app's own labels, hints and examples. Always the last in the chain. */
+export class RulesDecider implements Decider {
+  readonly name = 'rules';
+  readonly isModel = false;
+
+  async ask(questions: Question[], text: string, context: AskContext): Promise<AskResult> {
+    const answers: Record<string, Answer> = {};
+    for (const q of questions) {
+      const answer = q.kind === 'choice' && q.role === 'intent' ? intent(q.options, text, context)
+        : q.kind === 'choice' ? choice(q.options, text)
+        : q.kind === 'score' ? score(q, text)
+        : null;
+      if (answer) answers[q.id] = answer;
+      else if (q.mayBeUnstated) answers[q.id] = { value: null, probability: 0.8 };
+    }
+    return { answers };
+  }
+}
+
+/** The verbs that an action's title and examples start with. */
+function leads(o: Option): Set<string> {
+  return new Set([o.label, ...(o.examples ?? [])].map((t) => verbOf(words(core(t).text)[0] ?? '')).filter(Boolean));
+}
+
+function intent(options: Option[], text: string, context: AskContext): Answer {
+  const { text: request, asked } = core(text, context.helperName);
+  const said = clean(text);
+  const all = words(request);
+  const actions = options.filter((o) => ![CHAT, UNCLEAR, CHANGE_LAST].includes(o.id));
+  const verbs = new Map(actions.map((a) => [a.id, leads(a)]));
+  const first = verbOf(all[0] ?? '');
+  const known = PLAIN_VERBS.has(first) || [...verbs.values()].some((v) => v.has(first));
+  const verb = known ? first : '';
+  // A verb such as "remove" settles it. After "make" or "add", the noun does.
+  const telling = verb !== '' && !PLAIN_VERBS.has(verb);
+  // "A big castle" is a request too. "I like your castle" isn't.
+  const short = all.length <= 5 && !QUESTION.test(request) && !TALK.test(said) && !/^(i|you|he|she|we|they|my|your)\b/.test(request);
+  const requests = known || asked || short;
+
+  const { what, where, to } = parts(request);
+  const nouns = content(what).filter((w) => verbOf(w) !== verb);
+  const places = content(where);
+  const vocabulary = new Map(actions.map((a) => [a.id, (a.vocabulary ?? []).flatMap(content)]));
+  const best = (word: string, among: string[]) => Math.max(0, ...among.map((v) => alike(word, v)));
+  const uses = (word: string) => actions.filter((a) => best(word, vocabulary.get(a.id)!) > 0).length;
+
+  const scores: Record<string, number> = {};
+  for (const a of actions) {
+    const matches = verbs.get(a.id)!.has(verb);
+    let points = verb && matches ? (telling ? 6 : 2) : 0;
+    const factor = telling && !matches ? 0.15 : 1;
+    for (const [list, weight] of [[nouns, 3], [places, to ? 3 : 0.8]] as const) {
+      for (const w of list) {
+        const inOptions = best(w, vocabulary.get(a.id)!);
+        points += factor * weight * (inOptions ? inOptions / uses(w) : best(w, content(`${a.label} ${(a.examples ?? []).join(' ')}`)) * 0.2);
+      }
+    }
+    if (a.examples?.some((e) => clean(e) === said || core(e).text === request)) points += 6;
+    scores[a.id] = requests ? points : points * 0.25;
+  }
+
+  if (options.some((o) => o.id === CHANGE_LAST)) {
+    const pointing = /\b(it|that|this|them|one|bigger|smaller|taller|again|another)\b/.test(request);
+    const compares = BIGGER.test(request) || SMALLER.test(request);
+    const change = options.find((o) => o.id === CHANGE_LAST)!;
+    // "Make it stone", but not "build a wall around it".
+    const fits = verb !== 'build' && verb !== 'add' && nouns.some((w) => best(w, (change.vocabulary ?? []).flatMap(content)) > 0);
+    // "Another tree" names something new, so it's an ordinary request.
+    if (pointing && !telling && (compares ? /\b(it|that|this|them|one)\b/.test(request) || all.length <= 2 : fits ? /\b(it|that|this|them)\b/.test(request) : AGAIN.test(request) && nouns.length === 0)) scores[CHANGE_LAST] = 8;
+  }
+
+  const talks = TALK.test(said) || TALK.test(request);
+  scores[CHAT] = REFUSES.test(request) || REFUSES.test(said) ? 12 : talks && !(known || asked) ? 5 : QUESTION.test(request) && !known ? 5 : !requests ? 1.5 : 0;
+  scores[UNCLEAR] = 0.9;
+
+  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const [top, second] = [ranked[0]!, ranked[1]];
+  return { value: top[0], probability: top[1] / (top[1] + (second?.[1] ?? 0) + 0.4) };
+}
+
+function choice(options: Option[], text: string): Answer | null {
+  const { what, where, to } = parts(core(text).text);
+  // "Next to the stone house" says nothing about what to build. "Set it to night" does.
+  return pick(options, words(what).map(same)) ?? (to ? pick(options, words(where).map(same)) : null);
+}
+
+function pick(options: Option[], said: string[]): Answer | null {
+  let found: { id: string; points: number; at: number } | null = null;
+  for (const o of options) {
+    const names = [...content(o.label), ...content(o.id.replace(/[_-]/g, ' '))];
+    const hints = content(o.hint ?? '');
+    said.forEach((w, at) => {
+      const points = Math.max(0, ...names.map((n) => alike(w, n)), ...hints.map((h) => alike(w, h) * 0.8));
+      if (points > 0 && (!found || points > found.points + 0.05)) found = { id: o.id, points, at };
+    });
+  }
+  // "Huge", where the largest there is is "Large".
+  if (!found && said.includes('huge')) {
+    const large = options.find((o) => content(`${o.label} ${o.id}`).includes('large'));
+    if (large) return { value: large.id, probability: 0.7 };
+  }
+  const result = found as { id: string; points: number } | null;
+  return result && { value: result.id, probability: Math.min(0.95, 0.5 + result.points * 0.45) };
+}
+
+function score(q: { min: number; max: number }, text: string): Answer | null {
+  const said = words(text).map(same);
+  const stated = statedNumber(text);
+  if (stated !== null) return { value: Math.round(Math.min(q.max, Math.max(q.min, stated))), probability: 0.8 };
+  const at = said.includes('huge') ? 1 : said.includes('large') ? 0.75 : said.includes('small') ? 0.15 : null;
+  return at === null ? null : { value: Math.round(q.min + at * (q.max - q.min)), probability: 0.6 };
+}

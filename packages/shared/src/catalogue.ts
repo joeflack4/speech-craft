@@ -1,0 +1,136 @@
+import type { ActionCall, ActionSpec, Candidate, ChoiceOption, ParamSpec } from './agent-contract';
+
+const opts = (ids: readonly string[], hints: Record<string, string> = {}): ChoiceOption[] =>
+  ids.map((id) => ({ id, label: id.replace(/_/g, ' '), ...(hints[id] ? { hint: hints[id] } : {}) }));
+
+export const STRUCTURES = [
+  'house', 'cabin', 'tower', 'castle_wall', 'bridge', 'fountain', 'well', 'statue', 'staircase', 'pyramid', 'igloo',
+  'treehouse', 'path', 'fence_pen', 'garden', 'campfire', 'lighthouse',
+] as const;
+export const FEATURES = [
+  'waterfall', 'pond', 'river_segment', 'hill', 'pit', 'tree', 'big_tree', 'flowers', 'forest_patch', 'lamp_post', 'rainbow',
+] as const;
+export const MATERIALS = [
+  'auto', 'wood', 'stone', 'brick', 'glass', 'sand', 'snow', 'wool_white', 'wool_red', 'wool_yellow', 'wool_green',
+  'wool_blue', 'wool_purple',
+] as const;
+export const SHAPES = ['flat_square', 'cube', 'circle'] as const;
+export const TIMES = ['morning', 'noon', 'sunset', 'night'] as const;
+export const GIVE_BLOCKS = [
+  'grass', 'dirt', 'stone', 'cobble', 'sand', 'log', 'planks', 'leaves', 'glass', 'water', 'brick', 'snow', 'lamp',
+  'wool_white', 'wool_red', 'wool_yellow', 'wool_green', 'wool_blue', 'wool_purple', 'flower',
+] as const;
+
+export type StructureId = (typeof STRUCTURES)[number];
+export type FeatureId = (typeof FEATURES)[number];
+export type MaterialId = (typeof MATERIALS)[number];
+
+/** Other words people use. They help every decider, and the offline rules most of all. */
+const WORDS: Record<string, string> = {
+  house: 'home, hut, cottage', cabin: 'log cabin', tower: 'lookout, turret', castle_wall: 'castle, wall, fort', fence_pen: 'fence, pen, corral',
+  path: 'road, walkway', statue: 'robot statue', staircase: 'stairs, steps', campfire: 'bonfire', garden: 'flower bed',
+  waterfall: 'falling water, cascade', pond: 'pool, lake', river_segment: 'river, stream', hill: 'mountain, mound', pit: 'hole, ditch',
+  big_tree: 'giant tree', forest_patch: 'forest, woods, lots of trees', lamp_post: 'lamp, lamp post, street light, lantern', lighthouse: 'tall beacon by the sea',
+  wool_white: 'white', wool_red: 'red', wool_yellow: 'yellow', wool_green: 'green', wool_blue: 'blue', wool_purple: 'purple',
+  wood: 'wooden, planks', stone: 'cobblestone, rock',
+};
+
+const material: ParamSpec = { kind: 'choice', label: 'Material', options: opts(MATERIALS, { ...WORDS, auto: 'Nothing was said about material' }), default: 'auto' };
+const size: ParamSpec = { kind: 'score', label: 'Size (1 tiny, 3 normal, 5 huge)', min: 1, max: 5, default: 3 };
+const at: ParamSpec = { kind: 'ref', label: 'Where', refType: 'place' };
+const target: ParamSpec = { kind: 'ref', label: 'Which thing', refType: 'object' };
+const destination: ParamSpec = { kind: 'ref', label: 'Destination', refType: 'place', optional: true };
+
+export const CATALOGUE: ActionSpec[] = [
+  {
+    id: 'build_structure', title: 'Build a structure', done: 'I built a {structure}', description: 'Construct a new building or man-made thing. Not lamp posts or street lights.',
+    examples: ['build me a house here', 'build a big stone tower over there'],
+    params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
+  },
+  {
+    id: 'add_feature', title: 'Add a landscape feature', done: 'I added a {feature}', description: 'Add nature or scenery: water, hills, holes, plants, lamp posts and street lights, rainbow.',
+    examples: ['add a waterfall here', 'put a lamp post by the house', 'plant a big tree', 'make a pond'],
+    params: { feature: { kind: 'choice', label: 'Feature', options: opts(FEATURES, WORDS) }, size, at },
+  },
+  {
+    id: 'move_object', title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
+    examples: ['move this tree', 'move the house over there'], params: { target, to: destination },
+    done: 'I moved it',
+  },
+  {
+    id: 'remove_object', title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
+    examples: ['remove that', 'delete the tower'], params: { target },
+  },
+  {
+    id: 'copy_object', title: 'Copy something', description: 'Make another copy of a tree or build somewhere else.',
+    examples: ['copy this house over there'], params: { target, to: destination },
+    done: 'I made a copy',
+  },
+  {
+    id: 'recolor_object', title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
+    examples: ['make that house red', 'turn the tower into glass'],
+    params: { target, material: { kind: 'choice', label: 'New material', options: opts(MATERIALS.filter((m) => m !== 'auto'), WORDS) } },
+  },
+  {
+    id: 'resize_object', title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
+    examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']) } },
+  },
+  {
+    id: 'fill_area', title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
+    examples: ['make a stone floor here'],
+    params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, material, size, at },
+  },
+  {
+    id: 'clear_area', title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
+    examples: ['clear this area', 'flatten the ground here'],
+    params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, size, at },
+  },
+  {
+    id: 'set_time', title: 'Change the time of day', done: 'I made it {time}', description: 'Morning, noon, sunset or night.',
+    examples: ['make it night'], params: { time: { kind: 'choice', label: 'Time', options: opts(TIMES) } },
+  },
+  {
+    id: 'teleport_player', title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',
+    examples: ['take me to the tower'], params: { to: { ...at, label: 'Destination' } as ParamSpec },
+  },
+  {
+    id: 'give_block', title: 'Give a block', done: 'I gave you {block}', description: 'Put a kind of block in the player\u2019s hand.',
+    examples: ['give me glass'], params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS) } },
+  },
+  { id: 'undo_last', title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
+  { id: 'redo_last', title: 'Redo', done: 'I brought it back', description: 'Redo what was just undone.', examples: ['redo'], params: {} },
+];
+
+export type ValidatedCall =
+  | { ok: true; action: string; params: Record<string, string | number | boolean | null> }
+  | { ok: false; action: string; error: string };
+
+/** Checks a call against the catalogue and fills defaults. Never trust the agent's output blindly. */
+export function validateCall(call: ActionCall, candidates: readonly Candidate[], catalogue: readonly ActionSpec[] = CATALOGUE): ValidatedCall {
+  const action = String(call?.action ?? '');
+  const spec = catalogue.find((a) => a.id === action);
+  if (!spec) return { ok: false, action, error: `Unknown action "${action}".` };
+  const params: Record<string, string | number | boolean | null> = {};
+  for (const [name, p] of Object.entries(spec.params)) {
+    const raw = call.params?.[name];
+    const missing = raw === undefined || raw === null || raw === '';
+    if (p.kind === 'choice') {
+      const value = missing ? p.default : String(raw);
+      if (value === undefined || !p.options.some((o) => o.id === value)) return { ok: false, action, error: `Bad or missing ${name}.` };
+      params[name] = value;
+    } else if (p.kind === 'score') {
+      const n = missing ? p.default : Number(raw);
+      params[name] = Number.isFinite(n) ? Math.min(p.max, Math.max(p.min, Math.round(n))) : p.default;
+    } else if (p.kind === 'flag') {
+      params[name] = missing ? p.default : raw === true || raw === 'true';
+    } else {
+      if (missing) {
+        if (!p.optional) return { ok: false, action, error: `Missing ${name}.` };
+        params[name] = null;
+      } else if (candidates.some((c) => c.id === raw && c.refType === p.refType)) {
+        params[name] = String(raw);
+      } else return { ok: false, action, error: `I don't know which ${p.refType} "${String(raw)}" is.` };
+    }
+  }
+  return { ok: true, action, params };
+}

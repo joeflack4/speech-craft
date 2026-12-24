@@ -1,0 +1,136 @@
+/** Original block art, drawn procedurally into one atlas at startup. */
+import { B, BLOCKS, hash } from '@speech-craft/shared';
+import { ATLAS_COLS, TILE_GRASS_TOP, TILE_LOG_TOP } from './mesher';
+
+const S = 16;
+
+function rgb(hex: number, k = 1, alpha = 1): string {
+  const c = (shift: number) => Math.max(0, Math.min(255, Math.round(((hex >> shift) & 255) * k)));
+  return `rgba(${c(16)},${c(8)},${c(0)},${alpha})`;
+}
+
+type Paint = (x: number, y: number) => string | null;
+
+export function makeAtlas(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S * ATLAS_COLS;
+  const ctx = canvas.getContext('2d')!;
+
+  const tile = (index: number, paint: Paint) => {
+    const ox = (index % ATLAS_COLS) * S;
+    const oy = Math.floor(index / ATLAS_COLS) * S;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const colour = paint(x, y);
+        if (!colour) continue;
+        ctx.fillStyle = colour;
+        ctx.fillRect(ox + x, oy + y, 1, 1);
+      }
+    }
+  };
+  const speckle = (hex: number, amount: number, seed: number, alpha = 1): Paint => (x, y) =>
+    rgb(hex, 1 - amount / 2 + hash(seed, x >> 1, y >> 1) * amount * 0.7 + hash(seed + 1, x, y) * amount * 0.3, alpha);
+
+  // A soft, rounded "storybook" style: pebbles, scallops and round leaves rather than square noise.
+  const near = (x: number, y: number, cx: number, cy: number) => Math.hypot(Math.min(Math.abs(x - cx), S - Math.abs(x - cx)), Math.min(Math.abs(y - cy), S - Math.abs(y - cy)));
+  /** Scattered round spots that wrap around the tile edges. */
+  const spots = (seed: number, count: number) => Array.from({ length: count }, (_, i) => [hash(seed, i, 1) * S, hash(seed, i, 2) * S, hash(seed, i, 3)] as const);
+  const dotted = (hex: number, seed: number, count: number, radius: number, shade: number): Paint => {
+    const marks = spots(seed, count);
+    return (x, y) => rgb(hex, (marks.some(([cx, cy]) => near(x, y, cx, cy) < radius) ? shade : 1) + hash(seed, x >> 2, y >> 2) * 0.05);
+  };
+  const soil = dotted(BLOCKS[B.dirt].top, 21, 7, 1.5, 1.18);
+  const meadow = dotted(BLOCKS[B.grass].top, 90, 9, 1.2, 1.14);
+
+  for (const block of BLOCKS) {
+    const c = block.side;
+    let paint: Paint = speckle(c, 0.1, block.id);
+    switch (block.id) {
+      case B.air: continue;
+      case B.grass:
+        paint = (x, y) => {
+          const scallop = 3 + Math.round(Math.abs(Math.sin(((x + 0.5) * Math.PI) / 8)) * 3);
+          return y < scallop ? meadow(x, y) : y === scallop ? rgb(block.bottom, 0.8) : soil(x, y);
+        };
+        break;
+      case B.dirt: paint = soil; break;
+      case B.stone: paint = dotted(c, 33, 4, 3.2, 1.07); break;
+      case B.cobble: {
+        const pebbles = [[3, 3], [11, 2], [7, 8], [15, 9], [2, 12], [11, 13]] as const;
+        paint = (x, y) => {
+          const i = pebbles.findIndex(([cx, cy]) => near(x, y, cx, cy) < 3.7);
+          if (i < 0) return rgb(c, 0.6);
+          const [cx, cy] = pebbles[i];
+          return rgb(c, 0.95 + i * 0.04 + (near(x, y, cx - 1, cy - 1) < 1.5 ? 0.14 : 0));
+        };
+        break;
+      }
+      case B.log: paint = (x, y) => rgb(c, (x + Math.round(Math.sin(y / 2.5) * 1.5) + 16) % 5 === 0 ? 0.7 : 1 + hash(6, x >> 1, y >> 2) * 0.1); break;
+      case B.planks:
+        paint = (x, y) => {
+          if (x % 8 === 7) return rgb(c, 0.66);
+          if (x % 8 === 3 && (y === 2 || y === 13)) return rgb(c, 0.55);
+          return rgb(c, 0.96 + hash(7, x >> 3, 0) * 0.12 + (x % 8 === 0 ? 0.08 : 0));
+        };
+        break;
+      case B.leaves: {
+        const leaves = spots(8, 16);
+        paint = (x, y) => {
+          let shade = 0.68;
+          for (const [cx, cy, k] of leaves) if (near(x, y, cx, cy) < 2.4) shade = 0.88 + k * 0.4;
+          return rgb(c, shade);
+        };
+        break;
+      }
+      case B.glass:
+        paint = (x, y) => {
+          const corner = Math.min(x, 15 - x) + Math.min(y, 15 - y);
+          if (x === 0 || y === 0 || x === 15 || y === 15 || corner < 4) return rgb(c, 1);
+          return near(x, y, 4.5, 4.5) < 1.6 ? rgb(0xffffff) : rgb(c, 1, 0.22);
+        };
+        break;
+      case B.water: paint = (x, y) => rgb(c, (y + Math.floor(Math.sin(x / 2.5) * 2) + 16) % 8 === 0 ? 1.22 : 0.97 + hash(10, x >> 1, y >> 1) * 0.07); break;
+      case B.brick:
+        paint = (x, y) => {
+          const bx = (x + (y >> 3) * 4) % 8;
+          const by = y % 8;
+          const gap = bx === 0 || by === 0 || ((bx === 1 || bx === 7) && (by === 1 || by === 7));
+          return gap ? rgb(0xe6d3bb) : rgb(c, 0.94 + hash(11, (x + (y >> 3) * 4) >> 3, y >> 3) * 0.16);
+        };
+        break;
+      case B.snow: paint = dotted(c, 12, 6, 1.3, 0.94); break;
+      case B.lamp:
+        paint = (x, y) => {
+          const d = Math.hypot(x - 7.5, y - 7.5);
+          return d < 5.5 ? rgb(c, 1.18 - d / 30) : d < 6.6 ? rgb(0xffb84d) : rgb(0x3c4a6b);
+        };
+        break;
+      case B.flower:
+        paint = (x, y) => {
+          if (Math.hypot(x - 7.5, y - 4.5) < 1.6) return rgb(0xffe066);
+          if ([[7.5, 1.8], [10.2, 4.5], [7.5, 7.2], [4.8, 4.5]].some(([cx, cy]) => Math.hypot(x - cx, y - cy) < 2)) return rgb(c);
+          if ((x === 7 || x === 8) && y > 7) return rgb(0x2f9a62);
+          return Math.hypot((x - 4.5) / 2.6, (y - 12) / 1.4) < 1 || Math.hypot((x - 10.5) / 2.6, (y - 12) / 1.4) < 1 ? rgb(0x57c27a) : null;
+        };
+        break;
+      default:
+        if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
+    }
+    tile(block.id, paint);
+  }
+  tile(TILE_GRASS_TOP, meadow);
+  tile(TILE_LOG_TOP, (x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    return d > 7 ? rgb(BLOCKS[B.log].side) : rgb(BLOCKS[B.log].top, Math.floor(d) % 2 ? 0.85 : 1.05);
+  });
+  return canvas;
+}
+
+/** A little square icon of a block for the hotbar. */
+export function blockIcon(atlas: HTMLCanvasElement, block: number): HTMLCanvasElement {
+  const icon = document.createElement('canvas');
+  icon.width = icon.height = S;
+  const tile = block === B.grass ? B.grass : block;
+  icon.getContext('2d')!.drawImage(atlas, (tile % ATLAS_COLS) * S, Math.floor(tile / ATLAS_COLS) * S, S, S, 0, 0, S, S);
+  return icon;
+}

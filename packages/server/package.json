@@ -1,0 +1,22 @@
+{
+  "name": "@speech-craft/server",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@speech-craft/effects": "*",
+    "@speech-craft/shared": "*",
+    "express": "^5.3.0",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.0"
+  }
+}

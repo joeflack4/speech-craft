@@ -1,0 +1,144 @@
+/** Culled-face voxel mesher with simple ambient occlusion. No DOM, so it runs in a worker and in tests. */
+import { B, BLOCKS, CHUNK_SIZE, HEIGHT, chunkIndex, hash, isOpaque, type World } from '@speech-craft/shared';
+
+export const ATLAS_COLS = 8;
+export const TILE_GRASS_TOP = 24;
+export const TILE_LOG_TOP = 25;
+
+export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; indices: Uint32Array }
+export type Layer = 'solid' | 'cutout' | 'water' | 'glass' | 'glow';
+export type ChunkMesh = Partial<Record<Layer, MeshData>>;
+
+type V3 = [number, number, number];
+
+// Corners are ordered so that triangles (0,1,2) and (2,1,3) are counter-clockwise seen from outside.
+export const FACES: { n: V3; corners: V3[] }[] = [
+  { n: [-1, 0, 0], corners: [[0, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 1]] },
+  { n: [1, 0, 0], corners: [[1, 1, 1], [1, 0, 1], [1, 1, 0], [1, 0, 0]] },
+  { n: [0, -1, 0], corners: [[1, 0, 1], [0, 0, 1], [1, 0, 0], [0, 0, 0]] },
+  { n: [0, 1, 0], corners: [[0, 1, 1], [1, 1, 1], [0, 1, 0], [1, 1, 0]] },
+  { n: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]] },
+  { n: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]] },
+];
+
+export function tileFor(block: number, ny: number): number {
+  if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
+  if (block === B.log && ny !== 0) return TILE_LOG_TOP;
+  return block;
+}
+
+class Builder {
+  private p: number[] = [];
+  private n: number[] = [];
+  private t: number[] = [];
+  private c: number[] = [];
+  private i: number[] = [];
+
+  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][], light: number[]): void {
+    const base = this.p.length / 3;
+    const col = tile % ATLAS_COLS;
+    const row = Math.floor(tile / ATLAS_COLS);
+    const inset = 0.02;
+    for (let k = 0; k < 4; k++) {
+      this.p.push(...corners[k]);
+      this.n.push(...normal);
+      const u = Math.min(1 - inset, Math.max(inset, uv[k][0]));
+      const v = Math.min(1 - inset, Math.max(inset, uv[k][1]));
+      this.t.push((col + u) / ATLAS_COLS, 1 - (row + 1 - v) / ATLAS_COLS);
+      this.c.push(light[k], light[k], light[k]);
+    }
+    // Split along the diagonal that keeps the occlusion smooth.
+    if (light[0] + light[3] > light[1] + light[2]) this.i.push(base, base + 1, base + 3, base, base + 3, base + 2);
+    else this.i.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+
+  build(): MeshData | undefined {
+    if (!this.i.length) return undefined;
+    return {
+      positions: new Float32Array(this.p), normals: new Float32Array(this.n), uvs: new Float32Array(this.t),
+      colors: new Float32Array(this.c), indices: new Uint32Array(this.i),
+    };
+  }
+}
+
+export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
+  const around: Uint8Array[] = [];
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) around.push(world.chunk(cx + dx, cz + dz));
+  /** Block at chunk-local coordinates; may reach one chunk into the neighbours. */
+  const get = (x: number, y: number, z: number): number => {
+    if (y < 0) return B.stone;
+    if (y >= HEIGHT) return B.air;
+    const ox = x < 0 ? -1 : x >= CHUNK_SIZE ? 1 : 0;
+    const oz = z < 0 ? -1 : z >= CHUNK_SIZE ? 1 : 0;
+    return around[(oz + 1) * 3 + ox + 1][chunkIndex(x - ox * CHUNK_SIZE, y, z - oz * CHUNK_SIZE)];
+  };
+
+  const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(), glass: new Builder(), glow: new Builder() };
+  const data = around[4];
+  const x0 = cx * CHUNK_SIZE;
+  const z0 = cz * CHUNK_SIZE;
+
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let z = 0; z < CHUNK_SIZE; z++) {
+      for (let x = 0; x < CHUNK_SIZE; x++) {
+        const b = data[chunkIndex(x, y, z)];
+        if (b === B.air) continue;
+        const kind = BLOCKS[b].kind;
+        const wx = x0 + x;
+        const wz = z0 + z;
+
+        if (kind === 'flower') {
+          for (const [a, c] of [[[0.15, 0.15], [0.85, 0.85]], [[0.15, 0.85], [0.85, 0.15]]]) {
+            const corners: V3[] = [
+              [wx + a[0], y, wz + a[1]], [wx + c[0], y, wz + c[1]],
+              [wx + a[0], y + 0.85, wz + a[1]], [wx + c[0], y + 0.85, wz + c[1]],
+            ];
+            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1]);
+          }
+          continue;
+        }
+
+        const layer = kind === 'liquid' ? layers.water : b === B.glass ? layers.glass : b === B.lamp ? layers.glow : layers.solid;
+        const height = kind === 'liquid' && get(x, y + 1, z) !== B.water ? 0.86 : 1;
+        const jitter = 0.94 + hash(5, wx, y, wz) * 0.1;
+
+        for (const { n, corners } of FACES) {
+          const nb = get(x + n[0], y + n[1], z + n[2]);
+          if (kind === 'liquid') {
+            if (nb === B.water || isOpaque(nb) || nb === B.glass) continue;
+          } else if (isOpaque(nb) || nb === b) continue;
+
+          const light: number[] = [];
+          const pos: V3[] = [];
+          const uv: [number, number][] = [];
+          for (const c of corners) {
+            pos.push([wx + c[0], y + c[1] * height, wz + c[2]]);
+            uv.push(n[1] !== 0 ? [c[0], c[2]] : [n[0] !== 0 ? c[2] : c[0], c[1]]);
+            if (kind === 'liquid' || b === B.lamp) { light.push(1); continue; }
+            // Occlusion from the three cells touching this corner, in the layer outside the face.
+            const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
+            const [t1, t2] = [0, 1, 2].filter((a) => a !== axis);
+            const at: V3 = [x + n[0], y + n[1], z + n[2]];
+            const s1: V3 = [...at]; s1[t1] += c[t1] ? 1 : -1;
+            const s2: V3 = [...at]; s2[t2] += c[t2] ? 1 : -1;
+            const corner: V3 = [...s1]; corner[t2] += c[t2] ? 1 : -1;
+            const a = isOpaque(get(...s1)) ? 1 : 0;
+            const d = isOpaque(get(...s2)) ? 1 : 0;
+            const e = isOpaque(get(...corner)) ? 1 : 0;
+            const ao = a && d ? 0 : 3 - (a + d + e);
+            const shade = n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9;
+            light.push([0.52, 0.68, 0.84, 1][ao] * shade * jitter);
+          }
+          layer.quad(pos, n, tileFor(b, n[1]), uv, light);
+        }
+      }
+    }
+  }
+
+  const out: ChunkMesh = {};
+  for (const [name, builder] of Object.entries(layers) as [Layer, Builder][]) {
+    const mesh = builder.build();
+    if (mesh) out[name] = mesh;
+  }
+  return out;
+}

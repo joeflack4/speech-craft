@@ -1,0 +1,84 @@
+import type { CallResult, Emote } from './agent-contract';
+import { isBlockId } from './blocks';
+import { HEIGHT } from './terrain';
+import type { Edit, Vec3 } from './types';
+
+export const MAX_TEXT = 300;
+export const MAX_NAME = 20;
+export const DAY_SECONDS = 600;
+
+export interface PlayerState { pos: Vec3; yaw: number; pitch: number }
+export interface PlayerInfo extends PlayerState { id: string; name: string }
+
+/** What the player is looking at when they talk to the helper. */
+export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent: Vec3 } | null }
+
+export type ClientMessage =
+  /** `session` is a random id the client keeps for its tab, so the helper remembers "it" across reconnects. */
+  | { type: 'hello'; name: string; session?: string }
+  | ({ type: 'state' } & PlayerState)
+  | { type: 'edit'; x: number; y: number; z: number; block: number }
+  | { type: 'chat'; text: string }
+  | { type: 'agent_request'; text: string; view: PlayerView };
+
+export type AgentEvent =
+  | { type: 'agent_event'; requesterId: string; stage: 'thinking'; detail?: string }
+  /** What the helper thinks is meant, sent before anything changes so it can look there. */
+  | { type: 'agent_event'; requesterId: string; stage: 'focus'; focusPosition: Vec3 }
+  | {
+      type: 'agent_event'; requesterId: string; stage: 'result'; reply: string; emote: Emote;
+      focusPosition?: Vec3; results: CallResult[]; trace: unknown[]; blocked?: { reason: string };
+    };
+
+export type ServerMessage =
+  | { type: 'welcome'; id: string; name: string; seed: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number }
+  | { type: 'player_join'; player: PlayerInfo }
+  | ({ type: 'player_state'; id: string } & PlayerState)
+  | { type: 'player_leave'; id: string }
+  | { type: 'edits'; edits: Edit[]; source: 'player' | 'agent' }
+  | { type: 'chat'; role: 'user' | 'agent' | 'system'; from: string; text: string }
+  | AgentEvent
+  | { type: 'teleport'; pos: Vec3 }
+  | { type: 'give'; block: number }
+  | { type: 'time'; time: number }
+  | { type: 'error'; message: string };
+
+const num = (v: unknown, limit = 1e6): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit;
+const vec = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every((n) => num(n));
+const intVec = (v: unknown): v is Vec3 => vec(v) && v.every(Number.isInteger);
+const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+
+export function cleanText(s: string, max = MAX_TEXT): string {
+  // Strip control characters and collapse whitespace.
+  return s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/** Parses and validates an incoming client message; returns null for anything malformed. */
+export function parseClientMessage(raw: string): ClientMessage | null {
+  let m: any;
+  try { m = JSON.parse(raw); } catch { return null; }
+  if (!m || typeof m !== 'object') return null;
+  switch (m.type) {
+    case 'hello':
+      if (typeof m.name !== 'string') return null;
+      return {
+        type: 'hello', name: cleanText(m.name, MAX_NAME),
+        ...(typeof m.session === 'string' && /^[a-z0-9-]{8,40}$/i.test(m.session) ? { session: m.session } : {}),
+      };
+    case 'state':
+      return vec(m.pos) && num(m.yaw) && num(m.pitch) ? { type: 'state', pos: m.pos, yaw: m.yaw, pitch: m.pitch } : null;
+    case 'edit':
+      return intVec([m.x, m.y, m.z]) && m.y > 0 && m.y < HEIGHT && isBlockId(m.block)
+        ? { type: 'edit', x: m.x, y: m.y, z: m.z, block: m.block } : null;
+    case 'chat':
+      return text(m.text, MAX_TEXT) ? { type: 'chat', text: cleanText(m.text) } : null;
+    case 'agent_request': {
+      const v = m.view;
+      if (!text(m.text, MAX_TEXT) || !v || !vec(v.pos) || !num(v.yaw) || !num(v.pitch)) return null;
+      const hit = v.hit && intVec(v.hit.block) && intVec(v.hit.adjacent) ? { block: v.hit.block, adjacent: v.hit.adjacent } : null;
+      return { type: 'agent_request', text: cleanText(m.text), view: { pos: v.pos, yaw: v.yaw, pitch: v.pitch, hit } };
+    }
+    default:
+      return null;
+  }
+}

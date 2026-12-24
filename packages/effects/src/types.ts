@@ -1,0 +1,136 @@
+/** The public contract: what an app gives, and what it gets back. */
+
+export type ParamSpec =
+  | { kind: 'choice'; label: string; options: { id: string; label: string; hint?: string }[]; default?: string; /** Options go from least to most, so "bigger" means the next one. */ ordered?: boolean }
+  | { kind: 'score'; label: string; min: number; max: number; default: number }
+  | { kind: 'flag'; label: string; default: boolean }
+  | { kind: 'ref'; label: string; refType: string; optional?: boolean };
+
+export interface ActionSpec {
+  id: string;
+  title: string;
+  description: string;
+  examples: string[];
+  params: Record<string, ParamSpec>;
+  /** What to say when it worked, such as "I built a {size} {structure}". Braces hold parameter names. */
+  done?: string;
+  /** How sure (0 to 1) the agent has to be before it does this. For actions that are hard to take back. */
+  minProbability?: number;
+}
+
+/** Something the user could mean right now: an object, a place, a row, a chart. */
+export interface Candidate {
+  id: string;
+  refType: string;
+  label: string;
+  /** The user points at it, has it selected, or looks at it. */
+  focused?: boolean;
+  distance?: number;
+  meta?: Record<string, unknown>;
+}
+
+export interface HistoryEntry {
+  role: 'user' | 'agent';
+  speaker?: string;
+  text: string;
+}
+
+export interface TurnInput {
+  text: string;
+  speaker: string;
+  history: HistoryEntry[];
+  context: { summary: string; candidates: Candidate[] };
+  /** Whose memory to use ("it", "make it bigger"). The speaker by default. */
+  sessionId?: string;
+}
+
+export type ParamValue = string | number | boolean | null;
+
+export interface ActionCall {
+  action: string;
+  params: Record<string, ParamValue>;
+  /** Parameters the user didn't mention, so they hold a default. */
+  defaulted?: string[];
+  /** This changes what the previous call made ("make it bigger"). Replace that, at the same position, instead of adding another. */
+  amends?: true;
+  /** "Next to it" or "by the tree": beside what an earlier call of this turn makes (its index), or beside a candidate. */
+  near?: { call: number } | { candidate: string };
+}
+
+export const EMOTES = ['happy', 'thinking', 'confused', 'excited', 'sorry', 'neutral'] as const;
+export type Emote = (typeof EMOTES)[number];
+
+export interface TraceEntry {
+  stage: 'guard' | 'segment' | 'intent' | 'params' | 'validate' | 'execute' | 'reply' | 'output_guard' | 'service';
+  /** Who decided: "code", or a decider's name. */
+  decider: string;
+  /** Which step of a compound request, from 0. */
+  step?: number;
+  question?: string;
+  options?: string[];
+  answer?: unknown;
+  probability?: number;
+  ms?: number;
+  costUsd?: number;
+  note?: string;
+}
+
+export interface TurnResult {
+  calls: ActionCall[];
+  reply: string;
+  emote: Emote;
+  focus?: string;
+  blocked?: { reason: string };
+  trace: TraceEntry[];
+  /** What the app said about each call, when `execute` was given. */
+  results?: ExecResult[];
+}
+
+/** What the app says after it tried a call. */
+export interface ExecResult {
+  ok: boolean;
+  /** In plain words, for the reply: "I built a stone tower", or why it didn't work. */
+  message?: string;
+  /** What the call made or changed, so that "it" means this in the next turn. */
+  object?: { id: string; refType: string; label?: string };
+}
+
+export type Execute = (call: ActionCall, about: { index: number; input: TurnInput }) => Promise<ExecResult | void> | ExecResult | void;
+
+export interface ProgressEvent {
+  /** "focus" has the candidate's id as detail. "acting" has the action's title. */
+  stage: 'guard' | 'understanding' | 'focus' | 'acting' | 'replying' | 'done';
+  detail?: string;
+}
+export type OnProgress = (event: ProgressEvent) => void;
+
+/** What the agent decided to do, before anything was done. Plain JSON, so that it can cross a network. */
+export interface Decision {
+  kind: 'act' | 'chat' | 'clarify' | 'blocked';
+  calls: ActionCall[];
+  focus?: string;
+  blocked?: { reason: string };
+  /** What to ask the user. With "act", about the part that wasn't clear. */
+  question?: string;
+  trace: TraceEntry[];
+}
+
+export interface Reply {
+  reply: string;
+  emote: Emote;
+  trace: TraceEntry[];
+}
+
+/** The part that thinks. The pipeline in this package is one. A remote agent service can be another. */
+export interface TurnEngine {
+  decide(input: TurnInput, onProgress?: OnProgress): Promise<Decision>;
+  /** `results` is undefined if the app didn't say what happened. */
+  reply(input: TurnInput, decision: Decision, results?: ExecResult[], onProgress?: OnProgress): Promise<Reply>;
+}
+
+export interface Agent extends TurnEngine {
+  /** Decides, runs `execute` for each call if it was given, and replies. Never throws. */
+  handle(input: TurnInput, onProgress?: OnProgress): Promise<TurnResult>;
+  /** What the helper can do, in plain words, for a help panel. */
+  describe(): string;
+}

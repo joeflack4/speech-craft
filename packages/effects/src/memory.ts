@@ -1,0 +1,75 @@
+import type { ActionCall, ActionSpec, Candidate, ExecResult, HistoryEntry } from './types.js';
+import { alike, content } from './words.js';
+
+export interface Session {
+  /** The last call that made something which can be changed ("make it bigger"), and what it was in words. */
+  last?: { call: ActionCall; said: string };
+  /** What "it" means now, for each kind of thing. */
+  refs: Record<string, { id: string; at: number }>;
+  history: HistoryEntry[];
+}
+
+export interface MemoryOptions {
+  maxSessions?: number;
+  /** Messages kept for each session, for apps that send no history. */
+  maxHistory?: number;
+  /** After this long, "it" no longer means what it did. */
+  forgetAfterMs?: number;
+  now?: () => number;
+}
+
+/** Short-term memory, in this process only. */
+export class SessionMemory {
+  private readonly sessions = new Map<string, Session>();
+  constructor(private readonly options: MemoryOptions = {}) {}
+
+  get size(): number {
+    return this.sessions.size;
+  }
+
+  get(id: string): Session {
+    const session = this.sessions.get(id) ?? { refs: {}, history: [] };
+    // Back to the end of the Map, so that the first one is the longest unused.
+    this.sessions.delete(id);
+    this.sessions.set(id, session);
+    while (this.sessions.size > (this.options.maxSessions ?? 1000)) this.sessions.delete(this.sessions.keys().next().value!);
+    return session;
+  }
+
+  /** What "it" means for this kind of thing, if it's still around. */
+  previous(id: string, refType: string, candidates: readonly Candidate[], history: readonly HistoryEntry[]): string | undefined {
+    const ref = this.get(id).refs[refType];
+    const fresh = ref && this.now() - ref.at < (this.options.forgetAfterMs ?? 10 * 60_000);
+    if (fresh && candidates.some((c) => c.id === ref.id && c.refType === refType)) return ref.id;
+    // After a restart: the last thing that was talked about, if only one is called that.
+    for (const entry of history.slice(-4).reverse()) {
+      const said = content(entry.text);
+      const named = candidates.filter((c) => c.refType === refType && content(c.label).length > 0 && content(c.label).every((w) => said.some((s) => alike(s, w) > 0)));
+      if (named.length === 1) return named[0]!.id;
+    }
+    return undefined;
+  }
+
+  record(id: string, call: ActionCall, spec: ActionSpec, said: string, result: ExecResult | undefined): void {
+    if (result && !result.ok) return;
+    const session = this.get(id);
+    const params = Object.entries(spec.params);
+    const refs = params.filter(([, p]) => p.kind === 'ref');
+    if (!params.length) delete session.last; // Such as undo: what was there may be gone.
+    else if (refs.length && params.some(([, p]) => p.kind === 'choice' || p.kind === 'score')) session.last = { call: structuredClone(call), said };
+    for (const [name, p] of refs) {
+      const value = call.params[name];
+      if (p.kind === 'ref' && typeof value === 'string') session.refs[p.refType] = { id: value, at: this.now() };
+    }
+    if (result?.object) session.refs[result.object.refType] = { id: result.object.id, at: this.now() };
+  }
+
+  say(id: string, ...entries: HistoryEntry[]): void {
+    const session = this.get(id);
+    session.history = [...session.history, ...entries].slice(-(this.options.maxHistory ?? 12));
+  }
+
+  private now(): number {
+    return (this.options.now ?? Date.now)();
+  }
+}

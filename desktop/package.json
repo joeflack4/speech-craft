@@ -1,0 +1,29 @@
+{
+  "name": "speech-craft-desktop",
+  "productName": "Speech Craft",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Speech Craft desktop app",
+  "author": "Speech Craft contributors",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-build": "node prepare.mjs",
+    "start": "npm run prepare-build && electron .",
+    "dist:win": "npm run prepare-build && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.speechcraft.game",
+    "productName": "Speech Craft",
+    "directories": { "output": "../release" },
+    "files": ["main.cjs", "package.json", "build/**"],
+    "npmRebuild": false,
+    "electronVersion": "45.8.2",
+    "win": { "target": ["portable"] },
+    "portable": { "artifactName": "SpeechCraft-${version}-portable.exe" }
+  }
+}
