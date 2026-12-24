@@ -80,12 +80,12 @@ describe('doors and the rest', () => {
         state.set(x, 41, -2, block);
         if (BLOCKS[block].shape?.family === 'door') state.set(x, 42, -2, shapeId('door', 0, 1, BLOCKS[block].shape!.open));
       }
-      const e = game.spawn(TEST_CREATURE, [0.5, 41, 0.5])!;
+      const e = game.spawn(TEST_CREATURE, [0.5625, 41, 0.5])!;
       game.changeSettings({ features: { 'test-creature': { chase: false } } });
+      // It starts in the middle of the doorway, and only the push should move it, not a stroll of its own.
+      e.memory.nextTurn = Infinity;
       for (let i = 0; i < 45; i++) {
         e.vel = [0, e.vel[1], 0];
-        // It wanders sideways at random, so keep it off the door posts.
-        e.pos[0] = 0.55;
         e.push = [0, -3];
         game.tick();
       }
