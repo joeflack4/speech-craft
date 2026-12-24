@@ -2,3 +2,4 @@
 import './mode';
 import './tutorial';
 import './test-creature';
+import './survival';

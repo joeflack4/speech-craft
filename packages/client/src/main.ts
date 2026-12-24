@@ -9,7 +9,7 @@ import { Entities } from './entities';
 import './features';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
-import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame } from './hooks';
+import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
 import { drawMenuSections } from './menu';
 import { Music } from './music';
 import { Player } from './player';
@@ -27,7 +27,7 @@ const HELPER = 'Pip';
 const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place'], ['1-9, wheel', 'Pick a block'],
-  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
+  ['E', 'Bag (survival)'], ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
 ];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -76,14 +76,22 @@ const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws
 const hotbar: number[] = [B.grass, B.dirt, B.stone, B.planks, B.log, B.glass, B.brick, B.lamp, B.wool_red];
 let selected = 0;
 
+/** A feature's own hotbar, such as survival's bag, or null for the creative blocks. */
+function ownHotbar(): HotbarSlot[] | null {
+  if (joined) for (const f of features) { const own = f.hotbar?.(clientGame); if (own) return own; }
+  return null;
+}
+const heldBlock = () => { const own = ownHotbar(); return own ? own[selected].block : hotbar[selected]; };
+
 function drawHotbar(): void {
+  const own = ownHotbar();
   $('hotbar').replaceChildren(...hotbar.map((block, i) => {
     const slot = document.createElement('button');
     slot.className = `slot${i === selected ? ' selected' : ''}`;
-    slot.title = BLOCKS[block].name;
+    slot.title = own ? own[i].name : BLOCKS[block].name;
     const number = document.createElement('span');
     number.textContent = String(i + 1);
-    slot.append(blockIcon(atlas, block), number);
+    slot.append(...(own ? own[i].contents : [blockIcon(atlas, block)]), number);
     slot.onclick = () => select(i);
     return slot;
   }));
@@ -92,7 +100,7 @@ function drawHotbar(): void {
 function select(i: number): void {
   selected = (i + hotbar.length) % hotbar.length;
   drawHotbar();
-  flashHint(BLOCKS[hotbar[selected]].name);
+  flashHint(ownHotbar()?.[selected].name ?? BLOCKS[hotbar[selected]].name);
 }
 
 let hintUntil = 0;
@@ -235,7 +243,9 @@ const clientGame: ClientGame = {
   scene,
   get settings() { return worldSettings; },
   get entities() { return entities.views; },
-  get heldBlock() { return hotbar[selected]; },
+  get heldBlock() { return heldBlock(); },
+  get selectedSlot() { return selected; },
+  redrawHotbar: drawHotbar,
   get dayTime() { return dayTime; },
   get panelOpen() { return panelOpen(); },
   get menuOpen() { return menuOpen(); },

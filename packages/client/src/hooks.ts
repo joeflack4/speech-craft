@@ -11,8 +11,11 @@ export interface ClientGame {
   readonly scene: THREE.Scene;
   readonly settings: WorldSettings;
   readonly entities: ReadonlyMap<string, EntityView>;
-  /** The block picked in the hotbar. */
+  /** The block picked in the hotbar, or air if something else is. */
   readonly heldBlock: number;
+  /** Which hotbar slot is picked, from 0. */
+  readonly selectedSlot: number;
+  redrawHotbar(): void;
   /** 0 to 1; 0.5 is noon. */
   readonly dayTime: number;
   mod(id: string): boolean;
@@ -55,6 +58,8 @@ export interface ClientFeature {
   id: string;
   /** Entered a world. Settings, entities and vitals are ready. Events already going on follow. */
   entered?(game: ClientGame): void;
+  /** Nine slots to show instead of the creative blocks, or null to leave those. */
+  hotbar?(game: ClientGame): HotbarSlot[] | null;
   frame?(game: ClientGame, dt: number): void;
   settingsChanged?(game: ClientGame): void;
   vitalsChanged?(game: ClientGame): void;
@@ -69,6 +74,8 @@ export interface ClientFeature {
   /** Button 0 is left, 2 is right. `block` and `entity` are what is under the crosshair. Return true to stop the usual action. */
   mouse?(game: ClientGame, button: number, down: boolean, aim: Aim): boolean | void;
 }
+/** One slot of a feature's own hotbar. `block` is the block it places, or 0. */
+export interface HotbarSlot { name: string; block: number; contents: Node[] }
 export interface Aim { entity: EntityView | null; block: { block: Vec3; adjacent: Vec3 } | null }
 
 export type MessageHandler = (game: ClientGame, data: any) => void;

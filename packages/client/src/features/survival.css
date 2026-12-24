@@ -1,0 +1,17 @@
+#hud #dig { left: 50%; top: calc(50% + 18px); transform: translateX(-50%); width: 90px; pointer-events: none; }
+.slot em { position: absolute; right: 3px; bottom: 1px; font: 700 13px system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.slot u { position: absolute; left: 6px; bottom: 3px; height: 4px; border-radius: 2px; background: #7ff0c0; text-decoration: none; }
+.slot canvas { image-rendering: pixelated; }
+.slots { display: grid; grid-template-columns: repeat(9, minmax(0, 52px)); gap: 4px; justify-content: center; }
+.slots .slot { width: 100%; height: auto; aspect-ratio: 1; color: #fff; }
+.slots .slot.picked { border-color: #7ff0c0; background: rgba(127, 240, 192, 0.3); }
+.slots .slot.half { border-style: dashed; }
+.hotbarrow { margin-top: 10px; }
+.recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 190px; overflow: auto; }
+.recipes button { display: flex; align-items: center; gap: 10px; text-align: left; }
+.recipes button:disabled { opacity: 0.45; cursor: default; }
+.recipes canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+.recipes span { display: grid; }
+.recipes small { font-weight: 400; }
+/* Room under the chat box for both rows of icons. */
+#hud:has(#hunger:not([hidden])) #chat { bottom: 120px; }
