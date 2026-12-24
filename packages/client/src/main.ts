@@ -262,6 +262,11 @@ const clientGame: ClientGame = {
   edit: (edit) => localEdit(...edit),
   hint: flashHint,
   log: (text) => addLog('system', '', text),
+  lantern(strength) {
+    const shown = settings.lantern && settings.avatar;
+    avatar.flicker = shown ? strength : 0;
+    return shown;
+  },
   tint: (id, colour, pulse) => vitals.tint(id, colour, pulse),
   music: (id, track) => music.setOverride(id, track),
   openPanel(content, onClose) {
@@ -415,6 +420,9 @@ function bindMenu(): void {
   sensitivity.value = String(settings.sensitivity);
   avatarBox.checked = avatar.visible = settings.avatar;
   voiceBox.checked = settings.helperVoice;
+  const lanternBox = $<HTMLInputElement>('lantern');
+  lanternBox.checked = settings.lantern;
+  lanternBox.onchange = () => { settings.lantern = lanternBox.checked; saveSettings(settings); };
   mode.value = settings.voiceMode;
   name.value = $<HTMLInputElement>('startname').value = settings.name;
   distance.oninput = () => {
