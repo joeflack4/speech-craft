@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import {
-  B, BLOCKS, DAY_SECONDS, World, raycast,
+  B, BLOCKS, DAY_SECONDS, REACH, World, defaultSettings, featureSettings, modOn, raycast,
   type ClientMessage, type Edit, type PlayerView, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Chunks } from './chunks';
+import { Entities } from './entities';
+import './features';
 import { Friends } from './friends';
+import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame } from './hooks';
+import { drawMenuSections } from './menu';
 import { Music } from './music';
 import { Player } from './player';
 import { Remotes } from './remote';
@@ -14,6 +18,7 @@ import { Sky } from './sky';
 import { Title } from './title';
 import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
+import { VitalsHud } from './vitals';
 import { VoiceInput, speak } from './voice';
 import './style.css';
 
@@ -49,6 +54,7 @@ resize();
 const sky = new Sky(scene);
 const remotes = new Remotes(scene);
 const avatar = new Avatar(scene);
+const entities = new Entities(scene);
 const highlight = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)), new THREE.LineBasicMaterial({ color: 0xffe28a }));
 highlight.visible = false;
 scene.add(highlight);
@@ -60,6 +66,7 @@ let ws: WebSocket;
 let myId = '';
 let joined = false;
 let dayTime = 0.35;
+let worldSettings = defaultSettings();
 
 const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
 
@@ -145,6 +152,7 @@ function submit(text: string): void {
 }
 
 const music = new Music(settings);
+const vitals = new VitalsHud(() => send({ type: 'respawn' }));
 const title = new Title(settings, (code) => enter(code));
 const friends = new Friends();
 /** Names of the other players here, by id. */
@@ -170,7 +178,9 @@ const keys = new Set<string>();
 let lastSpace = 0;
 const menuOpen = () => !$('menu').hidden;
 const chatOpen = () => document.activeElement === chatInput;
-const playing = () => joined && !menuOpen() && $('start').hidden && !chatOpen();
+const panelOpen = () => !$('panel').hidden;
+const dead = () => vitals.vitals.dead;
+const playing = () => joined && !menuOpen() && $('start').hidden && !chatOpen() && !panelOpen() && !dead();
 
 function lock(): void {
   // Refused in some embedded browsers; keyboard controls still work there.
@@ -214,6 +224,72 @@ function setMenu(open: boolean): void {
   else lock();
 }
 
+// ---------- features ----------
+let panelClosed: (() => void) | undefined;
+const clientGame: ClientGame = {
+  get me() { return { id: myId, vitals: vitals.vitals }; },
+  get player() { return player; },
+  get world() { return world; },
+  scene,
+  get settings() { return worldSettings; },
+  get entities() { return entities.views; },
+  get heldBlock() { return hotbar[selected]; },
+  get dayTime() { return dayTime; },
+  get panelOpen() { return panelOpen(); },
+  mod: (id) => modOn(worldSettings, id),
+  options: (feature) => featureSettings(worldSettings, feature),
+  send,
+  tell: (name, data) => send({ type: 'feature', name, data }),
+  changeSettings: (patch) => send({ type: 'settings', patch }),
+  edit: (edit) => localEdit(...edit),
+  hint: flashHint,
+  log: (text) => addLog('system', '', text),
+  tint: (id, colour, pulse) => vitals.tint(id, colour, pulse),
+  music: (id, track) => music.setOverride(id, track),
+  openPanel(content, onClose) {
+    if (panelOpen()) clientGame.closePanel();
+    keys.clear();
+    $('panel').firstElementChild!.replaceChildren(content);
+    $('panel').hidden = false;
+    panelClosed = onClose;
+    release();
+  },
+  closePanel() {
+    if (!panelOpen()) return;
+    $('panel').hidden = true;
+    const closed = panelClosed;
+    panelClosed = undefined;
+    closed?.();
+    if (!dead()) lock();
+  },
+};
+
+/** Runs a hook of every feature. True if any of them returned true. A failing one doesn't stop the game. */
+const complained = new Set<string>();
+function each(run: (feature: ClientFeature) => boolean | void): boolean {
+  let taken = false;
+  for (const feature of features) {
+    try { if (run(feature) === true) taken = true; } catch (err) {
+      if (!complained.has(feature.id)) { complained.add(feature.id); console.error(`feature ${feature.id} failed:`, err); }
+    }
+  }
+  return taken;
+}
+
+function aim(): Aim {
+  const picked = entities.pick(player.eye, player.direction, REACH);
+  const block = raycast(world, player.eye, player.direction, 6, false);
+  // Whether the entity is in front of the block.
+  const wall = picked && raycast(world, player.eye, player.direction, Math.max(0, picked.distance - 0.01), false);
+  return { entity: picked && !wall ? picked.entity : null, block };
+}
+
+function worldEvent(name: string, active: boolean, payload: Record<string, unknown>, elapsed: number): void {
+  for (const handler of eventHandlers.get(name) ?? []) {
+    try { if (active) handler.start?.(clientGame, payload, elapsed); else handler.stop?.(clientGame, payload); } catch (err) { console.error(`event ${name} failed:`, err); }
+  }
+}
+
 function toggleAvatar(): void {
   settings.avatar = !settings.avatar;
   avatar.visible = settings.avatar;
@@ -229,7 +305,8 @@ function toggleFly(): void {
 }
 
 addEventListener('keydown', (e) => {
-  if (!joined || !$('start').hidden) return;
+  if (!joined || !$('start').hidden || dead()) return;
+  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(); } else if (!e.repeat) each((f) => f.key?.(clientGame, e.code, true)); return; }
   if (chatOpen()) { if (e.key === 'Escape') closeChat(false); return; }
   if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -238,6 +315,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { setMenu(true); return; }
   if (e.code === 'F4' || e.code === 'F3') { e.preventDefault(); toggleTrace(); return; }
   if (e.repeat) return;
+  if (each((f) => f.key?.(clientGame, e.code, true))) { e.preventDefault(); return; }
   if (e.code === 'KeyV') voice.start();
   if (e.code === 'KeyH') toggleAvatar();
   if (e.code === 'KeyF') toggleFly();
@@ -253,6 +331,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
   if (e.code === 'KeyV') voice.stop();
+  if (playing()) each((f) => f.key?.(clientGame, e.code, false));
 });
 addEventListener('blur', () => { keys.clear(); voice.stop(); });
 
@@ -271,7 +350,14 @@ function localEdit(x: number, y: number, z: number, block: number): void {
 canvas.addEventListener('mousedown', (e) => {
   if (!playing()) { if (chatOpen()) closeChat(); return; }
   if (document.pointerLockElement !== canvas) { lock(); return; }
-  const hit = raycast(world, player.eye, player.direction, 6, false);
+  const target = aim();
+  if (each((f) => f.mouse?.(clientGame, e.button, true, target))) return;
+  if (target.entity) {
+    if (e.button === 0) send({ type: 'attack', id: target.entity.id });
+    else if (e.button === 2) send({ type: 'interact', id: target.entity.id });
+    return;
+  }
+  const hit = target.block;
   if (!hit) return;
   if (e.button === 0) {
     if (hit.block[1] > 1) localEdit(...hit.block, B.air);
@@ -280,6 +366,7 @@ canvas.addEventListener('mousedown', (e) => {
     if (BLOCKS[block].kind !== 'cube' || !player.overlaps(hit.adjacent)) localEdit(...hit.adjacent, block);
   }
 });
+addEventListener('mouseup', (e) => { if (playing()) { const target = aim(); each((f) => f.mouse?.(clientGame, e.button, false, target)); } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { if (playing()) select(selected + Math.sign(e.deltaY)); }, { passive: true });
 let hadLock = false;
@@ -365,6 +452,12 @@ function onMessage(msg: ServerMessage): void {
       friends.entered(msg.world, !!friendCode);
       friends.showPlayers([...others.values()]);
       joined = true;
+      worldSettings = msg.settings;
+      msg.entities.forEach((entity) => entities.add(entity));
+      vitals.set(msg.vitals, true);
+      drawMenuSections($('menusections'), clientGame);
+      each((f) => f.entered?.(clientGame));
+      for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
       drawHotbar();
       flashHint('Point somewhere, press T and say "build me a house here"', 8);
       addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
@@ -376,6 +469,41 @@ function onMessage(msg: ServerMessage): void {
     case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
     case 'chat': addLog(msg.role, msg.from, msg.text); break;
     case 'time': dayTime = msg.time; break;
+    case 'entity_spawn': msg.entities.forEach((entity) => entities.add(entity)); break;
+    case 'entity_update': msg.changes.forEach((change) => entities.change(change)); break;
+    case 'entity_remove': msg.ids.forEach((id) => entities.remove(id, msg.died)); break;
+    case 'entity_damage': entities.hit(msg.id, msg.hp); break;
+    case 'vitals': vitals.set(msg.vitals); each((f) => f.vitalsChanged?.(clientGame)); break;
+    case 'player_damage':
+      if (msg.id !== myId) break;
+      vitals.flashHurt();
+      if (msg.push) player.push(msg.push);
+      break;
+    case 'player_death':
+      if (msg.id !== myId) { addLog('system', '', `${msg.name} ran out of hearts (${msg.cause}).`); break; }
+      keys.clear();
+      closeChat(false);
+      clientGame.closePanel();
+      $('menu').hidden = true;
+      vitals.showDeath(msg.cause);
+      release();
+      each((f) => f.died?.(clientGame, msg.cause));
+      break;
+    case 'player_respawn':
+      if (msg.id !== myId) break;
+      vitals.showDeath(null);
+      lock();
+      each((f) => f.respawned?.(clientGame));
+      break;
+    case 'settings':
+      worldSettings = msg.settings;
+      drawMenuSections($('menusections'), clientGame);
+      each((f) => f.settingsChanged?.(clientGame));
+      break;
+    case 'world_event': worldEvent(msg.name, msg.active, msg.payload, msg.elapsed); break;
+    case 'feature':
+      try { messageHandlers.get(msg.name)?.(clientGame, msg.data); } catch (err) { console.error(`message ${msg.name} failed:`, err); }
+      break;
     case 'teleport': player.pos = [...msg.pos]; player.vel = [0, 0, 0]; break;
     case 'give': hotbar[selected] = msg.block; drawHotbar(); break;
     case 'error':
@@ -502,13 +630,16 @@ function frame(now: number): void {
     chunks.apply(editQueue.splice(0, nextSlice ? due : 1).flat());
     nextSlice = now + 80;
   }
-  player.update(dt, playing() ? keys : new Set());
+  if (!dead()) player.update(dt, playing() ? keys : new Set());
   camera.position.set(...player.eye);
   camera.rotation.set(player.pitch, player.yaw, 0);
   chunks.update(player.pos[0], player.pos[2]);
   dayTime = (dayTime + dt / DAY_SECONDS) % 1;
   sky.update(dayTime, camera.position);
   remotes.update(dt);
+  entities.update(dt);
+  vitals.update(worldSettings.mode);
+  each((f) => f.frame?.(clientGame, dt));
   avatar.update(dt, camera.position, player.yaw);
 
   const hit = raycast(world, player.eye, player.direction, 6, false);
@@ -541,6 +672,7 @@ requestAnimationFrame(frame);
 (window as any).speechcraft = {
   get player() { return player; },
   get world() { return world; },
+  get game() { return clientGame; },
   submit,
   stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   resetWorst: () => { worstFrame = 0; },

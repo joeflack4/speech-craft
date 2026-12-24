@@ -1,7 +1,9 @@
 import type { CallResult, Emote } from './agent-contract';
 import { isBlockId } from './blocks';
 import { HEIGHT } from './terrain';
+import type { EntityChange, EntityView, Vitals } from './entities';
 import type { Edit, Vec3 } from './types';
+import type { SettingsPatch, WorldSettings } from './world-settings';
 
 export const MAX_TEXT = 300;
 export const MAX_NAME = 20;
@@ -17,7 +19,7 @@ export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent:
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }
@@ -30,7 +32,17 @@ export type ClientMessage =
   | ({ type: 'state' } & PlayerState)
   | { type: 'edit'; x: number; y: number; z: number; block: number }
   | { type: 'chat'; text: string }
-  | { type: 'agent_request'; text: string; view: PlayerView };
+  | { type: 'agent_request'; text: string; view: PlayerView }
+  | { type: 'attack'; id: string }
+  /** The use button (right click) on an entity or a block. */
+  | { type: 'interact'; id?: string; block?: Vec3 }
+  | { type: 'respawn' }
+  | { type: 'settings'; patch: SettingsPatch }
+  /** For a feature's own messages; see registerClientMessage. The data is untrusted. */
+  | { type: 'feature'; name: string; data?: unknown };
+
+/** Something going on in the whole world, such as a raid. `elapsed` is in seconds, for those who join in the middle. */
+export interface WorldEvent { name: string; payload: Record<string, unknown>; elapsed: number }
 
 export type AgentEvent =
   | { type: 'agent_event'; requesterId: string; stage: 'thinking'; detail?: string }
@@ -42,7 +54,7 @@ export type AgentEvent =
     };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: string; name: string; world: string; seed: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number }
+  | { type: 'welcome'; id: string; name: string; world: string; seed: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[] }
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }
@@ -52,11 +64,25 @@ export type ServerMessage =
   | { type: 'teleport'; pos: Vec3 }
   | { type: 'give'; block: number }
   | { type: 'time'; time: number }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'entity_spawn'; entities: EntityView[] }
+  | { type: 'entity_update'; changes: EntityChange[] }
+  | { type: 'entity_remove'; ids: string[]; died: boolean }
+  | { type: 'entity_damage'; id: string; amount: number; hp: number }
+  /** Your own health. */
+  | { type: 'vitals'; vitals: Vitals }
+  /** Someone was hurt. `push` is a shove in blocks a second, for that player's own game to apply. */
+  | { type: 'player_damage'; id: string; amount: number; cause: string; push?: Vec3 }
+  | { type: 'player_death'; id: string; name: string; cause: string }
+  | { type: 'player_respawn'; id: string }
+  | { type: 'settings'; settings: WorldSettings }
+  | ({ type: 'world_event'; active: boolean } & WorldEvent)
+  | { type: 'feature'; name: string; data?: unknown };
 
 const num = (v: unknown, limit = 1e6): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= limit;
 const vec = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every((n) => num(n));
 const intVec = (v: unknown): v is Vec3 => vec(v) && v.every(Number.isInteger);
+const entityId = (v: unknown): v is string => typeof v === 'string' && /^e\d{1,12}$/.test(v);
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 
 export function cleanText(s: string, max = MAX_TEXT): string {
@@ -90,6 +116,17 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const hit = v.hit && intVec(v.hit.block) && intVec(v.hit.adjacent) ? { block: v.hit.block, adjacent: v.hit.adjacent } : null;
       return { type: 'agent_request', text: cleanText(m.text), view: { pos: v.pos, yaw: v.yaw, pitch: v.pitch, hit } };
     }
+    case 'attack':
+      return entityId(m.id) ? { type: 'attack', id: m.id } : null;
+    case 'interact':
+      if (entityId(m.id)) return { type: 'interact', id: m.id };
+      return intVec(m.block) ? { type: 'interact', block: m.block } : null;
+    case 'respawn':
+      return { type: 'respawn' };
+    case 'settings':
+      return m.patch && typeof m.patch === 'object' ? { type: 'settings', patch: m.patch } : null;
+    case 'feature':
+      return typeof m.name === 'string' && /^[a-z0-9:_-]{1,40}$/.test(m.name) ? { type: 'feature', name: m.name, data: m.data } : null;
     default:
       return null;
   }

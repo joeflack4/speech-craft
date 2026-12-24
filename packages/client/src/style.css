@@ -79,3 +79,22 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #invite { margin-top: 8px; }
 #startproblem { margin: 8px 0 0; color: #ffb3c4; font-weight: 600; }
 #play { margin-top: 14px; }
+#tint, #tint div, #hurt { position: fixed; inset: 0; pointer-events: none; }
+#tint .pulse { animation: breathe 2.4s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: 0.55; } to { opacity: 1; } }
+#hurt { opacity: 0; box-shadow: inset 0 0 120px 40px rgba(220, 30, 30, 0.75); }
+#hurt.on { animation: hurt 0.5s ease-out; }
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #tint .pulse { animation: none; } }
+#vitals { bottom: 92px; left: 50%; transform: translateX(-50%); display: flex; gap: 26px; pointer-events: none; }
+#hearts, #hunger { display: flex; gap: 3px; }
+#vitals i { width: 20px; height: 20px; background: rgba(20, 28, 50, 0.75); clip-path: polygon(50% 96%, 4% 48%, 4% 22%, 20% 6%, 38% 6%, 50% 20%, 62% 6%, 80% 6%, 96% 22%, 96% 48%); }
+#hunger i { clip-path: circle(46%); }
+#hearts .full { background: #ff5c7a; }
+#hearts .half { background: linear-gradient(90deg, #ff5c7a 50%, rgba(20, 28, 50, 0.75) 50%); }
+#hunger .full { background: #f2a65a; }
+#hunger .half { background: linear-gradient(90deg, #f2a65a 50%, rgba(20, 28, 50, 0.75) 50%); }
+#menusections details { margin: 8px 0; }
+#menusections summary { cursor: pointer; font-weight: 700; }
+.note { margin: 4px 0 10px; font-size: 15px; }
+.controlrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { B, type ClientMessage, type Hosting, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
+import { B, PROTOCOL, type ClientMessage, type Hosting, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
 import { FRIEND_PORTS, decodeInvite, encodeInvite } from '../src/friends';
 import { startServer } from '../src/server';
 
@@ -242,7 +242,7 @@ describe('inviting friends from another computer', () => {
     expect(await refusal(guest.port, local(code, { key: (door.key + 1) % 2 ** 26 }))).toMatch(/not right any more/);
     expect(await refusal(guest.port, 'nonsense')).toMatch(/isn't right/);
     await expect(new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${door.port}/friend?key=${door.key}&v=1`, { origin: 'https://evil.example' });
+      const ws = new WebSocket(`ws://127.0.0.1:${door.port}/friend?key=${door.key}&v=${PROTOCOL}`, { origin: 'https://evil.example' });
       ws.once('open', resolve); ws.once('error', reject);
     })).rejects.toThrow();
 
@@ -270,7 +270,7 @@ describe('inviting friends from another computer', () => {
     const a = await Client.join(own.port, 'Ana');
     const door = decodeInvite((await ask(own.port, 'POST', 'main')).body.codes[0].code)!;
     const attempt = (key: number) => new Promise<number>((resolve) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${door.port}/friend?key=${key}&v=1`);
+      const ws = new WebSocket(`ws://127.0.0.1:${door.port}/friend?key=${key}&v=${PROTOCOL}`);
       ws.once('unexpected-response', (_req, res) => { resolve(res.statusCode ?? 0); ws.terminate(); });
       ws.on('error', () => {});
       ws.once('open', () => { resolve(101); ws.close(); });
@@ -278,6 +278,34 @@ describe('inviting friends from another computer', () => {
     for (let i = 0; i < 30; i++) expect(await attempt((door.key + 1 + i) % 2 ** 26)).toBe(401);
     expect(await attempt(door.key)).toBe(429);
     a.client.ws.close();
+    await own.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+});
+
+describe('creatures with two players', () => {
+  it('are seen by both, can be fought, and forget nothing for late comers', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'speechcraft-creature-'));
+    const own = await startServer({ port: 0, host: '127.0.0.1', dataDir });
+    const a = await Client.join(own.port, 'Ana');
+    const b = await Client.join(own.port, 'Bo');
+    expect(a.welcome).toMatchObject({ settings: { mode: 'creative', peaceful: true }, entities: [], vitals: { hp: 20, dead: false }, events: [] });
+    a.client.send({ type: 'settings', patch: { features: { 'test-creature': { damage: 20 } } } });
+    expect((await b.client.next('settings')).settings.features).toEqual({ 'test-creature': { damage: 20 } });
+    b.client.send({ type: 'state', pos: [a.welcome.spawn[0] + 40, a.welcome.spawn[1], a.welcome.spawn[2]], yaw: 0, pitch: 0 });
+    a.client.send({ type: 'feature', name: 'test-creature:spawn' });
+    const seen = await Promise.all([a, b].map(async (p) => (await p.client.next('entity_spawn')).entities[0].id));
+    expect(seen[0]).toBe(seen[1]);
+    const c = await Client.join(own.port, 'Cy');
+    expect(c.welcome.entities.map((e) => e.id)).toEqual([seen[0]]);
+    c.client.ws.close();
+
+    // It walks over and bites; Bo sees Ana fall and come back.
+    expect(await b.client.next('player_death')).toMatchObject({ id: a.welcome.id, name: 'Ana' });
+    a.client.send({ type: 'respawn' });
+    expect((await b.client.next('player_respawn')).id).toBe(a.welcome.id);
+    a.client.send({ type: 'attack', id: seen[0] });
+    expect(await b.client.next('entity_damage')).toMatchObject({ id: seen[0], amount: 2, hp: 6 });
     await own.close();
     rmSync(dataDir, { recursive: true, force: true });
   });

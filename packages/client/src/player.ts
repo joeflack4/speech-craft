@@ -12,6 +12,8 @@ export class Player {
   pitch = 0;
   flying = false;
   onGround = false;
+  /** Sideways shove from being hit. Fades away. */
+  private shove: [number, number] = [0, 0];
 
   constructor(private world: World) {}
 
@@ -49,6 +51,11 @@ export class Player {
     return false;
   }
 
+  push([x, y, z]: Vec3): void {
+    this.shove = [x, z];
+    if (!this.flying) this.vel[1] = Math.max(this.vel[1], y);
+  }
+
   update(dt: number, keys: ReadonlySet<string>): void {
     // If something was built around us, climb out on top of it.
     for (let i = 0; i < HEIGHT && this.collides(...this.pos); i++) this.pos[1] = Math.floor(this.pos[1]) + 1;
@@ -78,6 +85,10 @@ export class Player {
       this.vel[1] = Math.max(this.vel[1] - 28 * dt, -50);
       if (up && this.onGround) this.vel[1] = 8.8;
     }
+
+    this.vel[0] += this.shove[0];
+    this.vel[2] += this.shove[1];
+    for (const i of [0, 1] as const) this.shove[i] = Math.abs(this.shove[i]) < 0.1 ? 0 : this.shove[i] * Math.exp(-6 * dt);
 
     const blockedX = this.moveAxis(0, this.vel[0] * dt);
     const blockedZ = this.moveAxis(2, this.vel[2] * dt);

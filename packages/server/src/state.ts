@@ -64,6 +64,9 @@ export class GameState {
   /** The last thing the helper made or moved for each player, for "make it bigger". */
   lastBy = new Map<string, string>();
   dirty = false;
+  /** Settings, feature data and saved entities, as loaded. Game reads it and supplies what to save. */
+  extra?: unknown;
+  collectExtra: () => unknown = () => this.extra;
   private timeAt = 0.35;
   private timeSet = Date.now();
   /** Cells changed since the last drain, for broadcasting. */
@@ -243,7 +246,7 @@ export class GameState {
     const file = join(dir, 'world.json');
     const data = {
       version: 1, seed: this.seed, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
-      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack,
+      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
     renameSync(`${file}.tmp`, file);
@@ -268,6 +271,7 @@ export class GameState {
     for (const obj of data.objects ?? []) state.index(obj);
     state.undoStack = data.undo ?? [];
     state.redoStack = data.redo ?? [];
+    state.extra = data.game;
     state.dirty = false;
     return state;
   }

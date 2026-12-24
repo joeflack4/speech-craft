@@ -151,6 +151,8 @@ packages/effects   generic "user says something, app changes" agent library (its
 desktop            Electron wrapper
 ```
 
+To add creatures, survival rules, events or mods, see [docs/entities.md](docs/entities.md).
+
 ## Known gaps
 
 - Safety checks are English-only and word-list based in front of the models. Do not run this for strangers yet.

@@ -17,7 +17,11 @@ export class Music {
   private readonly scheduler: MusicScheduler;
 
   constructor(private readonly settings: Settings) {
-    this.player = new MusicPlayer(() => { this.scheduler.ended(seconds()); this.draw(); }, () => this.draw());
+    this.player = new MusicPlayer(() => {
+      if (this.override && this.settings.music) this.playOverride();
+      else this.scheduler.ended(seconds());
+      this.draw();
+    }, () => this.draw());
     this.scheduler = new MusicScheduler({
       tracks: { title: TITLE_TRACKS.map((t) => t.id), game: GAME_TRACKS.map((t) => t.id) },
       start: (track) => { this.player.play(track); this.draw(); },
@@ -30,7 +34,7 @@ export class Music {
 
     // Browsers keep sound off until the first click or key press.
     for (const type of ['click', 'keydown']) addEventListener(type, () => { if (this.player.blocked) this.player.attempt(); });
-    setInterval(() => { this.scheduler.tick(seconds()); this.updateDuck(); }, 200);
+    setInterval(() => { if (!this.override) this.scheduler.tick(seconds()); this.updateDuck(); }, 200);
     this.scheduler.enter('title', seconds(), this.titleTrack());
     this.draw();
   }
@@ -44,6 +48,32 @@ export class Music {
   leaveGame(): void {
     this.scheduler.enter('title', seconds(), this.titleTrack());
     this.draw();
+  }
+
+  /** Tracks that features want instead of the usual music. The newest one plays, in a loop. */
+  private readonly overrides = new Map<string, string>();
+  private overrideStarted = 0;
+  private get override(): string | undefined { return [...this.overrides.values()].pop(); }
+
+  setOverride(id: string, track: string | null): void {
+    const before = this.override;
+    this.overrides.delete(id);
+    if (track) this.overrides.set(id, track);
+    if (this.override === before) return;
+    // Stops whatever plays now, and starts a fresh wait for when the override is over.
+    this.scheduler.stop(seconds());
+    this.player.stop();
+    if (this.override && this.settings.music) this.playOverride();
+    this.draw();
+  }
+
+  private playOverride(): void {
+    // A missing file "ends" at once; don't try again many times a second.
+    const wait = Math.max(0, 2 - (seconds() - this.overrideStarted));
+    this.overrideStarted = seconds() + wait;
+    const track = this.override!;
+    if (!wait) this.player.play(track);
+    else setTimeout(() => { if (this.override === track && this.settings.music) this.player.play(track); }, wait * 1000);
   }
 
   /** Music drops while the player talks, so the microphone hears them clearly. */
@@ -68,11 +98,13 @@ export class Music {
     this.settings.music = on;
     saveSettings(this.settings);
     this.scheduler.setOn(on, seconds());
+    if (this.override) { if (on) this.playOverride(); else this.player.stop(); }
     this.draw();
   }
 
   private playNow(track: string): void {
     if (!this.settings.music) this.setOn(true);
+    if (this.override) return;
     this.scheduler.play(track, seconds());
   }
 

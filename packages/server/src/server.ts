@@ -6,13 +6,15 @@ import type { Duplex } from 'node:stream';
 import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
-  MAX_TEXT, PROTOCOL, findSpawn, parseClientMessage,
+  MAX_TEXT, PROTOCOL, findSpawn, freshVitals, parseClientMessage,
   type Agent, type Decision, type Hosting, type PlayerInfo, type PlayerView, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
+import './features';
+import { Game, TICK, type GamePlayer } from './game';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -28,7 +30,7 @@ export interface ServerOptions {
   friendsHost?: string;
 }
 
-interface Player extends PlayerInfo {
+interface Player extends GamePlayer {
   ws: WebSocket;
   /** Whose memory the helper uses for "it". */
   session: string;
@@ -37,14 +39,13 @@ interface Player extends PlayerInfo {
   budget: number;
   budgetAt: number;
   hasState: boolean;
-  /** Came in with an invite code. */
-  guest: boolean;
 }
 
 /** A world that is open right now: its state and who is in it. */
 interface Room {
   id: string;
   state: GameState;
+  game: Game;
   spawn: Vec3;
   players: Map<string, Player>;
   history: TurnInput['history'];
@@ -101,7 +102,16 @@ export async function startServer(options: ServerOptions = {}) {
     const open = rooms.get(id);
     if (open || !worlds.get(id)) return open;
     const state = worlds.open(id);
-    const room: Room = { id, state, spawn: findSpawn(state.seed), players: new Map(), history: [], working: 0 };
+    const spawn = findSpawn(state.seed);
+    const players: Room['players'] = new Map();
+    const game = new Game(state, spawn, {
+      players: () => players.values(),
+      send: (p, msg) => send(p as Player, msg),
+      // Not through `room`, which doesn't exist yet while saved entities are put back.
+      broadcast: (msg) => { for (const p of players.values()) send(p, msg); },
+      flushEdits: () => flushEdits(room, 'player'),
+    });
+    const room: Room = { id, state, game, spawn, players, history: [], working: 0 };
     rooms.set(id, room);
     return room;
   }
@@ -352,15 +362,17 @@ export async function startServer(options: ServerOptions = {}) {
         const { state, players, spawn } = room;
         if (players.size >= MAX_PLAYERS) { refuse('That world is full.'); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false, guest: invitedTo !== undefined };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false, guest: invitedTo !== undefined, vitals: freshVitals() };
         players.set(id, player);
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
           type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, spawn, time: state.time,
           edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
+          ...room.game.welcome(player),
         });
         broadcast(room, { type: 'player_join', player: info(player) }, id);
         broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
+        room.game.joined(player);
         return;
       }
       // Token bucket for edits and chat.
@@ -374,15 +386,15 @@ export async function startServer(options: ServerOptions = {}) {
       };
       switch (msg.type) {
         case 'state':
+          // Someone who is out of health stays where they fell.
+          if (player.vitals.dead) break;
           player.pos = msg.pos; player.yaw = msg.yaw; player.pitch = msg.pitch; player.hasState = true;
           broadcast(room, { type: 'player_state', id: player.id, pos: msg.pos, yaw: msg.yaw, pitch: msg.pitch }, player.id);
           break;
         case 'edit': {
           const d = Math.hypot(msg.x + 0.5 - player.pos[0], msg.y + 0.5 - player.pos[1] - 1.6, msg.z + 0.5 - player.pos[2]);
-          if (d <= 10 && spend() && msg.y > 1) {
-            room.state.set(msg.x, msg.y, msg.z, msg.block);
-            flushEdits(room, 'player');
-          } else {
+          if (d <= 10 && spend() && msg.y > 1 && room.game.edit(player, [msg.x, msg.y, msg.z, msg.block])) flushEdits(room, 'player');
+          else {
             // Rejected: put the sender's copy back.
             send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.get(msg.x, msg.y, msg.z)]], source: 'player' });
           }
@@ -404,11 +416,17 @@ export async function startServer(options: ServerOptions = {}) {
         case 'agent_request':
           void handleAgent(room, player, msg.text, msg.view);
           break;
+        case 'attack': if (spend()) room.game.attack(player, msg.id); break;
+        case 'interact': if (spend()) room.game.interact(player, msg); flushEdits(room, 'player'); break;
+        case 'respawn': room.game.respawn(player); break;
+        case 'settings': if (spend()) room.game.changeSettings(msg.patch); break;
+        case 'feature': if (spend()) room.game.message(player, msg.name, msg.data); break;
       }
     });
     ws.on('close', () => {
       if (!player) return;
       room.players.delete(player.id);
+      room.game.left(player);
       broadcast(room, { type: 'player_leave', id: player.id });
       broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} left.` });
       if (!room.players.size) save(room);
@@ -429,6 +447,7 @@ export async function startServer(options: ServerOptions = {}) {
     }
   };
   const autosave = setInterval(saveAll, 10_000);
+  const ticker = setInterval(() => { for (const room of rooms.values()) if (room.players.size) room.game.tick(); }, TICK * 1000);
 
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
@@ -439,6 +458,7 @@ export async function startServer(options: ServerOptions = {}) {
     port: (http.address() as AddressInfo).port,
     async close(): Promise<void> {
       clearInterval(autosave);
+      clearInterval(ticker);
       uninvite();
       for (const client of wss.clients) client.terminate();
       wss.close();

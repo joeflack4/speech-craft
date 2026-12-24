@@ -11,3 +11,7 @@ export * from './generators/canvas';
 export * from './generators/structures';
 export * from './generators/features';
 export * from './generators/areas';
+export * from './entities';
+export * from './world-settings';
+export * from './crafting';
+export * from './features';

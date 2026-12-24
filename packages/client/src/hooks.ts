@@ -1,0 +1,103 @@
+/** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
+import type * as THREE from 'three';
+import type { ClientMessage, Edit, EntityView, SettingValue, SettingsPatch, Vec3, Vitals, World, WorldSettings } from '@speech-craft/shared';
+import type { Player } from './player';
+
+/** What a feature can see and do. Only valid once a world has been entered. */
+export interface ClientGame {
+  readonly me: { id: string; vitals: Vitals };
+  readonly player: Player;
+  readonly world: World;
+  readonly scene: THREE.Scene;
+  readonly settings: WorldSettings;
+  readonly entities: ReadonlyMap<string, EntityView>;
+  /** The block picked in the hotbar. */
+  readonly heldBlock: number;
+  /** 0 to 1; 0.5 is noon. */
+  readonly dayTime: number;
+  mod(id: string): boolean;
+  options<T extends Record<string, SettingValue>>(feature: string): T;
+  send(msg: ClientMessage): void;
+  /** Reaches the server's registerClientMessage(name). */
+  tell(name: string, data?: unknown): void;
+  changeSettings(patch: SettingsPatch): void;
+  /** Changes a block here at once, and asks the server to. */
+  edit(edit: Edit): void;
+  /** A short line at the top of the screen. */
+  hint(text: string, seconds?: number): void;
+  log(text: string): void;
+  /**
+   * Colours the whole screen, such as 'rgba(200, 20, 20, 0.35)', until cleared with null. `id` keeps features apart.
+   * `pulse` makes it breathe slowly.
+   */
+  tint(id: string, colour: string | null, pulse?: boolean): void;
+  /** Loops a track (public/music/<track>.ogg) instead of the usual music, until cleared with null. Respects mute and volume. */
+  music(id: string, track: string | null): void;
+  /** Shows a feature's own window, such as an inventory, and frees the mouse. Esc closes it. */
+  openPanel(content: HTMLElement, onClose?: () => void): void;
+  closePanel(): void;
+  readonly panelOpen: boolean;
+}
+
+export interface EntityModel {
+  /** Feet at the origin, facing -z. Use materials of its own: they flash when it is hit. */
+  object: THREE.Object3D;
+  /** Every frame. `speed` is how fast it is walking, in blocks a second; `time` is in seconds. */
+  update?(entity: EntityView, dt: number, info: { speed: number; time: number }): void;
+  dispose?(): void;
+}
+
+export interface ClientFeature {
+  id: string;
+  /** Entered a world. Settings, entities and vitals are ready. Events already going on follow. */
+  entered?(game: ClientGame): void;
+  frame?(game: ClientGame, dt: number): void;
+  settingsChanged?(game: ClientGame): void;
+  vitalsChanged?(game: ClientGame): void;
+  died?(game: ClientGame, cause: string): void;
+  respawned?(game: ClientGame): void;
+  /** While playing. Return true to stop the usual action. `down` is false on release. */
+  key?(game: ClientGame, code: string, down: boolean): boolean | void;
+  /** Button 0 is left, 2 is right. `block` and `entity` are what is under the crosshair. Return true to stop the usual action. */
+  mouse?(game: ClientGame, button: number, down: boolean, aim: Aim): boolean | void;
+}
+export interface Aim { entity: EntityView | null; block: { block: Vec3; adjacent: Vec3 } | null }
+
+export type MessageHandler = (game: ClientGame, data: any) => void;
+export interface EventHandler {
+  start?(game: ClientGame, payload: Record<string, any>, elapsed: number): void;
+  stop?(game: ClientGame, payload: Record<string, any>): void;
+}
+export interface MenuSection {
+  id: string;
+  title: string;
+  /** Lower comes first. Mods is 50 and Developer is 100. */
+  order?: number;
+  /** Fills the section. Called on entering a world and whenever its settings change. */
+  render(root: HTMLElement, game: ClientGame): void;
+}
+
+export const entityModels = new Map<string, (entity: EntityView) => EntityModel>();
+export const features: ClientFeature[] = [];
+export const messageHandlers = new Map<string, MessageHandler>();
+export const eventHandlers = new Map<string, EventHandler[]>();
+export const menuSections: MenuSection[] = [];
+export const developerSections: MenuSection[] = [];
+
+const once = (list: { id: string }[], id: string, what: string) => { if (list.some((x) => x.id === id)) throw new Error(`${what} "${id}" is registered twice`); };
+
+export function registerEntityModel(kind: string, make: (entity: EntityView) => EntityModel): void {
+  if (entityModels.has(kind)) throw new Error(`Model for "${kind}" is registered twice`);
+  entityModels.set(kind, make);
+}
+export function registerClientFeature(feature: ClientFeature): void { once(features, feature.id, 'Feature'); features.push(feature); }
+/** Handles what the server sends with game.tell(name, data). */
+export function registerServerMessage(name: string, handler: MessageHandler): void {
+  if (messageHandlers.has(name)) throw new Error(`Server message "${name}" is registered twice`);
+  messageHandlers.set(name, handler);
+}
+/** Follows a world event started on the server with game.startEvent(name). */
+export function registerWorldEvent(name: string, handler: EventHandler): void { eventHandlers.set(name, [...(eventHandlers.get(name) ?? []), handler]); }
+export function registerMenuSection(section: MenuSection): void { once(menuSections, section.id, 'Menu section'); menuSections.push(section); }
+/** A sub-section of Developer. */
+export function registerDeveloperSection(section: MenuSection): void { once(developerSections, section.id, 'Developer section'); developerSections.push(section); }

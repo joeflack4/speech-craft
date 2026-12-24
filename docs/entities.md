@@ -1,0 +1,73 @@
+# Entities, health, settings and mods: where features plug in
+
+Everything here runs on the server and is drawn by the clients. With no feature switched on, the game is plain creative building.
+The test creature (`features/test-creature.ts` in all three packages) is a small working example of nearly every hook. It can be deleted when real creatures exist.
+
+## Adding a feature
+
+A feature is up to three new files, each with **one import line**:
+
+| Part | File | Add the line to |
+| --- | --- | --- |
+| Shared: kinds, settings, mods, recipes | `packages/shared/src/features/<name>.ts` | `packages/shared/src/features/index.ts` (`export * from './<name>';`) |
+| Server: behaviour and rules | `packages/server/src/features/<name>.ts` | `packages/server/src/features/index.ts` (`import './<name>';`) |
+| Client: models, menu, HUD | `packages/client/src/features/<name>.ts` | `packages/client/src/features/index.ts` (`import './<name>';`) |
+
+Prefix names with the feature (`raid:start`, `raid_brute`), because every registry refuses a name used twice. An error in a hook is logged once and does not stop the world.
+
+## Shared
+
+- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. Faction is `hostile`, `friendly` or `neutral`.
+- `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
+- `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
+- `registerRecipe({ id, name, inputs, output, feature? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. There is no crafting screen yet.
+- World settings are `{ mode, peaceful, mods, features }`. Changing the mode also sets `peaceful` (creative: on, survival: off) unless the same change sets it.
+
+## Server (`hooks.ts`, `game.ts`)
+
+- `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
+- `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` and `playerAttacks` can return a different amount; `allowEdit` can return false.
+- `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it.
+
+The `game` object (one for each open world):
+
+- Entities: `spawn(kind, pos, { yaw, state, faction, maxHp })`, `despawn`, `damageEntity(entity, amount, { player | entity | cause }, from?)`, `entities`, `entity(id)`. `spawn` returns undefined at the limit of 150.
+- Finding: `nearestPlayer`, `nearestEntity(pos, faction, range, match)`, `nearestStructure` (things Pip built), `canSee(from, to)`, `eyes(who)`.
+- Moving: `moveToward`, `moveAway`, `face`, `jump`. Blocks: `getBlock`, `setBlock`. For something in the air, set `entity.vel` yourself; gravity still applies.
+- Players: `players`, `alive`, `damagePlayer(player, amount, cause, from?)`, `healPlayer`, `sendVitals` (after changing `player.vitals`, such as hunger), `sinceHurt`. The cause reads as "Ended by ___".
+- Settings: `settings`, `mod(id)`, `options(feature)`, `changeSettings(patch)`.
+- Saving: `data(feature, fresh)` is an object saved with the world; call `markDirty()` after changing it. `scratch(feature, fresh)` is forgotten when the world closes.
+- Events: `startEvent(name, payload)`, `stopEvent(name)`, `eventAge(name)`. Players who join in the middle are told too.
+- `tell(name, data, player?)` reaches `registerServerMessage` on one client or all.
+
+`entity.state` is sent to clients (keep it small). `entity.memory` stays on the server. `entity.age` is in seconds, so it works as a timer.
+
+The world ticks 15 times a second while someone is in it. Entities further than 48 blocks from every player stand still.
+
+## Client (`hooks.ts`, `menu.ts`)
+
+- `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
+- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, key, mouse })`: `key` and `mouse` can return true to replace the usual action, such as breaking a block.
+- `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
+- `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. They are drawn again when settings change.
+- Controls from `menu.ts`: `numberControl`, `toggleControl`, `choiceControl`, `buttonControl`, `rowOf`, `note`, and `settingControls(game, feature)`, which makes controls for everything in `registerFeatureSettings`.
+
+The client's `game` object has `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
+
+- `tint(id, colour | null, pulse?)` colours the screen.
+- `music(id, track | null)` loops `packages/client/public/music/<track>.ogg` instead of the usual music. It follows the player's volume and mute.
+- `openPanel(element, onClose?)` and `closePanel()` show a window, such as an inventory, and free the mouse.
+
+## Health
+
+20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival nothing heals by itself; that is for the survival feature. Damage has half a second of safety after each hit, and three seconds after a respawn.
+
+## Not here yet
+
+- No path finding. Creatures walk straight at things, step up one block, and feel their way round small walls.
+- Health and hunger are not saved for each player: joining again starts at full health.
+- The hotbar only holds blocks, without counts.
+- Any player, guests too, can change settings and use Developer (#37).
+- Players' positions come from their own game, so the server can't measure falls by itself.
+- The Music and Play with friends parts of the menu are still plain HTML, above the registered sections.
+- When messages or blocks change, raise `PROTOCOL` in `packages/shared/src/protocol.ts`.

@@ -10,7 +10,14 @@
 <body>
   <canvas id="game" aria-label="Game world"></canvas>
 
+  <div id="tint" aria-hidden="true"></div>
+  <div id="hurt" aria-hidden="true"></div>
+
   <div id="hud">
+    <div id="vitals" hidden>
+      <div id="hearts" role="img"></div>
+      <div id="hunger" role="img" hidden></div>
+    </div>
     <div id="crosshair"></div>
     <div id="hint"></div>
     <div id="bubble" hidden></div>
@@ -104,6 +111,7 @@
         <p id="musicnow" aria-live="polite"></p>
         <div id="musictracks"></div>
       </fieldset>
+      <div id="menusections"></div>
       <label>Your name <input id="name" maxlength="20" /> <small>used next time you join</small></label>
       <div class="controls"></div>
       <div class="menubuttons">
@@ -111,6 +119,16 @@
         <button id="home" class="big">Home screen</button>
         <button id="exit" class="big">Exit game</button>
       </div>
+    </div>
+  </div>
+
+  <div id="panel" class="overlay" hidden><div class="card"></div></div>
+
+  <div id="death" class="overlay" hidden>
+    <div class="card">
+      <h2>Out of hearts!</h2>
+      <p id="deathcause" class="lead" role="alert"></p>
+      <button id="respawn" class="big">Try again</button>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>
