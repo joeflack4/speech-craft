@@ -15,9 +15,13 @@ const SHADER = `
   float lampLevel = CELL.y * 15.0;
   float skyShare = pow(0.82, 15.0 - skyLevel) * min(skyLevel, 1.0);
   float lampShare = pow(0.84, max(14.0 - lampLevel, 0.0)) * min(lampLevel, 1.0);
-  vec3 lampGlow = diffuseColor.rgb * vec3(0.8, 0.66, 0.47) * lampShare;
-  outgoingLight = max((outgoingLight - totalEmissiveRadiance) * skyShare, max(lampGlow, diffuseColor.rgb * darkest)) + totalEmissiveRadiance;
+  vec3 base = max((outgoingLight - totalEmissiveRadiance) * skyShare, diffuseColor.rgb * darkest);
+  // Lamps fill in what the sky leaves dark, so by day they change next to nothing.
+  outgoingLight = base + max(diffuseColor.rgb - base, 0.0) * vec3(0.85, 0.7, 0.5) * lampShare * FACE + totalEmissiveRadiance;
 `;
+
+/** A mesh has its faces shaded already. Things that move are shaded here, so that lamp light doesn't flatten them. */
+const UPRIGHT = '(0.8 + 0.2 * dot(normal, normalize(viewMatrix[1].xyz)))';
 
 /** Makes a lit material take the light of cells: from the mesh's `cellLight`, or the one level given. */
 export function litByCells<M extends THREE.Material>(material: M, level?: { value: THREE.Vector2 }): M {
@@ -31,7 +35,7 @@ export function litByCells<M extends THREE.Material>(material: M, level?: { valu
       head += 'varying vec2 vCellLight;\n';
       shader.vertexShader = `attribute vec2 cellLight;\nvarying vec2 vCellLight;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCellLight = cellLight;')}`;
     }
-    shader.fragmentShader = head + shader.fragmentShader.replace('#include <opaque_fragment>', `${SHADER.replaceAll('CELL', level ? 'cellLevel' : 'vCellLight')}\n#include <opaque_fragment>`);
+    shader.fragmentShader = head + shader.fragmentShader.replace('#include <opaque_fragment>', `${SHADER.replace('FACE', level ? UPRIGHT : '1.0').replaceAll('CELL', level ? 'cellLevel' : 'vCellLight')}\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => (level ? 'cell-level' : 'cell-mesh');
   return material;

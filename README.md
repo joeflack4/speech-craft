@@ -87,7 +87,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 
 ## Caves and ores
 
-Under new worlds there are winding tunnels and large caverns. Some open on hillsides, so you can walk in without digging. It gets dark down there, and lamps help.
+Under new worlds there are winding tunnels and large caverns. Some open on hillsides, so you can walk in without digging. It is dark down there: take torches.
 
 | Material | Where to look | Pickaxe needed (survival) |
 | --- | --- | --- |
@@ -99,6 +99,15 @@ Under new worlds there are winding tunnels and large caverns. Some open on hills
 
 Each has a storage block, and you can ask Pip for any of them or to build with the blocks.
 Worlds saved before caves were added keep their ground exactly as it was. Make a new world to get caves.
+
+## Light and dark
+
+The sky lights everything under it. Closed rooms and caves are dark, and light from lamps and torches fades as it goes, round corners but not through walls. Night outdoors is dim but easy to see in.
+
+- **Torches:** 1 coal and 1 stick make 4, by hand. Right click a floor or the side of a wall. If what holds one goes, you get it back. In creative, pick them from **E** or ask Pip to "give me a torch".
+- **What shines:** torches, Glow Lamps (and Pip's campfire, which has one on top), lanternstone and a lit furnace.
+- **What lets light through:** glass, fences, gates, ladders, and open doors and trapdoors. Water and leaves dim it a little. Whole blocks, slabs, stairs and shut doors stop it.
+- **Brightness in the dark** (menu): lifts the darkest places, just for you. It does not change where creatures appear.
 
 ## Music
 
@@ -121,7 +130,7 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 - **Ask Pip** "how do I make a pickaxe?" and the answer comes from the recipe list, without any model.
 - **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
 - **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
-- **Things on the ground:** what you dig with a full bag, and doors and ladders that fall, lie there to be picked up by walking close. They vanish after 5 minutes, except a fallen bag.
+- **Things on the ground:** what you dig with a full bag, and doors, ladders and torches that fall, lie there to be picked up by walking close. They vanish after 5 minutes, except a fallen bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
 - **Pip and chests:** moving a build takes the chests and furnaces in it along, contents and all. Pip won't remove, resize, recolour, undo or build over one with things in it.
 
@@ -156,7 +165,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 | Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Coal | 4 |
 
 - The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
-- They never appear close by, in plain sight, near where you start, near lamps or lanternstone, or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
+- They never appear close by, in plain sight, near where you start, where a torch, lamp or other light is shining (a torch keeps them 9 steps away), or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
 - Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
 - **Peaceful** in the menu sends them all away. Creative worlds have none.
 
@@ -271,16 +280,15 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - Tools: there is no hoe until farming comes, and no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
 - Water does not flow. There are no animals, and no sound effects (there is [music](#music)).
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
-- Dark is worked out roughly (night, or three blocks overhead, and no lamp within 7), not from real light.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
 - Food can't be cooked yet. Old worlds, made before caves, have no ores, so they have no iron or diamond.
 - A chest's picture is hidden if a block is right on top of it. Chests, furnaces and workbenches look the same from every side.
 - Copying a build leaves its chests and furnaces behind.
 - Survival bags are saved by player name, whatever the capitals. Without accounts, anyone who joins with your name gets your bag, and everyone called "Builder" shares one.
 - Falls and drowning are worked out from positions each player's own game reports, so a changed game can avoid them.
-- There is no real light yet: it is darker the more blocks are overhead, and lamps and lanternstone brighten things nearby, even through walls.
+- Light: a held torch does not light the way until it is put down, and Pip cannot place one. Pip's own lantern body always glows. A campfire Pip built before torches came, with red wool on top, hides its lamp: break the wool.
 - Doors, ladders, stairs, slabs, fences, gates and trapdoors come in wood (stairs and slabs in stone too). Two slabs don't join into one block, stairs don't turn corners, and creatures can't open doors or climb.
-- A door or ladder that Pip removes the support of stays where it is; only breaking the block by hand takes it down.
+- A door or ladder that Pip or a raid removes the support of stays where it is; only breaking the block by hand takes it down. Torches fall either way.
 - Moving things does not rotate them. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
 - The whole edit history of the world is sent to each joining player, which will slow down very large worlds.

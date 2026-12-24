@@ -219,7 +219,7 @@ registerMenuSection({
     }
     root.append(
       toggleControl('Peaceful (no creatures)', game.settings.peaceful, (peaceful) => game.changeSettings({ peaceful })),
-      note(game.settings.peaceful ? 'Nothing will bother you.' : 'They come out at night and in dark caves. Lamps keep them from appearing nearby.'),
+      note(game.settings.peaceful ? 'Nothing will bother you.' : 'They come out at night and in dark caves. Torches and lamps keep them from appearing nearby.'),
     );
   },
 });

@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   B, BLOCKS, MOSSLING, blockLight, freshVitals, placement, shapeId, type ActionCall, type GameMode, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
+import { makeAgent } from '../src/agent';
 import { buildContext } from '../src/context';
 import { DARK_BLOCK, isCovered, isDark } from '../src/darkness';
 import { drops } from '../src/dropped-items';
@@ -108,6 +109,16 @@ describe('torches', () => {
     expect([state.get(0, UP, -2), state.get(0, UP, -1)]).toEqual([B.planks, shapeId('torch', 1)]);
   });
 
+  it('are used up by putting them down, on a floor or a wall', () => {
+    const { state, game, player, torches } = arena();
+    addItem(bagOf(game, player), { item: 'torch', count: 2 });
+    state.set(1, UP, -2, B.planks);
+    expect(game.edit(player, [0, F + 1, -1, B.torch])).toBe(true);
+    expect(game.edit(player, [0, UP, -2, shapeId('torch', 2)])).toBe(true);
+    expect(torches()).toBe(0);
+    expect(game.edit(player, [2, UP, -2, shapeId('torch', 4)])).toBe(false);
+  });
+
   it('are made four at a time from coal and a stick', () => {
     const { game, player, torches } = arena();
     addItem(bagOf(game, player), { item: 'coal', count: 1 });
@@ -115,6 +126,17 @@ describe('torches', () => {
     game.message(player, 'survival:craft', { id: 'torch' });
     expect(torches()).toBe(4);
     expect(countItems(bagOf(game, player)).coal ?? 0).toBe(0);
+  });
+
+  it('are given by Pip in creative only', async () => {
+    const agent = await makeAgent();
+    for (const mode of ['creative', 'survival'] as const) {
+      const { state, game, player } = arena(mode);
+      const ctx = buildContext(state, { pos: player.pos, yaw: 0, pitch: 0, hit: null }, player.name);
+      const result = await agent.handle({ text: 'give me a torch', speaker: player.name, history: [], context: ctx });
+      const out = executeCalls(state, result.calls, ctx, player.name, mode === 'survival' ? bagOf(game, player) : undefined);
+      expect([out.give, out.results[0].ok]).toEqual(mode === 'creative' ? [B.torch, true] : [undefined, false]);
+    }
   });
 
   it("are not made out of nothing by Pip's campfire", () => {

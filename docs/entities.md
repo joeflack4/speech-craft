@@ -26,9 +26,15 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?, tool?, colour? })`, `itemDef(id)`; every block is already an item under its key. `digSeconds(block, held)` and `blockDrops(block, held)` say how survival digging works, from the `dig` part of each block. Block ids come in ranges for each feature, listed at the top of `blocks.ts`.
 
 The ores' items (`coal`, `raw_iron`, `diamond`, `lanternstone`, `breezestone`, and the metal `iron`) and the nine-to-a-block recipes are in `features/materials.ts`. The furnace turns `raw_iron` into `iron`.
-A block that shines is listed in `glows` (`blocks.ts`) and, for how far its light reaches, in `packages/client/src/light.ts`.
+A block that shines is listed in `glows` (`blocks.ts`) to be drawn at full brightness, and in `LIGHT_SOURCES` (`shared/src/light.ts`) with how strongly it lights what is round it, 14 at most.
 
-Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors and ladders, so code that breaks blocks for a player should use it. `raycast` hits the real shape.
+## Light
+
+`shared/src/light.ts` has the rules, with a list of what lets light through. Levels are never saved. `chunkLight` works out a chunk and its margin from the 3x3 chunks, for the mesh worker; `skyLight` and `blockLight` answer for one cell by searching outward, for the server, and give the same numbers. A new block that isn't a whole cube lets light through unless `COST` says otherwise.
+
+On screen, `client/src/light.ts` adds the light in the shader. Models of entities and players take the light where they are by themselves: use `MeshLambertMaterial`, and `MeshBasicMaterial` for what should show in the dark, such as eyes and warnings.
+
+Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors, ladders and torches (`dropTorches` does the torches for code that changes blocks itself), so code that breaks blocks for a player should use it. `raycast` hits the real shape.
 
 ## Terrain and its versions
 
@@ -80,7 +86,7 @@ Every number is in the shared file: `CREATURES` (each with a rough `strength` fo
 - `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it at sunrise and far from players. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
 - `Target` is `{ pos, height, alive(), hurt(game, amount, cause, from) }`. `placeTarget(pos, hit)` makes one for a spot or a block (the blow only calls `hit`; breaking anything is up to you), `entityTarget(game, entity)` for an entity.
 - `addTargets((game, creature) => Target[])`: more things for every creature to go for, such as plants. `chooseTarget` is the one place that decides. Creatures have `faction: 'hostile'`, so plants find them with `game.nearestEntity(pos, 'hostile', range)`.
-- `mayAppear(game, kind, pos)` is the rule for appearing by itself. Darkness is `isDark` in `server/src/darkness.ts`, for real light to replace.
+- `mayAppear(game, kind, pos)` is the rule for appearing by itself. Darkness is `isDark` in `server/src/darkness.ts`: block light of `DARK_BLOCK` or less, by night or with sky light of `DARK_SKY` or less.
 - `loot(game, pos, stack, killer)` leaves drops on the ground if a player won.
 - `dice.roll` is where every random choice comes from; tests replace it.
 

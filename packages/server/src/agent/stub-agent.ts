@@ -23,6 +23,7 @@ const MATERIAL_WORDS: [RegExp, string][] = [
   [/\bblue\b/, 'wool_blue'], [/\bpurple\b/, 'wool_purple'], [/\bwhite\b/, 'wool_white'],
 ];
 const BLOCK_WORDS: [RegExp, string][] = [
+  [/\btorch(es)?\b/, 'torch'],
   [/\bgrass\b/, 'grass'], [/\bdirt\b/, 'dirt'], [/\bcobble/, 'cobble'], [/\bstone\b/, 'stone'], [/\bsand\b/, 'sand'], [/\b(log|wood)\b/, 'log'],
   [/\bplanks?\b/, 'planks'], [/\bleaves\b/, 'leaves'], [/\bglass\b/, 'glass'], [/\bwater\b/, 'water'], [/\bbricks?\b/, 'brick'], [/\bsnow\b/, 'snow'],
   [/\b(lamp|light|glow)\b/, 'lamp'], [/\bred\b/, 'wool_red'], [/\byellow\b/, 'wool_yellow'], [/\bgreen\b/, 'wool_green'], [/\bblue\b/, 'wool_blue'],
