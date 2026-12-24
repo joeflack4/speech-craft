@@ -170,6 +170,10 @@ Chests and furnaces keep their slots in `state.containers`, by kind and position
 - Anything that changes blocks for Pip must not remove a container with things in it: the executor checks with `fullInside` and `overwritten`, and undo with `replayProblem`.
 - `game.setBlock` from a new feature does not check. Leave container blocks alone there, or use `contentsAt` first.
 
+## Farming (`features/farming.ts`)
+
+Blocks 80-99 are in `shared/src/crop-table.ts`: tilled soil (dry and wet), four stages for each of the `CROPS`, and two sapling stages. A block of kind `crop` is drawn like a flower, walked through and seen through, and Pip and raiders leave it alone. The stage is the block, so nothing else is saved; `state.farm` holds where they are. The server grows them once a second while anyone is in the world, twice as fast with water within `WATER_REACH`, and turns unused soil back to dirt. Random choices come from `farmDice`. Cooked food is ordinary furnace and workbench recipes. Pip's `plant_field` is in `server/src/field.ts`.
+
 ## Creative, survival and the tutorial
 
 The switch and the table of differences are in `packages/client/src/features/mode.ts`. When a survival rule starts to work, take `soon` off its row there and change the note under the switch.
