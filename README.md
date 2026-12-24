@@ -7,37 +7,36 @@ Point somewhere and say "build me a house here", "add a waterfall here" or "move
 
 More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/screenshots/decision-trace.jpg). Open questions: [docs/questions.md](docs/questions.md).
 
-## What you need
+## Install and play (Windows)
 
-- Node.js 22 or newer (developed on 24) and npm.
-- A desktop browser with WebGL (Chrome or Edge recommended), or the desktop app below.
-- Optional, for the smart helper: a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
-- Optional, for voice on the desktop app or without browser speech recognition:
-  [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH.
+1. Install [Node.js](https://nodejs.org) 22 or newer (the LTS download is fine).
+2. Get the code: `git clone https://github.com/joeflack4/speech-craft.git`, or **Code > Download ZIP** on GitHub and unzip it.
+3. In that folder, double-click **`Install and Play.cmd`**.
 
-## Run it
+The first time takes a few minutes. It installs what it needs, puts a **Speech Craft (latest code)** icon on your Desktop and opens the game in its own window.
 
-**On Windows, with an icon:** needs Node.js. In the repo folder, run this once:
+**After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\play.ps1 -Shortcut
-```
+In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
-It puts **Speech Craft (latest code)** on your Desktop. Double-click it to play: it installs and rebuilds when something changed (a terminal shows while it does), then opens the game in its own window. Closing the window stops everything.
+### Optional extras
 
-**As an installed app:** `npm install`, then `npm run dist:win` makes `release/SpeechCraft-<version>-setup.exe`. It needs no admin rights, adds Desktop and Start menu icons, and starts the game. The installed copy stays as it was built until you run a newer installer. Both icons share one saved world.
+- **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
+- **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead.
+- **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-<version>-setup.exe`. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
-**In a browser, and for several players:**
+## Play in a browser, or with other players
 
 ```sh
 npm install
-cp .env.example .env    # then put your TYPESAFE_API_KEY in it (optional)
 npm run build
-npm start               # http://localhost:8080
+npm start               # then open http://localhost:8080 in Chrome or Edge
 ```
 
-Other players on your network can join at `http://<your-ip>:8080`. The server listens on all interfaces and has no password, so only run it on a network you trust.
-Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those network players yet.
+Other players on your network can join at `http://<your-ip>:8080`. The server listens on all interfaces and has no password, so only run it on a network you trust. Ctrl+C stops it.
+Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those network players yet. This world is saved separately from the app's.
+
+## Commands
 
 | Command | What it does |
 | --- | --- |
