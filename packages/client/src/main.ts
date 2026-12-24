@@ -7,6 +7,7 @@ import { Avatar } from './avatar';
 import { Chunks } from './chunks';
 import { Entities } from './entities';
 import './features';
+import { bindFullscreen } from './fullscreen';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
@@ -29,7 +30,7 @@ const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
   ['Tab or E', 'Bag, or all blocks'],
-  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
+  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
 ];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -443,6 +444,7 @@ function bindMenu(): void {
   $('trace').hidden = !settings.showTrace;
   $('trace').replaceChildren('Ask Pip something to see how it decides.');
   $('showtrace').onchange = () => toggleTrace();
+  bindFullscreen($<HTMLInputElement>('fullscreen'));
   $('resume').onclick = () => setMenu(false);
   // The server saves the world when its last player leaves.
   $('home').onclick = () => location.reload();

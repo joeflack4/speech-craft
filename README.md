@@ -83,6 +83,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold V, or the Talk button | Speak to Pip |
 | H | Show or hide Pip |
 | F4 | Show how Pip decided (also in the menu) |
+| F11 | Full screen on/off (also in the menu). The app starts in full screen and remembers your choice; Alt+Tab works as usual, and Esc never leaves it. In a browser, F11 and Esc are the browser's own |
 | Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
 
 ## Caves and ores

@@ -25,6 +25,8 @@
     "files": [
       "main.cjs",
       "port.cjs",
+      "preload.cjs",
+      "screen.cjs",
       "package.json",
       "icon.ico",
       "build/**"
