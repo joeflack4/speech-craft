@@ -25,6 +25,16 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 
 Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?, tool?, colour? })`, `itemDef(id)`; every block is already an item under its key. `digSeconds(block, held)` and `blockDrops(block, held)` say how survival digging works, from the `dig` part of each block. Block ids come in ranges for each feature, listed at the top of `blocks.ts`.
 
+The ores' items (`coal`, `raw_iron`, `diamond`, `lanternstone`, `breezestone`, and the metal `iron`) and the nine-to-a-block recipes are in `features/materials.ts`. A furnace has still to turn `raw_iron` into `iron`.
+A block that shines is listed in `glows` (`blocks.ts`) and, for how far its light reaches, in `packages/client/src/light.ts`.
+
+## Terrain and its versions
+
+`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 in version 2). Left out, it is the newest.
+
+Never change what a released version makes, or the ground moves under people's builds. `packages/shared/test/generator.test.ts` holds a stored hash of version 1; a change to the land, caves (`caves.ts`) or ores (`ores.ts`) needs a new version.
+`world.groundY` is the surface: where a cave opens on a hillside it gives the height the hill had, unless someone has changed that block.
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.

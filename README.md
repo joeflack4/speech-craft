@@ -82,6 +82,21 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | F4 | Show how Pip decided (also in the menu) |
 | Esc or P | Menu (Creative mode on or off, tutorial, settings, music, home screen, exit game) |
 
+## Caves and ores
+
+Under new worlds there are winding tunnels and large caverns. Some open on hillsides, so you can walk in without digging. It gets dark down there, and lamps help.
+
+| Material | Where to look | Pickaxe needed (survival) |
+| --- | --- | --- |
+| Coal | Common, near the surface and in hills | Wood |
+| Iron | Deeper down | Stone |
+| Diamond | Rare, near the bottom | Iron |
+| Lanternstone | Glowing crystals on cave walls | Stone |
+| Breezestone | Pale stone inside high hills | Wood |
+
+Each has a storage block, and you can ask Pip for any of them or to build with the blocks.
+Worlds saved before caves were added keep their ground exactly as it was. Make a new world to get caves.
+
 ## Music
 
 - **Title screen:** plays straight away in the app, or after your first click in a browser. **Next tune** goes through the four title tunes and remembers your choice; **Mute** turns all music off.
@@ -162,6 +177,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
 - Water does not flow. There is no inventory, crafting or mobs, and no sound effects (there is [music](#music)).
+- There is no real light yet: it is darker the more blocks are overhead, and lamps and lanternstone brighten things nearby, even through walls.
 - Moving things does not rotate them. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
 - The whole edit history of the world is sent to each joining player, which will slow down very large worlds.

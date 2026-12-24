@@ -1,6 +1,6 @@
 /** Validates the agent's calls against the catalogue and applies them to the world. */
 import {
-  B, forwardFromYaw, facingFromYaw, generateArea, generateFeature, generateStructure, validateCall,
+  B, forwardFromYaw, facingFromYaw, generateArea, generateFeature, generateStructure, seaLevel, validateCall,
   type ActionCall, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
   type StructureId, type Vec3,
 } from '@speech-craft/shared';
@@ -19,7 +19,7 @@ export interface ExecuteOutcome {
 }
 
 function generate(state: GameState, r: Recipe): Edit[] {
-  const env = { get: state.get, ground: state.ground };
+  const env = { get: state.get, ground: state.ground, seaLevel: seaLevel(state.gen) };
   if (r.type === 'structure') return generateStructure(r.kind as StructureId, env, r.args);
   if (r.type === 'feature') return generateFeature(r.kind as FeatureId, env, r.args);
   return generateArea(r.kind as 'fill' | 'clear', r.shape as AreaShape, env, r.args);

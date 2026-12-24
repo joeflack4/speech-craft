@@ -134,7 +134,7 @@ export function buildContext(state: GameState, view: PlayerView, speaker: string
   const names = [...objects.values()].slice(0, 5).map((o) => o.name);
   const last = state.lastObjectId ? state.objects.get(state.lastObjectId) : undefined;
   const summary = [
-    `The player is in a ${biomeAt(state.seed, Math.floor(px), Math.floor(pz))} area. It is ${timeName(state.time)}.`,
+    `The player is in a ${biomeAt(state.seed, Math.floor(px), Math.floor(pz), state.gen)} area. It is ${timeName(state.time)}.`,
     `They are looking at ${looking}.`,
     names.length ? `Nearby: ${names.join(', ')}.` : 'Nothing has been built nearby.',
     last ? `The helper's last build was a ${last.name}.` : '',
