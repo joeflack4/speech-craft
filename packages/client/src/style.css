@@ -33,7 +33,9 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #trace table { border-collapse: collapse; width: 100%; }
 #trace th, #trace td { text-align: left; vertical-align: top; padding: 2px 6px 2px 0; border-top: 1px solid rgba(255,255,255,0.12); overflow-wrap: anywhere; }
 #trace th { color: #9fd8ff; }
-#trace td:nth-child(1), #trace td:nth-child(2), #trace td:nth-child(4), #trace td:nth-child(5) { white-space: nowrap; }
+#trace td:nth-child(1), #trace td:nth-child(3), #trace td:nth-child(5), #trace td:nth-child(6) { white-space: nowrap; }
+#trace .path { font-weight: 700; color: #ffd76a; }
+#trace .unused { opacity: 0.45; }
 #trace .who { font-weight: 700; }
 #trace .jev { color: #7ff0c0; }
 #trace .llm { color: #c9b3ff; }

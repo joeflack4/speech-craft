@@ -47,9 +47,9 @@ export async function segment(
       // Its steps may only hold words that the person used.
       const honest = said.length > 0 && said.every((s) => s.length <= text.length + 20 && content(s).every((w) => own.some((o) => alike(o, w) > 0)));
       if (honest) [steps, decider] = [said, 'llm'];
-      trace.push({ stage: 'segment', decider: 'llm', ms: Math.round(performance.now() - start), costUsd, ...(honest ? {} : { note: 'dropped: not the user\'s words' }) });
+      trace.push({ stage: 'segment', decider: 'llm', request: true, ms: Math.round(performance.now() - start), costUsd, ...(honest ? {} : { note: 'dropped: not the user\'s words' }) });
     } catch (error) {
-      trace.push({ stage: 'segment', decider: 'llm', ms: Math.round(performance.now() - start), note: `failed: ${reason(error)}` });
+      trace.push({ stage: 'segment', decider: 'llm', request: true, ms: Math.round(performance.now() - start), note: `failed: ${reason(error)}` });
     }
   }
   const cut = steps.length > max;

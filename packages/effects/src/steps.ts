@@ -65,7 +65,7 @@ export interface Menu {
   blocked?: ReadonlySet<string>;
 }
 const NOTHING: Answer = { value: UNCLEAR, probability: 0 };
-const intentQuestion = ({ id, ask }: Menu, options: Option[]) => ({ id, ask, options, kind: 'choice' as const, role: 'intent' as const });
+const intentQuestion = ({ id, ask }: Menu, options: Option[]) => ({ id, kind: 'choice' as const, role: 'intent' as const, ask, options });
 const notListed: Option = { id: OTHER, label: "Something that isn't in this list", hint: 'The message asks for another thing than the ones listed here' };
 
 /** The list to show: all of it, or without what can't be done now. `short`: something was left out. */

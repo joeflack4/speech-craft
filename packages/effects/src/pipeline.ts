@@ -143,7 +143,7 @@ export class LocalEngine implements TurnEngine {
 
     const focus = this.focusOf(calls, input);
     // What can't be done is said before anything is asked.
-    const question = (limited.length ? questions.filter((q) => limited.some((l) => q.startsWith(sayLimit(l.reason)))).slice(0, 2).join(' ') : questions[0]) ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
+    const question = (limited.length ? [...new Set(questions)].filter((q) => limited.some((l) => q.startsWith(sayLimit(l.reason)))).slice(0, 2).join(' ') : questions[0]) ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
     return {
       kind: calls.length ? 'act' : question ? 'clarify' : 'chat',
       calls, trace, ...(focus ? { focus } : {}), ...(question ? { question } : {}), ...(limited.length ? { limited } : {}),

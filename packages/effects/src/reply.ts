@@ -99,9 +99,9 @@ export async function writeReply(input: TurnInput, decision: Decision, results: 
     const { data, costUsd } = await client.json(system(persona), `${quoted('facts', facts)}\n${earlier ? `${quoted('earlier', earlier)}\n` : ''}${quoted('message', input.text)}`, 140);
     const emote = EMOTES.find((e) => e === data.emote) ?? fallback.emote;
     written = { reply: typeof data.reply === 'string' ? data.reply.trim() : '', emote };
-    trace.push({ stage: 'reply', decider: 'llm', answer: written.reply, ms: Math.round(performance.now() - start), costUsd });
+    trace.push({ stage: 'reply', decider: 'llm', answer: written.reply, request: true, ms: Math.round(performance.now() - start), costUsd });
   } catch (error) {
-    trace.push({ stage: 'reply', decider: 'llm', ms: Math.round(performance.now() - start), note: `failed: ${reason(error)}` });
+    trace.push({ stage: 'reply', decider: 'llm', request: true, ms: Math.round(performance.now() - start), note: `failed: ${reason(error)}` });
     return byTemplate();
   }
 
