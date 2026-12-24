@@ -70,8 +70,9 @@ export class Entities {
     model.dispose?.();
     group.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      mesh.geometry?.dispose();
-      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m?.dispose();
+      // What many share, such as an item's picture, stays.
+      if (!mesh.geometry?.userData.shared) mesh.geometry?.dispose();
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (!m?.userData.shared) m?.dispose();
     });
   }
 
@@ -79,7 +80,8 @@ export class Entities {
   pick(origin: Vec3, dir: Vec3, reach: number): { entity: EntityView; distance: number } | null {
     let best: { entity: EntityView; distance: number } | null = null;
     for (const entity of this.views.values()) {
-      if (entityKind(entity.kind)?.flies) continue;
+      const kind = entityKind(entity.kind);
+      if (kind?.flies || kind?.item) continue;
       const distance = rayToEntity(entity, origin, dir);
       if (distance !== null && distance <= (best?.distance ?? reach)) best = { entity, distance };
     }

@@ -6,6 +6,7 @@ import {
   B, HOTBAR_SLOTS, blockDrops, fuelSeconds, smeltRecipe, type Edit, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import { FUEL, INPUT, OUTPUT, boxAt, boxKey, boxKind, chestCells, chestsBeside, contentsAt, cook, type BoxKind } from '../containers';
+import { dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
 import { registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, copySlots, moveSlot, quickMove, sendBag, type Slots } from '../inventory';
@@ -210,7 +211,10 @@ registerSystem({
     delete game.state.containers[boxKey(kind, [x, y, z])];
     if (contents.some((s) => s)) {
       const bag = bagOf(game, player);
-      for (const stack of contents) if (stack) addItem(bag, stack);
+      for (const stack of contents) {
+        const left = stack && addItem(bag, stack);
+        if (left) dropItem(game, [x + 0.5, y + 0.25, z + 0.5], left);
+      }
       sendBag(game, player);
       hint(game, player, `What was in the ${kind} is in your bag.`);
     }

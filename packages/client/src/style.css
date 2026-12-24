@@ -68,7 +68,10 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #worlds button small { font-weight: 400; white-space: nowrap; }
 #worlds button.on { background: #ffd76a; color: #2b2440; }
 #worldbuttons, #newform, #joinform { display: flex; gap: 8px; }
-#newform input, #joinform input { flex: 1; min-width: 0; }
+#newform input:not([type=checkbox]), #joinform input { flex: 1; min-width: 0; }
+#newform { flex-wrap: wrap; }
+#newkeeprow { order: 1; width: 100%; }
+#newkeeprow[hidden] { display: none; }
 #joincode { text-transform: uppercase; }
 #joincode::placeholder { text-transform: none; }
 #friends p { margin: 8px 0; font-size: 15px; }

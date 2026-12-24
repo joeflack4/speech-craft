@@ -3,6 +3,7 @@ import './mode';
 import './tutorial';
 import './test-creature';
 import './survival';
+import './dropped-items';
 import './tools';
 import './block-picker';
 // After the two above, so that E closes a chest without opening something else.

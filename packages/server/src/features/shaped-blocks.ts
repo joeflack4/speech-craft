@@ -3,14 +3,16 @@ import {
   B, BLOCKS, FACINGS, FACING_DIR, HEIGHT, canOpen, closedForm, doorPartner, holdsUp, inTheWay, isShaped, isSolid, shapeId,
   toggled, whyNot, type Edit, type Vec3,
 } from '@speech-craft/shared';
+import { dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
 import { registerSystem } from '../hooks';
 import { addItem, bagOf, sendBag } from '../inventory';
 
-/** In survival, what falls goes to whoever made it fall. */
-function give(game: Game, player: GamePlayer, item: string): void {
+/** In survival, what falls goes to whoever made it fall, or lies where it was if their bag is full. */
+function give(game: Game, player: GamePlayer, item: string, [x, y, z]: Vec3): void {
   if (game.settings.mode !== 'survival') return;
-  addItem(bagOf(game, player), { item, count: 1 });
+  const left = addItem(bagOf(game, player), { item, count: 1 });
+  if (left) dropItem(game, [x + 0.5, y + 0.25, z + 0.5], left);
   sendBag(game, player);
 }
 
@@ -23,7 +25,7 @@ function fall(game: Game, player: GamePlayer, [x, y, z]: Vec3): void {
     const top = doorPartner(game.state.get, above, [x, y + 1, z]);
     game.setBlock(x, y + 1, z, B.air);
     if (top) game.setBlock(...top, B.air);
-    give(game, player, 'door');
+    give(game, player, 'door', [x, y + 1, z]);
   }
   if (isSolid(now)) return;
   FACINGS.forEach((facing, i) => {
@@ -31,14 +33,14 @@ function fall(game: Game, player: GamePlayer, [x, y, z]: Vec3): void {
     const at: Vec3 = [x - dx, y, z - dz];
     if (game.getBlock(...at) !== shapeId('ladder', i)) return;
     game.setBlock(...at, B.air);
-    give(game, player, 'ladder');
+    give(game, player, 'ladder', at);
   });
 }
 
 /** Somebody is where this would shut. */
 function occupied(game: Game, edits: Edit[]): boolean {
   return game.alive.some((p) => inTheWay(game.state.get, edits, p.pos, 0.6, 1.8))
-    || game.entities.some((e) => inTheWay(game.state.get, edits, e.pos, e.def.width, e.def.height));
+    || game.entities.some((e) => !e.def.item && inTheWay(game.state.get, edits, e.pos, e.def.width, e.def.height));
 }
 
 registerSystem({

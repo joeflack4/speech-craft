@@ -6,6 +6,7 @@ import {
   B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, toolDrops,
   type Edit, type ItemDef, type Vec3,
 } from '@speech-craft/shared';
+import { dropBag, dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
 import { placeOf } from './containers';
 import { registerClientMessage, registerSystem } from '../hooks';
@@ -283,8 +284,9 @@ registerSystem({
   },
   playerLeft(game, player) { if (survival(game) && !player.vitals.dead) remember(game, player); },
   playerDied(game, player) {
-    // The bag stays with the player for now.
-    if (survival(game)) remember(game, player);
+    if (!survival(game)) return;
+    remember(game, player);
+    if (!game.options<{ keepBag: boolean }>('survival').keepBag) dropBag(game, player);
   },
   playerRespawned(game, player) {
     forgetFall(player);
@@ -333,9 +335,14 @@ registerSystem({
     } else {
       run.dig = undefined;
       const held = heldItem(game, player);
-      let lost = false;
-      for (const drop of drops(game, [edit[0], edit[1], edit[2]], previous, held)) if (addItem(bag, drop)) lost = true;
-      if (lost) hint(game, player, 'Your bag is full!');
+      let full = false;
+      for (const drop of drops(game, [edit[0], edit[1], edit[2]], previous, held)) {
+        const left = addItem(bag, drop);
+        if (!left) continue;
+        full = true;
+        dropItem(game, [edit[0] + 0.5, edit[1] + 0.25, edit[2] + 0.5], left);
+      }
+      if (full) hint(game, player, 'Your bag is full!');
       // Plants snap without wearing anything out.
       if (digSeconds(previous) >= 0.1 && held?.tool?.kind !== 'bow') wear(game, player);
     }

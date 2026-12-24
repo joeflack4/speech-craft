@@ -26,6 +26,10 @@ export class Title {
     // Joining only works from the game on this computer, not from a browser on another one.
     $('joinfriend').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     $('newform').addEventListener('submit', (e) => { e.preventDefault(); void this.create(); });
+    const mode = $<HTMLSelectElement>('newmode');
+    const showKeep = () => { $('newkeeprow').hidden = mode.value !== 'survival'; };
+    mode.onchange = showKeep;
+    showKeep();
     void this.load();
   }
 
@@ -69,11 +73,12 @@ export class Title {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value, mode: $<HTMLSelectElement>('newmode').value }) });
+      const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value, mode: $<HTMLSelectElement>('newmode').value, keepBag: $<HTMLInputElement>('newkeep').checked }) });
       const made = await res.json();
       if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return; }
       this.worlds.unshift(made);
       name.value = '';
+      $<HTMLInputElement>('newkeep').checked = true;
       this.showForm();
       this.pick(made.id);
       $('worlds').scrollTop = 0;

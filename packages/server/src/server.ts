@@ -141,7 +141,7 @@ export async function startServer(options: ServerOptions = {}) {
     if (moderate(name)) { res.status(400).json({ message: 'Please pick a different name.' }); return; }
     if (worlds.list().length >= MAX_WORLDS) { res.status(409).json({ message: `There is only room for ${MAX_WORLDS} worlds.` }); return; }
     try {
-      res.status(201).json(worlds.create(name, undefined, req.body?.mode === 'survival' ? 'survival' : 'creative'));
+      res.status(201).json(worlds.create(name, undefined, req.body?.mode === 'survival' ? 'survival' : 'creative', req.body?.keepBag !== false));
     } catch (err) {
       console.error('could not make a world:', err);
       res.status(500).json({ message: "The new world couldn't be saved." });

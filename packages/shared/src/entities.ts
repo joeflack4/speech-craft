@@ -38,6 +38,8 @@ export interface EntityKind {
   rooted?: boolean;
   /** Moved by its own behaviour, wherever it is: no gravity, walking or knockback, and it can't be hit. For projectiles. */
   flies?: boolean;
+  /** Lies on the ground to be picked up: moved by its own behaviour, can't be hit, and isn't counted as a creature. */
+  item?: boolean;
 }
 
 const kinds = new Map<string, EntityKind>();

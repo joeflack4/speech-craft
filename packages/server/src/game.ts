@@ -165,7 +165,8 @@ export class Game {
   /** Adds an entity, or returns undefined when the world is full of them or the kind is unknown. */
   spawn(kind: string, pos: Vec3, options: { yaw?: number; state?: EntityState; faction?: Faction; maxHp?: number } = {}): Entity | undefined {
     const def = entityKind(kind);
-    if (!def || this.all.size >= MAX_ENTITIES) return undefined;
+    // Items on the ground have a limit of their own.
+    if (!def || (!def.item && this.entities.filter((e) => !e.def.item).length >= MAX_ENTITIES)) return undefined;
     const maxHp = options.maxHp ?? def.hp;
     const entity: Entity = {
       id: `e${this.nextId++}`, kind, def, pos: [...pos], vel: [0, 0, 0], yaw: options.yaw ?? 0, hp: maxHp, maxHp,
@@ -187,7 +188,7 @@ export class Game {
 
   /** Hurts an entity. `from` pushes it away from that point. */
   damageEntity(entity: Entity, amount: number, by: HurtBy = {}, from?: Vec3): void {
-    if (!this.all.has(entity.id) || entity.def.flies || entity.hp <= 0 || !(amount > 0)) return;
+    if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.hp <= 0 || !(amount > 0)) return;
     entity.hp = Math.max(0, entity.hp - amount);
     if (entity.def.saved) this.markDirty();
     if (from && !entity.def.rooted) {
@@ -209,7 +210,7 @@ export class Game {
   nearestPlayer(pos: Vec3, range = Infinity): GamePlayer | undefined { return nearest(this.alive, pos, range); }
 
   nearestEntity(pos: Vec3, faction: Faction, range = Infinity, match: (e: Entity) => boolean = () => true): Entity | undefined {
-    return nearest(this.entities.filter((e) => e.faction === faction && match(e)), pos, range);
+    return nearest(this.entities.filter((e) => !e.def.item && e.faction === faction && match(e)), pos, range);
   }
 
   /** The closest thing Pip built, measured to its edge. Hand-placed blocks aren't registered as structures. */
@@ -309,7 +310,7 @@ export class Game {
 
   attack(player: GamePlayer, id: string): void {
     const entity = this.all.get(id);
-    if (!entity || entity.def.flies || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
+    if (!entity || entity.def.flies || entity.def.item || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
     if (!this.inReach(player, entity)) return;
     this.lastAttack.set(player, this.clock);
     let amount = ATTACK_DAMAGE;
@@ -354,7 +355,7 @@ export class Game {
       entity.age += dt;
       entity.walk = [0, 0];
       this.guard(entity.kind, () => behaviours.get(entity.kind)?.tick?.(entity, this, dt));
-      if (!this.all.has(entity.id) || entity.def.flies) continue;
+      if (!this.all.has(entity.id) || entity.def.flies || entity.def.item) continue;
       const inWater = this.getBlock(Math.floor(entity.pos[0]), Math.floor(entity.pos[1] + 0.2), Math.floor(entity.pos[2])) === B.water;
       for (const i of [0, 1] as const) {
         entity.vel[i * 2] = entity.walk[i] * (inWater ? 0.6 : 1) + entity.push[i];

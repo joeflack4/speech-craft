@@ -51,6 +51,7 @@
           <option value="creative">Creative</option>
           <option value="survival">Survival</option>
         </select>
+        <label id="newkeeprow" hidden><input type="checkbox" id="newkeep" checked /> Keep your bag when you run out of hearts</label>
         <button type="submit" id="newcreate">Create</button>
         <button type="button" id="newcancel" class="quiet">Cancel</button>
       </form>
@@ -134,6 +135,7 @@
     <div class="card">
       <h2>Out of hearts!</h2>
       <p id="deathcause" class="lead" role="alert"></p>
+      <p id="deathbag" hidden>Your bag fell where you were. Follow the arrow and walk over your things to pick them up.</p>
       <button id="respawn" class="big">Try again</button>
     </div>
   </div>

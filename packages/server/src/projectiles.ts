@@ -60,7 +60,7 @@ function fly(arrow: Entity, game: Game, flight: Flight, dt: number): void {
   let near = block?.distance ?? length;
   let hit: (() => void) | undefined;
   for (const target of game.entities) {
-    if (target.def.flies || target.hp <= 0 || target === shot.by?.entity) continue;
+    if (target.def.flies || target.def.item || target.hp <= 0 || target === shot.by?.entity) continue;
     const d = rayToEntity(target, from, dir);
     if (d !== null && d <= near) { near = d; hit = () => game.damageEntity(target, shot.damage, shot.by, from); }
   }

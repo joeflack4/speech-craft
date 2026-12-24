@@ -1,0 +1,3 @@
+#hud #bagway { top: 48px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(20, 28, 50, 0.65); padding: 5px 14px; border-radius: 999px; font-size: 15px; white-space: nowrap; pointer-events: none; }
+#hud #bagway[hidden] { display: none; }
+#bagway i { font-style: normal; display: inline-block; color: #ffd76a; }

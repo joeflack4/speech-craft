@@ -50,7 +50,7 @@ export class Worlds {
   }
 
   /** Makes a world with its own landscape and saves it at once. */
-  create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1, mode: GameMode = 'creative'): WorldInfo {
+  create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1, mode: GameMode = 'creative', keepBag = true): WorldInfo {
     const taken = new Set(this.list().map((w) => w.name));
     if (taken.size >= MAX_WORLDS) throw new Error('Too many worlds');
     const base = cleanText(name, MAX_WORLD_NAME) || 'New world';
@@ -59,7 +59,7 @@ export class Worlds {
     const id = `w-${randomBytes(4).toString('hex')}`;
     const now = Date.now();
     const state = new GameState(seed);
-    if (mode !== 'creative') state.extra = { settings: patchSettings(defaultSettings(), { mode }) };
+    if (mode !== 'creative') state.extra = { settings: patchSettings(defaultSettings(), { mode, features: { survival: { keepBag } } }) };
     state.save(this.dir(id));
     this.write(id, { name: unique, created: now, lastPlayed: now });
     return this.get(id)!;

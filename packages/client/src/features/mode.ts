@@ -1,6 +1,6 @@
 /** The Creative mode switch, and the table that explains how creative and survival differ. */
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
-import { buttonControl, note, rowOf, toggleControl } from '../menu';
+import { buttonControl, note, rowOf, settingControls, toggleControl } from '../menu';
 
 /** `soon` rows are planned and not in the game yet. Take the mark off when they are. */
 const ROWS: { what: string; creative: string; survival: string; soon?: boolean }[] = [
@@ -41,6 +41,7 @@ registerMenuSection({
     root.append(
       toggleControl('Creative mode', creative, (on) => game.changeSettings({ mode: on ? 'creative' : 'survival' })),
       note(creative ? 'Build freely with every block.' : 'Survival is on. Collect blocks, press E to open your bag and recipe book, and eat when you are hungry.'),
+      ...(creative ? [] : settingControls(game, 'survival')),
       rowOf(buttonControl("What's the difference?", () => game.openPanel(comparison(() => game.closePanel())))),
     );
   },
