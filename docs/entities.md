@@ -90,7 +90,7 @@ A projectile's `spares` is a faction it passes through. A client model may have 
 
 ## Writing a mod
 
-A mod is a feature with a switch. Glimmer Garden is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
+A mod is a feature with a switch. Defense plants is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
 
 1. **Switch.** `registerMod({ id: 'garden', name, description })` in the shared file. It shows up in the Mods section, off.
 2. **Hide everything while off.**

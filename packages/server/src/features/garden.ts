@@ -1,5 +1,5 @@
 /**
- * Glimmer Garden on the server. Each plant is a plant block with an entity in the same cell: the block is what players
+ * Defense plants on the server. Each plant is a plant block with an entity in the same cell: the block is what players
  * place and dig, the entity keeps its health and state. All the numbers are in the shared file.
  */
 import {

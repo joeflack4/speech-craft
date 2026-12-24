@@ -179,7 +179,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.
 
-### Glimmer Garden
+### Defense plants
 
 Plants that guard your home from creatures. Plant them on grass, dirt, sand or snow, one to a square, like placing a block. In creative they are free, on **E**. In survival you make them by hand in the bag screen, and **Pip** can tell you how.
 

@@ -1,6 +1,6 @@
 /** The Creative mode switch, and the table that explains how creative and survival differ. */
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
-import { buttonControl, note, rowOf, settingControls, toggleControl } from '../menu';
+import { buttonControl, note, para, settingControls, toggleControl, withInfo } from '../menu';
 
 const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Hearts', creative: 'Hidden until you get hurt', survival: 'Always shown' },
@@ -18,18 +18,24 @@ const ROWS: { what: string; creative: string; survival: string }[] = [
 
 const cell = (tag: 'th' | 'td', text: string) => { const el = document.createElement(tag); el.textContent = text; return el; };
 
-export function comparison(close: () => void): HTMLElement {
-  const root = document.createElement('div');
-  const heading = document.createElement('h2');
-  heading.textContent = 'Creative or survival?';
+function table(): HTMLElement {
   const table = document.createElement('table');
   table.className = 'compare';
   const row = (...cells: HTMLElement[]) => { const tr = document.createElement('tr'); tr.append(...cells); return tr; };
   table.append(row(cell('th', ''), cell('th', 'Creative'), cell('th', 'Survival')));
   for (const r of ROWS) table.append(row(cell('th', r.what), cell('td', r.creative), cell('td', r.survival)));
+  return table;
+}
+const SWITCH = 'You can switch at any time in the menu, and what you have built stays.';
+
+/** The same in a window, for the tutorial. */
+export function comparison(close: () => void): HTMLElement {
+  const root = document.createElement('div');
+  const heading = document.createElement('h2');
+  heading.textContent = 'Creative or survival?';
   const done = buttonControl('Got it', close);
   done.className = 'big';
-  root.append(heading, table, note('You can switch at any time in the menu, and what you have built stays.'), done);
+  root.append(heading, table(), note(SWITCH), done);
   return root;
 }
 
@@ -38,10 +44,9 @@ registerMenuSection({
   render(root, game) {
     const creative = game.settings.mode === 'creative';
     root.append(
-      toggleControl('Creative mode', creative, (on) => game.changeSettings({ mode: on ? 'creative' : 'survival' })),
+      withInfo(toggleControl('Creative mode', creative, (on) => game.changeSettings({ mode: on ? 'creative' : 'survival' })), 'creative and survival', () => [table(), para(SWITCH)]),
       note(creative ? 'Build freely with every block.' : 'Survival is on. Collect blocks, press Tab to open your bag and recipe book, and eat when you are hungry.'),
       ...(creative ? [] : settingControls(game, 'survival')),
-      rowOf(buttonControl("What's the difference?", () => game.openPanel(comparison(() => game.closePanel())))),
     );
   },
 });

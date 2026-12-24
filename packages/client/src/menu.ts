@@ -60,6 +60,78 @@ export function rowOf(...items: HTMLElement[]): HTMLElement {
 
 export const note = (text: string): HTMLElement => make('p', text, 'note');
 
+/** A paragraph for an info box. Words between ** are bold. */
+export function para(text: string): HTMLElement {
+  const p = make('p');
+  p.append(...text.split('**').map((part, i) => (i % 2 ? make('b', part) : part)));
+  return p;
+}
+
+let shown: { button: HTMLElement; box: HTMLElement; pinned: boolean } | null = null;
+function closeInfo(): void {
+  if (!shown) return;
+  shown.box.remove();
+  shown.button.setAttribute('aria-expanded', 'false');
+  shown = null;
+}
+// Before the menu's own Escape, so that it closes only the box.
+addEventListener('keydown', (e) => { if (shown && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeInfo(); } }, true);
+addEventListener('pointerdown', (e) => { if (shown && !shown.box.contains(e.target as Node) && !shown.button.contains(e.target as Node)) closeInfo(); }, true);
+
+/** An (i) that explains something: hover over it, or click it to keep the box open. */
+export function infoControl(about: string, content: () => (Node | string)[]): HTMLElement {
+  const button = buttonControl('i', () => {});
+  button.className = 'info';
+  button.setAttribute('aria-label', `About ${about}`);
+  button.setAttribute('aria-expanded', 'false');
+  let leaving = 0;
+  const leave = () => { leaving = window.setTimeout(() => { if (shown?.button === button && !shown.pinned) closeInfo(); }, 250); };
+  const open = () => {
+    clearTimeout(leaving);
+    if (shown?.button === button) return;
+    closeInfo();
+    const box = make('div', '', 'infobox');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', about);
+    box.append(...content());
+    // It can be moved into, to scroll.
+    box.onmouseenter = () => clearTimeout(leaving);
+    box.onmouseleave = leave;
+    document.body.append(box);
+    shown = { button, box, pinned: false };
+    button.setAttribute('aria-expanded', 'true');
+    const place = () => {
+      if (shown?.box !== box) return;
+      // The menu was closed or drawn again.
+      if (!button.isConnected || !button.offsetParent) { closeInfo(); return; }
+      const at = button.getBoundingClientRect();
+      box.style.left = `${Math.max(8, Math.min(at.right + 10, innerWidth - box.offsetWidth - 8))}px`;
+      box.style.top = `${Math.max(8, Math.min(at.top - 12, innerHeight - box.offsetHeight - 8))}px`;
+      requestAnimationFrame(place);
+    };
+    place();
+  };
+  button.onmouseenter = open;
+  button.onmouseleave = leave;
+  button.onclick = () => {
+    if (shown?.button === button && shown.pinned) { closeInfo(); return; }
+    open();
+    shown!.pinned = true;
+  };
+  return button;
+}
+
+/** A control with an (i) after it. */
+export function withInfo(control: HTMLElement, about: string, content: () => (Node | string)[]): HTMLElement {
+  const row = make('div', '', 'withinfo');
+  row.append(control, infoControl(about, content));
+  return row;
+}
+
+const modGuides = new Map<string, () => (Node | string)[]>();
+/** What the (i) next to a mod says. Without one it is the mod's description. */
+export function registerModGuide(mod: string, content: () => (Node | string)[]): void { modGuides.set(mod, content); }
+
 /** Controls for everything a feature declared with registerFeatureSettings. */
 export function settingControls(game: ClientGame, feature: string): HTMLElement[] {
   const values = game.options<Record<string, SettingValue>>(feature);
@@ -78,7 +150,7 @@ registerMenuSection({
   render(root, game) {
     const mods = allMods();
     if (!mods.length) root.append(note('No mods yet.'));
-    for (const mod of mods) root.append(toggleControl(mod.name, game.mod(mod.id), (on) => game.changeSettings({ mods: { [mod.id]: on } })), note(mod.description));
+    for (const mod of mods) root.append(withInfo(toggleControl(mod.name, game.mod(mod.id), (on) => game.changeSettings({ mods: { [mod.id]: on } })), mod.name, modGuides.get(mod.id) ?? (() => [para(mod.description)])));
   },
 });
 
