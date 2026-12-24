@@ -2,6 +2,7 @@
 import './mode';
 import './tutorial';
 import './test-creature';
+import './creatures';
 import './survival';
 import './tools';
 import './block-picker';
