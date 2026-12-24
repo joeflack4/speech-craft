@@ -97,6 +97,8 @@ Under new worlds there are winding tunnels and large caverns. Some open on hills
 | Lanternstone | Glowing crystals on cave walls | Stone |
 | Breezestone | Pale stone inside high hills | Wood |
 
+When diamond lies within about 8 blocks, even behind rock, Pip's lantern flickers slowly and softly, more strongly the closer you are. It says nothing about which way, and ore that somebody placed doesn't count. Switch it off in the menu (Esc) with **Pip's lantern flickers near rare finds**; it also needs Pip to be showing.
+
 Each has a storage block, and you can ask Pip for any of them or to build with the blocks.
 Worlds saved before caves were added keep their ground exactly as it was. Make a new world to get caves.
 
@@ -120,7 +122,7 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 - **Chest** (8 planks, at a workbench): 27 slots, or 54 with two side by side (to place the second, point at the ground beside the first). A little picture above shows what there is most of. Breaking it puts everything in your bag, and it stays if that won't fit. Chests and furnaces work in creative too.
 - **Ask Pip** "how do I make a pickaxe?" and the answer comes from the recipe list, without any model.
 - **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
-- **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
+- **Danger:** long falls and staying under water hurt, and there is no flying. Landing on breezestone (the ore or the block) does a third of the harm, so a fall of up to 5 blocks onto it doesn't hurt at all. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
 - **Things on the ground:** what you dig with a full bag, and doors and ladders that fall, lie there to be picked up by walking close. They vanish after 5 minutes, except a fallen bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
 - **Pip and chests:** moving a build takes the chests and furnaces in it along, contents and all. Pip won't remove, resize, recolour, undo or build over one with things in it.

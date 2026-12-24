@@ -126,13 +126,15 @@ A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop`
 
 The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
 
+- `lantern(strength)` makes Pip's lantern flicker, 0 to 1, and says false if Pip is hidden or the menu switch is off. `features/lantern.ts` uses it for natural rare ore (`RARE` in `src/lantern.ts`, searched by the client itself; `world.placed` tells placed blocks apart).
+
 - `tint(id, colour | null, pulse?)` colours the screen.
 - `music(id, track | null)` loops `packages/client/public/music/<track>.ogg` instead of the usual music. It follows the player's volume and mute.
 - `openPanel(element, onClose?)` and `closePanel()` show a window, such as an inventory, and free the mouse.
 
 ## Health
 
-20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Damage has half a second of safety after each hit, and three seconds after a respawn.
+20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Landing with breezestone ore or a breezestone block under any part of the feet (`SOFT`) does a third of the fall harm, rounded down. Damage has half a second of safety after each hit, and three seconds after a respawn.
 
 ## Items on the ground (`packages/server/src/dropped-items.ts`)
 
