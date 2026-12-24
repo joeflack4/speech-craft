@@ -47,12 +47,12 @@ The world ticks 15 times a second while someone is in it. Entities further than 
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
-- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, key, mouse })`: `key` and `mouse` can return true to replace the usual action, such as breaking a block.
+- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, edited, pipDid, key, mouse })`: `key` and `mouse` can return true to replace the usual action, such as breaking a block.
 - `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
-- `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. They are drawn again when settings change.
+- `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. An `order` below 0 puts a section at the top of the menu. They are drawn again when settings change.
 - Controls from `menu.ts`: `numberControl`, `toggleControl`, `choiceControl`, `buttonControl`, `rowOf`, `note`, and `settingControls(game, feature)`, which makes controls for everything in `registerFeatureSettings`.
 
-The client's `game` object has `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
+The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
 
 - `tint(id, colour | null, pulse?)` colours the screen.
 - `music(id, track | null)` loops `packages/client/public/music/<track>.ogg` instead of the usual music. It follows the player's volume and mute.
@@ -61,6 +61,11 @@ The client's `game` object has `me`, `player`, `world`, `scene`, `settings`, `en
 ## Health
 
 20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival nothing heals by itself; that is for the survival feature. Damage has half a second of safety after each hit, and three seconds after a respawn.
+
+## Creative, survival and the tutorial
+
+The switch and the table of differences are in `packages/client/src/features/mode.ts`. When a survival rule starts to work, take `soon` off its row there and change the note under the switch.
+The tutorial's tasks are in `packages/client/src/tutorial-steps.ts`. Each one watches the player (`see`) or waits for something to happen (`hear`).
 
 ## Not here yet
 

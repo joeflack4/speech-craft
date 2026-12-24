@@ -100,19 +100,19 @@ registerMenuSection({
 registerDeveloperSection({
   id: 'world', title: 'World', order: 0,
   render(root, game) {
-    root.append(
-      choiceControl('Mode', game.settings.mode, [{ id: 'creative', label: 'Creative' }, { id: 'survival', label: 'Survival' }], (mode) => game.changeSettings({ mode: mode as 'creative' | 'survival' })),
-      toggleControl('Peaceful', game.settings.peaceful, (peaceful) => game.changeSettings({ peaceful })),
-    );
+    root.append(toggleControl('Peaceful', game.settings.peaceful, (peaceful) => game.changeSettings({ peaceful })));
   },
 });
 
-export function drawMenuSections(root: HTMLElement, game: ClientGame): void {
-  root.replaceChildren(...sorted(menuSections).map((section) => {
+export function drawMenuSections(top: HTMLElement, rest: HTMLElement, game: ClientGame): void {
+  const draw = (section: MenuSection) => {
     const box = make('fieldset');
     box.id = `section-${section.id}`;
     box.append(make('legend', section.title));
     try { section.render(box, game); } catch (err) { console.error(`menu section ${section.id} failed:`, err); }
     return box;
-  }));
+  };
+  const all = sorted(menuSections);
+  top.replaceChildren(...all.filter((s) => (s.order ?? 10) < 0).map(draw));
+  rest.replaceChildren(...all.filter((s) => (s.order ?? 10) >= 0).map(draw));
 }

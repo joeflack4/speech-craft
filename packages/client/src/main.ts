@@ -7,6 +7,7 @@ import { Avatar } from './avatar';
 import { Chunks } from './chunks';
 import { Entities } from './entities';
 import './features';
+import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame } from './hooks';
 import { drawMenuSections } from './menu';
@@ -67,6 +68,7 @@ let myId = '';
 let joined = false;
 let dayTime = 0.35;
 let worldSettings = defaultSettings();
+let worldId = '';
 
 const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
 
@@ -221,7 +223,7 @@ function setMenu(open: boolean): void {
   keys.clear();
   $('menu').hidden = !open;
   if (open) release();
-  else lock();
+  else if (!panelOpen()) lock();
 }
 
 // ---------- features ----------
@@ -236,6 +238,9 @@ const clientGame: ClientGame = {
   get heldBlock() { return hotbar[selected]; },
   get dayTime() { return dayTime; },
   get panelOpen() { return panelOpen(); },
+  get menuOpen() { return menuOpen(); },
+  closeMenu: () => { if (menuOpen()) setMenu(false); },
+  get worldId() { return friendCode ? 'friend' : worldId; },
   mod: (id) => modOn(worldSettings, id),
   options: (feature) => featureSettings(worldSettings, feature),
   send,
@@ -260,7 +265,7 @@ const clientGame: ClientGame = {
     const closed = panelClosed;
     panelClosed = undefined;
     closed?.();
-    if (!dead()) lock();
+    if (!dead() && !menuOpen()) lock();
   },
 };
 
@@ -345,6 +350,7 @@ addEventListener('mousemove', (e) => {
 function localEdit(x: number, y: number, z: number, block: number): void {
   chunks.apply([[x, y, z, block]]);
   send({ type: 'edit', x, y, z, block });
+  each((f) => f.edited?.(clientGame, [x, y, z, block]));
 }
 
 canvas.addEventListener('mousedown', (e) => {
@@ -453,9 +459,10 @@ function onMessage(msg: ServerMessage): void {
       friends.showPlayers([...others.values()]);
       joined = true;
       worldSettings = msg.settings;
+      worldId = msg.world;
       msg.entities.forEach((entity) => entities.add(entity));
       vitals.set(msg.vitals, true);
-      drawMenuSections($('menusections'), clientGame);
+      drawMenuSections($('topsections'), $('menusections'), clientGame);
       each((f) => f.entered?.(clientGame));
       for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
       drawHotbar();
@@ -497,7 +504,7 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'settings':
       worldSettings = msg.settings;
-      drawMenuSections($('menusections'), clientGame);
+      drawMenuSections($('topsections'), $('menusections'), clientGame);
       each((f) => f.settingsChanged?.(clientGame));
       break;
     case 'world_event': worldEvent(msg.name, msg.active, msg.payload, msg.elapsed); break;
@@ -532,6 +539,7 @@ function onMessage(msg: ServerMessage): void {
       addLog('agent', HELPER, msg.reply);
       if (!mine) break;
       looking = false;
+      each((f) => f.pipDid?.(clientGame, msg.results));
       $('thinking').hidden = true;
       avatar.setMood(msg.emote === 'neutral' ? 'idle' : msg.emote, 4);
       // Fly over only when something changed; for plain chat, stay by the player and face them.
@@ -557,13 +565,15 @@ function tabSession(): string {
 let refused = '';
 /** The code we joined a friend with, or '' in our own world. */
 let friendCode = '';
+/** A world to open other than the one picked in the list: the tutorial's. */
+let wantedWorld = '';
 /** Kept over the reload that goes back to the title screen. */
 const GOODBYE = 'speech-craft-goodbye';
 
 function connect(): void {
   refused = '';
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`);
-  ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession(), world: title.world });
+  ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world });
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
     if (friendCode && joined) {
@@ -591,8 +601,9 @@ function connect(): void {
 }
 
 /** Leaves the title screen for the picked world, or for a friend's. */
-function enter(code = ''): void {
+function enter(code = '', worldToOpen = ''): void {
   friendCode = code;
+  wantedWorld = worldToOpen;
   settings.name = $<HTMLInputElement>('startname').value.trim();
   $<HTMLInputElement>('name').value = settings.name;
   saveSettings(settings);
@@ -603,6 +614,12 @@ function enter(code = ''): void {
   lock();
 }
 $('play').addEventListener('click', () => enter());
+$('tutorialstart').textContent = tutorialLabel();
+$('tutorialstart').onclick = async () => {
+  const button = $<HTMLButtonElement>('tutorialstart');
+  button.disabled = true;
+  try { enter('', await openTutorial()); } catch (err) { console.error(err); title.problem("The tutorial couldn't be opened. Try again."); } finally { button.disabled = false; }
+};
 title.problem(sessionStorage.getItem(GOODBYE) ?? '');
 sessionStorage.removeItem(GOODBYE);
 

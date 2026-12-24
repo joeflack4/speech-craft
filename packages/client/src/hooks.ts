@@ -1,6 +1,6 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
-import type { ClientMessage, Edit, EntityView, SettingValue, SettingsPatch, Vec3, Vitals, World, WorldSettings } from '@speech-craft/shared';
+import type { CallResult, ClientMessage, Edit, EntityView, SettingValue, SettingsPatch, Vec3, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
 /** What a feature can see and do. Only valid once a world has been entered. */
@@ -37,6 +37,10 @@ export interface ClientGame {
   openPanel(content: HTMLElement, onClose?: () => void): void;
   closePanel(): void;
   readonly panelOpen: boolean;
+  readonly menuOpen: boolean;
+  closeMenu(): void;
+  /** The saved world we are in, or 'friend' when visiting someone else's. */
+  readonly worldId: string;
 }
 
 export interface EntityModel {
@@ -56,6 +60,10 @@ export interface ClientFeature {
   vitalsChanged?(game: ClientGame): void;
   died?(game: ClientGame, cause: string): void;
   respawned?(game: ClientGame): void;
+  /** This player changed a block by hand. The server can still refuse it. */
+  edited?(game: ClientGame, edit: Edit): void;
+  /** Pip finished something this player asked for. */
+  pipDid?(game: ClientGame, results: CallResult[]): void;
   /** While playing. Return true to stop the usual action. `down` is false on release. */
   key?(game: ClientGame, code: string, down: boolean): boolean | void;
   /** Button 0 is left, 2 is right. `block` and `entity` are what is under the crosshair. Return true to stop the usual action. */
@@ -71,7 +79,7 @@ export interface EventHandler {
 export interface MenuSection {
   id: string;
   title: string;
-  /** Lower comes first. Mods is 50 and Developer is 100. */
+  /** Lower comes first. Below 0 goes at the top of the menu. Mods is 50 and Developer is 100. */
   order?: number;
   /** Fills the section. Called on entering a world and whenever its settings change. */
   render(root: HTMLElement, game: ClientGame): void;

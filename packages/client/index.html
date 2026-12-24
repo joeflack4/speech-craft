@@ -57,6 +57,7 @@
       </form>
       <p id="startproblem" role="alert" hidden></p>
       <button id="play" class="big">Play</button>
+      <button type="button" id="tutorialstart" class="big quiet">Tutorial</button>
       <div class="titlemusic">
         <span id="titletrack" aria-live="polite"></span>
         <button type="button" id="titlenext" class="quiet">Next tune</button>
@@ -69,6 +70,7 @@
   <div id="menu" class="overlay" hidden>
     <div class="card">
       <h2>Paused</h2>
+      <div id="topsections" class="sections"></div>
       <fieldset id="friends" hidden>
         <legend>Play with friends</legend>
         <p id="visiting" hidden>You are visiting a friend's world. It is saved on their computer.</p>
@@ -111,7 +113,7 @@
         <p id="musicnow" aria-live="polite"></p>
         <div id="musictracks"></div>
       </fieldset>
-      <div id="menusections"></div>
+      <div id="menusections" class="sections"></div>
       <label>Your name <input id="name" maxlength="20" /> <small>used next time you join</small></label>
       <div class="controls"></div>
       <div class="menubuttons">

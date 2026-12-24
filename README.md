@@ -21,7 +21,7 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-On the title screen, pick a world or make a new one, then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit.
+On the title screen, pick a world or make a new one, then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. New here? **Tutorial** on the title screen shows you the game in 16 short tasks.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
 ### Play with friends
@@ -80,7 +80,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold V, or the Talk button | Speak to Pip |
 | H | Show or hide Pip |
 | F4 | Show how Pip decided (also in the menu) |
-| Esc or P | Menu (settings, music, back to the home screen, exit game) |
+| Esc or P | Menu (Creative mode on or off, tutorial, settings, music, home screen, exit game) |
 
 ## Music
 
