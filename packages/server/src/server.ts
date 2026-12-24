@@ -104,7 +104,7 @@ export async function startServer(options: ServerOptions = {}) {
     const open = rooms.get(id);
     if (open || !worlds.get(id)) return open;
     const state = worlds.open(id);
-    const spawn = findSpawn(state.seed);
+    const spawn = findSpawn(state.seed, state.gen);
     const players: Room['players'] = new Map();
     const game = new Game(state, spawn, {
       players: () => players.values(),
@@ -371,7 +371,7 @@ export async function startServer(options: ServerOptions = {}) {
         players.set(id, player);
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
-          type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, spawn, time: state.time,
+          type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
           edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
           ...room.game.welcome(player),
         });

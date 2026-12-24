@@ -1,6 +1,6 @@
 /** Keeps meshes for the chunks around the player, built off the main thread. */
 import * as THREE from 'three';
-import { CHUNK_SIZE, chunkKey, type Edit, type World } from '@speech-craft/shared';
+import { CHUNK_SIZE, chunkKey, glows, type Edit, type World } from '@speech-craft/shared';
 import type { ToWorker } from './mesh.worker';
 import type { ChunkMesh, Layer, MeshData } from './mesher';
 
@@ -27,7 +27,7 @@ export class Chunks {
       glass: new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false }),
       glow: new THREE.MeshBasicMaterial(lit),
     };
-    this.post({ type: 'init', seed, edits });
+    this.post({ type: 'init', seed, gen: world.gen, edits });
     this.worker.onmessage = (e: MessageEvent<{ cx: number; cz: number; mesh: ChunkMesh }>) => this.install(e.data.cx, e.data.cz, e.data.mesh);
   }
 
@@ -37,16 +37,18 @@ export class Chunks {
   get pending(): number { return this.inFlight.size + this.dirty.size; }
 
   apply(edits: Edit[]): void {
+    // A light that comes or goes shows further than the block itself.
+    const reach = edits.map(([x, y, z, b]) => (glows(b) || glows(this.world.getBlock(x, y, z)) ? 6 : 1));
     this.world.apply(edits);
     this.post({ type: 'edits', edits });
-    for (const [x, , z] of edits) {
+    for (const [n, [x, , z]] of edits.entries()) {
       const cx = Math.floor(x / CHUNK_SIZE);
       const cz = Math.floor(z / CHUNK_SIZE);
       const lx = x - cx * CHUNK_SIZE;
       const lz = z - cz * CHUNK_SIZE;
       // Faces and shading of neighbours change when the edit is on a border.
-      for (let dx = lx === 0 ? -1 : 0; dx <= (lx === CHUNK_SIZE - 1 ? 1 : 0); dx++) {
-        for (let dz = lz === 0 ? -1 : 0; dz <= (lz === CHUNK_SIZE - 1 ? 1 : 0); dz++) {
+      for (let dx = lx < reach[n] ? -1 : 0; dx <= (lx >= CHUNK_SIZE - reach[n] ? 1 : 0); dx++) {
+        for (let dz = lz < reach[n] ? -1 : 0; dz <= (lz >= CHUNK_SIZE - reach[n] ? 1 : 0); dz++) {
           const key = chunkKey(cx + dx, cz + dz);
           if (this.meshes.has(key) || this.inFlight.has(key)) this.dirty.add(key);
         }

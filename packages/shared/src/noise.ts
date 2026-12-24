@@ -24,6 +24,27 @@ export function noise2(seed: number, x: number, z: number): number {
   );
 }
 
+/** Value noise in [0, 1]. */
+export function noise3(seed: number, x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const tx = smooth(x - xi);
+  const ty = smooth(y - yi);
+  const tz = smooth(z - zi);
+  const low = lerp(
+    lerp(hash(seed, xi, yi, zi), hash(seed, xi + 1, yi, zi), tx),
+    lerp(hash(seed, xi, yi, zi + 1), hash(seed, xi + 1, yi, zi + 1), tx),
+    tz,
+  );
+  const high = lerp(
+    lerp(hash(seed, xi, yi + 1, zi), hash(seed, xi + 1, yi + 1, zi), tx),
+    lerp(hash(seed, xi, yi + 1, zi + 1), hash(seed, xi + 1, yi + 1, zi + 1), tx),
+    tz,
+  );
+  return lerp(low, high, ty);
+}
+
 export function fbm2(seed: number, x: number, z: number, octaves = 4): number {
   let sum = 0;
   let amp = 1;

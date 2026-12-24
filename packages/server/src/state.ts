@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  B, DAY_SECONDS, HEIGHT, World, detectTree, isSolid,
+  B, DAY_SECONDS, GENERATOR, HEIGHT, World, detectTree, isSolid,
   type BuildArgs, type Edit, type Vec3,
 } from '@speech-craft/shared';
 
@@ -78,11 +78,12 @@ export class GameState {
   /** Cells changed since the last drain, for broadcasting. */
   private pending = new Map<string, Edit>();
 
-  constructor(seed: number) {
-    this.world = new World(seed);
+  constructor(seed: number, gen = GENERATOR) {
+    this.world = new World(seed, gen);
   }
 
   get seed(): number { return this.world.seed; }
+  get gen(): number { return this.world.gen; }
 
   get time(): number { return (this.timeAt + (Date.now() - this.timeSet) / 1000 / DAY_SECONDS) % 1; }
 
@@ -261,7 +262,7 @@ export class GameState {
     mkdirSync(dir, { recursive: true });
     const file = join(dir, 'world.json');
     const data = {
-      version: 1, seed: this.seed, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
+      version: 1, seed: this.seed, generator: this.gen, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
       lastBy: [...this.lastBy], edits: this.world.serializeEdits(), objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
@@ -278,7 +279,8 @@ export class GameState {
       return new GameState(defaultSeed);
     }
     const data = JSON.parse(raw); // a corrupt save should stop the server, not be silently overwritten
-    const state = new GameState(data.seed);
+    // Saves from before there were versions keep the ground they were built on.
+    const state = new GameState(data.seed, data.generator ?? 1);
     state.world.apply(data.edits);
     state.setTime(data.time ?? 0.35);
     state.nextObject = data.nextObject ?? 1;

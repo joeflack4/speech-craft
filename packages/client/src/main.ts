@@ -458,7 +458,7 @@ function onMessage(msg: ServerMessage): void {
     case 'welcome': {
       myId = msg.id;
       dayTime = msg.time;
-      world = new World(msg.seed);
+      world = new World(msg.seed, msg.gen);
       world.apply(msg.edits);
       player = new Player(world);
       player.pos = [...msg.spawn];

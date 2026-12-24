@@ -8,6 +8,8 @@ export interface BuildEnv {
   get(x: number, y: number, z: number): number;
   /** Highest ground block in a column (ignores trees and plants). */
   ground(x: number, z: number): number;
+  /** The water line of this world. Left out, it is the one of the first generator. */
+  seaLevel?: number;
 }
 
 export interface BuildArgs {

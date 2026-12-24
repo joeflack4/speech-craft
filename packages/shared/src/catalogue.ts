@@ -12,13 +12,16 @@ export const FEATURES = [
 ] as const;
 export const MATERIALS = [
   'auto', 'wood', 'stone', 'brick', 'glass', 'sand', 'snow', 'wool_white', 'wool_red', 'wool_yellow', 'wool_green',
-  'wool_blue', 'wool_purple',
+  'wool_blue', 'wool_purple', 'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
 ] as const;
 export const SHAPES = ['flat_square', 'cube', 'circle'] as const;
 export const TIMES = ['morning', 'noon', 'sunset', 'night'] as const;
 export const GIVE_BLOCKS = [
   'grass', 'dirt', 'stone', 'cobble', 'sand', 'log', 'planks', 'leaves', 'glass', 'water', 'brick', 'snow', 'lamp',
   'wool_white', 'wool_red', 'wool_yellow', 'wool_green', 'wool_blue', 'wool_purple', 'flower',
+  // The blocks before the ores, so that "give me diamond" means the block.
+  'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
+  'coal_ore', 'iron_ore', 'diamond_ore', 'lanternstone_ore', 'breezestone_ore',
 ] as const;
 
 export type StructureId = (typeof STRUCTURES)[number];
@@ -33,6 +36,8 @@ const WORDS: Record<string, string> = {
   big_tree: 'giant tree', forest_patch: 'forest, woods, lots of trees', lamp_post: 'lamp, lamp post, street light, lantern', lighthouse: 'tall beacon by the sea',
   wool_white: 'white', wool_red: 'red', wool_yellow: 'yellow', wool_green: 'green', wool_blue: 'blue', wool_purple: 'purple',
   wood: 'wooden, planks', stone: 'cobblestone, rock',
+  coal_block: 'coal', iron_block: 'iron', diamond_block: 'diamond', lanternstone_block: 'glowing crystal block', breezestone_block: 'pale stone',
+  lanternstone_ore: 'lanternstone, glowing crystal',
 };
 
 const material: ParamSpec = { kind: 'choice', label: 'Material', options: opts(MATERIALS, { ...WORDS, auto: 'Nothing was said about material' }), default: 'auto' };

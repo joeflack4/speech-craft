@@ -1,5 +1,5 @@
 import { B } from './blocks';
-import { CHUNK_SIZE, HEIGHT, chunkIndex, generateChunk } from './terrain';
+import { CHUNK_SIZE, GENERATOR, HEIGHT, chunkIndex, generateChunk, heightAt } from './terrain';
 import type { Edit, Vec3 } from './types';
 
 export const chunkKey = (cx: number, cz: number): string => `${cx},${cz}`;
@@ -12,13 +12,13 @@ export class World {
   // Most lookups hit the same chunk as the one before; skip building a key for those.
   private last?: { cx: number; cz: number; data: Uint8Array };
 
-  constructor(readonly seed: number) {}
+  constructor(readonly seed: number, readonly gen = GENERATOR) {}
 
   chunk(cx: number, cz: number): Uint8Array {
     const key = chunkKey(cx, cz);
     let data = this.chunks.get(key);
     if (!data) {
-      data = generateChunk(this.seed, cx, cz);
+      data = generateChunk(this.seed, cx, cz, this.gen);
       for (const [i, b] of this.edits.get(key) ?? []) data[i] = b;
       this.chunks.set(key, data);
     }
@@ -76,9 +76,18 @@ export class World {
   groundY(x: number, z: number): number {
     for (let y = HEIGHT - 1; y > 0; y--) {
       const b = this.getBlock(x, y, z);
-      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower) return y;
+      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower) return this.overCave(x, y, z);
     }
     return 0;
+  }
+
+  /** Where a cave opens to the sky, the ground is still the hillside, not the cave floor. */
+  private overCave(x: number, y: number, z: number): number {
+    if (this.gen < 2) return y;
+    const h = heightAt(this.seed, x, z, this.gen);
+    if (y >= h) return y;
+    const edits = this.edits.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)));
+    return edits?.has(chunkIndex(mod(x, CHUNK_SIZE), h, mod(z, CHUNK_SIZE))) ? y : h;
   }
 }
 

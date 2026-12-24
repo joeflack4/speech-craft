@@ -1,5 +1,6 @@
 /** Culled-face voxel mesher with simple ambient occlusion. No DOM, so it runs in a worker and in tests. */
-import { B, BLOCKS, CHUNK_SIZE, HEIGHT, chunkIndex, hash, isOpaque, type World } from '@speech-craft/shared';
+import { B, BLOCKS, CHUNK_SIZE, HEIGHT, chunkIndex, glows, hash, isOpaque, type World } from '@speech-craft/shared';
+import { daylight } from './light';
 
 /** 256 tiles: block ids up to 239, then the extra pictures that some blocks need. */
 export const ATLAS_COLS = 16;
@@ -76,6 +77,7 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
 
   const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(), glass: new Builder(), glow: new Builder() };
   const data = around[4];
+  const lit = daylight(around);
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
 
@@ -94,12 +96,13 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
               [wx + a[0], y, wz + a[1]], [wx + c[0], y, wz + c[1]],
               [wx + a[0], y + 0.85, wz + a[1]], [wx + c[0], y + 0.85, wz + c[1]],
             ];
-            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1]);
+            const l = lit(x, y, z);
+            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [l, l, l, l]);
           }
           continue;
         }
 
-        const layer = kind === 'liquid' ? layers.water : b === B.glass ? layers.glass : b === B.lamp ? layers.glow : layers.solid;
+        const layer = kind === 'liquid' ? layers.water : b === B.glass ? layers.glass : glows(b) ? layers.glow : layers.solid;
         const height = kind === 'liquid' && get(x, y + 1, z) !== B.water ? 0.86 : 1;
         const jitter = 0.94 + hash(5, wx, y, wz) * 0.1;
 
@@ -115,7 +118,8 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
           for (const c of corners) {
             pos.push([wx + c[0], y + c[1] * height, wz + c[2]]);
             uv.push(n[1] !== 0 ? [c[0], c[2]] : [n[0] !== 0 ? c[2] : c[0], c[1]]);
-            if (kind === 'liquid' || b === B.lamp) { light.push(1); continue; }
+            if (glows(b)) { light.push(1); continue; }
+            if (kind === 'liquid') { light.push(lit(x + n[0], y + n[1], z + n[2])); continue; }
             // Occlusion from the three cells touching this corner, in the layer outside the face.
             const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
             const [t1, t2] = [0, 1, 2].filter((a) => a !== axis);
@@ -128,7 +132,13 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
             const e = isOpaque(get(...corner)) ? 1 : 0;
             const ao = a && d ? 0 : 3 - (a + d + e);
             const shade = n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9;
-            light.push([0.52, 0.68, 0.84, 1][ao] * shade * jitter);
+            // Daylight, blended over the open cells at this corner.
+            let day = lit(at[0], at[1], at[2]);
+            let open = 1;
+            if (!a) { day += lit(s1[0], s1[1], s1[2]); open++; }
+            if (!d) { day += lit(s2[0], s2[1], s2[2]); open++; }
+            if (!e && !(a && d)) { day += lit(corner[0], corner[1], corner[2]); open++; }
+            light.push([0.52, 0.68, 0.84, 1][ao] * shade * jitter * (day / open));
           }
           layer.quad(pos, n, tileFor(b, n[1]), uv, light);
         }

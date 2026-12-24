@@ -37,6 +37,13 @@ export interface Dig {
 const def = (id: number, key: string, name: string, top: number, side = top, bottom = side, kind: BlockKind = 'cube', more: Partial<BlockDef> = {}): BlockDef =>
   ({ id, key, name, kind, top, side, bottom, ...more });
 
+function ore(id: number, key: string, name: string, colour: number, tier: Tier, item: string): BlockDef {
+  return def(id, key, name, colour, colour, colour, 'cube', { dig: { seconds: 6, tool: 'pickaxe', tier, drops: [{ item, count: 1 }] } });
+}
+function storage(id: number, key: string, name: string, colour: number, tier: Tier): BlockDef {
+  return def(id, key, name, colour, colour, colour, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier } });
+}
+
 /** Every block, in no special order. Look one up by id with `BLOCKS[id]`. */
 export const BLOCK_LIST: readonly BlockDef[] = [
   def(0, 'air', 'Air', 0x000000, 0x000000, 0x000000, 'air'),
@@ -60,6 +67,16 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   def(18, 'wool_blue', 'Blue Wool', 0x3f66cf),
   def(19, 'wool_purple', 'Purple Wool', 0x8e56c2),
   def(20, 'flower', 'Flower', 0xff6f91, 0xff6f91, 0xff6f91, 'flower'),
+  ore(30, 'coal_ore', 'Coal Ore', 0x3a3f4f, 1, 'coal'),
+  ore(31, 'iron_ore', 'Iron Ore', 0xd99a6c, 2, 'raw_iron'),
+  ore(32, 'diamond_ore', 'Diamond Ore', 0x5fe0e6, 3, 'diamond'),
+  ore(33, 'lanternstone_ore', 'Lanternstone Crystal', 0x9dffb4, 2, 'lanternstone'),
+  ore(34, 'breezestone_ore', 'Breezestone Ore', 0xe4f1ff, 1, 'breezestone'),
+  storage(35, 'coal_block', 'Coal Block', 0x3a3f4f, 1),
+  storage(36, 'iron_block', 'Iron Block', 0xd9d4cc, 2),
+  storage(37, 'diamond_block', 'Diamond Block', 0x6fe0e4, 3),
+  storage(38, 'lanternstone_block', 'Lanternstone Block', 0x9dffb4, 2),
+  storage(39, 'breezestone_block', 'Breezestone Block', 0xd6e8fb, 1),
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -85,12 +102,16 @@ export const BLOCKS: Readonly<Record<number, BlockDef>> = Object.fromEntries(BLO
 
 export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Record<
   | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'glass' | 'water' | 'brick' | 'snow'
-  | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower',
+  | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
+  | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
+  | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block',
   number
 >;
 
 export const isBlockId = (id: unknown): id is number => typeof id === 'number' && Object.hasOwn(BLOCKS, id);
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
+/** Blocks that shine, drawn at full brightness. */
+export const glows = (id: number): boolean => id === B.lamp || id === B.lanternstone_ore || id === B.lanternstone_block;
 /** Blocks that completely hide the face behind them. */
 export const isOpaque = (id: number): boolean => BLOCKS[id]?.kind === 'cube' && id !== B.glass;
 export const blockName = (id: number): string => BLOCKS[id]?.name ?? 'Unknown';

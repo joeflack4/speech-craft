@@ -1,6 +1,6 @@
 import { B } from '../blocks';
 import type { FeatureId } from '../catalogue';
-import { treeShape, SEA_LEVEL } from '../terrain';
+import { seaLevel, treeShape } from '../terrain';
 import type { Edit } from '../types';
 import { Canvas, pick, type BuildArgs, type BuildEnv } from './canvas';
 
@@ -155,7 +155,7 @@ const forestPatch: Gen = (c) => {
       const du = u + Math.floor(c.rand(u, w, 1) * 3) - 1;
       const dw = w + Math.floor(c.rand(u, w, 2) * 3) - 1;
       if (Math.hypot(du, dw) > r || c.rand(u, w, 3) < 0.2) continue;
-      if (c.base + c.groundAt(du, dw) <= SEA_LEVEL) continue;
+      if (c.base + c.groundAt(du, dw) <= (c.env.seaLevel ?? seaLevel(1))) continue;
       plantTree(c, du, dw, 4 + Math.floor(c.rand(u, w, 4) * 3), 2);
     }
   }

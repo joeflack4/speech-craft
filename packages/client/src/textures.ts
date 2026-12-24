@@ -42,6 +42,51 @@ export function makeAtlas(): HTMLCanvasElement {
   const soil = dotted(BLOCKS[B.dirt].top, 21, 7, 1.5, 1.18);
   const meadow = dotted(BLOCKS[B.grass].top, 90, 9, 1.2, 1.14);
 
+  // Ores are stone with lumps of their own shape; storage blocks are a framed panel with the same shape, large.
+  const stone = dotted(BLOCKS[B.stone].side, 33, 4, 3.2, 1.07);
+  const darkStone = dotted(0x383e54, 34, 4, 3.2, 1.1);
+  type Spot = readonly [number, number];
+  const scatter: readonly Spot[] = [[4, 4], [11.5, 6.5], [5.5, 11.5], [12, 13]];
+  /** Negative inside the shape, with the edge at zero, in pixels from its middle. */
+  type Shape = (dx: number, dy: number) => number;
+  const pebble: Shape = (dx, dy) => Math.hypot(dx, dy) - 2.4;
+  const bean: Shape = (dx, dy) => Math.hypot(Math.max(Math.abs(dx) - 1.8, 0), dy) - 1.5;
+  const gem: Shape = (dx, dy) => Math.abs(dx) + Math.abs(dy) - 2.9;
+  /** A six-sided crystal, pointed at the top. */
+  const shard: Shape = (dx, dy) => Math.max(Math.abs(dx) - 1.5, Math.abs(dy) + Math.abs(dx) * 1.2 - 3.6);
+  /** An open curl, like a gust of wind. */
+  const curl: Shape = (dx, dy) => (dx > 0.4 && dy > 0.4 ? 1 : Math.abs(Math.hypot(dx, dy) - 2) - 0.75);
+
+  const lumps = (shape: Shape, colour: number, back: Paint, spotsAt: readonly Spot[] = scatter): Paint => (x, y) => {
+    for (const [cx, cy] of spotsAt) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const d = shape(dx, dy);
+      if (d < 0) return rgb(colour, dx + dy < -1.2 ? 1.22 : dx + dy > 1.5 ? 0.84 : 1);
+      if (d < 0.9) return rgb(0x3a3f55, 1, 1);
+    }
+    return back(x, y);
+  };
+  const panel = (shape: Shape, colour: number, base: number, scale: number): Paint => {
+    const face: Paint = (x, y) => {
+      const edge = Math.min(x, y, 15 - x, 15 - y);
+      return rgb(base, edge === 0 ? 0.7 : edge === 1 ? (x + y < 15 ? 1.2 : 0.86) : 1 + hash(12, x >> 2, y >> 2) * 0.05);
+    };
+    return lumps((dx, dy) => shape(dx / scale, dy / scale) * scale, colour, face, [[8, 8]]);
+  };
+  const ores: Record<number, Paint> = {
+    [B.coal_ore]: lumps(pebble, 0x2b2f3d, stone),
+    [B.iron_ore]: lumps(bean, BLOCKS[B.iron_ore].side, stone),
+    [B.diamond_ore]: lumps(gem, BLOCKS[B.diamond_ore].side, stone),
+    [B.lanternstone_ore]: lumps(shard, BLOCKS[B.lanternstone_ore].side, darkStone, [[4.5, 5], [8.5, 11], [12.5, 6]]),
+    [B.breezestone_ore]: lumps(curl, BLOCKS[B.breezestone_ore].side, dotted(0xa9b4c9, 35, 4, 3.2, 1.08), [[4.5, 4.5], [11.5, 11.5], [12, 3.5]]),
+    [B.coal_block]: panel(pebble, 0x525a70, 0x2b2f3d, 2),
+    [B.iron_block]: panel(bean, 0xb9b3aa, BLOCKS[B.iron_block].side, 1.6),
+    [B.diamond_block]: panel(gem, 0xc4fbff, BLOCKS[B.diamond_block].side, 1.8),
+    [B.lanternstone_block]: panel(shard, 0xf2fff0, BLOCKS[B.lanternstone_block].side, 1.7),
+    [B.breezestone_block]: panel(curl, 0xffffff, BLOCKS[B.breezestone_block].side, 1.9),
+  };
+
   for (const block of BLOCK_LIST) {
     if (block.tile !== undefined) continue;
     const c = block.side;
@@ -115,6 +160,7 @@ export function makeAtlas(): HTMLCanvasElement {
         };
         break;
       default:
+        if (ores[block.id]) paint = ores[block.id];
         if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
     }
     tile(block.id, paint);
