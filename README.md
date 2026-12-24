@@ -108,6 +108,17 @@ Worlds saved before caves were added keep their ground exactly as it was. Make a
 - An [enemy raid](#enemy-raid) has a tune of its own while it lasts.
 - Music drops while you hold V and while Pip speaks.
 
+## Sound
+
+- Digging, breaking, placing and footsteps sound like what the block is made of. Doors, chests, water, ladders, your bag, tools, eating, the garden and Pip have sounds of their own.
+- Fighting: a swing, hits that sound heavier the harder they land, the bow and its arrows, being hurt, and each creature's warning, attack, hurt and going.
+- In a raid, blocks crack with each blow and break with the sound of their kind, doors and fences most of all.
+- Sounds in the world come from where they are and fade with distance. Caves echo, and now and then there is wind on hills, water, crickets at night and drips underground.
+- Menu (**Esc**): sounds on or off and their volume, next to the music's, and a separate volume for Pip's voice. Sounds get quieter while Pip speaks or the microphone is on, and rest while the window is hidden.
+- Nothing is told by sound alone: a creature winding up shows a **!** and a block being broken shows cracks, and both are pointed to at the edge of the screen when out of view.
+
+All of them are made in code as the game runs (`packages/client/src/sound-recipes.ts`), with no samples.
+
 ## Survival
 
 Pick **Survival** when you make a world, or switch **Creative mode** off in the menu at any time. What you have built and what is in your bag stay.
@@ -269,7 +280,8 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
 - Tools: there is no hoe until farming comes, and no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow. There are no animals, and no sound effects (there is [music](#music)).
+- Water does not flow. There are no animals.
+- Sounds: you don't hear other players' footsteps, digging or swings. A browser plays nothing until your first click or key press.
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
 - Dark is worked out roughly (night, or three blocks overhead, and no lamp within 7), not from real light.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
@@ -288,4 +300,4 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, with no samples.
+GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the sound effects, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, and the sounds from the table in `packages/client/src/sound-recipes.ts`, both with no samples.
