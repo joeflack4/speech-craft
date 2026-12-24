@@ -17,4 +17,7 @@ export const GAME_TRACKS: readonly Track[] = [
   { id: 'one-lamp-left-on', name: 'One Lamp Left On' },
 ];
 
-export const trackName = (id: string): string => [...TITLE_TRACKS, ...GAME_TRACKS].find((t) => t.id === id)?.name ?? id;
+/** Played only while something is going on, such as a raid; never picked by itself. */
+export const EVENT_TRACKS: readonly Track[] = [{ id: 'something-at-the-gate', name: 'Something at the Gate' }];
+
+export const trackName = (id: string): string => [...TITLE_TRACKS, ...GAME_TRACKS, ...EVENT_TRACKS].find((t) => t.id === id)?.name ?? id;

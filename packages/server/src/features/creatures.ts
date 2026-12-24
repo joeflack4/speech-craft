@@ -72,12 +72,15 @@ export interface SpawnOptions {
   /** Stays at sunrise and far from players. */
   stays?: boolean;
   noDrops?: boolean;
+  /** Never goes for players or hurts them. */
+  leavesPlayers?: boolean;
 }
 interface Mind {
   /** Appeared by itself, so it counts toward the limits and goes by itself. */
   natural: boolean;
   stays: boolean;
   noDrops: boolean;
+  leavesPlayers?: boolean;
   goal?: Target;
   target?: Target;
   seenAt: number;
@@ -98,6 +101,7 @@ export function spawnCreature(game: Game, kind: string, pos: Vec3, options: Spaw
   const mind = mindOf(e);
   mind.stays = options.stays === true;
   mind.noDrops = options.noDrops === true;
+  mind.leavesPlayers = options.leavesPlayers === true;
   setTarget(e, options.target);
   return e;
 }
@@ -121,7 +125,7 @@ export function chooseTarget(game: Game, e: Entity): Target | undefined {
   const range = mind.goal?.alive() ? DISTRACTED : SIGHT;
   const near = providers.flatMap((provide) => provide(game, e))
     .map((t) => ({ t, d: Math.hypot(...t.pos.map((v, i) => v - e.pos[i])) }))
-    .filter(({ d, t }) => d <= range && t.alive())
+    .filter(({ d, t }) => d <= range && t.alive() && !(t.player && mind.leavesPlayers))
     .sort((a, b) => a.d - b.d);
   for (const { t, d } of near) {
     const seen = sees(game, e, t);
@@ -143,7 +147,7 @@ function throwSpore(game: Game, e: Entity, c: Creature, t: Target): void {
   const { speed, gravity } = c.throws!;
   const time = Math.max(0.3, flat(from, to) / speed);
   const vel: Vec3 = [(to[0] - from[0]) / time, (to[1] - from[1]) / time + (gravity * (time + 1 / 15)) / 2, (to[2] - from[2]) / time];
-  launch(game, SPORE, from, vel, { damage: c.damage, by: { entity: e, cause: `a ${c.name.toLowerCase()}` }, gravity, hurtsPlayers: true, spares: 'hostile', flySeconds: 3, stuckSeconds: 0.6 });
+  launch(game, SPORE, from, vel, { damage: c.damage, by: { entity: e, cause: `a ${c.name.toLowerCase()}` }, gravity, hurtsPlayers: !mindOf(e).leavesPlayers, spares: 'hostile', flySeconds: 3, stuckSeconds: 0.6 });
 }
 
 function strike(game: Game, e: Entity, c: Creature, t: Target): void {
@@ -212,7 +216,7 @@ for (const c of CREATURES) {
     tick: think,
     hurt(e, game, _amount, by) {
       const mind = mindOf(e);
-      if (by.player) {
+      if (by.player && !mind.leavesPlayers) {
         mind.target = playerTarget(game, by.player);
         mind.seenAt = e.age;
         mind.chooseAt = e.age + 1;
@@ -278,7 +282,7 @@ export function mayAppear(game: Game, kind: string, pos: Vec3): boolean {
 }
 
 /** A spot to try near a player: on the land above ground, or at about their height below it. */
-function somewhere(game: Game, player: GamePlayer): Vec3 | undefined {
+export function somewhere(game: Game, player: GamePlayer): Vec3 | undefined {
   const angle = dice.roll() * Math.PI * 2;
   const far = NEAR + dice.roll() * (FAR - NEAR);
   const x = Math.floor(player.pos[0] + Math.cos(angle) * far) + 0.5;

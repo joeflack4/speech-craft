@@ -61,6 +61,19 @@ export class World {
     return b !== undefined && b !== B.air;
   }
 
+  /** Everything put somewhere within `r` blocks of (x, z), a little generously. */
+  *placedNear(x: number, z: number, r: number): Generator<Vec3> {
+    for (let cx = Math.floor((x - r) / CHUNK_SIZE); cx <= Math.floor((x + r) / CHUNK_SIZE); cx++) {
+      for (let cz = Math.floor((z - r) / CHUNK_SIZE); cz <= Math.floor((z + r) / CHUNK_SIZE); cz++) {
+        for (const [i, b] of this.edits.get(chunkKey(cx, cz)) ?? []) {
+          if (b === B.air) continue;
+          const at: Vec3 = [cx * CHUNK_SIZE + (i % CHUNK_SIZE), Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE)), cz * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE)];
+          if (Math.abs(at[0] - x) <= r && Math.abs(at[2] - z) <= r) yield at;
+        }
+      }
+    }
+  }
+
   apply(edits: readonly Edit[]): void {
     for (const [x, y, z, b] of edits) this.setBlock(x, y, z, b);
   }

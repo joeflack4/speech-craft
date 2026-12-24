@@ -1,8 +1,11 @@
 // The Speech Craft soundtrack, written as notes. Original to this project, GPL-3.0-or-later like the code.
 // `scale` is the notes a track may use; the renderer refuses a wrong one, which catches typing mistakes.
+import { RAID_TRACKS } from './raid-tracks.mjs';
+
 const every = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 
 export const TRACKS = {
+  ...RAID_TRACKS,
   // ---------- title screen ----------
   'lantern-hello': {
     // A small waltz: kalimba, ocarina, and a music box that answers.

@@ -72,6 +72,8 @@ export class GameState {
   redoStack: Transaction[] = [];
   /** What is in each chest and furnace, by kind and position. */
   containers: Record<string, Box> = {};
+  /** Blocks raiders broke and nobody has put back, by position (raid-damage.ts). */
+  broken = new Map<string, number>();
   nextObject = 1;
   lastObjectId?: string;
   /** The last thing the helper made or moved for each player, for "make it bigger". */
@@ -119,6 +121,11 @@ export class GameState {
   }
 
   // ---- objects ----
+
+  /** The registered thing a cell belongs to. */
+  ownerOf(x: number, y: number, z: number): WorldObject | undefined {
+    return this.objects.get(this.cellIndex.get(key(x, y, z)) ?? '');
+  }
 
   private index(obj: WorldObject): void {
     this.objects.set(obj.id, obj);
@@ -289,7 +296,7 @@ export class GameState {
     const file = join(dir, 'world.json');
     const data = {
       version: 1, seed: this.seed, generator: this.gen, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
-      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), containers: this.containers, objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
+      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
     renameSync(`${file}.tmp`, file);
@@ -316,6 +323,7 @@ export class GameState {
     state.undoStack = data.undo ?? [];
     state.redoStack = data.redo ?? [];
     state.containers = data.containers ?? {};
+    state.broken = new Map(data.broken ?? []);
     state.extra = data.game;
     state.dirty = false;
     return state;

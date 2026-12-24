@@ -105,6 +105,7 @@ Worlds saved before caves were added keep their ground exactly as it was. Make a
 - **Title screen:** plays straight away in the app, or after your first click in a browser. **Next tune** goes through the four title tunes and remembers your choice; **Mute** turns all music off.
 - **In the game:** a tune drifts in at random, with 10 to 20 quiet minutes between, so music plays about 18% of the time. That copies Minecraft's timing ([the sums](docs/music.md)).
 - **Menu (Esc):** on/off, volume, how often, and a list of the six in-game tunes to play or stop at any time.
+- An [enemy raid](#enemy-raid) has a tune of its own while it lasts.
 - Music drops while you hold V and while Pip speaks.
 
 ## Survival
@@ -158,6 +159,19 @@ In survival, creatures come out at night, and at any time in dark places under g
 - They never appear close by, in plain sight, near where you start, near lamps or lanternstone, or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
 - Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
 - **Peaceful** in the menu sends them all away. Creative worlds have none.
+
+## Enemy raid
+
+**Start enemy raid** in the menu, for everyone in the world. It is off until somebody starts it, and **Stop raid** ends it. The screen edges turn red (a steady tint, never flashing, which each player can switch off), spooky music plays at your usual volume, and a bar at the top shows the time left and how many raiders are left.
+
+- After five seconds the creatures above come in waves from some way off, more of them with more players. They go for what you have built, and for you if you get close.
+- They break blocks slowly: cracks and dust show first, so chase them off and the block is safe.
+- They can break what Pip built (not scenery such as hills and ponds) and blocks placed by hand near players, doors and fences too. They never touch the land, natural trees, chests or furnaces, or anything you are standing on.
+- It ends after three minutes, when every wave is beaten, or when you stop it, and then says what was saved and what was damaged.
+- **Repair everything** (in the menu and on the result) puts back what raiders broke, free, wherever nothing new has been built. It is saved with the world until you use it. Pip mends a damaged build before moving, changing, removing or undoing it.
+- Raiders leave nothing behind. Winning in survival gives each player a **Brave Badge**, which makes nothing, so raids are no way to farm things.
+- It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
+- **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
 
 ## How the helper works
 

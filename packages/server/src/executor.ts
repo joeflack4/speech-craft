@@ -9,6 +9,7 @@ import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, ro
 import type { TurnContext } from './context';
 import type { Slots } from './inventory';
 import { settle, settleReplay } from './materials';
+import { mendChange, mendObject } from './raid-damage';
 import { bounds, newTransaction, type GameState, type Recipe, type Transaction, type WorldObject } from './state';
 
 export const MAX_EDITS = 20_000;
@@ -199,7 +200,10 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     const object = (id: unknown): WorldObject | undefined => {
       const o = current.get(String(id));
       if (!o) return undefined;
-      return o.natural && o.id.startsWith('tree@') ? o : state.objects.get(o.id);
+      const found = o.natural && o.id.startsWith('tree@') ? o : state.objects.get(o.id);
+      // What raiders broke is put back first, so that it is whole when moved, removed or changed.
+      if (found) mendObject(state, found);
+      return found;
     };
     const args = (at: Vec3, size: number, material: MaterialId = 'auto'): BuildArgs => ({
       x: Math.floor(at[0]), z: Math.floor(at[2]), facing: facingFromYaw(ctx.view.yaw), size, material,
@@ -209,6 +213,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     const build = (wanted: Recipe, name: string) => {
       let recipe = wanted;
       if (replaced) {
+        mendObject(state, replaced);
         const full = fullInside(state, replaced);
         if (full) return fail(full);
         recipe = { ...recipe, args: { ...recipe.args, facing: replaced.recipe!.args.facing } };
@@ -353,6 +358,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'redo_last': {
         const redo = v.action === 'redo_last';
         const next = state.peek(player, redo);
+        if (next) mendChange(state, next, !redo);
         // A carried chest stands where this change left air, as far as the price is concerned.
         const stands = new Set((next?.carried ?? []).map((pair) => String(pair[redo ? 0 : 1])));
         const without = (x: number, y: number, z: number) => (stands.has(String([x, y, z])) ? B.air : state.get(x, y, z));

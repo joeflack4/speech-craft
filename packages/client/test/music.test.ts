@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { MusicScheduler, type MusicFrequency, type SchedulerOptions } from '../src/music-scheduler';
-import { GAME_TRACKS, TITLE_TRACKS } from '../src/music-tracks';
+import { EVENT_TRACKS, GAME_TRACKS, TITLE_TRACKS } from '../src/music-tracks';
 
 const DIR = fileURLToPath(new URL('../public/music/', import.meta.url));
 
@@ -138,7 +138,7 @@ describe('music scheduler', () => {
 
 describe('soundtrack files', () => {
   it('has one file per listed track, each a sensible length', () => {
-    const ids = [...TITLE_TRACKS, ...GAME_TRACKS].map((t) => t.id);
+    const ids = [...TITLE_TRACKS, ...GAME_TRACKS, ...EVENT_TRACKS].map((t) => t.id);
     expect(existsSync(DIR)).toBe(true);
     expect(readdirSync(DIR).filter((f) => f.endsWith('.ogg')).sort()).toEqual(ids.map((id) => `${id}.ogg`).sort());
     for (const id of ids) { expect(oggSeconds(id)).toBeGreaterThan(90); expect(oggSeconds(id)).toBeLessThan(300); }

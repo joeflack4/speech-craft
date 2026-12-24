@@ -87,6 +87,15 @@ Every number is in the shared file: `CREATURES` (each with a rough `strength` fo
 
 A projectile's `spares` is a faction it passes through. A client model may have `leaving(left, dt)` to draw its own way of going.
 
+## Enemy raid (`features/raid.ts`)
+
+A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop` and `raid:repair` messages from any player, and `raid:status`, `raid:crack`, `raid:result` and `raid:hint` back. Numbers, limits and settings are in the shared file, with `waveSizes` and `waveKinds`.
+
+- Raiders are creatures made with `spawnCreature` (`stays`, `noDrops`, and `leavesPlayers` in creative), so they are `hostile` and go for whatever `addTargets` gives, such as plants. Their `target` is a `placeTarget` on a block, or a player.
+- `breakable(game, at)` is the only rule for what they may break. Scenery Pip made, natural trees, chests and furnaces are already safe.
+- `raid-damage.ts` holds `state.broken` (saved in `world.json`): `breakBlock` moves a block from the world to the list and `mend` moves it back. Raids give no items. Code that changes what Pip built should call `mendObject` first, as the executor does.
+- `startRaid`, `stopRaid`, `repair` and `raiding` are exported for other features.
+
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
