@@ -4,7 +4,7 @@
  */
 import {
   B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, doorPartner, entityKind, heightAt, unstick,
-  waveKinds, waveSizes, type RaidOptions, type Vec3,
+  waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled,
 } from '@speech-craft/shared';
 import { standAt } from '../creature-path';
 import { boxKind } from '../containers';
@@ -95,7 +95,7 @@ export function breakable(game: Game, at: Vec3): boolean {
   const [x, y, z] = at;
   const block = game.getBlock(x, y, z);
   const kind = BLOCKS[block]?.kind;
-  if ((kind !== 'cube' && kind !== 'shape') || block === B.leaves || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
+  if ((kind !== 'cube' && kind !== 'shape') || block === B.leaves || isTilled(block) || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
   const { state } = game;
   if (y <= 1 || !state.world.placed(x, y, z) || state.broken.has(cellKey(x, y, z)) || y <= lie(state, x, z)) return false;
   if (scenery(state.ownerOf(x, y, z))) return false;

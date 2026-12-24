@@ -1,6 +1,6 @@
 /** The living part of one open world: entities, health, settings and events. Features act through this class. */
 import {
-  B, EYE_HEIGHT, REACH, defaultSettings, distanceToEntity, entityKind, featureSettings, freshVitals, isPlant, modOn, patchSettings, raycast,
+  B, EYE_HEIGHT, REACH, defaultSettings, distanceToEntity, entityKind, featureSettings, freshVitals, isCrop, isPlant, modOn, patchSettings, raycast,
   type Edit, type EntityChange, type EntityKind, type EntityState, type EntityView, type Faction, type PlayerInfo, type ServerMessage,
   type SettingValue, type Vec3, type Vitals, type World, type WorldEvent, type WorldSettings,
 } from '@speech-craft/shared';
@@ -233,7 +233,7 @@ export class Game {
   /** True if no solid or leafy block is in the way. */
   canSee(from: Vec3, to: Vec3): boolean {
     // Plants are too small to hide behind.
-    const world = { getBlock: (x: number, y: number, z: number) => { const id = this.getBlock(x, y, z); return isPlant(id) ? B.air : id; } } as World;
+    const world = { getBlock: (x: number, y: number, z: number) => { const id = this.getBlock(x, y, z); return isPlant(id) || isCrop(id) ? B.air : id; } } as World;
     const d: Vec3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     const length = Math.hypot(...d);
     if (length < 0.01) return true;

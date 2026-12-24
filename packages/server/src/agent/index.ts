@@ -28,7 +28,7 @@ export const DAILY_LIMITS = {
  */
 const ABOUT = `Changing this block world when asked, and nothing else. It can: build ${STRUCTURES.join(', ')}; add ${FEATURES.join(', ')}; `
   + 'put a door on a building; move, copy or remove trees and builds; make its own builds bigger, smaller or a different material; fill or clear areas; '
-  + 'set the time of day; teleport the player; hand them a block; undo and redo. Talking about the game is also its job. '
+  + 'plant a field of crops; set the time of day; teleport the player; hand them a block; undo and redo. Talking about the game is also its job. '
   + 'It cannot add windows, furniture, animals or people to anything, so it never offers to.';
 
 /** Short enough to read in a speech bubble or hear out loud. */

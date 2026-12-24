@@ -124,6 +124,9 @@ export class StubAgent implements Agent {
     if (/\b(clear|flatten|level|empty)\b/.test(t)) return act('clear_area', { shape, size, at }, 'Clearing some space!', at);
     if (/\b(fill|floor|platform)\b/.test(t)) return act('fill_area', { shape, material, size, at }, 'Laying down blocks!', at);
 
+    const crop = /\b(goldtuft|moonroot|twirlbean|puffgourd)\b/.exec(t)?.[1];
+    if (/\b(plant|sow|grow)\b.*\b(field|farm|crops?|seeds)\b/.test(t) || (crop && /\b(plant|sow|grow)\b/.test(t))) return act('plant_field', { crop: crop ?? 'mixed', at }, 'Planting time!', at);
+
     const structure = match(STRUCTURE_WORDS, t);
     if (structure) {
       const what = `${material === 'auto' ? '' : `${pretty(material)} `}${pretty(structure)}`;
