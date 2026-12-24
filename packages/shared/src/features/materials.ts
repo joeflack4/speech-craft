@@ -1,4 +1,4 @@
-/** What the ores give, and their storage blocks. Iron is smelted from raw iron in a furnace, which comes later. */
+/** What the ores give, and their storage blocks. Iron is smelted from raw iron in a furnace (stations.ts). */
 import { registerRecipe } from '../crafting';
 import { registerItem } from '../items';
 

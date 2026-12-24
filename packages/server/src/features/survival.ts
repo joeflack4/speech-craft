@@ -3,10 +3,11 @@
  * is checked here, and nothing here does anything in creative.
  */
 import {
-  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, blockDrops, digSeconds, handRecipes, isBlockId, itemDef,
+  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, blockDrops, digSeconds, bookRecipes, isBlockId, itemDef,
   type Edit, type ItemDef, type Vec3,
 } from '@speech-craft/shared';
 import type { Game, GamePlayer } from '../game';
+import { placeOf } from './containers';
 import { registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, copySlots, moveSlot, quickMove, recordOf, sendBag, takeItems } from '../inventory';
 
@@ -156,16 +157,21 @@ registerClientMessage('survival:quick', (game, player, data) => {
 });
 
 registerClientMessage('survival:craft', (game, player, data) => {
-  const { id } = object(data);
+  const { id, all } = object(data);
   if (!survival(game) || player.vitals.dead) return;
-  const recipe = handRecipes(game.settings).find((r) => r.id === id);
-  if (!recipe) return;
+  const recipe = bookRecipes(game.settings).find((r) => r.id === id);
+  // The furnace bakes its own. Others are made by hand, or at the place the player has open.
+  if (!recipe || recipe.place === 'furnace' || (recipe.place && recipe.place !== placeOf(game, player))) return;
   const bag = bagOf(game, player);
-  const next = copySlots(bag);
-  if (!Object.entries(recipe.inputs).every(([item, count]) => takeItems(next, item, count))) { hint(game, player, "You don't have everything for that yet."); return; }
-  if (addItem(next, { ...recipe.output })) { hint(game, player, 'Your bag is too full.'); return; }
-  bag.splice(0, bag.length, ...next);
-  sendBag(game, player);
+  let made = 0;
+  // "As many as possible" always ends, since each one uses something up or fills the bag.
+  for (; made < (all === true ? 999 : 1); made++) {
+    const next = copySlots(bag);
+    if (!Object.entries(recipe.inputs).every(([item, count]) => takeItems(next, item, count))) { if (!made) hint(game, player, "You don't have everything for that yet."); break; }
+    if (addItem(next, { ...recipe.output })) { if (!made) hint(game, player, 'Your bag is too full.'); break; }
+    bag.splice(0, bag.length, ...next);
+  }
+  if (made) sendBag(game, player);
 });
 
 registerClientMessage('survival:eat', (game, player, data) => {
@@ -266,7 +272,7 @@ registerSystem({
     if (!survival(game)) return;
     begin(game, player);
     game.sendVitals(player);
-    game.tell('survival:bag', { slots: bagOf(game, player) }, player);
+    sendBag(game, player);
   },
   playerLeft(game, player) { if (survival(game) && !player.vitals.dead) remember(game, player); },
   playerDied(game, player) {
@@ -285,7 +291,7 @@ registerSystem({
       Object.assign(runOf(player), { air: 0, starve: 0, heal: 0, dig: undefined });
       if (survival(game)) {
         player.vitals.hunger = recordOf(game, player).hunger ?? 20;
-        game.tell('survival:bag', { slots: bagOf(game, player) }, player);
+        sendBag(game, player);
       } else {
         remember(game, player);
         player.vitals.hunger = null;

@@ -31,6 +31,10 @@ for (const [id, name, kind, tier, speed, damage, uses, inputs] of TOOLS) {
   recipe(id, name, 1, inputs);
 }
 
-/** Recipes that need no workbench or other place, leaving out those of mods that are off. */
-export const handRecipes = (settings: WorldSettings): CraftRecipe[] =>
-  craftRecipes().filter((r) => r.place === undefined && !(allMods().some((m) => m.id === r.feature) && !modOn(settings, r.feature!)));
+/** Every recipe, leaving out those of mods that are off. */
+export const bookRecipes = (settings: WorldSettings): CraftRecipe[] =>
+  craftRecipes().filter((r) => !(allMods().some((m) => m.id === r.feature) && !modOn(settings, r.feature!)));
+/** Those that need no workbench or other place. */
+export const handRecipes = (settings: WorldSettings): CraftRecipe[] => bookRecipes(settings).filter((r) => r.place === undefined);
+/** A recipe is in a player's book once they have held one of its materials. */
+export const knowsRecipe = (recipe: CraftRecipe, seen: ReadonlySet<string>): boolean => Object.keys(recipe.inputs).some((item) => seen.has(item));

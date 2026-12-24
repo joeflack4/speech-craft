@@ -5,6 +5,7 @@ import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, detectTree, isSolid,
   type BuildArgs, type Edit, type Vec3,
 } from '@speech-craft/shared';
+import { lift, putDown, type Box } from './containers';
 
 export interface Recipe { type: 'structure' | 'feature' | 'area'; kind: string; args: BuildArgs; shape?: string }
 
@@ -41,6 +42,8 @@ export interface Transaction {
   spent?: Record<string, number>;
   /** The changes that put back what was there before. */
   restored?: Change[];
+  /** Chests and furnaces that went along with a move, from and to. Their blocks aren't in `changes`. */
+  carried?: [Vec3, Vec3][];
 }
 
 export const newTransaction = (by: string): Transaction => ({ by, changes: [], added: [], removed: [] });
@@ -65,6 +68,8 @@ export class GameState {
   private cellIndex = new Map<string, string>();
   undoStack: Transaction[] = [];
   redoStack: Transaction[] = [];
+  /** What is in each chest and furnace, by kind and position. */
+  containers: Record<string, Box> = {};
   nextObject = 1;
   lastObjectId?: string;
   /** The last thing the helper made or moved for each player, for "make it bigger". */
@@ -227,10 +232,13 @@ export class GameState {
 
   private replay(tx: Transaction, backwards: boolean): void {
     const changes = backwards ? [...tx.changes].reverse() : tx.changes;
+    const carried = tx.carried ?? [];
+    const lifted = lift(this, carried.map((pair) => pair[backwards ? 1 : 0]));
     for (const [x, y, z, prev, next] of changes) {
       const [from, to] = backwards ? [next, prev] : [prev, next];
       if (this.get(x, y, z) === from) this.set(x, y, z, to);
     }
+    putDown(this, lifted, (at) => carried.find((pair) => String(pair[backwards ? 1 : 0]) === String(at))![backwards ? 0 : 1]);
     for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
     for (const obj of backwards ? tx.removed : tx.added) this.index(obj);
     if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);
@@ -263,7 +271,7 @@ export class GameState {
     const file = join(dir, 'world.json');
     const data = {
       version: 1, seed: this.seed, generator: this.gen, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
-      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
+      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), containers: this.containers, objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
     renameSync(`${file}.tmp`, file);
@@ -289,6 +297,7 @@ export class GameState {
     for (const obj of data.objects ?? []) state.index(obj);
     state.undoStack = data.undo ?? [];
     state.redoStack = data.redo ?? [];
+    state.containers = data.containers ?? {};
     state.extra = data.game;
     state.dirty = false;
     return state;

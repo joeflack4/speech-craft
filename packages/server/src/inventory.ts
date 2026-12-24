@@ -88,7 +88,8 @@ export function quickMove(from: Slots, i: number, to: Slots, start = 0, end = to
 
 // ---------- players' bags ----------
 
-export interface SurvivalRecord { bag: Slots; hp?: number; hunger?: number }
+/** `seen` is every item they have ever held, which decides what is in their recipe book. */
+export interface SurvivalRecord { bag: Slots; hp?: number; hunger?: number; seen?: string[] }
 
 /**
  * What is saved for a player, by name whatever its capitals. So anyone who takes the same name later gets the same bag.
@@ -106,5 +107,9 @@ export const bagOf = (game: Game, player: GamePlayer): Slots => recordOf(game, p
 /** Tells the player what is in their bag now, and marks the world for saving. */
 export function sendBag(game: Game, player: GamePlayer): void {
   game.markDirty();
-  game.tell('survival:bag', { slots: bagOf(game, player) }, player);
+  const record = recordOf(game, player);
+  const seen = new Set(record.seen);
+  for (const stack of record.bag) if (stack) seen.add(stack.item);
+  record.seen = [...seen];
+  game.tell('survival:bag', { slots: record.bag, seen: record.seen }, player);
 }

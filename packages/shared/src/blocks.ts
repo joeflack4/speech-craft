@@ -77,6 +77,10 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   storage(37, 'diamond_block', 'Diamond Block', 0x6fe0e4, 3),
   storage(38, 'lanternstone_block', 'Lanternstone Block', 0x9dffb4, 2),
   storage(39, 'breezestone_block', 'Breezestone Block', 0xd6e8fb, 1),
+  def(50, 'workbench', 'Workbench', 0xd9a866, 0xb98350, 0x8a6236, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
+  def(51, 'furnace', 'Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
+  def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1, drops: [{ item: 'furnace', count: 1 }] } }),
+  def(53, 'chest', 'Chest', 0xc98a4b, 0xb0763f, 0x8a5a30, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -104,14 +108,15 @@ export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Rec
   | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'glass' | 'water' | 'brick' | 'snow'
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
-  | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block',
+  | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest',
   number
 >;
 
 export const isBlockId = (id: unknown): id is number => typeof id === 'number' && Object.hasOwn(BLOCKS, id);
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
 /** Blocks that shine, drawn at full brightness. */
-export const glows = (id: number): boolean => id === B.lamp || id === B.lanternstone_ore || id === B.lanternstone_block;
+export const glows = (id: number): boolean => id === B.lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;
 /** Blocks that completely hide the face behind them. */
 export const isOpaque = (id: number): boolean => BLOCKS[id]?.kind === 'cube' && id !== B.glass;
 export const blockName = (id: number): string => BLOCKS[id]?.name ?? 'Unknown';

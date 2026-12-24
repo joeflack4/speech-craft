@@ -4,6 +4,7 @@ import {
   type ActionCall, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
   type StructureId, type Vec3,
 } from '@speech-craft/shared';
+import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, roomFor, type Lifted } from './containers';
 import type { TurnContext } from './context';
 import type { Slots } from './inventory';
 import { settle, settleReplay } from './materials';
@@ -168,6 +169,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     const build = (wanted: Recipe, name: string) => {
       let recipe = wanted;
       if (replaced) {
+        const full = fullInside(state, replaced);
+        if (full) return fail(full);
         recipe = { ...recipe, args: { ...recipe.args, facing: replaced.recipe!.args.facing } };
         state.erase(replaced, step);
       } else recipe = ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe);
@@ -186,9 +189,12 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     };
     const spotFor = (id: unknown): Vec3 => (call.near && !ref && 'candidate' in call.near ? place(call.near.candidate) : undefined) ?? place(id)!;
 
-    // In survival each action is made on its own, so it can be taken back if the blocks aren't there.
-    const step = bag ? newTransaction(player) : tx;
-    const before = bag && { current: new Map(current), last: state.lastBy.get(player) };
+    // Each action is made on its own, so it can be taken back: for want of blocks, or to keep a chest safe.
+    const step = newTransaction(player);
+    const before = { current: new Map(current), last: state.lastBy.get(player) };
+    /** Chests picked up to be moved, and why the action has to be taken back. */
+    let lifted: Lifted[] = [];
+    let problem: string | null = null;
     switch (v.action) {
       case 'build_structure': {
         const material = p.material as MaterialId;
@@ -222,7 +228,15 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
           wanted = [Math.floor(ref.center[0] - fz * gap), 0, Math.floor(ref.center[1] + fx * gap)];
         }
         const dest = destination(state, ctx, target, wanted);
+        // Chests and furnaces in it go along. A copy gets none, so that nothing in them is made twice.
+        if (!copy) lifted = lift(state, containersIn(state, target));
         const moved = state.transplant(target, Math.floor(dest.at[0]), Math.floor(dest.at[2]), player, step, copy);
+        const shift = (at: Vec3): Vec3 => [at[0] + moved.center[0] - target.center[0], at[1] + moved.baseY - target.baseY, at[2] + moved.center[1] - target.center[1]];
+        if (lifted.every((l) => roomFor(state, shift(l.at)))) {
+          putDown(state, lifted, shift);
+          step.carried = lifted.map((l) => [l.at, shift(l.at)]);
+          lifted = [];
+        } else problem = "There's no room over there for what is inside, so I left it where it was";
         if (!copy) current.set(String(p.target), moved);
         state.lastBy.set(player, moved.id);
         ok(`I ${copy ? 'copied' : 'moved'} the ${target.name}${ref && ref.id !== target.id ? ` next to the ${ref.name}` : dest.note}`, { objectId: moved.id, position: centreOf(moved) });
@@ -231,6 +245,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'remove_object': {
         const target = object(p.target);
         if (!target) { fail("I can't find that any more"); break; }
+        const full = fullInside(state, target);
+        if (full) { fail(full); break; }
         state.erase(target, step);
         ok(`I removed the ${target.name}`, { position: centreOf(target) });
         break;
@@ -244,6 +260,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
           fail(`I can only do that to things I've built, not a natural ${target.name}`);
           break;
         }
+        const full = fullInside(state, target);
+        if (full) { fail(full); break; }
         const size = recipe.args.size + (p.change === 'bigger' ? 1 : p.change === 'smaller' ? -1 : 0);
         if (size < 1 || size > 5) { fail(`It's already as ${size > 5 ? 'big' : 'small'} as I can make it`); break; }
         const material = (v.action === 'recolor_object' ? p.material : recipe.args.material) as MaterialId;
@@ -282,9 +300,12 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'undo_last':
       case 'redo_last': {
         const redo = v.action === 'redo_last';
-        const next = bag && state.peek(player, redo);
-        const problem = next && settleReplay(bag, next, !redo, state.get);
-        if (problem) { fail(problem); break; }
+        const next = state.peek(player, redo);
+        // A carried chest stands where this change left air, as far as the price is concerned.
+        const stands = new Set((next?.carried ?? []).map((pair) => String(pair[redo ? 0 : 1])));
+        const without = (x: number, y: number, z: number) => (stands.has(String([x, y, z])) ? B.air : state.get(x, y, z));
+        const refusal = next && (replayProblem(state, next, !redo) ?? (bag ? settleReplay(bag, next, !redo, without) : null));
+        if (refusal) { fail(refusal); break; }
         const done = state.step(player, redo);
         if (!done) { fail(`There's nothing for me to ${redo ? 'redo' : 'undo'}`); break; }
         // Undone or redone for free, so the next time it is paid for like a creative change.
@@ -296,13 +317,16 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       default:
         fail("I don't know how to do that yet");
     }
-    if (!bag || step === tx || (!step.changes.length && !step.removed.length)) continue;
-    const { problem, returned } = settle(bag, step, tx, v.action === 'clear_area');
+    if (!step.changes.length && !step.added.length && !step.removed.length && !step.carried?.length) { putDown(state, lifted); continue; }
     const result = out.results.at(-1)!;
+    let returned = false;
+    problem ??= overwritten(state, step.changes);
+    if (!problem && bag) ({ problem, returned } = settle(bag, step, tx, v.action === 'clear_area'));
     if (problem) {
       state.revert(step);
-      current = before!.current;
-      if (before!.last) state.lastBy.set(player, before!.last); else state.lastBy.delete(player);
+      putDown(state, lifted);
+      current = before.current;
+      if (before.last) state.lastBy.set(player, before.last); else state.lastBy.delete(player);
       out.results[out.results.length - 1] = { action: call.action, ok: false, message: problem };
       continue;
     }
@@ -310,6 +334,12 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     tx.changes.push(...step.changes);
     tx.added.push(...step.added);
     tx.removed.push(...step.removed);
+    for (const [from, to] of step.carried ?? []) {
+      // Moved twice in one go counts as one move.
+      const earlier = tx.carried?.find((pair) => String(pair[1]) === String(from));
+      if (earlier) earlier[1] = to;
+      else (tx.carried ??= []).push([from, to]);
+    }
   }
   state.commit(tx);
   return out;
