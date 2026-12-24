@@ -39,6 +39,12 @@ const SHAPES: Record<string, { grip: number; head: Dots; light: Dots }> = {
     head: [...area(11, 2, 3, 3), ...area(10, 3, 3, 3), [14, 1], [13, 1], [14, 2], [9, 4], [9, 5], [11, 6], [10, 6]],
     light: [[11, 2], [12, 2], [13, 1], [10, 3], [9, 4]],
   },
+  // A flat blade turned down from the end of a long stick.
+  hoe: {
+    grip: 11,
+    head: [...area(6, 2, 7, 2), ...area(6, 4, 3, 2), ...area(6, 6, 2, 1), [13, 2], [13, 3]],
+    light: line(6, 2, 1, 0, 6),
+  },
   sword: {
     grip: 4,
     head: [...line(5, 9, 1, -1, 9), ...line(6, 9, 1, -1, 8), ...line(5, 8, 1, -1, 8), [13, 1], [14, 1], [14, 2], ...line(3, 7, 1, 1, 6), ...line(3, 8, 1, 1, 5)],
@@ -102,7 +108,7 @@ registerItemIcon('arrow', (ctx) => {
 // ---------- things in hands ----------
 
 /** Whether it is held as a little cube. Shaped blocks look better as their picture. */
-const cubed = (item: ItemDef | undefined) => item?.block !== undefined && !['shape', 'plant'].includes(BLOCKS[item.block].kind);
+const cubed = (item: ItemDef | undefined) => item?.block !== undefined && !['shape', 'plant', 'crop'].includes(BLOCKS[item.block].kind);
 const made = new Map<string, THREE.Object3D>();
 
 /** An item as a solid thing about one block across: a cube for a block, and otherwise its picture made thick. */
