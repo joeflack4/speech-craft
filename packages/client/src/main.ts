@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
-  type ClientMessage, type Edit, type PlayerView, type ServerMessage, type Vec3,
+  type ClientMessage, type Edit, type PlayerView, type Safety, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Chunks } from './chunks';
@@ -15,6 +15,7 @@ import { Music } from './music';
 import { Outline } from './outline';
 import { Player } from './player';
 import { Remotes } from './remote';
+import { ForParents, isHere } from './parents';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
 import { Title } from './title';
@@ -148,7 +149,7 @@ function toggleTrace(): void {
   saveSettings(settings);
 }
 
-function submit(text: string): void {
+async function submit(text: string): Promise<void> {
   const clean = text.trim();
   if (!clean || !joined) return;
   if (clean.startsWith('/')) {
@@ -158,7 +159,8 @@ function submit(text: string): void {
     return;
   }
   asked = { text: clean.slice(0, 300), at: performance.now() };
-  send({ type: 'agent_request', text: asked.text, view: currentView() });
+  const request = { type: 'agent_request' as const, text: asked.text, view: currentView() };
+  send({ ...request, online: await parents.mayGoOnline() });
 }
 
 const music = new Music(settings);
@@ -167,18 +169,20 @@ const title = new Title(settings, (code) => enter(code));
 const friends = new Friends();
 /** Names of the other players here, by id. */
 const others = new Map<string, string>();
+const parents = new ForParents({ opened: () => { keys.clear(); release(); }, left: () => { if (playing()) lock(); } });
+$('parentsopen').onclick = () => parents.open();
 const voice = new VoiceInput({
-  listening(active) {
+  listening(active, how) {
     music.setListening(active);
     $('mic').classList.toggle('on', active);
-    if (active) { avatar.setMood('listening'); flashHint('Listening… let go when you finish', 30); }
-    else { avatar.setMood('idle'); hintUntil = 0; }
+    $('listening').hidden = !active;
+    $('listeningto').textContent = how === 'browser' ? "The sound goes to your browser's maker" : isHere() ? 'The sound stays on this computer' : 'The sound goes to the computer that runs the game';
+    avatar.setMood(active ? 'listening' : 'idle');
   },
   interim(text) { chatInput.value = text; },
-  final(text) { chatInput.value = ''; submit(text); },
+  final(text) { chatInput.value = ''; void submit(text); },
   problem(message) { chatInput.value = ''; addLog('system', '', message); },
-});
-voice.mode = settings.voiceMode;
+}, () => parents.voice(settings.voiceMode, (message) => addLog('system', '', message)));
 
 $('mic').addEventListener('pointerdown', (e) => { e.preventDefault(); voice.start(); });
 for (const type of ['pointerup', 'pointerleave', 'pointercancel']) $('mic').addEventListener(type, () => voice.stop());
@@ -190,7 +194,7 @@ const menuOpen = () => !$('menu').hidden;
 const chatOpen = () => document.activeElement === chatInput;
 const panelOpen = () => !$('panel').hidden;
 const dead = () => vitals.vitals.dead;
-const playing = () => joined && !menuOpen() && $('start').hidden && !chatOpen() && !panelOpen() && !dead();
+const playing = () => joined && !menuOpen() && $('start').hidden && !chatOpen() && !panelOpen() && !dead() && !parents.isOpen;
 
 function lock(): void {
   // Refused in some embedded browsers; keyboard controls still work there.
@@ -222,9 +226,9 @@ chatInput.addEventListener('focus', () => $('chat').classList.add('open'));
 chatInput.addEventListener('blur', () => $('chat').classList.remove('open'));
 $('chatform').addEventListener('submit', (e) => {
   e.preventDefault();
-  submit(chatInput.value);
+  void submit(chatInput.value);
   chatInput.value = '';
-  closeChat();
+  closeChat(!parents.isOpen);
 });
 
 function setMenu(open: boolean): void {
@@ -232,6 +236,12 @@ function setMenu(open: boolean): void {
   $('menu').hidden = !open;
   if (open) release();
   else if (!panelOpen()) lock();
+}
+
+/** What a parent switched off, and who hears what is said to Pip. */
+function hold(safety: Safety): void {
+  parents.hold(safety);
+  chatInput.placeholder = `Press T and ask Pip…${safety.chat ? ' (/say to chat with players)' : ''}`;
 }
 
 // ---------- features ----------
@@ -426,7 +436,7 @@ function bindMenu(): void {
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
   voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) speechSynthesis?.cancel(); saveSettings(settings); };
-  mode.onchange = () => { settings.voiceMode = voice.mode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
+  mode.onchange = () => { settings.voiceMode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
   name.onchange = () => { settings.name = name.value.trim(); saveSettings(settings); };
   $<HTMLInputElement>('showtrace').checked = settings.showTrace;
   $('trace').hidden = !settings.showTrace;
@@ -477,6 +487,7 @@ function onMessage(msg: ServerMessage): void {
       joined = true;
       worldSettings = msg.settings;
       worldId = msg.world;
+      hold(msg.safety);
       msg.entities.forEach((entity) => entities.add(entity));
       vitals.set(msg.vitals, true);
       drawMenuSections($('topsections'), $('menusections'), clientGame);
@@ -493,6 +504,7 @@ function onMessage(msg: ServerMessage): void {
     case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
     case 'chat': addLog(msg.role, msg.from, msg.text); break;
     case 'time': dayTime = msg.time; break;
+    case 'safety': hold(msg.safety); break;
     case 'entity_spawn': msg.entities.forEach((entity) => entities.add(entity)); break;
     case 'entity_update': msg.changes.forEach((change) => entities.change(change)); break;
     case 'entity_remove': msg.ids.forEach((id) => entities.remove(id, msg.died)); break;

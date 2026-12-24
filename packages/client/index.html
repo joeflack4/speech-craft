@@ -20,6 +20,7 @@
     </div>
     <div id="crosshair"></div>
     <div id="hint"></div>
+    <div id="listening" role="status" hidden><span>Listening… let go when you finish<small id="listeningto"></small></span></div>
     <div id="bubble" hidden></div>
     <div id="hotbar"></div>
     <div id="chat">
@@ -68,6 +69,7 @@
         <button type="button" id="titlenext" class="quiet">Next tune</button>
         <button type="button" id="titlemute" class="quiet">Mute</button>
       </div>
+      <button type="button" id="parentsopen" class="quiet">For parents</button>
       <div class="controls"></div>
     </div>
   </div>
@@ -97,9 +99,9 @@
       <label><input type="checkbox" id="avatar" /> Show Pip in the world (H)</label>
       <label><input type="checkbox" id="helpervoice" /> Pip talks out loud</label>
       <label><input type="checkbox" id="showtrace" /> Show how Pip decided (F4)</label>
-      <label>Voice input
+      <label id="voicerow">Voice input
         <select id="voicemode">
-          <option value="auto">Automatic</option>
+          <option value="auto">Automatic (this computer first)</option>
           <option value="browser">Browser speech service (online)</option>
           <option value="local">On this computer (whisper)</option>
         </select>

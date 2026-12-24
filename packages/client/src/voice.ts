@@ -1,8 +1,9 @@
-/** Push-to-talk (browser speech recognition, else record and send to local whisper) and spoken replies. */
+/** Push-to-talk (recorded for whisper on this computer, or the browser's speech service after a yes) and spoken replies. */
 export type VoiceMode = 'auto' | 'browser' | 'local';
 
 export interface VoiceEvents {
-  listening(active: boolean): void;
+  /** True from before the microphone opens until it is closed. */
+  listening(active: boolean, how: 'local' | 'browser'): void;
   interim(text: string): void;
   final(text: string): void;
   problem(message: string): void;
@@ -11,36 +12,35 @@ export interface VoiceEvents {
 const Recognition: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
 const isElectron = /electron/i.test(navigator.userAgent); // exposes the API but has no speech service behind it
 
+let browserBroken = false;
+export const hasBrowserSpeech = () => !!Recognition && !isElectron && !browserBroken;
+
 export class VoiceInput {
-  mode: VoiceMode = 'auto';
-  private browserBroken = false;
   private recognition: any = null;
   private recorder: MediaRecorder | null = null;
   private session = 0;
   active = false;
 
-  constructor(private events: VoiceEvents) {}
-
-  private get useBrowser(): boolean {
-    if (this.mode === 'local') return false;
-    if (this.mode === 'browser') return !!Recognition;
-    return !!Recognition && !isElectron && !this.browserBroken;
-  }
+  /** `pick` says how to listen, or null if we may not or can't. It tells the player why. */
+  constructor(private events: VoiceEvents, private pick: () => 'local' | 'browser' | null) {}
 
   start(): void {
-    if (this.active) return;
+    if (this.active || this.recognition) return;
+    const how = this.pick();
+    if (!how) return;
     this.active = true;
     this.session++;
-    this.events.listening(true);
-    if (this.useBrowser) this.startBrowser();
+    this.events.listening(true, how);
+    if (how === 'browser') this.startBrowser();
     else void this.startRecorder(this.session);
   }
 
   stop(): void {
     if (!this.active) return;
     this.active = false;
-    this.events.listening(false);
-    this.recognition?.stop();
+    // The browser says when it has stopped, and the sign stays until then.
+    if (this.recognition) { this.recognition.stop(); return; }
+    this.events.listening(false, 'local');
     if (this.recorder?.state === 'recording') this.recorder.stop();
   }
 
@@ -62,14 +62,14 @@ export class VoiceInput {
     };
     r.onerror = (e: any) => {
       if (['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)) {
-        this.browserBroken = true;
-        this.events.problem("The browser's speech service isn't working. Hold V again to use the local one.");
+        browserBroken = true;
+        this.events.problem("The browser's speech service isn't working. You can type to me instead!");
       } else if (e.error === 'not-allowed') this.events.problem('Please allow the microphone so I can hear you.');
     };
     r.onend = () => {
       if (this.recognition === r) this.recognition = null;
       this.active = false;
-      this.events.listening(false);
+      this.events.listening(false, 'browser');
       const text = (finalText || lastInterim).trim();
       if (text) this.events.final(text);
     };
@@ -81,8 +81,9 @@ export class VoiceInput {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      if (session !== this.session) return;
       this.active = false;
-      this.events.listening(false);
+      this.events.listening(false, 'local');
       this.events.problem("I can't use the microphone. Check that it's plugged in and allowed.");
       return;
     }
@@ -112,10 +113,18 @@ export class VoiceInput {
   }
 }
 
+const voices = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []);
+voices(); // They load after the first time of asking.
+
+/** Only with a voice of this computer: the others send the text to the browser's maker. */
 export function speak(text: string): void {
-  if (!('speechSynthesis' in window)) return;
+  const own = voices().filter((v) => v.localService);
+  const language = navigator.language.slice(0, 2);
+  const voice = own.find((v) => v.default) ?? own.find((v) => v.lang.startsWith(language)) ?? own[0];
+  if (!voice) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
   u.pitch = 1.35;
   u.rate = 1.05;
   speechSynthesis.speak(u);

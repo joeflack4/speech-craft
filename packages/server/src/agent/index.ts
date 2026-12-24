@@ -3,6 +3,7 @@
  * offline rules). The keyword stub is only for tests (AGENT=stub) or if the library cannot be loaded.
  */
 import { CATALOGUE, FEATURES, STRUCTURES, type Agent, type AgentPersona } from '@speech-craft/shared';
+import { receivers } from '../parents';
 import { StubAgent } from './stub-agent';
 
 export const PERSONA: AgentPersona = {
@@ -48,6 +49,10 @@ function loadLibrary() {
 
 export interface Helper {
   agent: Agent;
+  /** The same helper with nothing but the rules on this computer. */
+  offline: Agent;
+  /** Who sees what is said to `agent`, in words. Empty without keys. */
+  online: string[];
   /** 'effects' or 'stub'. */
   kind: string;
   /** Who can decide, in order, such as ['jev', 'llm', 'rules']. */
@@ -56,20 +61,25 @@ export interface Helper {
 
 export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = process.env): Promise<Helper> {
   const lib = env.AGENT === 'stub' ? null : await loadLibrary();
-  if (!lib) return { agent: new StubAgent(PERSONA), kind: 'stub', deciders: ['keywords'] };
+  if (!lib) { const stub = new StubAgent(PERSONA); return { agent: stub, offline: stub, online: [], kind: 'stub', deciders: ['keywords'] }; }
   const merged = { ...DAILY_LIMITS, ...(dataDir ? { EFFECTS_BUDGET_DIR: dataDir } : {}), ...set(env) };
+  // The library's own persona for Pip already fits a children's building game.
+  const pip = { actions: CATALOGUE, persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, help: HELP, guard: { requireModel: 'if_sent' as const } };
+  const { deciders, client } = lib.backendsFromEnv(merged);
+  const names = deciders.map((d) => d.name);
   return {
-    // The library's own persona for Pip already fits a children's building game.
-    agent: lib.createAgent({ actions: CATALOGUE, persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, help: HELP, env: merged }) as Agent,
+    agent: lib.createAgent({ ...pip, env: merged }) as Agent,
+    offline: lib.createAgent({ ...pip, deciders: [], client: null, engine: null }) as Agent,
+    online: receivers(names, client, merged),
     kind: 'effects',
-    deciders: lib.backendsFromEnv(merged).deciders.map((d) => d.name),
+    deciders: names,
   };
 }
 
 export const makeAgent = async (dataDir?: string): Promise<Agent> => (await makeHelper(dataDir)).agent;
 
 /** Player chat and names are only hidden for rudeness, private details or worrying messages, not for being off topic. */
-const HIDE = new Set(['unsafe', 'private', 'care']);
+const HIDE = new Set(['unsafe', 'private', 'care', 'danger', 'stranger']);
 const FALLBACK = /\b(f+u+c+k+\w*|sh[i1]t\w*|b[i1]tch\w*|porn\w*|sex\w*|suicide|kill (yourself|myself))\b/i;
 
 export async function loadModeration(): Promise<Moderate> {
