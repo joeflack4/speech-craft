@@ -1,0 +1,38 @@
+# Push a v* tag to build the Windows installer and attach it to that tag's release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write # to create the release and upload the installer
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      AGENT: stub
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Tag matches the app version
+        shell: bash
+        run: test "v$(node -p "require('./desktop/package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist:win
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=release/SpeechCraft-Setup.exe
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$file" --verify-tag --title "Speech Craft $GITHUB_REF_NAME" --generate-notes \
+              --notes "Download SpeechCraft-Setup.exe and run it. It is not code-signed, so if Windows SmartScreen warns, choose More info, then Run anyway."
+          fi
