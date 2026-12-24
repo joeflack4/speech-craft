@@ -255,7 +255,10 @@ function inBuilding(game: Game, [x, y, z]: Vec3): boolean {
   const [bx, by, bz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
   const { world } = game.state;
   if (world.placed(bx, by - 1, bz)) return true;
-  for (let up = by; up < by + 16; up++) if (world.placed(bx, up, bz) && !['liquid', 'flower'].includes(BLOCKS[game.getBlock(bx, up, bz)]?.kind ?? '')) return true;
+  for (let up = by; up < by + 16; up++) {
+    const block = BLOCKS[game.getBlock(bx, up, bz)];
+    if (world.placed(bx, up, bz) && block && !['liquid', 'flower'].includes(block.kind) && block.shape?.family !== 'torch') return true;
+  }
   return !!game.nearestStructure([x, y, z], 3);
 }
 
