@@ -17,7 +17,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 
 ## Shared
 
-- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. `flies` is for projectiles (below). Faction is `hostile`, `friendly` or `neutral`.
+- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
 - `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
 - `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
@@ -89,6 +89,22 @@ The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player
 ## Health
 
 20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Damage has half a second of safety after each hit, and three seconds after a respawn.
+
+## Items on the ground (`packages/server/src/dropped-items.ts`)
+
+For anything that should lie about to be picked up, such as what a creature leaves behind:
+
+```ts
+import { dropItem } from '../dropped-items';
+dropItem(game, pos, { item: 'apple', count: 2 });
+```
+
+`dropItem(game, pos, stack, { owner?, velocity? })` moves `pos` to the nearest place with room (also from below the world), splits or merges stacks, and ignores unknown items. Whoever walks close in survival gets what fits in their bag. Creative players pick nothing up, so decide whether loot should drop there at all.
+
+- There are at most 100 ordinary ones; the oldest goes. They vanish after 5 minutes, counted only while a player is within 48 blocks.
+- With an `owner` (a player's name) they are part of a fallen bag: no limit, never vanishing, and that player is shown the way.
+- They are entities of kind `dropped_item` (`item: true`): saved with the world, not counted in the limit of 150, never returned by `nearestEntity`, and can't be hit. Code that walks `game.entities` should skip `e.def.item`.
+- Whether a player keeps their bag is the world setting `survival.keepBag`, on unless switched off.
 
 ## Survival: bags, slots and Pip
 

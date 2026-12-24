@@ -119,7 +119,8 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 - **Chest** (8 planks, at a workbench): 27 slots, or 54 with two side by side (to place the second, point at the ground beside the first). A little picture above shows what there is most of. Breaking it puts everything in your bag, and it stays if that won't fit. Chests and furnaces work in creative too.
 - **Ask Pip** "how do I make a pickaxe?" and the answer comes from the recipe list, without any model.
 - **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
-- **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag.
+- **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
+- **Things on the ground:** what you dig with a full bag, and doors and ladders that fall, lie there to be picked up by walking close. They vanish after 5 minutes, except a fallen bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
 - **Pip and chests:** moving a build takes the chests and furnaces in it along, contents and all. Pip won't remove, resize, recolour, undo or build over one with things in it.
 
@@ -216,7 +217,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
 - Tools: there is no hoe until farming comes, and no bucket until water flows. Iron tools and shears wait for a furnace, and recipes above wood for a workbench. There are no hostile creatures to fight yet apart from the test one. Other players see your tool and swing, but not an arrow on your bowstring.
 - Water does not flow. There are no mobs, and no sound effects (there is [music](#music)).
-- A full bag loses what you dig.
+- Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
 - Food can't be cooked yet. Old worlds, made before caves, have no ores, so they have no iron or diamond.
 - A chest's picture is hidden if a block is right on top of it. Chests, furnaces and workbenches look the same from every side.
 - Copying a build leaves its chests and furnaces behind.

@@ -100,7 +100,7 @@ describe('keeping your bag', () => {
     // Not picked up while out of hearts.
     a.run(3);
     expect(a.have()).toEqual({});
-    for (const e of drops(a.game)) expect(Math.hypot(e.pos[0] - spot[0], e.pos[2] - spot[2])).toBeLessThan(1);
+    for (const e of drops(a.game)) expect(Math.hypot(e.pos[0] - spot[0], e.pos[2] - spot[2])).toBeLessThan(1.3);
     expect(a.marker()).toEqual([expect.any(Number), FLOOR + 1, expect.any(Number)]);
 
     a.game.respawn(a.ana);

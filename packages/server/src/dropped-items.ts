@@ -99,8 +99,9 @@ export function dropBag(game: Game, player: GamePlayer): void {
   if (!stacks.length) return;
   bag.fill(null);
   stacks.forEach((stack, i) => {
-    // A small spread, turning by a little less than half each time.
-    dropItem(game, player.pos, stack, { owner: player.name, velocity: [Math.cos(i * 2.4) * 1.5, 2, Math.sin(i * 2.4) * 1.5] });
+    // A small spread, so that the things can be told apart.
+    const speed = 2 + (i % 3);
+    dropItem(game, player.pos, stack, { owner: player.name, velocity: [Math.cos(i * 2.4) * speed, 3, Math.sin(i * 2.4) * speed] });
   });
   sendBag(game, player);
 }
