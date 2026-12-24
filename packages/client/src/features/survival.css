@@ -9,7 +9,7 @@
 .hotbarrow { margin-top: 10px; }
 .recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 230px; overflow: auto; }
 .recipes button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 4px 4px; }
-.recipes button:disabled { opacity: 0.55; cursor: default; }
+.recipes button:disabled { background: #b9bfd6; cursor: default; }
 .recipes button.new { outline: 3px solid #ffd76a; outline-offset: -3px; }
 .recipes button.new::before { content: '⭐'; position: absolute; left: 4px; top: 2px; font-size: 13px; }
 .recipes small { font-weight: 400; }
@@ -20,11 +20,11 @@
 .pic canvas { display: block; width: 26px; height: 26px; image-rendering: pixelated; }
 .pic em { position: absolute; right: -5px; bottom: -5px; padding: 0 2px; border-radius: 4px; background: #1a2140; font: 700 10px system-ui, sans-serif; color: #fff; }
 .pic.got em { color: #7ff0c0; }
-.pic.short canvas { opacity: 0.4; }
+.pic.short canvas { opacity: 0.55; }
 .pic.short em { color: #ff9a8a; }
 .pic.made canvas { width: 36px; height: 36px; }
 .pic.where { position: absolute; right: 4px; top: 3px; }
-.pic.where canvas { width: 18px; height: 18px; }
+.pic.where canvas { width: 22px; height: 22px; }
 /* A big chest and the bag together have ten rows. */
 .box .slots { grid-template-columns: repeat(9, minmax(0, 46px)); }
 .box .slots.one { grid-template-columns: 52px; }

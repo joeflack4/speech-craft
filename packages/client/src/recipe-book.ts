@@ -40,7 +40,8 @@ export function recipeBook(book: Book): HTMLElement {
     list.append(start);
     return list;
   }
-  const order = (r: CraftRecipe) => (ready(book, r) ? 0 : r.place === 'furnace' ? 2 : 1);
+  // New ones first, then what can be made now.
+  const order = (r: CraftRecipe) => (book.fresh.has(r.id) ? -1 : ready(book, r) ? 0 : r.place === 'furnace' ? 2 : 1);
   for (const recipe of [...book.recipes].sort((a, b) => order(a) - order(b))) {
     const button = document.createElement('button');
     button.type = 'button';

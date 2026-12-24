@@ -20,12 +20,12 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 - `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. Faction is `hostile`, `friendly` or `neutral`.
 - `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
-- `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`.
+- `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
 - World settings are `{ mode, peaceful, mods, features }`. Changing the mode also sets `peaceful` (creative: on, survival: off) unless the same change sets it.
 
 Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?, tool?, colour? })`, `itemDef(id)`; every block is already an item under its key. `digSeconds(block, held)` and `blockDrops(block, held)` say how survival digging works, from the `dig` part of each block. Block ids come in ranges for each feature, listed at the top of `blocks.ts`.
 
-The ores' items (`coal`, `raw_iron`, `diamond`, `lanternstone`, `breezestone`, and the metal `iron`) and the nine-to-a-block recipes are in `features/materials.ts`. A furnace has still to turn `raw_iron` into `iron`.
+The ores' items (`coal`, `raw_iron`, `diamond`, `lanternstone`, `breezestone`, and the metal `iron`) and the nine-to-a-block recipes are in `features/materials.ts`. The furnace turns `raw_iron` into `iron`.
 A block that shines is listed in `glows` (`blocks.ts`) and, for how far its light reaches, in `packages/client/src/light.ts`.
 
 Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors and ladders, so code that breaks blocks for a player should use it. `raycast` hits the real shape.
@@ -85,6 +85,14 @@ The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player
 - Breaking by hand arrives as an ordinary edit to air, allowed after `survival:dig` and long enough. The `edited` hook sees the block that was there.
 - Pip (`materials.ts`): `executeCalls` takes the bag in survival. Each object remembers what was `paid` for it and each undo entry what it `spent`, so nothing is made from nothing. A change dug into since can't be undone.
 - Saved in `game.data('survival')`: bag, health and hunger by lower-case player name. There are no accounts, so a reused name gets the same bag.
+
+## Blocks that hold items
+
+Chests and furnaces keep their slots in `state.containers`, by kind and position, saved with the world (`server/src/containers.ts`). The players' side, the furnace tick and the chest pictures are in `server/src/features/containers.ts`, the windows in `client/src/features/containers.ts`.
+
+- A block and its contents only move together: `lift` and `putDown`. A moved build's containers are listed in the transaction's `carried`, so undo and redo bring them back.
+- Anything that changes blocks for Pip must not remove a container with things in it: the executor checks with `fullInside` and `overwritten`, and undo with `replayProblem`.
+- `game.setBlock` from a new feature does not check. Leave container blocks alone there, or use `contentsAt` first.
 
 ## Creative, survival and the tutorial
 

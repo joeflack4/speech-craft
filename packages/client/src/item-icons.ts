@@ -24,7 +24,12 @@ export function itemIcon(id: string): HTMLCanvasElement {
   const ctx = canvas.getContext('2d')!;
   if (paint) paint(ctx, item);
   else if (item.tool) drawTool(ctx, item);
-  else dot(ctx, 8, 8, 5, css(item.colour ?? 0xbbbbbb));
+  else {
+    // A pale rim, so that dark things such as coal show on the dark windows.
+    dot(ctx, 8, 8, 6, '#cfd6ee');
+    dot(ctx, 8, 8, 5, css(item.colour ?? 0xbbbbbb));
+    dot(ctx, 6, 6, 1.7, 'rgba(255, 255, 255, 0.45)');
+  }
   return canvas;
 }
 

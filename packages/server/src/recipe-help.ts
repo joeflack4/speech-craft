@@ -19,9 +19,11 @@ function find(said: string): string | undefined {
   return (items.find((i) => plain(i.name) === wanted || plain(i.id) === wanted) ?? items.find((i) => plain(i.name.split(' ').at(-1)!) === wanted))?.id;
 }
 
-const name = (item: string) => itemDef(item)!.name.toLowerCase();
+/** Names that take an "s" when there are several. */
+const COUNTED = new Set(['stick', 'log', 'flower', 'diamond', 'apple']);
+const name = (item: string, n = 1) => `${itemDef(item)!.name.toLowerCase()}${n > 1 && COUNTED.has(item) ? 's' : ''}`;
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
-const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]) => `${n} ${name(item)}`));
+const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]) => `${n} ${name(item, n)}`));
 
 /** Where an item comes from, in one sentence. Storage blocks are not counted as a way to get what is in them. */
 function source(item: string, recipes: CraftRecipe[]): string | undefined {

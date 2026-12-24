@@ -7,7 +7,7 @@ const ask = (text: string, mode: 'survival' | 'creative' = 'survival') => recipe
 
 describe('how do I make it?', () => {
   it('answers from the recipe list', () => {
-    expect(ask('how do I make a pickaxe?')).toMatch(/^Wooden pickaxe: you need 3 planks and 2 stick\. Press E to make it\./);
+    expect(ask('how do I make a pickaxe?')).toMatch(/^Wooden pickaxe: you need 3 planks and 2 sticks\. Press E to make it\./);
     expect(ask('Pip, how do you make glass')).toBe('Glass: put sand in a furnace, with coal or wood to burn. Sand: dig sand.');
     expect(ask('what do I need to make a furnace?')).toContain('at a workbench');
     expect(ask('how do i get coal?')).toContain('Coal');

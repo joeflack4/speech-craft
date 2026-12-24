@@ -73,10 +73,10 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Space | Jump, swim up, fly up |
 | Shift | Run; fly down |
 | F, or Space twice | Fly on/off |
-| Left / right click | Break / place a block; right click also opens and shuts doors, gates and trapdoors. In survival, hold left to dig, and right click also eats |
+| Left / right click | Break / place a block; right click also opens and shuts doors, gates and trapdoors, and opens chests, furnaces and workbenches. In survival, hold left to dig, and right click also eats |
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
-| E | Bag and crafting (survival), or all blocks to fill your hotbar (creative) |
+| E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
@@ -111,10 +111,16 @@ Worlds saved before caves were added keep their ground exactly as it was. Make a
 Pick **Survival** when you make a world, or switch **Creative mode** off in the menu at any time. What you have built and what is in your bag stay.
 
 - **Digging** takes a moment, quicker with the right tool. What you dig goes into your bag. Stone gives cobblestone, and needs a pickaxe.
-- **Bag** (**E**): 9 hotbar slots and 27 more. Click to pick up and put down, right click for half, Shift click to move across. Craft planks, sticks, wooden tools and a stone pickaxe there.
+- **Bag** (**E**): 9 hotbar slots and 27 more. Click to pick up and put down, right click for half, Shift click to move across.
+- **Recipe book** (in the bag): pictures of what you can make and what is missing. Click to make one, Shift click to make as many as you can. A recipe appears, with a star, the first time you hold one of its materials.
+- **Workbench** (4 planks): right click it to make chests, furnaces, glow lamps and wool as well. There are no sheep: wool is pressed out of leaves, then coloured.
+- **Furnace** (8 cobblestone, at a workbench): put something on top and coal, logs, planks or sticks below. Raw iron becomes iron, sand glass, cobblestone stone, dirt brick and logs coal. It carries on while closed, as long as someone is in the world.
+- **Chest** (8 planks, at a workbench): 27 slots, or 54 with two side by side (to place the second, point at the ground beside the first). A little picture above shows what there is most of. Breaking it puts everything in your bag, and it stays if that won't fit. Chests and furnaces work in creative too.
+- **Ask Pip** "how do I make a pickaxe?" and the answer comes from the recipe list, without any model.
 - **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
 - **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
+- **Pip and chests:** moving a build takes the chests and furnaces in it along, contents and all. Pip won't remove, resize, recolour, undo or build over one with things in it.
 
 ## How the helper works
 
@@ -189,7 +195,10 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
 - Water does not flow. There are no mobs, and no sound effects (there is [music](#music)).
-- Survival: there is no furnace or workbench yet, so Pip builds that need glass, lamps, brick or wool can't be paid for. A full bag loses what you dig.
+- A full bag loses what you dig.
+- Food can't be cooked yet. Old worlds, made before caves, have no ores, so they have no iron or diamond.
+- A chest's picture is hidden if a block is right on top of it. Chests, furnaces and workbenches look the same from every side.
+- Copying a build leaves its chests and furnaces behind.
 - Survival bags are saved by player name, whatever the capitals. Without accounts, anyone who joins with your name gets your bag, and everyone called "Builder" shares one.
 - Falls and drowning are worked out from positions each player's own game reports, so a changed game can avoid them.
 - There is no real light yet: it is darker the more blocks are overhead, and lamps and lanternstone brighten things nearby, even through walls.
