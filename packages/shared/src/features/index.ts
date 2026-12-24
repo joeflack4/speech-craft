@@ -5,3 +5,4 @@ export * from './shaped-blocks';
 export * from './materials';
 export * from './stations';
 export * from './test-creature';
+export * from './creatures';

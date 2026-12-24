@@ -2,7 +2,7 @@
  * Things that fly in an arc, such as arrows. Each step is checked along its whole path, so however fast one goes it
  * can't skip over a wall or a thin target. Register a flying entity kind (`flies: true`), then `launch` one.
  */
-import { B, BLOCKS, rayBoxes, rayToEntity, raycast, type Vec3, type World } from '@speech-craft/shared';
+import { B, BLOCKS, rayBoxes, rayToEntity, raycast, type Faction, type Vec3, type World } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from './game';
 import { registerBehaviour, type HurtBy } from './hooks';
 import { addItem, bagOf, sendBag } from './inventory';
@@ -20,6 +20,8 @@ export interface Shot {
   pickup?: string;
   /** Players are passed through unless this is set. */
   hurtsPlayers?: boolean;
+  /** Entities of this side are passed through, so creatures don't hit each other. */
+  spares?: Faction;
   /** How long it may fly, and how long it lies where it stuck. */
   flySeconds?: number;
   stuckSeconds?: number;
@@ -60,7 +62,7 @@ function fly(arrow: Entity, game: Game, flight: Flight, dt: number): void {
   let near = block?.distance ?? length;
   let hit: (() => void) | undefined;
   for (const target of game.entities) {
-    if (target.def.flies || target.hp <= 0 || target === shot.by?.entity) continue;
+    if (target.def.flies || target.hp <= 0 || target === shot.by?.entity || target.faction === shot.spares) continue;
     const d = rayToEntity(target, from, dir);
     if (d !== null && d <= near) { near = d; hit = () => game.damageEntity(target, shot.damage, shot.by, from); }
   }

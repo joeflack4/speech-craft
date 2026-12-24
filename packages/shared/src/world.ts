@@ -55,6 +55,12 @@ export class World {
     return true;
   }
 
+  /** Whether a player or Pip put the block here, rather than the land. */
+  placed(x: number, y: number, z: number): boolean {
+    const b = this.edits.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)))?.get(chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE)));
+    return b !== undefined && b !== B.air;
+  }
+
   apply(edits: readonly Edit[]): void {
     for (const [x, y, z, b] of edits) this.setBlock(x, y, z, b);
   }
