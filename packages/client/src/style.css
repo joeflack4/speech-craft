@@ -49,7 +49,6 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 .controls { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 10px; margin: 14px 0; font-size: 15px; }
 .controls kbd { background: #fff; color: #222; border-radius: 6px; padding: 1px 7px; font-weight: 700; justify-self: start; white-space: nowrap; }
 .big { font-size: 22px; padding: 12px 30px; width: 100%; }
-.big.quiet { margin-top: 10px; }
 .quiet, #musictracks button { background: rgba(255,255,255,0.14); color: #fff; font-weight: 600; font-size: 14px; }
 .titlemusic { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 15px; }
 #titletrack { flex: 1; min-width: 0; color: #9fd8ff; }
@@ -59,4 +58,16 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #musictracks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #musictracks button { text-align: left; }
 #musictracks button.on { background: #ffd76a; color: #2b2440; }
-#resume { position: sticky; bottom: 0; box-shadow: 0 0 14px 6px #26304f; }
+.menubuttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menubuttons .big { padding: 12px 10px; }
+#exit { grid-column: 1 / -1; }
+.card h3 { margin: 14px 0 6px; font-size: 17px; color: #ffd76a; }
+#worlds { display: grid; gap: 6px; max-height: 172px; overflow: auto; margin-bottom: 8px; }
+#worlds button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: rgba(255,255,255,0.14); color: #fff; }
+#worlds button b { overflow-wrap: anywhere; }
+#worlds button small { font-weight: 400; white-space: nowrap; }
+#worlds button.on { background: #ffd76a; color: #2b2440; }
+#newform { display: flex; gap: 8px; }
+#newform input { flex: 1; min-width: 0; }
+#startproblem { margin: 8px 0 0; color: #ffb3c4; font-weight: 600; }
+#play { margin-top: 14px; }

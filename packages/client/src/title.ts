@@ -1,0 +1,96 @@
+/** The list of worlds on the title screen: pick one to play, or make a new one. */
+import type { WorldInfo } from '@speech-craft/shared';
+import { saveSettings, type Settings } from './settings';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+function when(lastPlayed: number): string {
+  if (!lastPlayed) return 'not played yet';
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(lastPlayed).setHours(0, 0, 0, 0)) / 86_400_000);
+  return days <= 0 ? 'played today' : days === 1 ? 'played yesterday' : `played ${new Date(lastPlayed).toLocaleDateString()}`;
+}
+
+export class Title {
+  private worlds: WorldInfo[] = [];
+
+  constructor(private readonly settings: Settings) {
+    $('newworld').onclick = () => this.showForm(true);
+    $('newcancel').onclick = () => this.showForm(false);
+    $('newform').addEventListener('submit', (e) => { e.preventDefault(); void this.create(); });
+    void this.load();
+  }
+
+  /** The world that Play opens. */
+  get world(): string { return this.settings.world; }
+
+  problem(message: string): void {
+    $('startproblem').textContent = message;
+    $('startproblem').hidden = !message;
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const res = await fetch('/api/worlds');
+      if (!res.ok) throw new Error(String(res.status));
+      this.worlds = await res.json();
+    } catch {
+      this.problem("Your worlds couldn't be listed. Reload to try again.");
+      return;
+    }
+    if (!this.worlds.some((w) => w.id === this.settings.world)) this.pick(this.worlds[0].id);
+    else this.draw();
+  }
+
+  private pick(id: string): void {
+    this.settings.world = id;
+    saveSettings(this.settings);
+    this.draw();
+  }
+
+  private showForm(open: boolean): void {
+    $('newform').hidden = !open;
+    $('newworld').hidden = open;
+    this.problem('');
+    if (open) $('newname').focus();
+  }
+
+  private async create(): Promise<void> {
+    const name = $<HTMLInputElement>('newname');
+    const button = $<HTMLButtonElement>('newcreate');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value }) });
+      const made = await res.json();
+      if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return; }
+      this.worlds.unshift(made);
+      name.value = '';
+      this.showForm(false);
+      this.pick(made.id);
+      $('worlds').scrollTop = 0;
+      $('play').focus();
+    } catch {
+      this.problem("The new world couldn't be made.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  private draw(): void {
+    $('worlds').replaceChildren(...this.worlds.map((world) => {
+      const button = document.createElement('button');
+      const active = world.id === this.settings.world;
+      button.type = 'button';
+      button.classList.toggle('on', active);
+      button.setAttribute('aria-pressed', String(active));
+      const name = document.createElement('b');
+      name.textContent = world.name;
+      const played = document.createElement('small');
+      played.textContent = when(world.lastPlayed);
+      button.append(name, played);
+      button.onclick = () => this.pick(world.id);
+      button.ondblclick = () => $('play').click();
+      return button;
+    }));
+  }
+}

@@ -32,13 +32,22 @@
       <h1>Speech Craft</h1>
       <p class="lead">Build a world by talking to <b>Pip</b>, your helper.</p>
       <label>Your name <input id="startname" maxlength="20" placeholder="Builder" /></label>
-      <div class="controls"></div>
+      <h3 id="worldstitle">Your worlds</h3>
+      <div id="worlds" role="group" aria-labelledby="worldstitle"></div>
+      <button type="button" id="newworld" class="quiet">+ New world</button>
+      <form id="newform" hidden>
+        <input id="newname" maxlength="30" autocomplete="off" aria-label="Name of the new world" placeholder="Name your world" />
+        <button type="submit" id="newcreate">Create</button>
+        <button type="button" id="newcancel" class="quiet">Cancel</button>
+      </form>
+      <p id="startproblem" role="alert" hidden></p>
       <button id="play" class="big">Play</button>
       <div class="titlemusic">
         <span id="titletrack" aria-live="polite"></span>
         <button type="button" id="titlenext" class="quiet">Next tune</button>
         <button type="button" id="titlemute" class="quiet">Mute</button>
       </div>
+      <div class="controls"></div>
     </div>
   </div>
 
@@ -73,8 +82,11 @@
       </fieldset>
       <label>Your name <input id="name" maxlength="20" /> <small>used next time you join</small></label>
       <div class="controls"></div>
-      <button id="resume" class="big">Back to the game</button>
-      <button id="exit" class="big quiet">Exit game</button>
+      <div class="menubuttons">
+        <button id="resume" class="big">Back to game</button>
+        <button id="home" class="big">Home screen</button>
+        <button id="exit" class="big">Exit game</button>
+      </div>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

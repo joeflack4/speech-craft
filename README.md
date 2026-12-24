@@ -21,6 +21,7 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
+On the title screen, pick a world or make a new one, then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
 ### Optional extras
@@ -70,7 +71,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold V, or the Talk button | Speak to Pip |
 | H | Show or hide Pip |
 | F4 | Show how Pip decided (also in the menu) |
-| Esc or P | Menu (view distance, mouse speed, Pip's voice, music, your name, exit game) |
+| Esc or P | Menu (settings, music, back to the home screen, exit game) |
 
 ## Music
 
@@ -121,8 +122,8 @@ In a browser with speech recognition, that is used by default. In Chrome and Edg
 | --- | --- | --- |
 | `PORT` | `8080` | Server port |
 | `HOST` | `0.0.0.0` | Use `127.0.0.1` to keep it to this computer |
-| `DATA_DIR` | `./data` | Where the world is saved (`world.json`, every 10 s). The desktop app uses its own user-data folder |
-| `WORLD_SEED` | `1337` | Seed for a new world |
+| `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`. The desktop app uses its own user-data folder |
+| `WORLD_SEED` | `1337` | Seed for the first world (others get a random one) |
 | `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
 | `LLM_MAX_CALLS_PER_DAY`, `JEV_MAX_CALLS_PER_DAY` (and `..._TOKENS_...`) | `500`, `3000` | Daily limits |
 | `EFFECTS_DECIDERS`, `EFFECTS_REPLIES`, `AGENT` | `jev,llm,rules`, `llm` | Who decides; `templates` replies; `AGENT=stub` |
@@ -143,7 +144,7 @@ desktop            Electron wrapper
 ## Known gaps
 
 - Safety checks are English-only and word-list based in front of the models. Do not run this for strangers yet.
-- One shared world, no accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
+- No accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
 - Pip remembers "it" only while the server runs, and cannot name a sign or add doors, windows, furniture or animals.
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.

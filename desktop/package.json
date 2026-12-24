@@ -1,7 +1,7 @@
 {
   "name": "speech-craft-desktop",
   "productName": "Speech Craft",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "Speech Craft desktop app",
@@ -19,11 +19,25 @@
   "build": {
     "appId": "dev.speechcraft.game",
     "productName": "Speech Craft",
-    "directories": { "output": "../release" },
-    "files": ["main.cjs", "port.cjs", "package.json", "icon.ico", "build/**"],
+    "directories": {
+      "output": "../release"
+    },
+    "files": [
+      "main.cjs",
+      "port.cjs",
+      "package.json",
+      "icon.ico",
+      "build/**"
+    ],
     "npmRebuild": false,
     "electronVersion": "45.8.2",
-    "win": { "target": ["nsis", "portable"], "icon": "icon.ico" },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "icon.ico"
+    },
     "nsis": {
       "artifactName": "SpeechCraft-Setup.exe",
       "oneClick": true,
@@ -33,6 +47,8 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
     },
-    "portable": { "artifactName": "SpeechCraft-${version}-portable.exe" }
+    "portable": {
+      "artifactName": "SpeechCraft-${version}-portable.exe"
+    }
   }
 }

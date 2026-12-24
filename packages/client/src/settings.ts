@@ -15,12 +15,14 @@ export interface Settings {
   musicFrequency: MusicFrequency;
   /** The title track picked last, or '' for any. */
   titleTrack: string;
+  /** The world picked on the title screen. */
+  world: string;
 }
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
   name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceMode: 'auto', showTrace: false,
-  music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '',
+  music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 
 export function loadSettings(): Settings {

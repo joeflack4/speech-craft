@@ -11,8 +11,9 @@ import {
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
-import { GameState } from './state';
+import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
+import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
 
 export interface ServerOptions {
   port?: number;
@@ -32,6 +33,17 @@ interface Player extends PlayerInfo {
   budget: number;
   budgetAt: number;
   hasState: boolean;
+}
+
+/** A world that is open right now: its state and who is in it. */
+interface Room {
+  id: string;
+  state: GameState;
+  spawn: Vec3;
+  players: Map<string, Player>;
+  history: TurnInput['history'];
+  /** Helper requests still running. */
+  working: number;
 }
 
 const MAX_PLAYERS = 16;
@@ -54,15 +66,25 @@ function sameOrigin(origin: string | undefined, host: string | undefined): boole
 
 export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
-  const state = GameState.load(dataDir, options.seed ?? 1337);
+  const worlds = new Worlds(dataDir, options.seed ?? 1337);
+  const rooms = new Map<string, Room>();
   const helper: Helper = options.agent ? { agent: options.agent, kind: 'custom', deciders: [] } : await makeHelper(dataDir);
   const agent = helper.agent;
   const moderate = await loadModeration();
-  const spawn = findSpawn(state.seed);
-  const players = new Map<string, Player>();
-  const history: TurnInput['history'] = [];
   let nextPlayer = 1;
   let sttRunning = 0;
+
+  const playerCount = () => [...rooms.values()].reduce((n, room) => n + room.players.size, 0);
+
+  /** Opens a saved world, or joins the one already open. */
+  function openRoom(id: string): Room | undefined {
+    const open = rooms.get(id);
+    if (open || !worlds.get(id)) return open;
+    const state = worlds.open(id);
+    const room: Room = { id, state, spawn: findSpawn(state.seed), players: new Map(), history: [], working: 0 };
+    rooms.set(id, room);
+    return room;
+  }
 
   const app = express();
   app.disable('x-powered-by');
@@ -76,7 +98,22 @@ export async function startServer(options: ServerOptions = {}) {
     });
     next();
   });
-  app.get('/api/health', (_req, res) => { res.json({ ok: true, players: players.size, stt: sttConfig() !== null, agent: helper.kind, deciders: helper.deciders }); });
+  app.get('/api/health', (_req, res) => { res.json({ ok: true, players: playerCount(), stt: sttConfig() !== null, agent: helper.kind, deciders: helper.deciders }); });
+  app.get('/api/worlds', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json(worlds.list().map((w) => ({ ...w, players: rooms.get(w.id)?.players.size ?? 0 })));
+  });
+  app.post('/api/worlds', express.json({ limit: '2kb' }), (req, res) => {
+    if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ message: 'Not allowed.' }); return; }
+    const name = typeof req.body?.name === 'string' ? req.body.name : '';
+    if (moderate(name)) { res.status(400).json({ message: 'Please pick a different name.' }); return; }
+    if (worlds.list().length >= MAX_WORLDS) { res.status(409).json({ message: `There is only room for ${MAX_WORLDS} worlds.` }); return; }
+    try {
+      res.status(201).json(worlds.create(name));
+    } catch (err) {
+      console.error('could not make a world:', err);
+      res.status(500).json({ message: "The new world couldn't be saved." });
+    }
+  });
   app.post('/api/stt', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
     const cfg = sttConfig();
     if (!cfg) { res.status(501).json({ error: 'stt_not_configured', message: 'Local speech-to-text is not set up on this server.' }); return; }
@@ -102,39 +139,41 @@ export async function startServer(options: ServerOptions = {}) {
   });
 
   const send = (p: Player, msg: ServerMessage) => { if (p.ws.readyState === p.ws.OPEN) p.ws.send(JSON.stringify(msg)); };
-  const broadcast = (msg: ServerMessage, except?: string) => { for (const p of players.values()) if (p.id !== except) send(p, msg); };
+  const broadcast = (room: Room, msg: ServerMessage, except?: string) => { for (const p of room.players.values()) if (p.id !== except) send(p, msg); };
   const info = ({ id, name, pos, yaw, pitch }: Player): PlayerInfo => ({ id, name, pos, yaw, pitch });
-  const flushEdits = (source: 'player' | 'agent') => {
-    const edits = state.drainEdits();
-    if (edits.length) broadcast({ type: 'edits', edits, source });
+  const flushEdits = (room: Room, source: 'player' | 'agent') => {
+    const edits = room.state.drainEdits();
+    if (edits.length) broadcast(room, { type: 'edits', edits, source });
   };
-  const remember = (role: 'user' | 'agent', speaker: string, text: string) => {
+  const remember = ({ history }: Room, role: 'user' | 'agent', speaker: string, text: string) => {
     history.push({ role, speaker, text });
     if (history.length > 30) history.shift();
   };
 
-  function uniqueName(wanted: string): string {
+  function uniqueName({ players }: Room, wanted: string): string {
     const base = wanted && wanted.toLowerCase() !== PERSONA.name.toLowerCase() && !moderate(wanted) ? wanted : 'Builder';
     let name = base;
     for (let i = 2; [...players.values()].some((p) => p.name === name); i++) name = `${base} ${i}`;
     return name;
   }
 
-  async function handleAgent(player: Player, text: string, view: PlayerView): Promise<void> {
+  async function handleAgent(room: Room, player: Player, text: string, view: PlayerView): Promise<void> {
+    const { state, history } = room;
     const now = Date.now();
     player.agentTimes = player.agentTimes.filter((t) => now - t < 60_000);
     if (player.agentBusy) { send(player, { type: 'error', message: `${PERSONA.name} is still working on your last request.` }); return; }
     if (player.agentTimes.length >= AGENT_PER_MINUTE) { send(player, { type: 'error', message: 'Slow down a little! Try again in a minute.' }); return; }
     player.agentBusy = true;
+    room.working++;
     player.agentTimes.push(now);
     // The speaker sees their own words at once. Others only after the checks have passed.
     send(player, { type: 'chat', role: 'user', from: player.name, text });
-    const thinking = (detail?: string) => broadcast({ type: 'agent_event', requesterId: player.id, stage: 'thinking', detail });
+    const thinking = (detail?: string) => broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'thinking', detail });
     thinking();
     try {
       const ctx = buildContext(state, view, player.name);
       const input: TurnInput = {
-        text, speaker: player.name, sessionId: player.session, history: history.slice(-12),
+        text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: history.slice(-12),
         context: { summary: ctx.summary, candidates: ctx.candidates },
       };
       const twoStep = !!(agent.decide && agent.reply);
@@ -152,15 +191,15 @@ export async function startServer(options: ServerOptions = {}) {
 
       if (!decided.blocked) {
         if (!moderate(text)) {
-          broadcast({ type: 'chat', role: 'user', from: player.name, text }, player.id);
-          remember('user', player.name, text);
+          broadcast(room, { type: 'chat', role: 'user', from: player.name, text }, player.id);
+          remember(room, 'user', player.name, text);
         }
         const wait = lookedAt + LOOK_MS - Date.now();
         if (lookedAt && decided.calls.length && wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
       const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name);
-      flushEdits('agent');
-      if (outcome.timeChanged) broadcast({ type: 'time', time: state.time });
+      flushEdits(room, 'agent');
+      if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
       if (outcome.teleport) { player.pos = outcome.teleport; send(player, { type: 'teleport', pos: outcome.teleport }); }
       if (outcome.give !== undefined) send(player, { type: 'give', block: outcome.give });
 
@@ -185,36 +224,51 @@ export async function startServer(options: ServerOptions = {}) {
       // Refusals are between the helper and the person who asked. The decision trace is too.
       send(player, { ...event, trace: result.trace });
       if (!result.blocked) {
-        remember('agent', PERSONA.name, reply);
-        broadcast({ ...event, trace: [] }, player.id);
+        remember(room, 'agent', PERSONA.name, reply);
+        broadcast(room, { ...event, trace: [] }, player.id);
       }
     } catch (err) {
       console.error('agent request failed:', err);
-      flushEdits('agent');
+      flushEdits(room, 'agent');
       send(player, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: 'Oops, I got confused. Can you try again?', emote: 'sorry', results: [], trace: [] });
     } finally {
       player.agentBusy = false;
+      room.working--;
     }
   }
 
   wss.on('connection', (ws) => {
     let player: Player | undefined;
+    let room: Room;
     ws.on('error', () => ws.terminate());
     ws.on('message', (data) => {
       const msg = parseClientMessage(data.toString());
       if (!msg) return;
       if (!player) {
         if (msg.type !== 'hello') return;
-        if (players.size >= MAX_PLAYERS) { ws.close(1013, 'World is full'); return; }
+        const refuse = (message: string) => { ws.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage)); ws.close(1008, 'refused'); };
+        try {
+          const found = openRoom(msg.world ?? MAIN_WORLD);
+          if (!found) { refuse('That world is not here any more.'); return; }
+          room = found;
+        } catch (err) {
+          // The file is left as it is, so it can still be rescued.
+          console.error(`could not open world ${msg.world}:`, err);
+          refuse("That world couldn't be opened. Its save file may be damaged.");
+          return;
+        }
+        const { state, players, spawn } = room;
+        if (players.size >= MAX_PLAYERS) { refuse('That world is full.'); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false };
         players.set(id, player);
+        try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
-          type: 'welcome', id, name: player.name, seed: state.seed, spawn, time: state.time,
+          type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, spawn, time: state.time,
           edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
         });
-        broadcast({ type: 'player_join', player: info(player) }, id);
-        broadcast({ type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
+        broadcast(room, { type: 'player_join', player: info(player) }, id);
+        broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
         return;
       }
       // Token bucket for edits and chat.
@@ -229,24 +283,24 @@ export async function startServer(options: ServerOptions = {}) {
       switch (msg.type) {
         case 'state':
           player.pos = msg.pos; player.yaw = msg.yaw; player.pitch = msg.pitch; player.hasState = true;
-          broadcast({ type: 'player_state', id: player.id, pos: msg.pos, yaw: msg.yaw, pitch: msg.pitch }, player.id);
+          broadcast(room, { type: 'player_state', id: player.id, pos: msg.pos, yaw: msg.yaw, pitch: msg.pitch }, player.id);
           break;
         case 'edit': {
           const d = Math.hypot(msg.x + 0.5 - player.pos[0], msg.y + 0.5 - player.pos[1] - 1.6, msg.z + 0.5 - player.pos[2]);
           if (d <= 10 && spend() && msg.y > 1) {
-            state.set(msg.x, msg.y, msg.z, msg.block);
-            flushEdits('player');
+            room.state.set(msg.x, msg.y, msg.z, msg.block);
+            flushEdits(room, 'player');
           } else {
             // Rejected: put the sender's copy back.
-            send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, state.get(msg.x, msg.y, msg.z)]], source: 'player' });
+            send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.get(msg.x, msg.y, msg.z)]], source: 'player' });
           }
           break;
         }
         case 'chat': {
           if (!spend()) break;
           const reason = moderate(msg.text);
-          if (!reason) { broadcast({ type: 'chat', role: 'user', from: player.name, text: msg.text }); break; }
-          broadcast({ type: 'chat', role: 'system', from: 'game', text: HIDDEN }, player.id);
+          if (!reason) { broadcast(room, { type: 'chat', role: 'user', from: player.name, text: msg.text }); break; }
+          broadcast(room, { type: 'chat', role: 'system', from: 'game', text: HIDDEN }, player.id);
           send(player, {
             type: 'chat', role: 'system', from: 'game',
             text: reason === 'care' ? 'That sounds hard. Please tell a grown-up you trust. You are not alone.'
@@ -256,23 +310,31 @@ export async function startServer(options: ServerOptions = {}) {
           break;
         }
         case 'agent_request':
-          void handleAgent(player, msg.text, msg.view);
+          void handleAgent(room, player, msg.text, msg.view);
           break;
       }
     });
     ws.on('close', () => {
       if (!player) return;
-      players.delete(player.id);
-      broadcast({ type: 'player_leave', id: player.id });
-      broadcast({ type: 'chat', role: 'system', from: 'game', text: `${player.name} left.` });
+      room.players.delete(player.id);
+      broadcast(room, { type: 'player_leave', id: player.id });
+      broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} left.` });
+      if (!room.players.size) save(room);
     });
   });
 
-  const save = () => {
-    if (!state.dirty) return;
-    try { state.save(dataDir); } catch (err) { console.error('autosave failed:', err); }
+  function save(room: Room): void {
+    if (!room.state.dirty) return;
+    try { worlds.save(room.id, room.state); } catch (err) { console.error('autosave failed:', err); }
+  }
+  const saveAll = () => {
+    for (const room of rooms.values()) {
+      save(room);
+      // Nobody is there, the helper has finished (a leaver's request can still be running) and it is saved: let it go.
+      if (!room.players.size && !room.working && !room.state.dirty) rooms.delete(room.id);
+    }
   };
-  const autosave = setInterval(save, 10_000);
+  const autosave = setInterval(saveAll, 10_000);
 
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
@@ -281,14 +343,13 @@ export async function startServer(options: ServerOptions = {}) {
 
   return {
     port: (http.address() as AddressInfo).port,
-    state,
     async close(): Promise<void> {
       clearInterval(autosave);
       for (const client of wss.clients) client.terminate();
       wss.close();
       http.closeAllConnections();
       await new Promise<void>((resolve) => http.close(() => resolve()));
-      save();
+      saveAll();
     },
   };
 }

@@ -10,6 +10,7 @@ import { Player } from './player';
 import { Remotes } from './remote';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
+import { Title } from './title';
 import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
 import { VoiceInput, speak } from './voice';
@@ -143,6 +144,7 @@ function submit(text: string): void {
 }
 
 const music = new Music(settings);
+const title = new Title(settings);
 const voice = new VoiceInput({
   listening(active) {
     music.setListening(active);
@@ -317,10 +319,11 @@ function bindMenu(): void {
   $('trace').replaceChildren('Ask Pip something to see how it decides.');
   $('showtrace').onchange = () => toggleTrace();
   $('resume').onclick = () => setMenu(false);
-  // A web page can't close its own tab, so in a browser this goes back to the title screen. The world is saved on the way out.
-  const inApp = navigator.userAgent.includes('Electron/');
-  $('exit').textContent = inApp ? 'Exit game' : 'Exit to title screen';
-  $('exit').onclick = () => (inApp ? window.close() : location.reload());
+  // The server saves the world when its last player leaves.
+  $('home').onclick = () => location.reload();
+  // A web page can't close its own tab, so only the desktop app has this one.
+  $('exit').hidden = !navigator.userAgent.includes('Electron/');
+  $('exit').onclick = () => window.close();
 }
 
 function applyDistance(): void {
@@ -369,7 +372,10 @@ function onMessage(msg: ServerMessage): void {
     case 'time': dayTime = msg.time; break;
     case 'teleport': player.pos = [...msg.pos]; player.vel = [0, 0, 0]; break;
     case 'give': hotbar[selected] = msg.block; drawHotbar(); break;
-    case 'error': addLog('system', '', msg.message); break;
+    case 'error':
+      if (joined) addLog('system', '', msg.message);
+      else refused = msg.message;
+      break;
     case 'agent_event': {
       const mine = msg.requesterId === myId;
       if (msg.stage === 'thinking') {
@@ -413,11 +419,22 @@ function tabSession(): string {
   return id;
 }
 
+/** Why the server would not let us in, if it said so. */
+let refused = '';
+
 function connect(): void {
+  refused = '';
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession() });
+  ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession(), world: title.world });
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
+    if (refused) {
+      release();
+      music.leaveGame();
+      $('start').hidden = false;
+      title.problem(refused);
+      return;
+    }
     joined = false;
     addLog('system', '', 'Lost the connection to the world. Trying again…');
     // A reload gets a clean copy of the world once the server is back.
@@ -434,6 +451,7 @@ $('play').addEventListener('click', () => {
   $<HTMLInputElement>('name').value = settings.name;
   saveSettings(settings);
   $('start').hidden = true;
+  title.problem('');
   music.enterGame();
   connect();
   lock();

@@ -13,9 +13,12 @@ export interface PlayerInfo extends PlayerState { id: string; name: string }
 /** What the player is looking at when they talk to the helper. */
 export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent: Vec3 } | null }
 
+/** A saved world, as the title screen lists it. `lastPlayed` is in milliseconds, 0 for never. */
+export interface WorldInfo { id: string; name: string; lastPlayed: number }
+
 export type ClientMessage =
   /** `session` is a random id the client keeps for its tab, so the helper remembers "it" across reconnects. */
-  | { type: 'hello'; name: string; session?: string }
+  | { type: 'hello'; name: string; session?: string; world?: string }
   | ({ type: 'state' } & PlayerState)
   | { type: 'edit'; x: number; y: number; z: number; block: number }
   | { type: 'chat'; text: string }
@@ -31,7 +34,7 @@ export type AgentEvent =
     };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: string; name: string; seed: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number }
+  | { type: 'welcome'; id: string; name: string; world: string; seed: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number }
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }
@@ -64,6 +67,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return {
         type: 'hello', name: cleanText(m.name, MAX_NAME),
         ...(typeof m.session === 'string' && /^[a-z0-9-]{8,40}$/i.test(m.session) ? { session: m.session } : {}),
+        ...(typeof m.world === 'string' && /^[a-z0-9-]{1,40}$/i.test(m.world) ? { world: m.world } : {}),
       };
     case 'state':
       return vec(m.pos) && num(m.yaw) && num(m.pitch) ? { type: 'state', pos: m.pos, yaw: m.yaw, pitch: m.pitch } : null;

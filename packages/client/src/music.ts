@@ -41,6 +41,11 @@ export class Music {
     this.draw();
   }
 
+  leaveGame(): void {
+    this.scheduler.enter('title', seconds(), this.titleTrack());
+    this.draw();
+  }
+
   /** Music drops while the player talks, so the microphone hears them clearly. */
   setListening(on: boolean): void {
     this.listening = on;

@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { B, type ClientMessage, type ServerMessage } from '@speech-craft/shared';
+import { B, type ClientMessage, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
 import { startServer } from '../src/server';
 
 type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
@@ -14,11 +14,11 @@ class Client {
   private constructor(readonly ws: WebSocket) {
     ws.on('message', (d) => { this.messages.push(JSON.parse(d.toString())); this.waiters.splice(0).forEach((w) => w()); });
   }
-  static async join(port: number, name: string) {
+  static async join(port: number, name: string, world?: string) {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     const client = new Client(ws);
     await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
-    client.send({ type: 'hello', name });
+    client.send({ type: 'hello', name, world });
     return { client, welcome: await client.next('welcome') };
   }
   send(msg: ClientMessage) { this.ws.send(JSON.stringify(msg)); }
@@ -100,5 +100,87 @@ describe('two players in one world', () => {
   it('refuses cross-site sockets', async () => {
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`, { origin: 'https://evil.example' });
     await expect(new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); })).rejects.toThrow();
+  });
+});
+
+describe('several worlds', () => {
+  const make = (port: number, name: string) => fetch(`http://127.0.0.1:${port}/api/worlds`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+  });
+  const list = async (port: number) => (await (await fetch(`http://127.0.0.1:${port}/api/worlds`)).json()) as (WorldInfo & { players: number })[];
+  const setup = async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'speechcraft-worlds-'));
+    return { dir, start: () => startServer({ port: 0, host: '127.0.0.1', dataDir: dir }) };
+  };
+
+  it('are made, kept apart and still there after a restart', async () => {
+    const { dir, start } = await setup();
+    let own = await start();
+    expect((await list(own.port)).map((w) => w.id)).toEqual(['main']);
+    const made = (await (await make(own.port, '  Castle   land ')).json()) as WorldInfo;
+    expect(made.name).toBe('Castle land');
+    expect(((await (await make(own.port, 'Castle land')).json()) as WorldInfo).name).toBe('Castle land 2');
+
+    const a = await Client.join(own.port, 'Ana', made.id);
+    const b = await Client.join(own.port, 'Ana');
+    expect(a.welcome).toMatchObject({ world: made.id, name: 'Ana', players: [] });
+    expect(b.welcome).toMatchObject({ world: 'main', name: 'Ana', players: [] });
+    expect(a.welcome.seed).not.toBe(b.welcome.seed);
+    const [x, y, z] = a.welcome.spawn.map(Math.floor);
+    a.client.send({ type: 'state', pos: a.welcome.spawn, yaw: 0, pitch: 0 });
+    a.client.send({ type: 'edit', x: x + 2, y: y + 2, z, block: B.brick });
+    await a.client.next('edits');
+    b.client.send({ type: 'chat', text: 'hello' });
+    await b.client.next('chat', (m) => m.role === 'user');
+    a.client.send({ type: 'chat', text: 'only here' });
+    expect((await a.client.next('chat', (m) => m.role === 'user')).text).toBe('only here');
+    a.client.ws.close(); b.client.ws.close();
+    await own.close();
+
+    own = await start();
+    expect((await list(own.port)).map((w) => w.name).sort()).toEqual(['Castle land', 'Castle land 2', 'My world']);
+    const again = await Client.join(own.port, 'Ana', made.id);
+    expect(again.welcome.seed).toBe(a.welcome.seed);
+    expect(again.welcome.edits).toEqual([[x + 2, y + 2, z, B.brick]]);
+    const other = await Client.join(own.port, 'Bo');
+    expect(other.welcome.edits).toEqual([]);
+    await own.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('save when the last player leaves', async () => {
+    const { dir, start } = await setup();
+    const own = await start();
+    const a = await Client.join(own.port, 'Ana');
+    const [x, y, z] = a.welcome.spawn.map(Math.floor);
+    a.client.send({ type: 'edit', x: x + 2, y: y + 2, z, block: B.brick });
+    await a.client.next('edits');
+    a.client.ws.close();
+    await vi.waitFor(() => expect(existsSync(join(dir, 'world.json'))).toBe(true));
+    await own.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuse unknown ids, paths, rude names and damaged saves', async () => {
+    const { dir, start } = await setup();
+    const own = await start();
+    const refusal = async (world: string) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${own.port}/ws`);
+      const message = new Promise<ServerMessage>((resolve) => ws.once('message', (d) => resolve(JSON.parse(d.toString()))));
+      await new Promise((resolve) => ws.once('open', resolve));
+      ws.send(JSON.stringify({ type: 'hello', name: 'Ana', world }));
+      return (await message).type;
+    };
+    expect(await refusal('w-00000000')).toBe('error');
+    expect(await refusal('worlds')).toBe('error');
+    expect((await make(own.port, 'fuck')).status).toBe(400);
+    const made = (await (await make(own.port, 'Broken')).json()) as WorldInfo;
+    writeFileSync(join(dir, 'worlds', made.id, 'world.json'), '{"seed":');
+    expect(await refusal(made.id)).toBe('error');
+    expect((await fetch(`http://127.0.0.1:${own.port}/api/worlds`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: '{"name":"x"}',
+    })).status).toBe(403);
+    await own.close();
+    rmSync(dir, { recursive: true, force: true });
   });
 });
