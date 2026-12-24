@@ -25,6 +25,8 @@ export const FIELD_SIZE = 5;
 export const isTilled = (block: number): boolean => block === B.soil || block === B.wet_soil;
 export const isFarm = (block: number): boolean => isTilled(block) || isCrop(block);
 export const isSapling = (block: number): boolean => SAPLING_IDS.includes(block);
+/** A change the farm makes by itself, which nobody did: growing, soil wetting or drying, or unused soil going back. */
+export const grows = (before: number, after: number): boolean => isFarm(before) && (isFarm(after) || (isTilled(before) && after === B.dirt));
 /** The crop a block is a stage of. */
 export const cropOf = (block: number): Crop | undefined => CROPS.find((c) => c.stages.includes(block));
 /** What may be placed by hand in survival: the youngest of each. */
