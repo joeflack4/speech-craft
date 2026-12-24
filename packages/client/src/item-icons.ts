@@ -23,7 +23,6 @@ export function itemIcon(id: string): HTMLCanvasElement {
   if (!item) return canvas;
   const ctx = canvas.getContext('2d')!;
   if (paint) paint(ctx, item);
-  else if (item.tool) drawTool(ctx, item);
   else dot(ctx, 8, 8, 5, css(item.colour ?? 0xbbbbbb));
   return canvas;
 }
@@ -40,20 +39,6 @@ const squares = (ctx: CanvasRenderingContext2D, colour: string, list: number[][]
 };
 /** A stick from bottom left toward top right. */
 const handle = (ctx: CanvasRenderingContext2D, length: number) => squares(ctx, WOOD, Array.from({ length }, (_, i) => [2 + i, 12 - i]));
-
-function drawTool(ctx: CanvasRenderingContext2D, item: ItemDef): void {
-  const colour = css(item.colour ?? 0xc4935a);
-  const kind = item.tool!.kind;
-  if (kind === 'sword') {
-    handle(ctx, 4);
-    squares(ctx, colour, [[5, 7], [6, 8], [8, 6], [9, 5], [10, 4], [11, 3], [12, 2], [13, 1], [3, 7], [4, 8], [7, 11], [8, 12]]);
-    return;
-  }
-  handle(ctx, 9);
-  if (kind === 'pickaxe') squares(ctx, colour, [[4, 2, 3, 2], [7, 1, 5, 2], [11, 3, 3, 2], [12, 5, 2, 3], [13, 8, 2, 2], [3, 3, 2, 2]]);
-  else if (kind === 'axe') squares(ctx, colour, [[7, 1, 4, 3], [6, 2, 2, 5], [8, 4, 3, 3], [11, 2, 2, 2]]);
-  else squares(ctx, colour, [[10, 1, 5, 5], [9, 3, 2, 3]]);
-}
 
 registerItemIcon('stick', (ctx) => handle(ctx, 11));
 registerItemIcon('berries', (ctx) => {

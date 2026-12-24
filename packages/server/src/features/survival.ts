@@ -3,7 +3,7 @@
  * is checked here, and nothing here does anything in creative.
  */
 import {
-  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, blockDrops, bodyBumps, blockItem, digSeconds, handRecipes, isBlockId, itemDef,
+  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, handRecipes, isBlockId, itemDef, toolDrops,
   type Edit, type ItemDef, type Vec3,
 } from '@speech-craft/shared';
 import type { Game, GamePlayer } from '../game';
@@ -66,6 +66,9 @@ export function forgetFall(player: GamePlayer): void {
   run.from = undefined;
 }
 
+/** The hotbar slot a player last said was in their hand. */
+export const heldSlot = (player: GamePlayer): number => runOf(player).held;
+
 const survival = (game: Game) => game.settings.mode === 'survival';
 const heldItem = (game: Game, player: GamePlayer): ItemDef | undefined => {
   const stack = bagOf(game, player)[runOf(player).held];
@@ -81,17 +84,20 @@ const reaches = (game: Game, player: GamePlayer, [x, y, z]: Vec3) => {
   return Math.hypot(x + 0.5 - ex, y + 0.5 - ey, z + 0.5 - ez) <= DIG_REACH;
 };
 
-/** Wears down the tool in the held slot, which breaks when used up. */
-function wear(game: Game, player: GamePlayer): void {
+/** Wears down the tool in the held slot, which breaks when used up, unless the world has wear off. */
+export function wear(game: Game, player: GamePlayer): void {
+  if (!game.options<{ wear: boolean }>('tools').wear) return;
   const bag = bagOf(game, player);
   const i = runOf(player).held;
   const stack = bag[i];
   const tool = stack && itemDef(stack.item)?.tool;
   if (!stack || !tool) return;
   stack.used = (stack.used ?? 0) + 1;
+  const name = itemDef(stack.item)!.name.toLowerCase();
+  if (stack.used === tool.uses - Math.ceil(tool.uses / 10)) hint(game, player, `Your ${name} is nearly worn out!`);
   if (stack.used < tool.uses) return;
   bag[i] = null;
-  hint(game, player, `Your ${itemDef(stack.item)!.name.toLowerCase()} broke!`);
+  hint(game, player, `Your ${name} broke!`);
 }
 
 const nearTrunk = (game: Game, [x, y, z]: Vec3) => {
@@ -101,12 +107,12 @@ const nearTrunk = (game: Game, [x, y, z]: Vec3) => {
 
 /** What digging a block gives. Leaves sometimes turn into food instead, so placing them again is no food machine. */
 function drops(game: Game, at: Vec3, block: number, held?: ItemDef): { item: string; count: number }[] {
-  if (block === B.leaves) {
+  if (block === B.leaves && held?.tool?.kind !== 'shears') {
     const roll = Math.random();
     if (roll < BERRIES) return [{ item: 'berries', count: 1 }];
     if (roll < BERRIES + APPLE && nearTrunk(game, at)) return [{ item: 'apple', count: 1 }];
   }
-  return blockDrops(block, held);
+  return toolDrops(block, held, Math.random());
 }
 
 /** Whether a new block may go where this one is. */
@@ -325,7 +331,7 @@ registerSystem({
       for (const drop of drops(game, [edit[0], edit[1], edit[2]], previous, held)) if (addItem(bag, drop)) lost = true;
       if (lost) hint(game, player, 'Your bag is full!');
       // Plants snap without wearing anything out.
-      if (digSeconds(previous) >= 0.1) wear(game, player);
+      if (digSeconds(previous) >= 0.1 && held?.tool?.kind !== 'bow') wear(game, player);
     }
     sendBag(game, player);
   },
@@ -333,8 +339,11 @@ registerSystem({
     if (!survival(game)) return;
     const tool = heldItem(game, player)?.tool;
     if (!tool) return;
-    wear(game, player);
-    sendBag(game, player);
+    // Hitting with a bow or shears is no more than a hand, and costs nothing.
+    if (tool.kind !== 'bow' && tool.kind !== 'shears') {
+      wear(game, player);
+      sendBag(game, player);
+    }
     return tool.damage;
   },
 });

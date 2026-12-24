@@ -21,6 +21,7 @@ export function slotContents(stack: Stack | null): Node[] {
   if (uses && stack.used) {
     const wear = document.createElement('u');
     wear.style.width = `${Math.max(8, 80 * (1 - stack.used / uses))}%`;
+    if (uses - stack.used <= Math.ceil(uses / 10)) wear.className = 'low';
     out.push(wear);
   }
   return out;

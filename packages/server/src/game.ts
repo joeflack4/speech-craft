@@ -187,7 +187,7 @@ export class Game {
 
   /** Hurts an entity. `from` pushes it away from that point. */
   damageEntity(entity: Entity, amount: number, by: HurtBy = {}, from?: Vec3): void {
-    if (!this.all.has(entity.id) || entity.hp <= 0 || !(amount > 0)) return;
+    if (!this.all.has(entity.id) || entity.def.flies || entity.hp <= 0 || !(amount > 0)) return;
     entity.hp = Math.max(0, entity.hp - amount);
     if (entity.def.saved) this.markDirty();
     if (from && !entity.def.rooted) {
@@ -309,7 +309,7 @@ export class Game {
 
   attack(player: GamePlayer, id: string): void {
     const entity = this.all.get(id);
-    if (!entity || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
+    if (!entity || entity.def.flies || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
     if (!this.inReach(player, entity)) return;
     this.lastAttack.set(player, this.clock);
     let amount = ATTACK_DAMAGE;
@@ -350,11 +350,11 @@ export class Game {
       for (const player of players) if (this.sinceHurt(player) > 5) this.healPlayer(player, 1);
     }
     for (const entity of this.entities) {
-      if (!this.all.has(entity.id) || !players.some((p) => flat(p.pos, entity.pos) <= ACTIVE_RANGE)) continue;
+      if (!this.all.has(entity.id) || (!entity.def.flies && !players.some((p) => flat(p.pos, entity.pos) <= ACTIVE_RANGE))) continue;
       entity.age += dt;
       entity.walk = [0, 0];
       this.guard(entity.kind, () => behaviours.get(entity.kind)?.tick?.(entity, this, dt));
-      if (!this.all.has(entity.id)) continue;
+      if (!this.all.has(entity.id) || entity.def.flies) continue;
       const inWater = this.getBlock(Math.floor(entity.pos[0]), Math.floor(entity.pos[1] + 0.2), Math.floor(entity.pos[2])) === B.water;
       for (const i of [0, 1] as const) {
         entity.vel[i * 2] = entity.walk[i] * (inWater ? 0.6 : 1) + entity.push[i];
