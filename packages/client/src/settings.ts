@@ -1,3 +1,4 @@
+import type { MusicFrequency } from './music-scheduler';
 import type { VoiceMode } from './voice';
 
 export interface Settings {
@@ -8,10 +9,19 @@ export interface Settings {
   helperVoice: boolean;
   voiceMode: VoiceMode;
   showTrace: boolean;
+  music: boolean;
+  /** 0 to 1. */
+  musicVolume: number;
+  musicFrequency: MusicFrequency;
+  /** The title track picked last, or '' for any. */
+  titleTrack: string;
 }
 
 const KEY = 'speech-craft-settings';
-const DEFAULTS: Settings = { name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceMode: 'auto', showTrace: false };
+const DEFAULTS: Settings = {
+  name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceMode: 'auto', showTrace: false,
+  music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '',
+};
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }

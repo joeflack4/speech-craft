@@ -49,3 +49,13 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 .controls { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 10px; margin: 14px 0; font-size: 15px; }
 .controls kbd { background: #fff; color: #222; border-radius: 6px; padding: 1px 7px; font-weight: 700; justify-self: start; white-space: nowrap; }
 .big { font-size: 22px; padding: 12px 30px; width: 100%; }
+.quiet, #musictracks button { background: rgba(255,255,255,0.14); color: #fff; font-weight: 600; font-size: 14px; }
+.titlemusic { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 15px; }
+#titletrack { flex: 1; min-width: 0; color: #9fd8ff; }
+.card fieldset { border: 1px solid rgba(255,255,255,0.22); border-radius: 12px; margin: 12px 0; padding: 4px 14px 12px; }
+.card legend { padding: 0 6px; font-weight: 700; color: #ffd76a; }
+#musicnow { margin: 8px 0; font-size: 15px; }
+#musictracks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#musictracks button { text-align: left; }
+#musictracks button.on { background: #ffd76a; color: #2b2440; }
+#resume { position: sticky; bottom: 0; box-shadow: 0 0 14px 6px #26304f; }
