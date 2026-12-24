@@ -3,6 +3,7 @@ import './mode';
 import './tutorial';
 import './test-creature';
 import './creatures';
+import './garden';
 import './survival';
 import './dropped-items';
 import './tools';

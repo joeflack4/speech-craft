@@ -2,11 +2,11 @@
  * "How do I make a pickaxe?", answered from the recipe list without a model. Every word of the answer comes from the
  * game's own names; none of the player's words are repeated.
  */
-import { BLOCK_LIST, allItems, blockItem, bookRecipes, canCraft, itemDef, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
+import { BLOCK_LIST, blockItem, bookRecipes, canCraft, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
 
 const QUESTION = /^(?:(?:hey|hi|ok|okay|so|and)[, ]+)?(?:pip[,:]? +)?(?:how +(?:(?:do|can|would|should) +(?:i|you|we)|to) +(?:make|craft|get|build)|(?:what(?: +do +i +need|'?s +the +recipe| +is +the +recipe) +|recipe +)(?:to +make|for)) +(?:(?:a|an|some|the|more|my) +)?([a-z ]{2,30}?)(?: +please)?(?: +pip)?[ ?.!]*$/;
 /** Other words children use. */
-const ALSO: Record<string, string> = { wood: 'log', 'crafting table': 'workbench', 'work bench': 'workbench', light: 'lamp' };
+const ALSO: Record<string, string> = { wood: 'log', 'crafting table': 'workbench', 'work bench': 'workbench', light: 'lamp', dew: 'garden_dew' };
 
 const one = (word: string) => word.replace(/s$/, '');
 const plain = (text: string) => one(text.toLowerCase().replace(/_/g, ' '));
@@ -15,10 +15,10 @@ const plain = (text: string) => one(text.toLowerCase().replace(/_/g, ' '));
  * The item meant: by its whole name first, then by its last word. Of several, such as pickaxes, the first that can be
  * made from what is held, or else the first of all, which is the simplest.
  */
-function find(said: string, makeable: (item: string) => boolean): string | undefined {
+function find(said: string, settings: WorldSettings, makeable: (item: string) => boolean): string | undefined {
   const wanted = plain([said, one(said)].map((w) => (Object.hasOwn(ALSO, w) ? ALSO[w] : '')).find(Boolean) ?? said);
   if (wanted === 'block') return;
-  const items = allItems();
+  const items = shownItems(settings);
   const whole = items.find((i) => plain(i.name) === wanted || plain(i.id) === wanted);
   if (whole) return whole.id;
   const kind = items.filter((i) => plain(i.name.split(' ').at(-1)!) === wanted);
@@ -47,7 +47,7 @@ export function recipeAnswer(text: string, settings: WorldSettings, have: Readon
   const said = QUESTION.exec(text.trim().toLowerCase())?.[1];
   if (!said) return null;
   const recipes = bookRecipes(settings);
-  const item = find(said, (id) => recipes.some((r) => r.output.item === id && canCraft(r, have)));
+  const item = find(said, settings, (id) => recipes.some((r) => r.output.item === id && canCraft(r, have)));
   if (!item) return null;
   const first = source(item, recipes);
   if (!first) return null;

@@ -1,5 +1,6 @@
 /** Original block art, drawn procedurally into one atlas at startup. */
 import { B, BLOCKS, BLOCK_LIST, blockBoxes, hash, shapeId } from '@speech-craft/shared';
+import { plantPaint } from './garden-art';
 import {
   ATLAS_COLS, TILE_CHEST_TOP, TILE_FURNACE_TOP, TILE_GRASS_TOP, TILE_LOG_TOP, TILE_WORKBENCH_TOP, tileFor,
 } from './mesher';
@@ -210,6 +211,7 @@ export function makeAtlas(): HTMLCanvasElement {
       default:
         if (ores[block.id]) paint = ores[block.id];
         else if (used[block.id]) paint = used[block.id];
+        else if (block.kind === 'plant') paint = plantPaint(block.key);
         else if (block.shape) paint = shapePaint(block.shape.family, block.shape.half, c);
         else if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
     }
