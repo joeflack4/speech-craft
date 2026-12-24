@@ -14,4 +14,5 @@ export * from './generators/areas';
 export * from './entities';
 export * from './world-settings';
 export * from './crafting';
+export * from './items';
 export * from './features';

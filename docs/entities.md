@@ -23,6 +23,8 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 - `registerRecipe({ id, name, inputs, output, feature? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. There is no crafting screen yet.
 - World settings are `{ mode, peaceful, mods, features }`. Changing the mode also sets `peaceful` (creative: on, survival: off) unless the same change sets it.
 
+Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?, tool?, colour? })`, `itemDef(id)`; every block is already an item under its key. `digSeconds(block, held)` and `blockDrops(block, held)` say how survival digging works, from the `dig` part of each block. Block ids come in ranges for each feature, listed at the top of `blocks.ts`.
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.

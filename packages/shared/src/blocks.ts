@@ -1,4 +1,8 @@
-/** Block registry. Ids are stored in saved worlds and sent over the network, so only append. */
+/**
+ * Block registry. Ids are stored in saved worlds and sent over the network, so never change or reuse one. At most 239.
+ * Ids are handed out in ranges, so features built at the same time don't clash:
+ *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 100-199 shaped blocks.
+ */
 export type BlockKind = 'air' | 'cube' | 'liquid' | 'flower';
 
 export interface BlockDef {
@@ -10,12 +14,31 @@ export interface BlockDef {
   top: number;
   side: number;
   bottom: number;
+  /** Texture tile, when it isn't its own. Shaped blocks share the tile of what they are made of. */
+  tile?: number;
+  /** For survival: how it is dug. Missing means 1 second by hand, dropping itself. */
+  dig?: Dig;
 }
 
-const def = (id: number, key: string, name: string, top: number, side = top, bottom = side, kind: BlockKind = 'cube'): BlockDef =>
-  ({ id, key, name, kind, top, side, bottom });
+export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears' | 'sword' | 'bow';
+/** 0 is a bare hand, 1 wood, 2 stone, 3 iron, 4 diamond. */
+export type Tier = 0 | 1 | 2 | 3 | 4;
+export interface Dig {
+  /** Seconds by hand. Infinity can't be broken. */
+  seconds: number;
+  /** The kind of tool that speeds it up. */
+  tool?: ToolKind;
+  /** Without that tool, at least this good, it breaks but drops nothing. */
+  tier?: Tier;
+  /** What it drops, instead of itself. An empty list is nothing. */
+  drops?: { item: string; count: number }[];
+}
 
-export const BLOCKS: readonly BlockDef[] = [
+const def = (id: number, key: string, name: string, top: number, side = top, bottom = side, kind: BlockKind = 'cube', more: Partial<BlockDef> = {}): BlockDef =>
+  ({ id, key, name, kind, top, side, bottom, ...more });
+
+/** Every block, in no special order. Look one up by id with `BLOCKS[id]`. */
+export const BLOCK_LIST: readonly BlockDef[] = [
   def(0, 'air', 'Air', 0x000000, 0x000000, 0x000000, 'air'),
   def(1, 'grass', 'Grass', 0x57c27a, 0x9a6247, 0xa3603f),
   def(2, 'dirt', 'Dirt', 0xa3603f),
@@ -39,13 +62,34 @@ export const BLOCKS: readonly BlockDef[] = [
   def(20, 'flower', 'Flower', 0xff6f91, 0xff6f91, 0xff6f91, 'flower'),
 ];
 
-export const B = Object.fromEntries(BLOCKS.map((b) => [b.key, b.id])) as Record<
+/** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
+const DIG: Record<string, Dig> = {
+  grass: { seconds: 0.9, tool: 'shovel', drops: [{ item: 'dirt', count: 1 }] },
+  dirt: { seconds: 0.75, tool: 'shovel' },
+  stone: { seconds: 5, tool: 'pickaxe', tier: 1, drops: [{ item: 'cobble', count: 1 }] },
+  cobble: { seconds: 5, tool: 'pickaxe', tier: 1 },
+  sand: { seconds: 0.75, tool: 'shovel' },
+  log: { seconds: 3, tool: 'axe' },
+  planks: { seconds: 2.5, tool: 'axe' },
+  leaves: { seconds: 0.35, tool: 'shears' },
+  glass: { seconds: 0.5 },
+  brick: { seconds: 5, tool: 'pickaxe', tier: 1 },
+  snow: { seconds: 0.5, tool: 'shovel' },
+  lamp: { seconds: 0.6 },
+  flower: { seconds: 0.05 },
+  water: { seconds: Infinity },
+};
+for (const b of BLOCK_LIST) b.dig ??= DIG[b.key] ?? (b.key.startsWith('wool_') ? { seconds: 0.8, tool: 'shears' } : undefined);
+
+export const BLOCKS: Readonly<Record<number, BlockDef>> = Object.fromEntries(BLOCK_LIST.map((b) => [b.id, b]));
+
+export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Record<
   | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'glass' | 'water' | 'brick' | 'snow'
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower',
   number
 >;
 
-export const isBlockId = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < BLOCKS.length;
+export const isBlockId = (id: unknown): id is number => typeof id === 'number' && Object.hasOwn(BLOCKS, id);
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
 /** Blocks that completely hide the face behind them. */
 export const isOpaque = (id: number): boolean => BLOCKS[id]?.kind === 'cube' && id !== B.glass;

@@ -1,6 +1,6 @@
 /** Original block art, drawn procedurally into one atlas at startup. */
-import { B, BLOCKS, hash } from '@speech-craft/shared';
-import { ATLAS_COLS, TILE_GRASS_TOP, TILE_LOG_TOP } from './mesher';
+import { B, BLOCKS, BLOCK_LIST, hash } from '@speech-craft/shared';
+import { ATLAS_COLS, TILE_GRASS_TOP, TILE_LOG_TOP, tileFor } from './mesher';
 
 const S = 16;
 
@@ -42,7 +42,8 @@ export function makeAtlas(): HTMLCanvasElement {
   const soil = dotted(BLOCKS[B.dirt].top, 21, 7, 1.5, 1.18);
   const meadow = dotted(BLOCKS[B.grass].top, 90, 9, 1.2, 1.14);
 
-  for (const block of BLOCKS) {
+  for (const block of BLOCK_LIST) {
+    if (block.tile !== undefined) continue;
     const c = block.side;
     let paint: Paint = speckle(c, 0.1, block.id);
     switch (block.id) {
@@ -130,7 +131,7 @@ export function makeAtlas(): HTMLCanvasElement {
 export function blockIcon(atlas: HTMLCanvasElement, block: number): HTMLCanvasElement {
   const icon = document.createElement('canvas');
   icon.width = icon.height = S;
-  const tile = block === B.grass ? B.grass : block;
+  const tile = tileFor(block, 0);
   icon.getContext('2d')!.drawImage(atlas, (tile % ATLAS_COLS) * S, Math.floor(tile / ATLAS_COLS) * S, S, S, 0, 0, S, S);
   return icon;
 }

@@ -1,9 +1,10 @@
 /** Culled-face voxel mesher with simple ambient occlusion. No DOM, so it runs in a worker and in tests. */
 import { B, BLOCKS, CHUNK_SIZE, HEIGHT, chunkIndex, hash, isOpaque, type World } from '@speech-craft/shared';
 
-export const ATLAS_COLS = 8;
-export const TILE_GRASS_TOP = 24;
-export const TILE_LOG_TOP = 25;
+/** 256 tiles: block ids up to 239, then the extra pictures that some blocks need. */
+export const ATLAS_COLS = 16;
+export const TILE_GRASS_TOP = 240;
+export const TILE_LOG_TOP = 241;
 
 export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; indices: Uint32Array }
 export type Layer = 'solid' | 'cutout' | 'water' | 'glass' | 'glow';
@@ -24,7 +25,7 @@ export const FACES: { n: V3; corners: V3[] }[] = [
 export function tileFor(block: number, ny: number): number {
   if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
   if (block === B.log && ny !== 0) return TILE_LOG_TOP;
-  return block;
+  return BLOCKS[block]?.tile ?? block;
 }
 
 class Builder {
