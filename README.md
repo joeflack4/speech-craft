@@ -1,6 +1,6 @@
 # Speech Craft
 
-A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper.
+A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper who can also walk beside you as a friend.
 Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". Kid friendly, multiplayer, runs on your own computer.
 
 ![Two players by a house and waterfall built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
@@ -81,7 +81,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
-| H | Show or hide Pip |
+| H | Show or hide Pip (hidden, Pip does not fight) |
 | F4 | Show how Pip decided (also in the menu) |
 | Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
 
@@ -173,6 +173,22 @@ In survival, creatures come out at night, and at any time in dark places under g
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
 - **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
 
+## Pip as a helper
+
+**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice and changes nothing for others.
+
+**Fighting.** Pip joins in when you hit a creature or a creature hurts you, or when you ask: "attack that mossling", "protect me", "get them off me". "Stop fighting" or "leave it alone" stops it until you ask again.
+
+- A hit is a quarter of what yours would be with what you hold (the lanternstone bonus at night too), never less than a quarter of a heart, about every 1.2 seconds.
+- Only hostile creatures within 10 blocks of you that you could see, and Pip stays within 8. Never players, plants or builds.
+- Creatures never go for Pip and nothing can hurt it. Its hits don't turn a creature round or stop its blow, so it is no shield.
+- What Pip finishes counts as yours, drops and all. Your tool is not worn by Pip.
+- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you. Others see your Pip as a lantern while it helps.
+
+**Crafting.** "Craft me a pickaxe", "make me some arrows". In survival Pip uses your bag and the rules of the crafting screen: a workbench or furnace must be within 6 blocks (a furnace also needs something to burn, and Pip does the baking at once). It makes the simple steps on the way, such as planks and sticks, all or nothing, and says what is missing. "A pickaxe" means the best one it can make, saving diamonds and other rare things until nothing else will do. In creative everything is free, so Pip just hands you the block.
+
+"Undo" never takes back crafting or fighting. Pip says so, and asking again takes back the building before that.
+
 ## Mods
 
 The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.
@@ -202,7 +218,7 @@ Plants that guard your home from creatures. Plant them on grass, dirt, sand or s
 2. The server turns that into a short summary and a list of **candidates**: places ("where you are pointing", "by the water") and objects ("the stone house you built", "a tree 6 blocks away").
 3. The agent library ([packages/effects](packages/effects/README.md)) breaks the request into steps and answers small closed questions: which action from the **catalogue** (`packages/shared/src/catalogue.ts`), which size, which object. It can only choose; it never writes code or coordinates.
 4. Who answers, in order: **Jev** (TypeSafe's decision model, about 0.1-0.2 s), then a **Hugging Face chat model**, then **offline rules**. Fixed safety checks run first, then a model check.
-5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change can be undone.
+5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change to the world can be undone.
 6. The chat model writes Pip's reply from what really happened. Refusals and bad news use fixed words.
 
 A typical request takes 1-2 seconds. Press **F4** to see every question, who answered it, how sure it was and how long it took.

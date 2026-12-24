@@ -116,6 +116,12 @@ A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop`
 - `raid-damage.ts` holds `state.broken` (saved in `world.json`): `breakBlock` moves a block from the world to the list and `mend` moves it back. Raids give no items. Code that changes what Pip built should call `mendObject` first, as the executor does.
 - `startRaid`, `stopRaid`, `repair` and `raiding` are exported for other features.
 
+## Pip (`features/pip.ts`)
+
+- Shared: `PIP_FIGHT` holds every number; `PIP_ACTIONS` (`attack`, `stop_fighting`, `craft_item`) are added to `CATALOGUE`. `catalogueFor(settings)` is the catalogue for one world, without the items of mods that are off; pass it to `validateCall`. A choice option marked `quiet` is not a sign of which action is meant.
+- Server: `pipTurn(game, player, context, text)` adds creature candidates (`refType: 'creature'`) and gives the executor Pip's actions. Fighting is a system: the server picks the target and deals the hits, with `{ player, pip: true }` as who did it. Behaviour that reacts to a player's hit should ignore those. `pip-craft.ts` plans crafting on a copy of the bag. Hearts and equipment for Pip (issue 63) would go on `Fighter` and `strength`.
+- Client: `pip:options` tells the server the player's switches; `pip:aim` and `pip:strike` say what each player's Pip is doing. Where Pip is on screen is the client's business: `avatar.ts` (both looks) and `pip-friend.ts` (walking).
+
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
