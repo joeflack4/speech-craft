@@ -1,0 +1,16 @@
+#armorrow { position: absolute; bottom: 26px; left: 0; display: flex; gap: 3px; }
+#vitals #armorrow i, .shields i { width: 20px; height: 20px; background: rgba(20, 28, 50, 0.75); clip-path: polygon(50% 100%, 18% 78%, 6% 50%, 6% 8%, 50% 0, 94% 8%, 94% 50%, 82% 78%); }
+#vitals #armorrow .full, .shields .full { background: #9fd8ff; }
+#vitals #armorrow .half, .shields .half { background: linear-gradient(90deg, #9fd8ff 50%, rgba(20, 28, 50, 0.75) 50%); }
+#hud:has(#armorrow:not([hidden])) #chat { bottom: 144px; }
+#armor { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 8px; }
+#armor > canvas { width: 88px; height: 120px; background: rgba(255, 255, 255, 0.1); border-radius: 12px; }
+#armor .slots { grid-template-columns: repeat(4, 46px); justify-content: start; }
+#armor .slot { position: relative; }
+#armor .slot.ready { border-color: #ffd76a; }
+#armor .ghost { opacity: 0.22; filter: grayscale(1); }
+#armor .ready .ghost { opacity: 0.55; filter: none; }
+#armor .shields { display: flex; gap: 3px; margin-top: 8px; }
+#armor .note { margin: 4px 0 0; max-width: 300px; font-size: 13px; }
+/* The bag has one more row to fit in. */
+#bag .recipes { max-height: clamp(96px, calc(96vh - 590px), 230px); }
