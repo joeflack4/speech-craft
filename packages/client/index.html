@@ -34,6 +34,11 @@
       <label>Your name <input id="startname" maxlength="20" placeholder="Builder" /></label>
       <div class="controls"></div>
       <button id="play" class="big">Play</button>
+      <div class="titlemusic">
+        <span id="titletrack" aria-live="polite"></span>
+        <button type="button" id="titlenext" class="quiet">Next tune</button>
+        <button type="button" id="titlemute" class="quiet">Mute</button>
+      </div>
     </div>
   </div>
 
@@ -52,6 +57,20 @@
           <option value="local">On this computer (whisper)</option>
         </select>
       </label>
+      <fieldset>
+        <legend>Music</legend>
+        <label><input type="checkbox" id="music" /> Play music</label>
+        <label>Volume <input type="range" id="musicvolume" min="0" max="100" step="5" /> <output id="musicvolumeout"></output></label>
+        <label>How often
+          <select id="musicfrequency">
+            <option value="normal">Now and then (10 to 20 quiet minutes between)</option>
+            <option value="often">More often (every 10 minutes)</option>
+            <option value="constant">Nearly all the time</option>
+          </select>
+        </label>
+        <p id="musicnow" aria-live="polite"></p>
+        <div id="musictracks"></div>
+      </fieldset>
       <label>Your name <input id="name" maxlength="20" /> <small>used next time you join</small></label>
       <div class="controls"></div>
       <button id="resume" class="big">Back to the game</button>

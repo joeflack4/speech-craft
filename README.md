@@ -70,7 +70,14 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold V, or the Talk button | Speak to Pip |
 | H | Show or hide Pip |
 | F4 | Show how Pip decided (also in the menu) |
-| Esc or P | Menu (view distance, mouse speed, Pip's voice, your name) |
+| Esc or P | Menu (view distance, mouse speed, Pip's voice, music, your name) |
+
+## Music
+
+- **Title screen:** plays straight away in the app, or after your first click in a browser. **Next tune** goes through the four title tunes and remembers your choice; **Mute** turns all music off.
+- **In the game:** a tune drifts in at random, with 10 to 20 quiet minutes between, so music plays about 18% of the time. That copies Minecraft's timing ([the sums](docs/music.md)).
+- **Menu (Esc):** on/off, volume, how often, and a list of the six in-game tunes to play or stop at any time.
+- Music drops while you hold V and while Pip speaks.
 
 ## How the helper works
 
@@ -128,7 +135,7 @@ In a browser with speech recognition, that is used by default. In Chrome and Edg
 ```
 packages/shared    blocks, terrain, world, generators, action catalogue, protocol, agent contract
 packages/server    express + WebSocket server, saved state, context builder, executor, agent seam, speech-to-text
-packages/client    three.js client: meshing worker, player, other players, Pip, chat, voice
+packages/client    three.js client: meshing worker, player, other players, Pip, chat, voice, music
 packages/effects   generic "user says something, app changes" agent library (its own README)
 desktop            Electron wrapper
 ```
@@ -141,7 +148,7 @@ desktop            Electron wrapper
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
-- Water does not flow. There is no inventory, crafting, mobs or sound effects.
+- Water does not flow. There is no inventory, crafting or mobs, and no sound effects (there is [music](#music)).
 - Moving things does not rotate them. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
 - The whole edit history of the world is sent to each joining player, which will slow down very large worlds.
@@ -149,4 +156,4 @@ desktop            Electron wrapper
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the helper character and the code are original to this project.
+GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, with no samples.

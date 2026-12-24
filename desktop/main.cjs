@@ -1,8 +1,9 @@
-// Electron wrapper: runs the game server in-process on a free localhost port and shows it.
+// Electron wrapper: runs the game server in-process on a localhost port and shows it.
 const { app, BrowserWindow, session, shell, Menu, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startServer } = require('./build/server.cjs');
+const { pickPort } = require('./port.cjs');
 
 let server;
 let win;
@@ -23,9 +24,10 @@ function loadKeys() {
 async function main() {
   await app.whenReady();
   loadKeys();
+  const host = '127.0.0.1';
   server = await startServer({
-    port: 0,
-    host: '127.0.0.1',
+    port: await pickPort(host),
+    host,
     clientDir: path.join(__dirname, 'build', 'client'),
     dataDir: path.join(app.getPath('userData'), 'world'),
   });
@@ -44,7 +46,7 @@ async function main() {
     title: 'Speech Craft',
     icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#87b9e8',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);

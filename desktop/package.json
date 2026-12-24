@@ -20,7 +20,7 @@
     "appId": "dev.speechcraft.game",
     "productName": "Speech Craft",
     "directories": { "output": "../release" },
-    "files": ["main.cjs", "package.json", "icon.ico", "build/**"],
+    "files": ["main.cjs", "port.cjs", "package.json", "icon.ico", "build/**"],
     "npmRebuild": false,
     "electronVersion": "45.8.2",
     "win": { "target": ["nsis", "portable"], "icon": "icon.ico" },

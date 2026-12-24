@@ -5,6 +5,7 @@ import {
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Chunks } from './chunks';
+import { Music } from './music';
 import { Player } from './player';
 import { Remotes } from './remote';
 import { loadSettings, saveSettings } from './settings';
@@ -141,8 +142,10 @@ function submit(text: string): void {
   send({ type: 'agent_request', text: asked.text, view: currentView() });
 }
 
+const music = new Music(settings);
 const voice = new VoiceInput({
   listening(active) {
+    music.setListening(active);
     $('mic').classList.toggle('on', active);
     if (active) { avatar.setMood('listening'); flashHint('Listening… let go when you finish', 30); }
     else { avatar.setMood('idle'); hintUntil = 0; }
@@ -427,6 +430,7 @@ $('play').addEventListener('click', () => {
   $<HTMLInputElement>('name').value = settings.name;
   saveSettings(settings);
   $('start').hidden = true;
+  music.enterGame();
   connect();
   lock();
 });
