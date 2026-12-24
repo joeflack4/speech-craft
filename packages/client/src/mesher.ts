@@ -137,6 +137,9 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
         const wx = x0 + x;
         const wz = z0 + z;
 
+        // Drawn by the entity that stands there.
+        if (kind === 'plant') continue;
+
         if (kind === 'flower') {
           for (const [a, c] of [[[0.15, 0.15], [0.85, 0.85]], [[0.15, 0.85], [0.85, 0.15]]]) {
             const corners: V3[] = [

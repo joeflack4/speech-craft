@@ -521,6 +521,9 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'settings':
       worldSettings = msg.settings;
+      // Nothing of a mod that is now off stays in the creative hotbar.
+      hotbar.forEach((b, i) => { const mod = BLOCKS[b].mod; if (mod && !modOn(worldSettings, mod)) hotbar[i] = B.grass; });
+      drawHotbar();
       drawMenuSections($('topsections'), $('menusections'), clientGame);
       each((f) => f.settingsChanged?.(clientGame));
       break;

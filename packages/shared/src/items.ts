@@ -1,5 +1,6 @@
 /** Things a player can carry in survival. Every block is an item too, under its key ("planks"). */
 import { BLOCKS, BLOCK_LIST, type Tier, type ToolKind } from './blocks';
+import { modOn, type WorldSettings } from './world-settings';
 
 export interface Tool {
   kind: ToolKind;
@@ -29,6 +30,8 @@ export interface ItemDef {
   tool?: Tool;
   /** sRGB hex, for a simple picture until it has its own. */
   colour?: number;
+  /** The mod it belongs to. Hidden while that is off. */
+  mod?: string;
 }
 
 /** The item that places a block: one for all the directions of a door. */
@@ -41,11 +44,14 @@ export function registerItem(item: Omit<ItemDef, 'stack'> & { stack?: number }):
   items.set(item.id, full);
   return full;
 }
-for (const b of BLOCK_LIST) if (b.kind !== 'air' && b.kind !== 'liquid' && blockItem(b.id) === b.key) registerItem({ id: b.key, name: b.name, block: b.id, colour: b.side });
+for (const b of BLOCK_LIST) if (b.kind !== 'air' && b.kind !== 'liquid' && blockItem(b.id) === b.key) registerItem({ id: b.key, name: b.name, block: b.id, colour: b.side, ...(b.mod ? { mod: b.mod } : {}) });
 
 /** Safe for names from outside: undefined if there is no such item. */
 export const itemDef = (id: string): ItemDef | undefined => items.get(id);
 export const allItems = (): ItemDef[] => [...items.values()];
+
+/** What can be listed or talked about in a world: everything but the things of mods that are off. */
+export const shownItems = (settings: WorldSettings): ItemDef[] => allItems().filter((i) => !i.mod || modOn(settings, i.mod));
 
 /** One slot of a bag or chest. `used` counts a tool's uses so far. */
 export interface Stack { item: string; count: number; used?: number }

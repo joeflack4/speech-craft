@@ -5,4 +5,5 @@ import './tools';
 import './shaped-blocks';
 import './containers';
 import './creatures';
+import './garden';
 import './raid';

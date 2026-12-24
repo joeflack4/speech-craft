@@ -102,7 +102,7 @@ registerItemIcon('arrow', (ctx) => {
 // ---------- things in hands ----------
 
 /** Whether it is held as a little cube. Shaped blocks look better as their picture. */
-const cubed = (item: ItemDef | undefined) => item?.block !== undefined && BLOCKS[item.block].kind !== 'shape';
+const cubed = (item: ItemDef | undefined) => item?.block !== undefined && !['shape', 'plant'].includes(BLOCKS[item.block].kind);
 const made = new Map<string, THREE.Object3D>();
 
 /** An item as a solid thing about one block across: a cube for a block, and otherwise its picture made thick. */

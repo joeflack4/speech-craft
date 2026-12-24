@@ -1,7 +1,7 @@
 # Entities, health, settings and mods: where features plug in
 
 Everything here runs on the server and is drawn by the clients. With no feature switched on, the game is plain creative building.
-The hostile creatures (`features/creatures.ts` in all three packages) use nearly every hook. `features/test-creature.ts` is a smaller example that only the tests spawn.
+The hostile creatures (`features/creatures.ts` in all three packages) use nearly every hook, and the garden mod (`features/garden.ts`) shows [how to write a mod](#writing-a-mod). `features/test-creature.ts` is a smaller example that only the tests spawn.
 
 ## Adding a feature
 
@@ -17,7 +17,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 
 ## Shared
 
-- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback. `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
+- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback; `planted` is for what stands in a plant block (below). `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
 - `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
 - `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
@@ -45,6 +45,7 @@ Never change what a released version makes, or the ground moves under people's b
 
 The `game` object (one for each open world):
 
+- Slowing: set `entity.slow` (a share of its speed) from a system's `tick`; it lasts that tick.
 - Entities: `spawn(kind, pos, { yaw, state, faction, maxHp })`, `despawn`, `damageEntity(entity, amount, { player | entity | cause }, from?)`, `entities`, `entity(id)`. `spawn` returns undefined at the limit of 150.
 - Finding: `nearestPlayer`, `nearestEntity(pos, faction, range, match)`, `nearestStructure` (things Pip built), `canSee(from, to)`, `eyes(who)`.
 - Moving: `moveToward`, `moveAway`, `face`, `jump`. Blocks: `getBlock`, `setBlock`. For something in the air, set `entity.vel` yourself; gravity still applies.
@@ -64,7 +65,7 @@ For anything that flies: arrows now, and thrown or shot things for other feature
 
 1. Shared: `registerEntityKind({ kind: 'raid_bolt', ..., speed: 0, flies: true })`. A flying kind has no gravity, walking or knockback of its own, can't be hit, moves however far the players are, and isn't saved.
 2. Server: `registerProjectile('raid_bolt')` once. Client: `registerEntityModel('raid_bolt', ...)`, pointing toward -z; `entity.vel` gives its tilt, and `state.stuck` and `state.pitch` once it has landed.
-3. `launch(game, kind, from, velocity, { damage, by, gravity, pickup, hurtsPlayers, flySeconds, stuckSeconds })`.
+3. `launch(game, kind, from, velocity, { damage, by, gravity, pickup, hurtsPlayers, spares, only, flySeconds, stuckSeconds })`.
 
 `by` is who shot it (`{ entity }`, `{ player }` or `{ cause }`) and is never hit. Players are passed through unless `hurtsPlayers` is set; a raid's shots would set it. `pickup` is an item left lying after a miss. Each tick the whole path is checked against block shapes and entity boxes, so nothing is skipped over at any speed. There are at most 40 in a world; the oldest goes.
 
@@ -86,6 +87,25 @@ Every number is in the shared file: `CREATURES` (each with a rough `strength` fo
 `creature-path.ts` has `walkTo(game, entity, to)`: straight there if the way is clear, else a search of at most `SEARCH_LIMIT` squares, `SEARCHES_PER_TICK` searches in a tick. It steps up one, drops at most three, swims, and never opens doors.
 
 A projectile's `spares` is a faction it passes through. A client model may have `leaving(left, dt)` to draw its own way of going.
+
+## Writing a mod
+
+A mod is a feature with a switch. Glimmer Garden is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
+
+1. **Switch.** `registerMod({ id: 'garden', name, description })` in the shared file. It shows up in the Mods section, off.
+2. **Hide everything while off.**
+   - Recipes: give them `feature: '<mod id>'`. `bookRecipes` then leaves them out of the bag, the workbench, crafting on the server and Pip's answers.
+   - Items: `registerItem({ ..., mod: '<mod id>' })`, or `mod` on a `BlockDef`. `shownItems(settings)` leaves them out of the block list on **E** and Pip's answers, and the creative hotbar lets go of them.
+   - Behaviour: check `game.mod(id)` first in every hook, on the server and in the client. Say nothing while off.
+3. **Keep what people made.** Don't delete anything when the switch goes off. The garden's behaviours just return, so plants sleep. An entity kind with `mod` set can't be hurt while its mod is off (`planted` ones).
+4. **Numbers** go in one table in the shared file (`PLANTS`).
+5. **Something you place in the world** that needs health or state: a block of kind `plant` (ids 70-79 are the garden's) with an entity in the same cell, registered with `planted`, `rooted` and `saved`.
+   - The block gives placing, holding, digging and dropping for free. It isn't solid, isn't drawn, hides nothing from sight and lets shots through.
+   - The entity is never moved, can't be hit or attacked by players, and doesn't count toward the limit of 150, so set a limit of your own in `allowEdit` (`PLANT_LIMIT`).
+   - `allowEdit` refuses bad places, `edited` spawns and despawns the entity, and a system `tick` removes the ones whose ground or block has gone.
+   - Pip refuses to build over a plant block.
+6. **Creatures:** find them with `game.nearestEntity(pos, 'hostile', range)`; let them come for yours with `addTargets`.
+7. **Other players** see the same without extra work: blocks, entities, `entity.state` and settings are all sent to everyone. Check anything a client sends.
 
 ## Enemy raid (`features/raid.ts`)
 

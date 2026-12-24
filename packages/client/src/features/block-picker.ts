@@ -1,5 +1,5 @@
 /** Every block, on E in creative mode. Click one to put it in the picked hotbar slot. */
-import { allItems } from '@speech-craft/shared';
+import { shownItems } from '@speech-craft/shared';
 import { registerClientFeature, type ClientGame } from '../hooks';
 import { buttonControl, note } from '../menu';
 
@@ -11,7 +11,7 @@ function picker(game: ClientGame): HTMLElement {
   heading.textContent = 'All blocks';
   const grid = document.createElement('div');
   grid.className = 'picker';
-  for (const item of allItems()) {
+  for (const item of shownItems(game.settings)) {
     const block = item.block;
     if (block === undefined) continue;
     const button = document.createElement('button');

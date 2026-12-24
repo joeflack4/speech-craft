@@ -3,14 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  B, BLOCKS, CREATURES, RAID_BADGE, RAID_MAX_BROKEN, RAID_MAX_TOTAL, creature, freshVitals, heightAt, shapeId, waveKinds, waveSizes,
+  B, BLOCKS, CREATURES, GARDEN, PLANTS, RAID_BADGE, RAID_MAX_BROKEN, RAID_MAX_TOTAL, creature, freshVitals, heightAt, shapeId, waveKinds, waveSizes,
   type ActionCall, type Edit, type PlayerView, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
 import { boxAt } from '../src/containers';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
-import { dice } from '../src/features/creatures';
+import { chooseTarget, dice } from '../src/features/creatures';
+import { plantAt } from '../src/features/garden';
+import { drops } from '../src/dropped-items';
 import { breakable, repair, startRaid, stopRaid } from '../src/features/raid';
 import { Game, type GamePlayer } from '../src/game';
 import { bagOf, addItem, countItems } from '../src/inventory';
@@ -485,5 +487,80 @@ describe('Pip afterwards, and no item from nothing', () => {
     w.give('planks', 1);
     repair(w.game);
     expect([w.have().planks, cells.filter((c) => w.state.get(...c) === B.planks).length]).toEqual([1, cells.length]);
+  });
+});
+
+describe('with the garden mod on', () => {
+  const [dewcup, breezebell, rootknot] = PLANTS;
+  /** A plant placed by hand on a block of soil somebody laid, so the soil is something a raid can break. */
+  const planted = (w: ReturnType<typeof world>, p: (typeof PLANTS)[number], x: number, z: number) => {
+    w.state.set(x, UP, z, B.dirt);
+    if (w.game.settings.mode === 'survival') {
+      w.give(p.item, 1);
+      w.game.message(w.ana, 'survival:select', { slot: w.bag().findIndex((s) => s?.item === p.item) });
+    }
+    expect(w.game.edit(w.ana, [x, UP + 1, z, p.block])).toBe(true);
+    return plantAt(w.game, [x, UP + 1, z])!;
+  };
+
+  it('raiders are hostile to the plants, which fight back and are fought', () => {
+    const w = world({ mode: 'creative' });
+    w.game.changeSettings({ mods: { [GARDEN]: true } });
+    w.options({ raiders: 3, waves: 1 });
+    // Soil in the lie of the land, so the plants stand level with the raiders.
+    for (const x of [0, 2]) w.state.set(x, F, -3, B.dirt);
+    const place = (p: (typeof PLANTS)[number], x: number) => {
+      expect(w.game.edit(w.ana, [x, UP, -3, p.block])).toBe(true);
+      return plantAt(w.game, [x, UP, -3])!;
+    };
+    const roots = place(rootknot, 0);
+    const bell = place(breezebell, 2);
+    bell.state.secs = breezebell.grow;
+    // Far enough off that the raiders have eyes for the plants.
+    w.ana.pos = [0.5, UP, 18.5];
+    startRaid(w.game);
+    w.run(6);
+    const [raider] = w.raiders();
+    expect(raider.faction).toBe('hostile');
+    w.raiders().forEach((e, i) => { e.pos = [roots.pos[0] + i * 0.2, UP, roots.pos[2] + 0.9]; });
+    expect(chooseTarget(w.game, raider)?.entity).toBe(roots);
+    let hurt = false;
+    let shot = false;
+    w.run(40, () => {
+      hurt ||= roots.hp < roots.maxHp;
+      shot ||= w.raiders().some((e) => e.hp < e.maxHp);
+    });
+    expect([hurt, shot]).toEqual([true, true]);
+  });
+
+  it('breaks no plant, and repair puts back the soil and never the plant', () => {
+    const w = world();
+    w.game.changeSettings({ mods: { [GARDEN]: true } });
+    w.ana.pos = [4.5, UP, -5.5];
+    planted(w, dewcup, 4, -8);
+    const count = () => (countItems(w.bag())[dewcup.item] ?? 0)
+      + drops(w.game).filter((e) => e.state.item === dewcup.item).reduce((n, e) => n + (e.state.count as number), 0)
+      + (w.state.get(4, UP + 1, -8) === dewcup.block ? 1 : 0);
+    expect(count()).toBe(1);
+    expect(breakable(w.game, [4, UP + 1, -8])).toBe(false);
+    startRaid(w.game);
+    expect(breakBlock(w.state, [4, UP, -8])).toBe(true);
+    w.run(1);
+    expect([plantAt(w.game, [4, UP + 1, -8]), w.state.get(4, UP + 1, -8), count()]).toEqual([undefined, B.air, 1]);
+    stopRaid(w.game);
+    w.game.message(w.ana, 'raid:repair', null);
+    w.run(1);
+    expect([w.state.get(4, UP, -8), w.state.get(4, UP + 1, -8), w.state.broken.size, count()]).toEqual([B.dirt, B.air, 0, 1]);
+  });
+
+  it('leaves a plant somebody put in the hole', () => {
+    const w = world({ mode: 'creative' });
+    w.game.changeSettings({ mods: { [GARDEN]: true } });
+    w.state.set(4, UP, -8, B.dirt);
+    w.state.set(4, UP + 1, -8, B.planks);
+    breakBlock(w.state, [4, UP + 1, -8]);
+    expect(w.game.edit(w.ana, [4, UP + 1, -8, dewcup.block])).toBe(true);
+    expect(repair(w.game)).toEqual({ fixed: 0, left: 1 });
+    expect(plantAt(w.game, [4, UP + 1, -8])).toBeDefined();
   });
 });

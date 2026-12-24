@@ -7,4 +7,5 @@ export * from './materials';
 export * from './stations';
 export * from './test-creature';
 export * from './creatures';
+export * from './garden';
 export * from './raid';

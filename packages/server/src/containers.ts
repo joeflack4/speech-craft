@@ -2,7 +2,7 @@
  * Blocks that hold items: chests and furnaces. What is in them is saved with the world by position. The block and its
  * contents only ever move together, so nothing is lost or copied. The rules for players are in features/containers.ts.
  */
-import { B, fuelSeconds, isReplaceable, itemDef, smeltRecipe, type Vec3 } from '@speech-craft/shared';
+import { B, fuelSeconds, isPlant, isReplaceable, itemDef, smeltRecipe, type Vec3 } from '@speech-craft/shared';
 import { newSlots, type Slots } from './inventory';
 import type { Change, GameState, Transaction, WorldObject } from './state';
 
@@ -107,6 +107,7 @@ export function fullInside(state: GameState, obj: WorldObject, except: ReadonlyS
 /** Why changes Pip has just made can't stay: they built over or cleared away a chest or furnace with things in it. */
 export function overwritten(state: GameState, changes: readonly Change[]): string | null {
   for (const [x, y, z, prev, next] of changes) {
+    if (isPlant(prev)) return 'Something you planted is in the way, so I left everything as it was';
     if (boxKind(prev) && boxKind(prev) !== boxKind(next) && holds(state, [x, y, z], prev)) return `A ${named(prev)} with things in it is in the way, so I left everything as it was`;
   }
   return null;

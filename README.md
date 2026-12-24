@@ -166,12 +166,35 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 - After five seconds the creatures above come in waves from some way off, more of them with more players. They go for what you have built, and for you if you get close.
 - They break blocks slowly: cracks and dust show first, so chase them off and the block is safe.
-- They can break what Pip built (not scenery such as hills and ponds) and blocks placed by hand near players, doors and fences too. They never touch the land, natural trees, chests or furnaces, or anything you are standing on.
+- They can break what Pip built (not scenery such as hills and ponds) and blocks placed by hand near players, doors and fences too. They never touch the land, natural trees, chests, furnaces, garden plants, or anything you are standing on. If they break the soil under a plant, the plant lies on the ground as usual, and repair puts back the soil.
 - It ends after three minutes, when every wave is beaten, or when you stop it, and then says what was saved and what was damaged.
 - **Repair everything** (in the menu and on the result) puts back what raiders broke, free, wherever nothing new has been built. It is saved with the world until you use it. Pip mends a damaged build before moving, changing, removing or undoing it.
 - Raiders leave nothing behind. Winning in survival gives each player a **Brave Badge**, which makes nothing, so raids are no way to farm things.
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
 - **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
+
+## Mods
+
+The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.
+
+### Glimmer Garden
+
+Plants that guard your home from creatures. Plant them on grass, dirt, sand or snow, one to a square, like placing a block. In creative they are free, on **E**. In survival you make them by hand in the bag screen, and **Pip** can tell you how.
+
+| Plant | What it does | Health | Grows in | Made from (survival) |
+| --- | --- | --- | --- | --- |
+| Dewcup | Gathers 1 glimmerdew every 20 s, holds 5 | 4 hearts | 10 s | 2 glimmerdew, 3 planks |
+| Breezebell | Blows a puff of wind every 1.8 s at creatures up to 9 blocks away (1 heart) | 5 | 6 s | 3 glimmerdew, 2 sticks, 2 leaves |
+| Rootknot | Stands in the way | 30 | 5 s | 2 glimmerdew, 2 logs |
+| Syrupmoss | Slows creatures within 2.2 blocks to 0.4 of their speed | 7 | 4 s | 2 glimmerdew, 2 dirt |
+| Pinchfern | Pinches a creature close by (3 hearts), then rests 3 s | 8 | 8 s | 4 glimmerdew, 2 cobblestone |
+
+- **Glimmerdew** is what plants cost. Your first comes from leaves (8 make 1), and after that from Dewcups: walk up to one to collect.
+- A new plant sits on a little mound while it grows. A hurt one droops and turns brown. Right click it with glimmerdew in your hand to mend half its health (free and whole in creative).
+- Plants only fight creatures that are hostile, raiders included. They never hurt players, friends or Pip's things, and don't shoot through walls. Players can't hurt them either.
+- Dig one up to get it back (hurt and growing are forgotten). If the ground under it goes, it drops as an item.
+- A world holds 48 plants. Plants work while a player is within 48 blocks.
+- Switching the mod off puts the plants to sleep. They stay, do nothing and can't be hurt, and wake when it is on again.
 
 ## How the helper works
 
