@@ -25,6 +25,8 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 
 Items (`packages/shared/src/items.ts`): `registerItem({ id, name, stack?, food?, tool?, colour? })`, `itemDef(id)`; every block is already an item under its key. `digSeconds(block, held)` and `blockDrops(block, held)` say how survival digging works, from the `dig` part of each block. Block ids come in ranges for each feature, listed at the top of `blocks.ts`.
 
+Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors and ladders, so code that breaks blocks for a player should use it. `raycast` hits the real shape.
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
@@ -73,7 +75,7 @@ The tutorial's tasks are in `packages/client/src/tutorial-steps.ts`. Each one wa
 
 - No path finding. Creatures walk straight at things, step up one block, and feel their way round small walls.
 - Health and hunger are not saved for each player: joining again starts at full health.
-- The hotbar only holds blocks, without counts.
+- The hotbar only holds blocks, without counts. In creative, E shows them all.
 - Any player, guests too, can change settings and use Developer (#37).
 - Players' positions come from their own game, so the server can't measure falls by itself.
 - The Music and Play with friends parts of the menu are still plain HTML, above the registered sections.

@@ -73,7 +73,9 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Space | Jump, swim up, fly up |
 | Shift | Run; fly down |
 | F, or Space twice | Fly on/off |
-| Left / right click | Break / place a block |
+| Left / right click | Break / place a block; right click also opens and shuts doors, gates and trapdoors |
+| E | All blocks, to fill your hotbar (creative mode) |
+| W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
@@ -157,11 +159,13 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 
 - Safety checks are English-only and word-list based in front of the models. Do not run this for strangers yet.
 - No accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
-- Pip remembers "it" only while the server runs, and cannot name a sign or add doors, windows, furniture or animals.
+- Pip remembers "it" only while the server runs, and cannot name a sign or add windows, furniture or animals. It can put a door on a building, one wall that faces you.
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
-- Water does not flow. There is no inventory, crafting or mobs, and no sound effects (there is [music](#music)).
+- Water does not flow. There is no bag, crafting screen or mobs, and no sound effects (there is [music](#music)).
+- Doors, ladders, stairs, slabs, fences, gates and trapdoors come in wood (stairs and slabs in stone too). Two slabs don't join into one block, stairs don't turn corners, and creatures can't open doors or climb.
+- A door or ladder that Pip removes the support of stays where it is; only breaking the block by hand takes it down.
 - Moving things does not rotate them. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
 - The whole edit history of the world is sent to each joining player, which will slow down very large worlds.
