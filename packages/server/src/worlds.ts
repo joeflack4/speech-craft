@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanText, type WorldInfo } from '@speech-craft/shared';
+import { cleanText, defaultSettings, patchSettings, type GameMode, type WorldInfo } from '@speech-craft/shared';
 import { GameState } from './state';
 
 export const MAIN_WORLD = 'main';
@@ -50,7 +50,7 @@ export class Worlds {
   }
 
   /** Makes a world with its own landscape and saves it at once. */
-  create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1): WorldInfo {
+  create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1, mode: GameMode = 'creative'): WorldInfo {
     const taken = new Set(this.list().map((w) => w.name));
     if (taken.size >= MAX_WORLDS) throw new Error('Too many worlds');
     const base = cleanText(name, MAX_WORLD_NAME) || 'New world';
@@ -58,7 +58,9 @@ export class Worlds {
     for (let i = 2; taken.has(unique); i++) unique = `${base} ${i}`;
     const id = `w-${randomBytes(4).toString('hex')}`;
     const now = Date.now();
-    new GameState(seed).save(this.dir(id));
+    const state = new GameState(seed);
+    if (mode !== 'creative') state.extra = { settings: patchSettings(defaultSettings(), { mode }) };
+    state.save(this.dir(id));
     this.write(id, { name: unique, created: now, lastPlayed: now });
     return this.get(id)!;
   }

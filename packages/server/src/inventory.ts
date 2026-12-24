@@ -1,0 +1,110 @@
+/** Bags and other rows of slots, such as chests. The functions that only take slots change them in place. */
+import { BAG_SLOTS, itemDef, type Stack } from '@speech-craft/shared';
+import type { Game, GamePlayer } from './game';
+
+export type Slots = (Stack | null)[];
+
+export const newSlots = (length: number): Slots => Array.from({ length }, () => null);
+export const copySlots = (slots: Slots): Slots => slots.map((s) => s && { ...s });
+const room = (item: string) => itemDef(item)?.stack ?? 1;
+
+/** Puts a stack in, topping up what is there first. Returns what didn't fit, or null. `from` and `to` limit where. */
+export function addItem(slots: Slots, stack: Stack, from = 0, to = slots.length): Stack | null {
+  let left = stack.count;
+  const most = room(stack.item);
+  for (let i = from; i < to && left > 0; i++) {
+    const s = slots[i];
+    if (!s || s.item !== stack.item || s.count >= most) continue;
+    const n = Math.min(left, most - s.count);
+    s.count += n;
+    left -= n;
+  }
+  for (let i = from; i < to && left > 0; i++) {
+    if (slots[i]) continue;
+    const n = Math.min(left, most);
+    slots[i] = { ...stack, count: n };
+    left -= n;
+  }
+  return left > 0 ? { ...stack, count: left } : null;
+}
+
+export function countItems(slots: Slots): Record<string, number> {
+  const have: Record<string, number> = Object.create(null);
+  for (const s of slots) if (s) have[s.item] = (have[s.item] ?? 0) + s.count;
+  return have;
+}
+
+/** Takes that many of an item, or nothing at all if there are fewer. */
+export function takeItems(slots: Slots, item: string, count: number): boolean {
+  if ((countItems(slots)[item] ?? 0) < count) return false;
+  // From the back, so the hotbar is used last.
+  for (let i = slots.length - 1; i >= 0 && count > 0; i--) {
+    const s = slots[i];
+    if (s?.item !== item) continue;
+    const n = Math.min(count, s.count);
+    s.count -= n;
+    count -= n;
+    if (!s.count) slots[i] = null;
+  }
+  return true;
+}
+
+const slot = (slots: Slots, i: number) => Number.isInteger(i) && i >= 0 && i < slots.length;
+
+/**
+ * Moves slot i of `from` onto slot j of `to`: fills it up if it holds the same thing, otherwise swaps. With `half`, moves
+ * the bigger half, and only onto the same thing or an empty slot. Indexes are checked. Returns whether anything changed.
+ */
+export function moveSlot(from: Slots, i: number, to: Slots, j: number, half = false): boolean {
+  if (!slot(from, i) || !slot(to, j) || (from === to && i === j)) return false;
+  const a = from[i];
+  const b = to[j];
+  if (!a) return false;
+  const want = half ? Math.ceil(a.count / 2) : a.count;
+  if (b && (b.item !== a.item || room(a.item) === 1)) {
+    if (half && want < a.count) return false;
+    from[i] = b;
+    to[j] = a;
+    return true;
+  }
+  const n = Math.min(want, room(a.item) - (b?.count ?? 0));
+  if (n <= 0) return false;
+  if (b) b.count += n;
+  else to[j] = { ...a, count: n };
+  a.count -= n;
+  if (!a.count) from[i] = null;
+  return true;
+}
+
+/** A Shift click: sends slot i to wherever it fits in `to`, between `start` and `end`. What doesn't fit stays. */
+export function quickMove(from: Slots, i: number, to: Slots, start = 0, end = to.length): boolean {
+  const stack = slot(from, i) ? from[i] : null;
+  if (!stack) return false;
+  const left = addItem(to, stack, start, end);
+  if (left?.count === stack.count) return false;
+  from[i] = left;
+  return true;
+}
+
+// ---------- players' bags ----------
+
+export interface SurvivalRecord { bag: Slots; hp?: number; hunger?: number }
+
+/**
+ * What is saved for a player, by name whatever its capitals. So anyone who takes the same name later gets the same bag.
+ */
+export function recordOf(game: Game, player: GamePlayer): SurvivalRecord {
+  const { players } = game.data<{ players: Record<string, SurvivalRecord> }>('survival', () => ({ players: {} }));
+  // The "@" keeps a name such as "__proto__" an ordinary key.
+  const key = `@${player.name.toLowerCase()}`;
+  return (players[key] ??= { bag: newSlots(BAG_SLOTS) });
+}
+
+/** The player's bag itself: change it in place, then call sendBag. */
+export const bagOf = (game: Game, player: GamePlayer): Slots => recordOf(game, player).bag;
+
+/** Tells the player what is in their bag now, and marks the world for saving. */
+export function sendBag(game: Game, player: GamePlayer): void {
+  game.markDirty();
+  game.tell('survival:bag', { slots: bagOf(game, player) }, player);
+}

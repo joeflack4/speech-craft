@@ -5,6 +5,8 @@ import {
   type StructureId, type Vec3,
 } from '@speech-craft/shared';
 import type { TurnContext } from './context';
+import type { Slots } from './inventory';
+import { settle, settleReplay } from './materials';
 import { bounds, newTransaction, type GameState, type Recipe, type Transaction, type WorldObject } from './state';
 
 export const MAX_EDITS = 20_000;
@@ -121,10 +123,11 @@ function destination(state: GameState, ctx: TurnContext, target: WorldObject, to
   return { at, note };
 }
 
-export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx: TurnContext, player: string): ExecuteOutcome {
+/** `bag` is given in survival: Pip then only builds with what is in it. */
+export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx: TurnContext, player: string, bag?: Slots): ExecuteOutcome {
   const out: ExecuteOutcome = { results: [], timeChanged: false };
   const tx: Transaction = newTransaction(player);
-  const current = new Map(ctx.objects);
+  let current = new Map(ctx.objects);
 
   for (const given of calls.slice(0, 8)) {
     const call: ActionCall = { ...given, params: { ...given?.params } };
@@ -166,7 +169,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       let recipe = wanted;
       if (replaced) {
         recipe = { ...recipe, args: { ...recipe.args, facing: replaced.recipe!.args.facing } };
-        state.erase(replaced, tx);
+        state.erase(replaced, step);
       } else recipe = ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe);
       const g = generateClear(state, recipe, ctx);
       if (g.cells.length > MAX_EDITS) return fail("That's too big for me to build in one go");
@@ -175,7 +178,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         kind: recipe.kind, name, by: player, natural: false, recipe: g.recipe,
         // Read before stamping, so it is the ground level and not the new roof.
         baseY: state.ground(g.recipe.args.x, g.recipe.args.z), center: [g.recipe.args.x, g.recipe.args.z],
-      }, tx, replaced?.id);
+      }, step, replaced?.id);
       state.lastBy.set(player, obj.id);
       const size = ['tiny ', 'small ', '', 'big ', 'huge '][recipe.args.size - 1];
       const what = `${size}${name}`;
@@ -183,6 +186,9 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     };
     const spotFor = (id: unknown): Vec3 => (call.near && !ref && 'candidate' in call.near ? place(call.near.candidate) : undefined) ?? place(id)!;
 
+    // In survival each action is made on its own, so it can be taken back if the blocks aren't there.
+    const step = bag ? newTransaction(player) : tx;
+    const before = bag && { current: new Map(current), last: state.lastBy.get(player) };
     switch (v.action) {
       case 'build_structure': {
         const material = p.material as MaterialId;
@@ -200,7 +206,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         const recipe: Recipe = { type: 'area', kind: mode, shape: String(p.shape), args: args(spotFor(p.at), Number(p.size), material) };
         if (mode === 'fill') { build(recipe, `${material === 'auto' ? 'wood' : label(material)} ${recipe.shape === 'cube' ? 'block' : 'floor'}`); break; }
         const cells = generate(state, recipe);
-        for (const [x, y, z, b] of cells.slice(0, MAX_EDITS)) state.set(x, y, z, b, tx);
+        for (const [x, y, z, b] of cells.slice(0, MAX_EDITS)) state.set(x, y, z, b, step);
         ok('I cleared the space', { position: place(p.at) });
         break;
       }
@@ -216,7 +222,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
           wanted = [Math.floor(ref.center[0] - fz * gap), 0, Math.floor(ref.center[1] + fx * gap)];
         }
         const dest = destination(state, ctx, target, wanted);
-        const moved = state.transplant(target, Math.floor(dest.at[0]), Math.floor(dest.at[2]), player, tx, copy);
+        const moved = state.transplant(target, Math.floor(dest.at[0]), Math.floor(dest.at[2]), player, step, copy);
         if (!copy) current.set(String(p.target), moved);
         state.lastBy.set(player, moved.id);
         ok(`I ${copy ? 'copied' : 'moved'} the ${target.name}${ref && ref.id !== target.id ? ` next to the ${ref.name}` : dest.note}`, { objectId: moved.id, position: centreOf(moved) });
@@ -225,7 +231,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'remove_object': {
         const target = object(p.target);
         if (!target) { fail("I can't find that any more"); break; }
-        state.erase(target, tx);
+        state.erase(target, step);
         ok(`I removed the ${target.name}`, { position: centreOf(target) });
         break;
       }
@@ -242,13 +248,13 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (size < 1 || size > 5) { fail(`It's already as ${size > 5 ? 'big' : 'small'} as I can make it`); break; }
         const material = (v.action === 'recolor_object' ? p.material : recipe.args.material) as MaterialId;
         const next: Recipe = { ...recipe, args: { ...recipe.args, size, material } };
-        state.erase(target, tx);
+        state.erase(target, step);
         const g = generateClear(state, next, ctx);
         const name = v.action === 'recolor_object' ? `${label(material)} ${label(recipe.kind)}` : target.name;
         const obj = state.stamp(g.cells, {
           kind: target.kind, name, by: player, natural: false, recipe: g.recipe, baseY: target.baseY,
           center: [g.recipe.args.x, g.recipe.args.z],
-        }, tx, target.id);
+        }, step, target.id);
         current.set(String(p.target), obj);
         state.lastBy.set(player, obj.id);
         ok(`I rebuilt the ${obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: obj.id, position: centreOf(obj) });
@@ -269,14 +275,20 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         break;
       }
       case 'give_block':
+        if (bag) { fail("in survival you collect blocks yourself, so I can't give you one"); break; }
         out.give = blockIds[String(p.block)];
         ok(`I put ${label(String(p.block))} in your hand`);
         break;
       case 'undo_last':
       case 'redo_last': {
         const redo = v.action === 'redo_last';
+        const next = bag && state.peek(player, redo);
+        const problem = next && settleReplay(bag, next, !redo, state.get);
+        if (problem) { fail(problem); break; }
         const done = state.step(player, redo);
         if (!done) { fail(`There's nothing for me to ${redo ? 'redo' : 'undo'}`); break; }
+        // Undone or redone for free, so the next time it is paid for like a creative change.
+        if (!bag) delete done.spent;
         if (done.time) out.timeChanged = true;
         ok(redo ? 'I brought it back' : 'I put it back how it was');
         break;
@@ -284,6 +296,20 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       default:
         fail("I don't know how to do that yet");
     }
+    if (!bag || step === tx || (!step.changes.length && !step.removed.length)) continue;
+    const { problem, returned } = settle(bag, step, tx, v.action === 'clear_area');
+    const result = out.results.at(-1)!;
+    if (problem) {
+      state.revert(step);
+      current = before!.current;
+      if (before!.last) state.lastBy.set(player, before!.last); else state.lastBy.delete(player);
+      out.results[out.results.length - 1] = { action: call.action, ok: false, message: problem };
+      continue;
+    }
+    if (returned && result.ok) result.message += ' and put the spare blocks in your bag';
+    tx.changes.push(...step.changes);
+    tx.added.push(...step.added);
+    tx.removed.push(...step.removed);
   }
   state.commit(tx);
   return out;

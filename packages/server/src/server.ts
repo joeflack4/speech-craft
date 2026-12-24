@@ -15,6 +15,8 @@ import { executeCalls } from './executor';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
+import { forgetFall } from './features/survival';
+import { bagOf, sendBag } from './inventory';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -138,7 +140,7 @@ export async function startServer(options: ServerOptions = {}) {
     if (moderate(name)) { res.status(400).json({ message: 'Please pick a different name.' }); return; }
     if (worlds.list().length >= MAX_WORLDS) { res.status(409).json({ message: `There is only room for ${MAX_WORLDS} worlds.` }); return; }
     try {
-      res.status(201).json(worlds.create(name));
+      res.status(201).json(worlds.create(name, undefined, req.body?.mode === 'survival' ? 'survival' : 'creative'));
     } catch (err) {
       console.error('could not make a world:', err);
       res.status(500).json({ message: "The new world couldn't be saved." });
@@ -254,7 +256,8 @@ export async function startServer(options: ServerOptions = {}) {
   function uniqueName({ players }: Room, wanted: string): string {
     const base = wanted && wanted.toLowerCase() !== PERSONA.name.toLowerCase() && !moderate(wanted) ? wanted : 'Builder';
     let name = base;
-    for (let i = 2; [...players.values()].some((p) => p.name === name); i++) name = `${base} ${i}`;
+    // Whatever the capitals: bags are saved by name.
+    for (let i = 2; [...players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase()); i++) name = `${base} ${i}`;
     return name;
   }
 
@@ -298,10 +301,12 @@ export async function startServer(options: ServerOptions = {}) {
         const wait = lookedAt + LOOK_MS - Date.now();
         if (lookedAt && decided.calls.length && wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
-      const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name);
+      const bag = room.game.settings.mode === 'survival' ? bagOf(room.game, player) : undefined;
+      const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
       flushEdits(room, 'agent');
+      if (bag) sendBag(room.game, player);
       if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
-      if (outcome.teleport) { player.pos = outcome.teleport; send(player, { type: 'teleport', pos: outcome.teleport }); }
+      if (outcome.teleport) { player.pos = outcome.teleport; forgetFall(player); send(player, { type: 'teleport', pos: outcome.teleport }); }
       if (outcome.give !== undefined) send(player, { type: 'give', block: outcome.give });
 
       let result: TurnResult;

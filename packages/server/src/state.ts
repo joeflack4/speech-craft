@@ -25,9 +25,11 @@ export interface WorldObject {
   min: Vec3;
   max: Vec3;
   recipe?: Recipe;
+  /** Blocks taken from a survival bag to make it, by item. */
+  paid?: Record<string, number>;
 }
 
-type Change = [number, number, number, number, number]; // x, y, z, previous, next
+export type Change = [number, number, number, number, number]; // x, y, z, previous, next
 
 export interface Transaction {
   by: string;
@@ -35,6 +37,10 @@ export interface Transaction {
   added: WorldObject[];
   removed: WorldObject[];
   time?: [number, number];
+  /** Survival: what it took from the player's bag, negative where it gave. Missing for creative changes. */
+  spent?: Record<string, number>;
+  /** The changes that put back what was there before. */
+  restored?: Change[];
 }
 
 export const newTransaction = (by: string): Transaction => ({ by, changes: [], added: [], removed: [] });
@@ -155,10 +161,12 @@ export class GameState {
   /** Put back what was there before, leaving any blocks players have changed since. */
   erase(obj: WorldObject, tx: Transaction): void {
     const want = new Map(obj.cells.map((c) => [key(c[0], c[1], c[2]), c[3]]));
+    const from = tx.changes.length;
     for (let i = obj.replaced.length - 1; i >= 0; i--) {
       const [x, y, z, prev] = obj.replaced[i];
       if (this.get(x, y, z) === want.get(key(x, y, z))) this.set(x, y, z, prev, tx);
     }
+    (tx.restored ??= []).push(...tx.changes.slice(from));
     this.dropObject(obj, tx);
   }
 
@@ -225,6 +233,14 @@ export class GameState {
     for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
     for (const obj of backwards ? tx.removed : tx.added) this.index(obj);
     if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);
+  }
+
+  /** Takes back a change that is not yet in the history. */
+  revert(tx: Transaction): void { this.replay(tx, true); }
+
+  /** The change step() would undo or redo. */
+  peek(by: string, redo: boolean): Transaction | undefined {
+    return (redo ? this.redoStack : this.undoStack).filter((t) => t.by === by).at(-1);
   }
 
   /** Undo (or redo) the newest helper change made for this player. */
