@@ -11,3 +11,5 @@ import './tools';
 import './block-picker';
 // After the two above, so that E closes a chest without opening something else.
 import './containers';
+// Last, so that it sees what the others did with the mouse.
+import './sounds';
