@@ -44,6 +44,7 @@ export function litByCells<M extends THREE.Material>(material: M, level?: { valu
 /** Sky and block light at a place, 0 to 15, as the meshes show it. Chunks sets this once it is there. */
 let sample: (x: number, y: number, z: number) => readonly [number, number] = () => [15, 0];
 export function setLightSampler(from: typeof sample): void { sample = from; }
+export const lightLevel = (x: number, y: number, z: number): readonly [number, number] => sample(x, y, z);
 
 /** The light on one thing that moves. */
 export class CellLight {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SlowWatch, pixelRatio, viewDistance } from '../src/detail';
+import { SlowWatch, levelOf, pixelRatio, viewDistance } from '../src/detail';
 import { loadSettings } from '../src/settings';
 
 /** Feeds frames of one length for so many seconds, and says how often the watch spoke up. */
@@ -38,8 +38,12 @@ describe('low detail', () => {
     expect(viewDistance(false, 6, false)).toBe(6);
   });
   it('draws fewer dots', () => {
-    expect(pixelRatio(false, 2)).toBe(1.5);
-    expect(pixelRatio(true, 2)).toBe(0.75);
+    expect(pixelRatio('normal', 2)).toBe(1.5);
+    expect(pixelRatio('low', 2)).toBe(0.75);
+    expect(pixelRatio('high', 3)).toBe(2);
+  });
+  it('never goes up to High by itself', () => {
+    expect([levelOf('auto', false), levelOf('auto', true), levelOf('high', true), levelOf('low', false)]).toEqual(['normal', 'low', 'high', 'low']);
   });
 });
 

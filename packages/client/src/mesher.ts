@@ -28,6 +28,9 @@ const LAYERS: Layer[] = ['solid', 'cutout', 'water', 'glass', 'glow'];
 /** How much of each edge of a tile is left out, so that its neighbour never shows. */
 export const INSET = 0.02;
 
+/** Water this deep, in blocks, looks as deep as any. */
+const DEEP = 6;
+
 type V3 = [number, number, number];
 /** Sky and block light, 0 to 15, packed as `chunkLight` has them: sky times 16 plus block. */
 type Levels = number;
@@ -83,13 +86,14 @@ class Builder {
   constructor(private readonly flows = false) {}
 
   /** `light` is sky then block light for each corner, 0 to 15. A number for `uv` is a joined face, for tiled.ts. */
-  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[], flow?: V3[]): void {
+  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[], flow?: V3[], bends = false): void {
     const base = this.p.length / 3;
     const col = tile % ATLAS_COLS;
     const row = Math.floor(tile / ATLAS_COLS);
     for (let k = 0; k < 4; k++) {
       this.p.push(...corners[k]);
-      this.n.push(...normal);
+      // The long normal of a plant's top corners tells the shader to sway them.
+      this.n.push(normal[0], bends && k > 1 ? 2 : normal[1], normal[2]);
       if (typeof uv === 'number') {
         const at = FACE_CORNERS.get(normal)![k];
         this.t.push(-(tile + 1), uv + 2 * (at[0] + 2 * at[1] + 4 * at[2]));
@@ -239,6 +243,17 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
 
   const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(true), glass: new Builder(), glow: new Builder() };
   const data = around[4];
+  /** How dark the top of water is at a corner: the deeper the water round it, the darker. */
+  const depthShade = (x: number, y: number, z: number): number => {
+    let sum = 0;
+    let wet = 0;
+    for (const [cx, cz] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) {
+      let d = 0;
+      while (d < DEEP && get(cx, y - d, cz) === B.water) d++;
+      if (d) { sum += d; wet++; }
+    }
+    return 1 - 0.5 * Math.min(1, (sum / (wet || 1) - 1) / (DEEP - 1));
+  };
   /** The light in a cell, from one outside the chunk. */
   const at = (x: number, y: number, z: number): number => (y < 0 ? 0 : y >= HEIGHT ? 0xf0 : grid[lightIndex(x, y, z)]);
   /** Slabs, stairs and shut doors have no light of their own: what faces into one shows the best light round it. */
@@ -280,7 +295,7 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
               [wx + a[0], y + tall, wz + a[1]], [wx + c[0], y + tall, wz + c[1]],
             ];
             const l = seen(x, y, z);
-            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l));
+            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l), undefined, true);
           }
           continue;
         }
@@ -296,9 +311,11 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
             if (!face) continue;
             const l = seen(x + n[0], y + n[1], z + n[2]);
             const lights = flatLight(l);
+            // The top of a source is shaded by how deep it is.
+            const shades = n[1] > 0 && b === B.water ? corners.map((c) => depthShade(x + c[0], y, z + c[2])) : [1, 1, 1, 1];
             // Only a still surface lies flat enough to be joined.
-            if (join && b === B.water && n[1] > 0 && greedy.add(side, x, y, z, { layer: LAYERS.indexOf('water'), tile: faceTile(b, n), shades: [1, 1, 1, 1], lights })) continue;
-            layers.water.quad(face.at.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, faceTile(b, n), face.uv, [1, 1, 1, 1], lights, face.flow);
+            if (join && b === B.water && n[1] > 0 && greedy.add(side, x, y, z, { layer: LAYERS.indexOf('water'), tile: faceTile(b, n), shades, lights })) continue;
+            layers.water.quad(face.at.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, faceTile(b, n), face.uv, shades, lights, face.flow);
           }
           continue;
         }
