@@ -19,5 +19,6 @@ import './furniture';
 import './weather';
 import './pip';
 import './lantern';
+import './particles';
 // Last, so that it sees what the others did with the mouse.
 import './sounds';
