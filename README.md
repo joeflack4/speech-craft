@@ -245,6 +245,10 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 "Undo" never takes back crafting or fighting. Pip says so, and asking again takes back the building before that.
 
+## Big builds
+
+Ask for a whole place: "make a castle", "build a village here", "I want a farm", "make a harbour", "make a treehouse camp" or "build me a fortress". Pip says what is in it, and it goes up part by part. It is one thing: "undo", "move it", "make it bigger", "make it brick" and "add a door" act on all of it. The ground is levelled first, and what you built by hand, chests and plants are left alone. In survival the whole of it has to be in your bag. See [docs/plans.md](docs/plans.md).
+
 ## Mods
 
 The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.

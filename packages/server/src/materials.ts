@@ -2,7 +2,7 @@
  * Survival's rule for Pip: blocks come out of the bag, and go back only when something paid for is taken down, so none
  * are ever made from nothing. Water, leaves, flowers and tilling are free.
  */
-import { BLOCKS, blockItem, closedForm, itemDef } from '@speech-craft/shared';
+import { BLOCKS, blockItem, closedForm, itemDef, type Edit } from '@speech-craft/shared';
 import { addItem, copySlots, countItems, takeItems, type Slots } from './inventory';
 import type { Change, Transaction } from './state';
 
@@ -68,6 +68,13 @@ function pay(bag: Slots, need: Counts, paid: Counts, delta: Counts): string | nu
   for (const [item, n] of Object.entries(delta)) have[item] = (have[item] ?? 0) + n;
   const missing = shortOf(have, need, (item, n) => { add(paid, item, n); add(delta, item, -n); });
   return Object.keys(missing).length ? `I need ${listed(missing)} for that` : null;
+}
+
+/** Whether the bag has the blocks to put these down, for offering only what can be paid for. */
+export function affords(bag: Slots, edits: readonly Edit[], get: (x: number, y: number, z: number) => number): boolean {
+  const need: Counts = {};
+  for (const [x, y, z, b] of edits) if (costs(b) && get(x, y, z) !== b) add(need, keyOf(b), 1);
+  return !pay(bag, need, {}, {});
 }
 
 export interface Settled { problem: string | null; returned: boolean }

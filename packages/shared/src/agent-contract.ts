@@ -58,6 +58,8 @@ export interface ActionCall {
   near?: { call: number } | { candidate: string };
   /** Parameters the user didn't mention, so they hold a default. */
   defaulted?: string[];
+  /** For `build_plan`: parts made up one at a time, in place of a ready-made plan. Checked by `planFromChoices`. */
+  parts?: { part: string; place: string; size: number; material: string }[];
 }
 
 export type Emote = 'happy' | 'thinking' | 'confused' | 'excited' | 'sorry' | 'neutral';

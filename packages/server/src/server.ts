@@ -23,6 +23,7 @@ import { bagOf, countItems, sendBag } from './inventory';
 import { limitsFor } from './limits';
 import { OFF, Parents, parentRoutes } from './parents';
 import { recipeAnswer } from './recipe-help';
+import { holdBack } from './reveal';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -311,6 +312,8 @@ export async function startServer(options: ServerOptions = {}) {
     send(player, { type: 'chat', role: 'user', from: player.name, text });
     const thinking = (detail?: string) => broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'thinking', detail });
     thinking();
+    /** Lets a big build appear part by part. */
+    let reveal = () => {};
     try {
       // "How do I make a pickaxe?" is answered from the recipe list, with no model.
       const known = !moderate(text) && recipeAnswer(text, room.game.settings, room.game.settings.mode === 'survival' ? countItems(bagOf(room.game, player)) : {});
@@ -358,7 +361,7 @@ export async function startServer(options: ServerOptions = {}) {
       const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
       // Pip may have taken away what a torch was fixed to.
       dropTorches(room.game, player, state.changedCells());
-      flushEdits(room, 'agent');
+      reveal = holdBack(state, outcome.stages, (edits, source) => broadcast(room, { type: 'edits', edits, source }));
       if (bag) sendBag(room.game, player);
       if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
       if (outcome.teleport) { player.pos = outcome.teleport; forgetFall(player); send(player, { type: 'teleport', pos: outcome.teleport }); }
@@ -374,8 +377,10 @@ export async function startServer(options: ServerOptions = {}) {
 
       const failures = outcome.results.filter((r) => !r.ok).map((r) => `${r.message}.`);
       const allFailed = failures.length > 0 && failures.length === outcome.results.length;
+      // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
+      const plans = outcome.results.filter((r) => r.ok && r.action === 'build_plan').map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
-      const reply = twoStep ? result.reply : allFailed ? failures.join(' ') : [result.reply, ...failures].join(' ');
+      const reply = twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
       const focus = ctx.candidates.find((c) => c.id === result.focus)?.meta?.position as Vec3 | undefined;
       const built = [...outcome.results].reverse().find((r) => r.ok && r.position)?.position;
       const event = {
@@ -393,6 +398,7 @@ export async function startServer(options: ServerOptions = {}) {
       flushEdits(room, 'agent');
       send(player, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: 'Oops, I got confused. Can you try again?', emote: 'sorry', results: [], trace: [] });
     } finally {
+      reveal();
       player.agentBusy = false;
       room.working--;
     }

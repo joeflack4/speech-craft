@@ -11,5 +11,6 @@ import './garden';
 import './raid';
 import './animals';
 import './pip';
+import './plans';
 // What Pip can't build with what is in the bag.
 import '../build-limits';

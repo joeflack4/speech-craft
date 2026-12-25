@@ -15,6 +15,8 @@ export const MATERIALS = [
   'auto', 'wood', 'stone', 'brick', 'glass', 'sand', 'snow', 'wool_white', 'wool_red', 'wool_yellow', 'wool_green',
   'wool_blue', 'wool_purple', 'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
 ] as const;
+/** The ready-made places built from parts (plans.ts). */
+export const PLAN_IDS = ['castle', 'village', 'farm', 'harbour', 'camp', 'fortress'] as const;
 export const SHAPES = ['flat_square', 'cube', 'circle'] as const;
 export const TIMES = ['morning', 'noon', 'sunset', 'night'] as const;
 export const GIVE_BLOCKS = [
@@ -31,7 +33,7 @@ export type MaterialId = (typeof MATERIALS)[number];
 
 /** Other words people use. They help every decider, and the offline rules most of all. */
 const WORDS: Record<string, string> = {
-  house: 'home, hut, cottage', cabin: 'log cabin', tower: 'lookout, turret', castle_wall: 'castle, wall, fort', fence_pen: 'fence, pen, corral',
+  house: 'home, hut, cottage', cabin: 'log cabin', tower: 'lookout, turret', castle_wall: 'one long stone wall, rampart', fence_pen: 'fence, pen, corral',
   path: 'road, walkway', statue: 'robot statue', staircase: 'stairs, steps', campfire: 'bonfire', garden: 'flower bed',
   waterfall: 'falling water, cascade', pond: 'pool, lake', river_segment: 'river, stream', hill: 'mountain, mound', pit: 'hole, ditch',
   big_tree: 'giant tree', forest_patch: 'forest, woods, lots of trees', lamp_post: 'lamp, lamp post, street light, lantern', lighthouse: 'tall beacon by the sea',
@@ -39,6 +41,11 @@ const WORDS: Record<string, string> = {
   wood: 'wooden, planks', stone: 'cobblestone, rock',
   coal_block: 'coal', iron_block: 'iron', diamond_block: 'diamond', lanternstone_block: 'glowing crystal block', breezestone_block: 'pale stone',
   lanternstone_ore: 'lanternstone, glowing crystal', torch: 'torches',
+};
+
+const PLAN_WORDS: Record<string, string> = {
+  castle: 'palace, kingdom', village: 'town, hamlet', farm: 'barnyard, ranch', harbour: 'harbor, docks, port',
+  camp: 'campsite, camping', fortress: 'fort, stronghold',
 };
 
 const material: ParamSpec = { kind: 'choice', label: 'Material', options: opts(MATERIALS, { ...WORDS, auto: 'Nothing was said about material' }), default: 'auto' };
@@ -61,9 +68,15 @@ export const GROUPS: ActionGroup[] = [
 
 export const CATALOGUE: ActionSpec[] = [
   {
-    id: 'build_structure', groups: ['build'], title: 'Build a structure', done: 'I built a {structure}', description: 'Construct a new building or man-made thing. Not lamp posts or street lights.',
+    id: 'build_structure', groups: ['build'], title: 'Build a structure', done: 'I built a {structure}', description: 'Construct one new building or man-made thing, such as a house or a single wall. Not lamp posts or street lights, and not a whole castle or village.',
     examples: ['build me a house here', 'build a big stone tower over there'],
     params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
+  },
+  {
+    id: 'build_plan', groups: ['build'], title: 'Build a big place from many parts', done: 'I built a {plan}',
+    description: 'A whole place made of many buildings together: a castle, a village, a farm, a harbour, a treehouse camp or a fortress. Not one house, tower or wall.',
+    examples: ['make a castle', 'build a village here', 'I want a farm'],
+    params: { plan: { kind: 'choice', label: 'Place', options: opts(PLAN_IDS, PLAN_WORDS) }, material, size, at },
   },
   {
     id: 'add_feature', groups: ['build', 'nature'], title: 'Add a landscape feature', done: 'I added a {feature}', description: 'Add nature or scenery: water, hills, holes, plants, lamp posts and street lights, rainbow.',

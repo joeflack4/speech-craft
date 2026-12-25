@@ -145,6 +145,10 @@ Fluffkins, butterbuns, tumblets and nuzzlets. Kinds, foods, gifts, limits, timer
 - Server: `pipTurn(game, player, context, text)` adds creature candidates (`refType: 'creature'`) and gives the executor Pip's actions. Fighting is a system: the server picks the target and deals the hits, with `{ player, pip: true }` as who did it. Behaviour that reacts to a player's hit should ignore those. `pip-craft.ts` plans crafting on a copy of the bag. Hearts and equipment for Pip (issue 63) would go on `Fighter` and `strength`.
 - Client: `pip:options` tells the server the player's switches; `pip:aim` and `pip:strike` say what each player's Pip is doing. Where Pip is on screen is the client's business: `avatar.ts` (both looks) and `pip-friend.ts` (walking).
 
+## Big builds (`plan-build.ts`)
+
+A plan is one `WorldObject` with a recipe of type `plan`. Its parts and ground are all in its cells, so undo, raids, repair and chests work as for any build. Move and copy make the ground ready again where it lands. See [plans.md](plans.md).
+
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
