@@ -18,6 +18,7 @@ import './thinking';
 import './furniture';
 import './map';
 import './boats';
+import './fishing';
 import './weather';
 import './pip';
 import './lantern';

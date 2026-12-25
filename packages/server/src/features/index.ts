@@ -14,6 +14,7 @@ import './animals';
 import './furniture';
 import './map';
 import './boats';
+import './fishing';
 import './pip';
 import './plans';
 import './weather';
