@@ -4,7 +4,7 @@
  */
 import {
   ARROW, B, BLOCKS, HEIGHT, PUFF, bookRecipes, creature, digSeconds, entityKind, grows, itemDef, knowsRecipe, plant, raycast, seaLevel,
-  type ServerMessage, type Stack, type Vec3,
+  type ServerMessage, type Stack, type Vec3, unturned,
 } from '@speech-craft/shared';
 import { registerClientFeature, type ClientGame } from '../hooks';
 import { materialOf } from '../sound-recipes';
@@ -41,8 +41,8 @@ function changed(game: ClientGame, edits: readonly (readonly [number, number, nu
     const at = middle([x, y, z]);
     const [a, b] = [BLOCKS[old]?.shape, BLOCKS[next]?.shape];
     if (a && b && a.family === b.family && a.open !== b.open) play(`${a.family}_${b.open ? 'open' : 'close'}`, { at });
-    else if (next === B.furnace_lit) play('furnace_light', { at });
-    else if (old === B.furnace_lit && next === B.furnace) continue;
+    else if (unturned(next) === B.furnace_lit) play('furnace_light', { at });
+    else if (unturned(old) === B.furnace_lit && unturned(next) === B.furnace) continue;
     else if (next === B.water) play('splash_in', { at, volume: 0.6 });
     else if (next === B.air) block(game, 'break', old, { at });
     else block(game, 'place', next, { at });

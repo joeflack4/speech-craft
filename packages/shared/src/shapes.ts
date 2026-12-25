@@ -1,5 +1,5 @@
 /** What shaped blocks (doors, ladders, stairs, slabs, fences, gates, trapdoors) look like, bump into and do. */
-import { B, BLOCKS, isSolid } from './blocks';
+import { B, BLOCKS, isSolid, turnedTo } from './blocks';
 import { SHAPE_FAMILIES, shapeId, type Shape, type ShapeFamily } from './shape-table';
 import { furnitureBoxes, furniturePartner, furniturePlacement, furnitureTurn, furnitureWhyNot } from './furniture';
 import { HEIGHT } from './terrain';
@@ -267,6 +267,8 @@ export const aimedHigh = (hit: { adjacent: Vec3; point: Vec3 }): boolean => hit.
 
 /** The block to place for a held one, given the way the player faces and whether they aimed high. */
 export function placedBlock(held: number, facing: Facing, high: boolean): number {
+  // A chest or a furnace turns its front to whoever puts it down.
+  if (BLOCKS[held]?.box) return turnedTo(held, (FACINGS.indexOf(facing) + 2) % 4);
   const s = BLOCKS[held]?.shape;
   if (!s) return held;
   const half = s.family === 'door' ? 0 : high ? 1 : 0;

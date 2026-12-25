@@ -4,7 +4,7 @@ import { farmPaint } from './farm-art';
 import { furnitureIcon, furniturePaint } from './furniture-art';
 import { plantPaint } from './garden-art';
 import {
-  ATLAS_COLS, TILE_CHEST_TOP, TILE_FURNACE_TOP, TILE_GRASS_TOP, TILE_LOG_TOP, TILE_WORKBENCH_TOP, tileFor,
+  ATLAS_COLS, TILE_CHEST_SIDE, TILE_CHEST_TOP, TILE_FURNACE_SIDE, TILE_FURNACE_TOP, TILE_GRASS_TOP, TILE_LOG_TOP, TILE_WORKBENCH_TOP, tileFor,
 } from './mesher';
 
 const S = 16;
@@ -121,6 +121,10 @@ export function makeAtlas(): HTMLCanvasElement {
     return rgb(y < 6 ? BLOCKS[B.chest].top : BLOCKS[B.chest].side, 0.96 + hash(16, x >> 3, y >> 2) * 0.1);
   };
   const used: Record<number, Paint> = { [B.workbench]: workbench, [B.furnace]: furnace(false), [B.furnace_lit]: furnace(true), [B.chest]: chest };
+  // The sides and back: a plain stone wall, and boards with the line of the lid but no button.
+  tile(TILE_FURNACE_SIDE, stones);
+  tile(TILE_CHEST_SIDE, (x, y) => (x === 0 || x === 15 || y === 0 || y === 15 ? rgb(BLOCKS[B.chest].bottom, 0.75)
+    : y === 6 ? rgb(BLOCKS[B.chest].bottom, 0.7) : rgb(y < 6 ? BLOCKS[B.chest].top : BLOCKS[B.chest].side, 0.96 + hash(16, x >> 3, y >> 2) * 0.1)));
   tile(TILE_WORKBENCH_TOP, (x, y) => {
     if (x === 0 || y === 0 || x === 15 || y === 15) return rgb(wood, 0.75);
     // Nine rounded places to set things down.

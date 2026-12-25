@@ -1,6 +1,6 @@
 /** The chest and furnace windows, opening the workbench, and the pictures on chests. */
 import * as THREE from 'three';
-import { B, HOTBAR_SLOTS, craftRecipes, fuelItems, type Stack, type Vec3 } from '@speech-craft/shared';
+import { B, BLOCK_LIST, HOTBAR_SLOTS, craftRecipes, fuelItems, type Stack, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerServerMessage, type ClientGame } from '../hooks';
 import { itemIcon } from '../item-icons';
 import { note } from '../menu';
@@ -10,7 +10,7 @@ import { openBag, usableBlocks } from './survival';
 
 interface View { kind: 'chest' | 'furnace' | 'workbench'; at: Vec3; slots: (Stack | null)[]; bag: (Stack | null)[]; flame?: number; done?: number }
 
-for (const block of [B.workbench, B.furnace, B.furnace_lit, B.chest]) usableBlocks.add(block);
+for (const { id, box } of BLOCK_LIST) if (box || id === B.workbench) usableBlocks.add(id);
 
 /** The window of ours that is open: its kind, and for a chest or furnace what is needed to draw it again. */
 let open: { kind: View['kind']; panel?: HTMLElement; picker?: SlotPicker; view?: View; drawn?: string } | null = null;

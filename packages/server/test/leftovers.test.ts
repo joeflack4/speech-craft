@@ -1,12 +1,17 @@
 /** Small survival leftovers (issue 62): slabs, stairs, falling doors and ladders, chest fronts and the rest. */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  B, PLAN_IDS, STRUCTURES, bodyBumps, blockBoxes, fenceJoins, freshVitals, placement, shapeId,
-  type ActionCall, type ServerMessage, type Vec3,
+  B, BLOCKS, BLOCK_LIST, PLAN_IDS, STRUCTURES, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, placement, shapeId,
+  type ActionCall, type Edit, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
+import { boxAt, boxKind, containersIn } from '../src/containers';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
 import '../src/features';
+import { breakable } from '../src/features/raid';
 import { dropLoose } from '../src/features/shaped-blocks';
 import { Game, type GamePlayer } from '../src/game';
 import { addItem, bagOf, countItems } from '../src/inventory';
@@ -94,6 +99,77 @@ describe('what Pip takes the support from', () => {
       if (built.some((c, i) => state.get(...c) !== before[i])) wrong.push(String(Object.values(call.params)[0]));
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('chests and furnaces', () => {
+  const cell: Vec3 = [0, 41, -2];
+  it.each([['n', 's'], ['e', 'w'], ['s', 'n'], ['w', 'e']] as const)('put down looking %s, face %s', (facing, front) => {
+    const { state } = arena();
+    for (const held of [B.chest, B.furnace]) {
+      const [edit] = placement(state.get, held, facing, top([0, 40, -2])) as Edit[];
+      expect(BLOCKS[edit[3]].box).toEqual({ base: held, front: 'nesw'.indexOf(front) });
+      expect([boxKind(edit[3]), blockItem(edit[3])]).toEqual([BLOCKS[held].key, BLOCKS[held].key]);
+    }
+  });
+  it('keep their old ids, and add 216 to 224', () => {
+    expect([B.furnace, B.furnace_lit, B.chest]).toEqual([51, 52, 53]);
+    expect(BLOCK_LIST.filter((b) => b.box && b.id > 200).map((b) => b.id).sort()).toEqual(Array.from({ length: 9 }, (_, i) => 216 + i));
+  });
+  it('are used up, filled, broken and saved like the old ones, whichever way they face', () => {
+    const { state, game, player, hold, have } = arena('survival');
+    hold('chest', 2);
+    expect(game.edit(player, [...cell, B.chest_e])).toBe(true);
+    expect(have()).toEqual({ chest: 1 });
+    boxAt(state, 'chest', cell).slots[0] = { item: 'dirt', count: 5 };
+    game.interact(player, { block: cell });
+    game.message(player, 'containers:quick', { from: { area: 'box', index: 0 } });
+    expect(have()).toEqual({ chest: 1, dirt: 5 });
+    // A third chest may not join, whichever way the others face.
+    state.set(1, 41, -2, B.chest_w);
+    expect(game.edit(player, [2, 41, -2, B.chest])).toBe(false);
+    const dir = mkdtempSync(join(tmpdir(), 'speechcraft-fronts-'));
+    state.save(dir);
+    const again = GameState.load(dir, 1);
+    rmSync(dir, { recursive: true, force: true });
+    expect([again.get(...cell), again.get(1, 41, -2)]).toEqual([B.chest_e, B.chest_w]);
+  });
+  it('keep their front while a furnace burns and goes out', () => {
+    const { state, game } = arena();
+    state.set(...cell, B.furnace_n);
+    boxAt(state, 'furnace', cell).slots[0] = { item: 'sand', count: 1 };
+    boxAt(state, 'furnace', cell).slots[1] = { item: 'coal', count: 1 };
+    game.tick();
+    expect(state.get(...cell)).toBe(B.furnace_lit_n);
+    for (let i = 0; i < 200 * 15; i++) game.tick();
+    expect(state.get(...cell)).toBe(B.furnace_n);
+    expect(boxAt(state, 'furnace', cell).slots[2]).toEqual({ item: 'glass', count: 1 });
+  });
+  it('move with a house, and come back with undo, facing the same way', () => {
+    const { state } = arena();
+    const view = { pos: [0.5, 41, 11.5] as Vec3, yaw: 0, pitch: 0, hit: { block: [0, 40, 0] as Vec3, adjacent: [0, 41, 0] as Vec3 } };
+    const run = (call: ActionCall) => executeCalls(state, [call], buildContext(state, view, 'Ana'), 'Ana').results[0];
+    expect(run({ action: 'build_structure', params: { structure: 'house', material: 'auto', size: 3, at: 'place:crosshair' } }).ok).toBe(true);
+    const house = () => [...state.objects.values()][0];
+    const spot = house().cells.find(([x, y, z, b]) => b === B.air && state.get(x, y - 1, z) !== B.air)!.slice(0, 3) as Vec3;
+    state.set(...spot, B.chest_w);
+    boxAt(state, 'chest', spot).slots[0] = { item: 'dirt', count: 7 };
+    const id = house().id;
+    expect(run({ action: 'move_object', params: { target: id, to: 'place:left' } }).ok).toBe(true);
+    const at = containersIn(state, house());
+    expect(at).toHaveLength(1);
+    expect([state.get(...at[0]), boxAt(state, 'chest', at[0]).slots[0]]).toEqual([B.chest_w, { item: 'dirt', count: 7 }]);
+    expect(run({ action: 'undo_last', params: {} }).ok).toBe(true);
+    expect([state.get(...spot), boxAt(state, 'chest', spot).slots[0]]).toEqual([B.chest_w, { item: 'dirt', count: 7 }]);
+  });
+  it('are left alone by raiders', () => {
+    const { state, game } = arena();
+    for (const block of [B.chest_n, B.furnace_e, B.furnace_lit_w]) {
+      state.set(...cell, block);
+      expect(breakable(game, cell)).toBe(false);
+    }
+    state.set(...cell, B.planks);
+    expect(breakable(game, cell)).toBe(true);
   });
 });
 

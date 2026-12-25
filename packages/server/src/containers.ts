@@ -2,7 +2,7 @@
  * Blocks that hold items: chests and furnaces. What is in them is saved with the world by position. The block and its
  * contents only ever move together, so nothing is lost or copied. The rules for players are in features/containers.ts.
  */
-import { B, fuelSeconds, isCrop, isPlant, isTilled, isReplaceable, itemDef, smeltRecipe, type Vec3 } from '@speech-craft/shared';
+import { B, fuelSeconds, isCrop, isPlant, isTilled, isReplaceable, itemDef, smeltRecipe, unturned, type Vec3 } from '@speech-craft/shared';
 import { newSlots, type Slots } from './inventory';
 import type { Change, GameState, Transaction, WorldObject } from './state';
 
@@ -23,7 +23,7 @@ export const FUEL = 1;
 export const OUTPUT = 2;
 
 export const boxKind = (block: number): BoxKind | undefined =>
-  block === B.chest ? 'chest' : block === B.furnace || block === B.furnace_lit ? 'furnace' : undefined;
+  unturned(block) === B.chest ? 'chest' : unturned(block) === B.furnace || unturned(block) === B.furnace_lit ? 'furnace' : undefined;
 
 export const boxKey = (kind: BoxKind, [x, y, z]: Vec3): string => `${kind}:${x},${y},${z}`;
 
@@ -41,7 +41,7 @@ const holds = (state: GameState, at: Vec3, block?: number) => contentsAt(state, 
 
 const SIDES: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 export const chestsBeside = (state: GameState, [x, y, z]: Vec3): Vec3[] =>
-  SIDES.map(([dx, dz]): Vec3 => [x + dx, y, z + dz]).filter((p) => state.get(...p) === B.chest);
+  SIDES.map(([dx, dz]): Vec3 => [x + dx, y, z + dz]).filter((p) => boxKind(state.get(...p)) === 'chest');
 
 /** The chests that make up the one at `at`: one, or two side by side, always in the same order. */
 export function chestCells(state: GameState, at: Vec3): Vec3[] {
