@@ -11,5 +11,6 @@ export * from './test-creature';
 export * from './creatures';
 export * from './garden';
 export * from './raid';
+export * from './animals';
 export * from './furniture';
 export * from './pip';

@@ -1,9 +1,10 @@
 /** Other players: little round explorer bots, one colour each, with name tags and smooth movement. */
 import * as THREE from 'three';
 import { hash, type PlayerInfo, type PlayerState, type Vec3 } from '@speech-craft/shared';
+import { CellLight } from './light';
 import { textSprite } from './sprites';
 
-interface Remote { group: THREE.Group; figure: THREE.Group; head: THREE.Group; legs: THREE.Group; tag: THREE.Object3D; target: PlayerState }
+interface Remote { group: THREE.Group; figure: THREE.Group; head: THREE.Group; legs: THREE.Group; tag: THREE.Object3D; target: PlayerState; light: CellLight }
 
 /** Who is sitting or lying down, and where: on a seat, or on a bed by its foot. */
 export const poses = new Map<string, { kind: 'sit' | 'lie'; cell: Vec3; yaw: number }>();
@@ -91,7 +92,7 @@ export class Remotes {
     group.add(figure, tag);
     group.position.set(...info.pos);
     this.scene.add(group);
-    this.players.set(info.id, { group, figure, head, legs, tag, target: info });
+    this.players.set(info.id, { group, figure, head, legs, tag, target: info, light: new CellLight() });
   }
 
   move(id: string, state: PlayerState): void {
@@ -112,7 +113,7 @@ export class Remotes {
 
   update(dt: number): void {
     const k = 1 - Math.exp(-12 * dt);
-    for (const [id, { group, figure, head, legs, tag, target }] of this.players) {
+    for (const [id, { group, figure, head, legs, tag, target, light }] of this.players) {
       const pose = poses.get(id);
       const sitting = pose?.kind === 'sit';
       const lying = pose?.kind === 'lie';
@@ -125,9 +126,14 @@ export class Remotes {
         group.position.set(pose.cell[0] + 0.5, pose.cell[1], pose.cell[2] + 0.5);
         group.rotation.y = pose.yaw;
         head.rotation.x = lying ? 0 : target.pitch;
+        light.at(group.position.x, group.position.y + 1, group.position.z, dt);
+        light.on(group);
         continue;
       }
       group.position.lerp(new THREE.Vector3(...target.pos), k);
+      light.at(group.position.x, group.position.y + 1, group.position.z, dt);
+      // Each time, for what has just been put in its hand.
+      light.on(group);
       const turn = Math.atan2(Math.sin(target.yaw - group.rotation.y), Math.cos(target.yaw - group.rotation.y));
       group.rotation.y += turn * k;
       head.rotation.x += (target.pitch - head.rotation.x) * k;

@@ -8,6 +8,7 @@ import { networkInterfaces } from 'node:os';
 import WebSocket from 'ws';
 import type { InviteCode, ServerMessage } from '@speech-craft/shared';
 import { PROTOCOL } from '@speech-craft/shared';
+import { OFF, VisitFilter, type Parents } from './parents';
 
 /** The code has room for four ports. The first free one is used. */
 export const FRIEND_PORTS = [38420, 38421, 38422, 38423];
@@ -77,25 +78,33 @@ const SAY = {
  * Joins a friend's world: passes messages between our own page and the friend's game. Going through our own server
  * keeps the page, its settings and its microphone local.
  */
-export function relay(page: WebSocket, code: string): void {
+export function relay(page: WebSocket, code: string, parents: Parents): void {
   const refuse = (message: string) => {
     if (page.readyState !== page.OPEN) return;
     page.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
     page.close(1008, 'refused');
   };
   page.on('error', () => page.terminate());
+  if (!parents.switches.friends) { refuse(OFF.friends); return; }
   const invite = decodeInvite(code);
   if (!invite) { refuse(SAY.code); return; }
+  const filter = new VisitFilter(parents);
   const friend = new WebSocket(`ws://${invite.address}:${invite.port}/friend?key=${invite.key}&v=${PROTOCOL}`, { handshakeTimeout: 7000, maxPayload: 64 * 1024 * 1024 });
   const waiting: string[] = [];
   let open = false;
   page.on('message', (data) => {
-    if (open) friend.send(data.toString());
-    else if (waiting.length < 20) waiting.push(data.toString());
+    const { send, answer } = filter.out(data.toString());
+    if (answer) page.send(JSON.stringify(answer));
+    if (send === undefined) return;
+    if (open) friend.send(send);
+    else if (waiting.length < 20) waiting.push(send);
   });
   page.on('close', () => { if (open) friend.close(); else friend.terminate(); });
   friend.on('open', () => { open = true; for (const m of waiting.splice(0)) friend.send(m); });
-  friend.on('message', (data) => { if (page.readyState === page.OPEN) page.send(data.toString()); });
+  friend.on('message', (data) => {
+    const kept = page.readyState === page.OPEN ? filter.in(data.toString()) : null;
+    if (kept !== null) page.send(kept);
+  });
   friend.on('unexpected-response', (req, res) => { req.destroy(); refuse(res.statusCode === 426 ? SAY.version : SAY.old); });
   friend.on('error', () => { if (!open) refuse(SAY.unreachable); });
   friend.on('close', () => { if (open) page.close(1000, 'friend left'); });

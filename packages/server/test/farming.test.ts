@@ -413,7 +413,8 @@ describe('creative', () => {
     run(CROPS[2].seconds * 3 + 6);
     expect(get(plot)).toBe(CROPS[2].stages[3]);
     expect(game.edit(player, [...plot, B.air])).toBe(true);
-    expect(game.entities).toEqual([]);
+    // Nothing drops. Animals may well have wandered onto the grass by now.
+    expect(game.entities.filter((e) => e.def.item)).toEqual([]);
     expect(state.get(...plot)).toBe(B.air);
     expect(BLOCKS[CROPS[2].stages[3]].name).toBe('Ripe twirlbean');
   });

@@ -13,6 +13,7 @@ import './farming';
 import './block-picker';
 // After the two above, so that E closes a chest without opening something else.
 import './containers';
+import './animals';
 import './furniture';
 import './pip';
 import './lantern';

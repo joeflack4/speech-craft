@@ -22,33 +22,44 @@ describe('mesher', () => {
   });
 });
 
-describe('light under the ground', () => {
-  /** How bright the top of the block at (8, 8, 8) is drawn, at its brightest corner. */
+describe('light in the mesh', () => {
+  /** Sky and block light on the top of the block at (8, 8, 8), at its brightest corner. */
   const top = (world: World) => {
-    const { positions, normals, colors } = meshChunk(world, 0, 0).solid!;
-    let best = 0;
-    for (let i = 0; i < positions.length; i += 3) {
-      if (normals[i + 1] === 1 && positions[i] === 8 && positions[i + 1] === 9 && positions[i + 2] === 8) best = Math.max(best, colors[i]);
+    const { positions, normals, light } = meshChunk(world, 0, 0).solid!;
+    const best = [0, 0];
+    for (let i = 0; i < positions.length / 3; i++) {
+      const [x, y, z] = positions.subarray(i * 3, i * 3 + 3);
+      if (normals[i * 3 + 1] !== 1 || x !== 8 || y !== 9 || z !== 8) continue;
+      best[0] = Math.max(best[0], light[i * 2]);
+      best[1] = Math.max(best[1], light[i * 2 + 1]);
     }
     return best;
   };
-  const floor = (roof: number) => {
+  const floor = (roof: boolean) => {
     const world = new World(5);
-    // An empty box, then a floor and some layers of roof.
-    for (let x = -2; x < 18; x++) for (let z = -2; z < 18; z++) for (let y = 7; y < 64; y++) world.setBlock(x, y, z, B.air);
-    for (let x = -2; x < 18; x++) for (let z = -2; z < 18; z++) {
+    // An empty box, then a floor and a roof.
+    for (let x = -16; x < 32; x++) for (let z = -16; z < 32; z++) for (let y = 7; y < 64; y++) world.setBlock(x, y, z, B.air);
+    for (let x = -16; x < 32; x++) for (let z = -16; z < 32; z++) {
       world.setBlock(x, 8, z, B.stone);
-      for (let y = 0; y < roof; y++) world.setBlock(x, 13 + y, z, B.stone);
+      if (roof) world.setBlock(x, 13, z, B.stone);
     }
     return world;
   };
 
-  it('barely dims under a roof, is dark deep down, and lamps help', () => {
-    const open = top(floor(0));
-    expect(top(floor(1)) / open).toBeGreaterThan(0.85);
-    const deep = floor(8);
-    expect(top(deep) / open).toBeLessThan(0.45);
-    deep.setBlock(9, 10, 8, B.lamp);
-    expect(top(deep) / open).toBeGreaterThan(0.7);
+  it('keeps sky light and block light apart', () => {
+    expect(top(floor(false))).toEqual([1, 0]);
+    const room = floor(true);
+    expect(top(room)).toEqual([0, 0]);
+    room.setBlock(9, 9, 8, B.torch);
+    const [sky, lamp] = top(room);
+    expect(sky).toBe(0);
+    expect(lamp).toBeGreaterThan(0.7);
+  });
+
+  it('bakes the same shade whatever the light', () => {
+    const shades = (world: World) => [...meshChunk(world, 0, 0).solid!.colors];
+    const [dark, lit] = [floor(true), floor(true)];
+    lit.setBlock(20, 9, 8, B.lamp);
+    expect(shades(lit)).toEqual(shades(dark));
   });
 });

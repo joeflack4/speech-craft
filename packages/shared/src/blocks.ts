@@ -1,7 +1,7 @@
 /**
  * Block registry. Ids are stored in saved worlds and sent over the network, so never change or reuse one. At most 239.
  * Ids are handed out in ranges, so features built at the same time don't clash:
- *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
+ *   0-20 the first blocks, 21-29 survival (21-25 are the torch's), 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
  *   80-99 farming (crop-table.ts),
  *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts).
  */

@@ -71,6 +71,8 @@ function turn([x0, y0, z0, x1, y1, z1]: Box, quarters: number): Box {
 /** The boxes of a variant facing north, where the far side of the cell is z = 0. `bump` is what you walk into. */
 function northBoxes(family: string, half: number, open: number, joins: number, bump: boolean): Box[] {
   switch (family) {
+    // `half` is 1 for one on a wall.
+    case 'torch': return bump ? [] : [half ? [0.375, 0.1875, 0, 0.625, 0.9375, 0.375] : [0.375, 0, 0.375, 0.625, 0.8125, 0.625]];
     case 'door': return [open ? [0, 0, 0, DOOR, 1, 1] : [0, 0, 1 - DOOR, 1, 1, 1]];
     case 'ladder': return bump ? [] : [[0, 0, 0, 1, 1, DOOR]];
     case 'wood_slab': case 'stone_slab': return [[0, half / 2, 0, 1, half / 2 + 0.5, 1]];
@@ -109,7 +111,11 @@ function boxesOf(id: number, joins: number, bump: boolean): readonly Box[] {
   if (!s) return block?.kind === 'cube' || (!bump && block && block.kind !== 'air') ? CUBES : NONE;
   const key = id * 32 + joins * 2 + (bump ? 1 : 0);
   let boxes = made.get(key);
-  if (!boxes) made.set(key, (boxes = northBoxes(s.family, s.half, s.open, joins, bump).map((b) => turn(b, s.facing))));
+  if (!boxes) {
+    const torch = s.family === 'torch';
+    boxes = northBoxes(s.family, torch ? Math.min(1, s.facing) : s.half, s.open, joins, bump).map((b) => turn(b, torch ? Math.max(0, s.facing - 1) : s.facing));
+    made.set(key, boxes);
+  }
   return boxes;
 }
 
@@ -226,7 +232,25 @@ export function whyNot(get: GetBlock, [x, y, z, id]: Edit): string | null {
     const [dx, dz] = FACING_DIR[FACINGS[s.facing]];
     if (!isSolid(get(x + dx, y, z + dz))) return 'A ladder needs a wall';
   }
+  if (s.family === 'torch') {
+    if (get(x, y, z) === B.water) return "A torch can't burn under water";
+    if (!torchHeld(get, [x, y, z], id)) return 'A torch needs a floor or a wall';
+  }
   return null;
+}
+
+/** Whether the floor or the wall a torch is fixed to is still there. */
+export function torchHeld(get: GetBlock, [x, y, z]: Vec3, id: number): boolean {
+  const facing = BLOCKS[id].shape!.facing;
+  if (!facing) return holdsUp(get(x, y - 1, z));
+  const [dx, dz] = FACING_DIR[FACINGS[facing - 1]];
+  return isSolid(get(x + dx, y, z + dz));
+}
+
+/** The torches next to a cell that have nothing to hold them, now that it has changed. */
+export function looseTorches(get: GetBlock, [x, y, z]: Vec3): Vec3[] {
+  const beside: Vec3[] = [[x, y + 1, z], [x + 1, y, z], [x - 1, y, z], [x, y, z + 1], [x, y, z - 1]];
+  return beside.filter((at) => { const id = get(...at); return BLOCKS[id]?.shape?.family === 'torch' && !torchHeld(get, at, id); });
 }
 
 /**
@@ -236,6 +260,12 @@ export function whyNot(get: GetBlock, [x, y, z, id]: Edit): string | null {
 export function placement(get: GetBlock, held: number, facing: Facing, hit: { block: Vec3; adjacent: Vec3; point: Vec3 }): Edit[] | string {
   const [x, y, z] = hit.adjacent;
   if (BLOCKS[held]?.furniture) return furniturePlacement(get, held, facing, hit.adjacent);
+  if (BLOCKS[held]?.shape?.family === 'torch') {
+    // On the wall that was clicked, or else standing on the floor.
+    const wall = FACINGS.findIndex((f) => FACING_DIR[f][0] === hit.block[0] - x && FACING_DIR[f][1] === hit.block[2] - z);
+    const id = shapeId('torch', wall >= 0 && hit.block[1] === y && isSolid(get(...hit.block)) ? wall + 1 : 0);
+    return whyNot(get, [x, y, z, id]) ?? [[x, y, z, id]];
+  }
   let towards = facing;
   // A ladder goes on the wall that was clicked, whichever way the player is turned.
   if (BLOCKS[held]?.shape?.family === 'ladder') {

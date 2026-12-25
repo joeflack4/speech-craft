@@ -108,9 +108,9 @@ describe('volume and mute', () => {
     expect(loadSettings()).toMatchObject({ sounds: false, soundVolume: 0.3, voiceVolume: 0.4 });
 
     const spoken: { volume: number }[] = [];
-    vi.stubGlobal('window', { speechSynthesis: {}, setTimeout });
-    vi.stubGlobal('navigator', { userAgent: 'test' });
-    vi.stubGlobal('speechSynthesis', { cancel() {}, speak: (u: { volume: number }) => spoken.push(u) });
+    vi.stubGlobal('window', { speechSynthesis: { getVoices: () => [] }, setTimeout });
+    vi.stubGlobal('navigator', { userAgent: 'test', language: 'en' });
+    vi.stubGlobal('speechSynthesis', { cancel() {}, getVoices: () => [{ localService: true, default: true, lang: 'en' }], speak: (u: { volume: number }) => spoken.push(u) });
     vi.stubGlobal('SpeechSynthesisUtterance', class { volume = 1; });
     const { speak } = await import('../src/voice');
     speak('hello', loadSettings().voiceVolume);

@@ -14,6 +14,7 @@ import { bagOf, sendBag } from '../inventory';
 import { addLimits, type Limits } from '../limits';
 import { amount, missingWords, planCraft, type Plan } from '../pip-craft';
 import { listed, name, source } from '../recipe-help';
+import { animalAct, animalCandidates } from './animals';
 import { heldSlot } from './survival';
 
 interface Fighter {
@@ -111,13 +112,14 @@ registerSystem({
   },
 });
 
-type Done = { ok: boolean; message: string; give?: number };
+type Done = { ok: boolean; message: string; give?: number; position?: Vec3 };
 const yes = (message: string, give?: number): Done => ({ ok: true, message, ...(give === undefined ? {} : { give }) });
 const no = (message: string): Done => ({ ok: false, message });
 
 function attack(game: Game, player: GamePlayer, wanted: string | null, ctx: TurnContext): Done {
   const f = fighterOf(player);
   if (wanted?.startsWith('foe:player:')) return no(`${ctx.pip!.foes.get(wanted)} is a friend! I only fight creatures`);
+  if (wanted?.startsWith('foe:animal:')) return no("Animals are friends! I'd never fight one");
   if (wanted?.startsWith('foe:thing:')) return no(`I only fight creatures, so I won't hit the ${ctx.pip!.foes.get(wanted)}`);
   if (!f.fights) return no('"Pip helps in fights" is switched off. You can turn it on in the menu');
   if (!f.shown) return no("I'm hiding. Press H so I can come out and help");
@@ -228,14 +230,19 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
     const d = Math.round(apart(player.pos, e.pos));
     add({ id: e.id, refType: 'creature', label: `a ${called(e)}, ${d} blocks away`, distance: d, focused: e === pointed });
   }
+  const animals = animalCandidates(game, player, text);
+  animals.forEach(add);
   const foes = new Map<string, string>();
   // So that "attack the house" is understood, and refused. Only then: these would get in the way of building.
   if (VIOLENT.test(text)) {
     for (const other of game.players) {
       if (other === player) continue;
-      foes.set(`foe:player:${other.id}`, other.name);
-      add({ id: `foe:player:${other.id}`, refType: 'creature', label: `${other.name}, a player` });
+      // This can go to a model, so a name is only in it if the message has it already.
+      const named = text.toLowerCase().includes(other.name.toLowerCase());
+      foes.set(`foe:player:${other.id}`, named ? other.name : 'That');
+      add({ id: `foe:player:${other.id}`, refType: 'creature', label: named ? `${other.name}, a player` : 'another player' });
     }
+    for (const a of animals) add({ id: `foe:animal:${a.id}`, refType: 'creature', label: a.label });
     for (const [id, o] of ctx.objects) {
       foes.set(`foe:thing:${id}`, o.name);
       add({ id: `foe:thing:${id}`, refType: 'creature', label: `the ${o.name}`, focused: !pointed && !!ctx.candidates.find((c) => c.id === id)?.focused });
@@ -245,6 +252,7 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
   ctx.pip = {
     catalogue: catalogueFor(game.settings), foes,
     act(action, params) {
+      if (action === 'bring_animal' || action === 'find_animal') return animalAct(game, player, action, params.animal === null ? null : String(params.animal));
       const done = action === 'craft_item' ? craft(game, player, String(params.item), Number(params.count))
         : action === 'attack' ? attack(game, player, params.target === null ? null : String(params.target), ctx) : stop(player);
       if (done.ok) lasting(game).set(player.name, action === 'craft_item' ? 'crafting' : 'fighting');

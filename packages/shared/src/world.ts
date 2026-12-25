@@ -1,4 +1,4 @@
-import { B, isCrop, isPlant } from './blocks';
+import { B, BLOCKS, isCrop, isPlant } from './blocks';
 import { isShaped, rayBoxes, blockBoxes, fenceJoins } from './shapes';
 import { CHUNK_SIZE, GENERATOR, HEIGHT, chunkIndex, generateChunk, heightAt } from './terrain';
 import type { Edit, Vec3 } from './types';
@@ -92,11 +92,11 @@ export class World {
     return out;
   }
 
-  /** Highest "ground" block in a column: ignores air, plants, leaves and tree trunks. */
+  /** Highest "ground" block in a column: ignores air, plants, leaves, tree trunks and torches. */
   groundY(x: number, z: number): number {
     for (let y = HEIGHT - 1; y > 0; y--) {
       const b = this.getBlock(x, y, z);
-      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower && !isPlant(b) && !isCrop(b)) return this.overCave(x, y, z);
+      if (b !== B.air && b !== B.leaves && b !== B.log && b !== B.flower && !isPlant(b) && !isCrop(b) && BLOCKS[b].shape?.family !== 'torch') return this.overCave(x, y, z);
     }
     return 0;
   }

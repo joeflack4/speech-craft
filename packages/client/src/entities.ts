@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { entityKind, rayToEntity, type EntityChange, type EntityView, type Vec3 } from '@speech-craft/shared';
 import { entityModels, type EntityModel } from './hooks';
+import { CellLight } from './light';
 
-interface Drawn { view: EntityView; group: THREE.Group; model: EntityModel; flash: number; speed: number; glows: { material: THREE.MeshLambertMaterial; own: THREE.Color }[] }
+interface Drawn { view: EntityView; group: THREE.Group; model: EntityModel; light: CellLight; flash: number; speed: number; glows: { material: THREE.MeshLambertMaterial; own: THREE.Color }[] }
 
 /** Stands in for a kind without a model. */
 function plainModel(entity: EntityView): EntityModel {
@@ -34,6 +35,8 @@ export class Entities {
     group.add(model.object);
     group.position.set(...view.pos);
     group.rotation.y = view.yaw;
+    const light = new CellLight();
+    light.on(model.object);
     const glows: Drawn['glows'] = [];
     model.object.traverse((o) => {
       const material = (o as THREE.Mesh).material;
@@ -41,7 +44,7 @@ export class Entities {
     });
     this.scene.add(group);
     this.views.set(view.id, view);
-    this.drawn.set(view.id, { view, group, model, flash: 0, speed: 0, glows });
+    this.drawn.set(view.id, { view, group, model, light, flash: 0, speed: 0, glows });
   }
 
   change({ id, ...change }: EntityChange): void {
@@ -98,6 +101,8 @@ export class Entities {
       else group.position.lerp(target, k);
       group.rotation.y += Math.atan2(Math.sin(view.yaw - group.rotation.y), Math.cos(view.yaw - group.rotation.y)) * k;
       d.speed += (Math.hypot(view.vel[0], view.vel[2]) - d.speed) * k;
+      // The light at its middle.
+      d.light.at(group.position.x, group.position.y + Math.min(1, (entityKind(view.kind)?.height ?? 1) / 2), group.position.z, dt);
       if (d.flash > 0) {
         d.flash = Math.max(0, d.flash - dt);
         for (const { material, own } of d.glows) material.emissive.copy(own).lerp(RED, d.flash / FLASH);

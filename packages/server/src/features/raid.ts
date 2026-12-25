@@ -3,7 +3,7 @@
  * built near the players, who chase them off. What is broken goes on a list (raid-damage.ts) and can all be put back.
  */
 import {
-  B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, partnerOf, entityKind, heightAt, unstick,
+  B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, partnerOf, entityKind, heightAt, looseTorches, unstick,
   waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled,
 } from '@speech-craft/shared';
 import { standAt } from '../creature-path';
@@ -95,7 +95,8 @@ export function breakable(game: Game, at: Vec3): boolean {
   const [x, y, z] = at;
   const block = game.getBlock(x, y, z);
   const kind = BLOCKS[block]?.kind;
-  if ((kind !== 'cube' && kind !== 'shape') || block === B.leaves || isTilled(block) || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
+  // Torches are too small to hit: they come down with what holds them.
+  if ((kind !== 'cube' && kind !== 'shape') || block === B.leaves || isTilled(block) || BLOCKS[block].shape?.family === 'torch' || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
   const { state } = game;
   if (y <= 1 || !state.world.placed(x, y, z) || state.broken.has(cellKey(x, y, z)) || y <= lie(state, x, z)) return false;
   if (scenery(state.ownerOf(x, y, z))) return false;
@@ -166,6 +167,8 @@ function blow(game: Game, raid: Raid, at: Vec3, amount: number): void {
     broke++;
     raid.cracks.delete(cellKey(...cell));
     crack(game, cell, 1, block);
+    // Its torches come down too, and are repaired with it.
+    for (const torch of looseTorches(game.state.get, cell)) if (breakBlock(game.state, torch)) broke++;
   }
   const name = owner ? `the ${owner.name}` : BY_HAND;
   if (broke) raid.damaged.set(name, (raid.damaged.get(name) ?? 0) + broke);

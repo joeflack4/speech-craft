@@ -8,7 +8,7 @@ export { JevDecider, JEV_MODEL, JEV_URL, type JevOptions } from './deciders/jev.
 export { LlmDecider } from './deciders/llm.js';
 export { RulesDecider } from './deciders/rules.js';
 export { describeBriefly, describeCall, describeCatalogue } from './describe.js';
-export { checkReply, checkText, type BlockReason, type GuardOptions } from './guard.js';
+export { checkReply, checkText, checkWithModel, type BlockReason, type GuardOptions } from './guard.js';
 export { SessionMemory, type MemoryOptions } from './memory.js';
 export { PIP, type Persona } from './persona.js';
 export { AgentServiceClient, type AgentServiceOptions } from './service.js';

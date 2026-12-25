@@ -2,7 +2,7 @@
  * Every sound, as layers of tones and filtered noise. All our own, with no samples. Only soft waves (no saw or square)
  * and noise that is always filtered, so nothing is harsh. See sounds.ts for how they are played.
  */
-import { BLOCKS, CREATURES, DUSTNIP, GLUMCAP, GRUMBLESTONE, MOSSLING } from '@speech-craft/shared';
+import { ANIMALS, BLOCKS, BUTTERBUN, CREATURES, DUSTNIP, FLUFFKIN, GLUMCAP, GRUMBLESTONE, MOSSLING, NUZZLET, TUMBLET } from '@speech-craft/shared';
 
 export interface Layer {
   /** A tone's wave, or filtered noise. */
@@ -70,7 +70,7 @@ for (const m of MATERIALS) {
   blockSounds[`step_${m}`] = sound(tap(0.7, 0.09, 0), { gap: 0.18, vary: 0.14 });
 }
 
-const WOODEN = /^(log|planks|workbench|chest|door|ladder|fence|gate|trapdoor|wood_|wardrobe|chair|bench|table|floor_lamp|shelf|picture|clock)/;
+const WOODEN = /^(log|planks|workbench|chest|door|ladder|torch|fence|gate|trapdoor|wood_|wardrobe|chair|bench|table|floor_lamp|shelf|picture|clock)/;
 const BY_KEY: [RegExp, Material][] = [
   [/^(grass|dirt|soil|wet_soil)$/, 'soil'], [/^(sand|snow)$/, 'sand'], [/^(leaves|flower)/, 'leaves'], [/^(glass|lamp|lanternstone|diamond_block)/, 'glass'],
   [/^(wool|bed|rug|curtains)_/, 'wool'], [/^iron_block/, 'metal'], [WOODEN, 'wood'],
@@ -112,6 +112,24 @@ for (const c of CREATURES) {
   creatureSounds[`${c.kind}_gone`] = sound([noise(1400, 0.35, 0.2, { to: 500, q: 0.8, attack: 0.03 }), make(f * 1.5, 0.35 * k, 0.16, { to: f * 0.6, attack: 0.02 })], { far: 24, important: true });
 }
 
+// ---------- friendly animals ----------
+
+/** Quiet and low in the mix: a soft call, a brighter one when fed, and a little chime for a gift. */
+const CALLS: Record<string, Layer[]> = {
+  [FLUFFKIN]: [soft(420, 0.3, 0.07, { to: 360, attack: 0.08, flutter: [9, 0.5] })],
+  [BUTTERBUN]: [soft(170, 0.34, 0.09, { to: 140, attack: 0.1 }), tone(340, 0.2, 0.03, { at: 0.08, to: 300, attack: 0.06 })],
+  [TUMBLET]: [tone(1250, 0.07, 0.05, { to: 1500, attack: 0.012 }), tone(1400, 0.08, 0.045, { at: 0.11, to: 1200, attack: 0.012 })],
+  [NUZZLET]: [tone(620, 0.12, 0.06, { to: 830, attack: 0.03 }), tone(780, 0.16, 0.05, { at: 0.13, to: 640, attack: 0.03 })],
+};
+const animalSounds: Record<string, Recipe> = {};
+for (const { kind } of ANIMALS) {
+  const call = CALLS[kind];
+  const top = call[0].freq;
+  animalSounds[`${kind}_idle`] = sound(call, { gap: 2, far: 14, vary: 0.12 });
+  animalSounds[`${kind}_happy`] = sound([...call, tone(top * 1.5, 0.14, 0.05, { at: 0.24, to: top * 2, attack: 0.02 })], { gap: 0.5, far: 16, vary: 0.08 });
+  animalSounds[`${kind}_give`] = sound([...call, ...tune([784, 1047], 0.09, 0.16, 0.08, 0.3)], { gap: 0.5, far: 16 });
+}
+
 // ---------- everything else ----------
 
 const hinge = (from: number, to: number, thud: number): Layer[] => [
@@ -121,6 +139,7 @@ const hinge = (from: number, to: number, thud: number): Layer[] => [
 export const RECIPES: Record<string, Recipe> = {
   ...blockSounds,
   ...creatureSounds,
+  ...animalSounds,
   jump: sound([noise(700, 0.08, 0.1, { to: 1300, attack: 0.02 }), tone(200, 0.09, 0.07, { to: 320 })], { gap: 0.25 }),
   land: sound([noise(300, 0.11, 0.3, { filter: 'lowpass' }), tone(100, 0.1, 0.18, { to: 60 })], { gap: 0.2 }),
   ladder: sound([soft(330, 0.06, 0.12, { to: 260 }), noise(1100, 0.03, 0.1, { q: 3 })], { gap: 0.15, vary: 0.14 }),

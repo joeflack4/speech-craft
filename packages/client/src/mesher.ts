@@ -1,8 +1,8 @@
-/** Culled-face voxel mesher with simple ambient occlusion. No DOM, so it runs in a worker and in tests. */
+/** Culled-face voxel mesher with simple ambient occlusion and light. No DOM, so it runs in a worker and in tests. */
 import {
-  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, fenceJoins, furnitureParts, glows, hash, isOpaque, type Box, type GetBlock, type Shape, type World,
+  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, chunkLight, fenceJoins, furnitureParts, glows, hash, isOpaque, lightCost, lightFrom, lightIndex,
+  type Box, type GetBlock, type Shape, type World,
 } from '@speech-craft/shared';
-import { daylight } from './light';
 
 /** 256 tiles: block ids up to 239, then the extra pictures that some blocks need. */
 export const ATLAS_COLS = 16;
@@ -12,11 +12,16 @@ export const TILE_WORKBENCH_TOP = 242;
 export const TILE_FURNACE_TOP = 243;
 export const TILE_CHEST_TOP = 244;
 
-export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; indices: Uint32Array }
+/** `light` is sky light and block light for each corner, 0 to 1. */
+export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array }
 export type Layer = 'solid' | 'cutout' | 'water' | 'glass' | 'glow';
 export type ChunkMesh = Partial<Record<Layer, MeshData>>;
 
 type V3 = [number, number, number];
+/** Sky and block light, 0 to 15, packed as `chunkLight` has them: sky times 16 plus block. */
+type Levels = number;
+/** The light seen by what faces into a cell. */
+type Seen = (x: number, y: number, z: number) => Levels;
 
 // Corners are ordered so that triangles (0,1,2) and (2,1,3) are counter-clockwise seen from outside.
 export const FACES: { n: V3; corners: V3[] }[] = [
@@ -46,9 +51,11 @@ class Builder {
   private n: number[] = [];
   private t: number[] = [];
   private c: number[] = [];
+  private l: number[] = [];
   private i: number[] = [];
 
-  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][], light: number[]): void {
+  /** `light` is sky then block light for each corner, 0 to 15. */
+  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][], shades: number[], light: number[]): void {
     const base = this.p.length / 3;
     const col = tile % ATLAS_COLS;
     const row = Math.floor(tile / ATLAS_COLS);
@@ -59,10 +66,12 @@ class Builder {
       const u = Math.min(1 - inset, Math.max(inset, uv[k][0]));
       const v = Math.min(1 - inset, Math.max(inset, uv[k][1]));
       this.t.push((col + u) / ATLAS_COLS, 1 - (row + 1 - v) / ATLAS_COLS);
-      this.c.push(light[k], light[k], light[k]);
+      this.c.push(shades[k], shades[k], shades[k]);
+      this.l.push(light[k * 2] / 15, light[k * 2 + 1] / 15);
     }
     // Split along the diagonal that keeps the occlusion smooth.
-    if (light[0] + light[3] > light[1] + light[2]) this.i.push(base, base + 1, base + 3, base, base + 3, base + 2);
+    // Weighted by the light, so that its gradient is smooth too.
+    if (shades[0] * (light[0] + light[1] + 1) + shades[3] * (light[6] + light[7] + 1) > shades[1] * (light[2] + light[3] + 1) + shades[2] * (light[4] + light[5] + 1)) this.i.push(base, base + 1, base + 3, base, base + 3, base + 2);
     else this.i.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
   }
 
@@ -70,7 +79,7 @@ class Builder {
     if (!this.i.length) return undefined;
     return {
       positions: new Float32Array(this.p), normals: new Float32Array(this.n), uvs: new Float32Array(this.t),
-      colors: new Float32Array(this.c), indices: new Uint32Array(this.i),
+      colors: new Float32Array(this.c), light: new Float32Array(this.l), indices: new Uint32Array(this.i),
     };
   }
 }
@@ -85,8 +94,39 @@ function shapeUv(shape: Shape, p: V3, n: V3): [number, number] {
   return n[1] !== 0 ? [p[0], p[2]] : [n[0] !== 0 ? p[2] : p[0], p[1]];
 }
 
+/** The same light at all four corners. */
+const flatLight = (v: Levels): number[] => [v >> 4, v & 15, v >> 4, v & 15, v >> 4, v & 15, v >> 4, v & 15];
+
+/** A torch in a cell, facing north: its stick and its flame, as boxes in sixteenths. */
+const STICK: Box = [7, 0, 7, 9, 10, 9];
+const FLAME: Box[] = [[6, 10, 6, 10, 13, 10], [7, 13, 7, 9, 14, 9]];
+
+/** A torch stands in the middle of the floor, or leans out from its wall. The flame is drawn at full brightness. */
+function meshTorch(layers: Record<Layer, Builder>, b: number, [wx, y, wz]: V3, light: Levels): void {
+  const facing = BLOCKS[b].shape!.facing;
+  for (const [box, flame] of [[STICK, false], ...FLAME.map((f) => [f, true] as const)] as const) {
+    for (const { n, corners } of FACES) {
+      if (n[1] < 0 && (flame ? box[1] > 10 : !facing)) continue;
+      const local = corners.map((c): V3 => [box[c[0] * 3] / 16, box[c[1] * 3 + 1] / 16, box[c[2] * 3 + 2] / 16]);
+      // The top of the stick and of the flame take their pixels from the middle of the flame's or stick's picture.
+      const uv = local.map((p): [number, number] => (n[1] === 0 ? [n[0] !== 0 ? p[2] : p[0], p[1]] : [p[0], flame ? p[2] + 0.3 : p[2]]));
+      let normal = n;
+      const at = local.map(([px, py, pz]): V3 => {
+        if (!facing) return [px, py, pz];
+        // Against the far wall, lifted, the top leaning out; then turned to the wall it is on.
+        let [ax, az] = [px, pz - 0.41 + py * 0.3];
+        for (let turn = 1; turn < facing; turn++) [ax, az] = [1 - az, ax];
+        return [ax, py + 0.1875, az];
+      });
+      if (facing) for (let turn = 1; turn < facing; turn++) normal = [-normal[2], normal[1], normal[0]];
+      const shade = flame ? 1 : n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9;
+      (flame ? layers.glow : layers.cutout).quad(at.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), normal, tileFor(b, n[1]), uv, [shade, shade, shade, shade], flatLight(light));
+    }
+  }
+}
+
 /** Furniture: every part has a picture of its own. */
-function meshFurniture(layers: Record<Layer, Builder>, get: GetBlock, b: number, [x, y, z]: V3, [wx, wz]: [number, number], light: number): void {
+function meshFurniture(layers: Record<Layer, Builder>, get: GetBlock, b: number, [x, y, z]: V3, [wx, wz]: [number, number], seen: Seen, jitter: number): void {
   for (const { box, tile, fit, glow } of furnitureParts(b, fenceJoins(get, b, x, y, z))) {
     for (const { n, corners } of FACES) {
       const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
@@ -101,16 +141,20 @@ function meshFurniture(layers: Record<Layer, Builder>, get: GetBlock, b: number,
         const u = (p[i] - box[i]) / (box[i + 3] - box[i]);
         return [flip ? 1 - u : u, (p[1] - box[1]) / (box[4] - box[1])];
       });
-      const shade = glow ? 1 : (n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9) * light;
-      layers[glow ? 'glow' : 'solid'].quad(local.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, tile, uv, [shade, shade, shade, shade]);
+      const shade = glow ? 1 : (n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9) * jitter;
+      // A face on the edge of the cell shows the light in front of it.
+      const out = edge ? 1 : 0;
+      const light = flatLight(seen(x + n[0] * out, y + n[1] * out, z + n[2] * out));
+      layers[glow ? 'glow' : 'solid'].quad(local.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, tile, uv, [shade, shade, shade, shade], light);
     }
   }
 }
 
 /** Doors, stairs and other shaped blocks: the faces of each of their boxes. */
-function meshShape(layers: Record<Layer, Builder>, get: GetBlock, b: number, [x, y, z]: V3, [wx, wz]: [number, number], light: number): void {
-  if (BLOCKS[b].furniture) return meshFurniture(layers, get, b, [x, y, z], [wx, wz], light);
+function meshShape(layers: Record<Layer, Builder>, get: GetBlock, seen: Seen, b: number, [x, y, z]: V3, [wx, wz]: [number, number], jitter: number): void {
+  if (BLOCKS[b].furniture) return meshFurniture(layers, get, b, [x, y, z], [wx, wz], seen, jitter);
   const shape = BLOCKS[b].shape!;
+  if (shape.family === 'torch') return meshTorch(layers, b, [wx, y, wz], seen(x, y, z));
   const layer = shape.family === 'door' || shape.family === 'ladder' || shape.family === 'trapdoor' ? layers.cutout : layers.solid;
   let boxes: readonly Box[] = blockBoxes(b, fenceJoins(get, b, x, y, z));
   // A ladder is one flat picture, just off its wall.
@@ -129,15 +173,23 @@ function meshShape(layers: Record<Layer, Builder>, get: GetBlock, b: number, [x,
       const edge = n[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
       if (edge && isOpaque(get(x + n[0], y + n[1], z + n[2]))) continue;
       const local = corners.map((c): V3 => [box[c[0] * 3], box[c[1] * 3 + 1], box[c[2] * 3 + 2]]);
-      const shade = (n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9) * light;
-      layer.quad(local.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, tileFor(b, n[1]), local.map((p) => shapeUv(shape, p, n)), [shade, shade, shade, shade]);
+      const shade = (n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9) * jitter;
+      // A face on the edge of the cell, or in a cell that keeps light out, shows the light in front of it.
+      const out = edge || !lightCost(b) ? 1 : 0;
+      const light = seen(x + n[0] * out, y + n[1] * out, z + n[2] * out);
+      layer.quad(local.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, tileFor(b, n[1]), local.map((p) => shapeUv(shape, p, n)), [shade, shade, shade, shade], flatLight(light));
     }
   }
 }
 
-export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
+/** A chunk and the eight round it, centre fifth. */
+export function aroundChunk(world: World, cx: number, cz: number): Uint8Array[] {
   const around: Uint8Array[] = [];
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) around.push(world.chunk(cx + dx, cz + dz));
+  return around;
+}
+
+export function meshChunk(world: World, cx: number, cz: number, around = aroundChunk(world, cx, cz), grid = chunkLight(around)): ChunkMesh {
   /** Block at chunk-local coordinates; may reach one chunk into the neighbours. */
   const get = (x: number, y: number, z: number): number => {
     if (y < 0) return B.stone;
@@ -149,7 +201,23 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
 
   const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(), glass: new Builder(), glow: new Builder() };
   const data = around[4];
-  const lit = daylight(around);
+  /** The light in a cell, from one outside the chunk. */
+  const at = (x: number, y: number, z: number): number => (y < 0 ? 0 : y >= HEIGHT ? 0xf0 : grid[lightIndex(x, y, z)]);
+  /** Slabs, stairs and shut doors have no light of their own: what faces into one shows the best light round it. */
+  const stops = (b: number) => !lightCost(b) && !lightFrom(b);
+  const seen: Seen = (x, y, z) => {
+    if (!stops(get(x, y, z))) return at(x, y, z);
+    let sky = 0;
+    let lamp = 0;
+    for (const { n } of FACES) {
+      const [nx, nz] = [x + n[0], z + n[2]];
+      if (nx < -1 || nx > CHUNK_SIZE || nz < -1 || nz > CHUNK_SIZE) continue;
+      const v = at(nx, y + n[1], nz);
+      sky = Math.max(sky, v >> 4);
+      lamp = Math.max(lamp, v & 15);
+    }
+    return (sky << 4) | lamp;
+  };
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
 
@@ -173,13 +241,13 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
               [wx + a[0], y, wz + a[1]], [wx + c[0], y, wz + c[1]],
               [wx + a[0], y + tall, wz + a[1]], [wx + c[0], y + tall, wz + c[1]],
             ];
-            const l = lit(x, y, z);
-            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [l, l, l, l]);
+            const l = seen(x, y, z);
+            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l));
           }
           continue;
         }
         if (kind === 'shape') {
-          meshShape(layers, get, b, [x, y, z], [wx, wz], (0.94 + hash(5, wx, y, wz) * 0.1) * lit(x, y, z));
+          meshShape(layers, get, seen, b, [x, y, z], [wx, wz], 0.94 + hash(5, wx, y, wz) * 0.1);
           continue;
         }
 
@@ -193,35 +261,43 @@ export function meshChunk(world: World, cx: number, cz: number): ChunkMesh {
             if (nb === B.water || isOpaque(nb) || nb === B.glass) continue;
           } else if (isOpaque(nb) || nb === b) continue;
 
-          const light: number[] = [];
+          const shades: number[] = [];
+          const lights: number[] = [];
           const pos: V3[] = [];
           const uv: [number, number][] = [];
           for (const c of corners) {
             pos.push([wx + c[0], y + c[1] * height, wz + c[2]]);
             uv.push(n[1] !== 0 ? [c[0], c[2]] : [n[0] !== 0 ? c[2] : c[0], c[1]]);
-            if (glows(b)) { light.push(1); continue; }
-            if (kind === 'liquid') { light.push(lit(x + n[0], y + n[1], z + n[2])); continue; }
+            if (glows(b)) { shades.push(1); lights.push(15, 15); continue; }
+            if (kind === 'liquid') { const l = seen(x + n[0], y + n[1], z + n[2]); shades.push(1); lights.push(l >> 4, l & 15); continue; }
             // Occlusion from the three cells touching this corner, in the layer outside the face.
             const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
             const [t1, t2] = [0, 1, 2].filter((a) => a !== axis);
-            const at: V3 = [x + n[0], y + n[1], z + n[2]];
-            const s1: V3 = [...at]; s1[t1] += c[t1] ? 1 : -1;
-            const s2: V3 = [...at]; s2[t2] += c[t2] ? 1 : -1;
+            const front: V3 = [x + n[0], y + n[1], z + n[2]];
+            const s1: V3 = [...front]; s1[t1] += c[t1] ? 1 : -1;
+            const s2: V3 = [...front]; s2[t2] += c[t2] ? 1 : -1;
             const corner: V3 = [...s1]; corner[t2] += c[t2] ? 1 : -1;
-            const a = isOpaque(get(...s1)) ? 1 : 0;
-            const d = isOpaque(get(...s2)) ? 1 : 0;
-            const e = isOpaque(get(...corner)) ? 1 : 0;
+            const [b1, b2, b3] = [get(...s1), get(...s2), get(...corner)];
+            const a = isOpaque(b1) ? 1 : 0;
+            const d = isOpaque(b2) ? 1 : 0;
+            const e = isOpaque(b3) ? 1 : 0;
             const ao = a && d ? 0 : 3 - (a + d + e);
             const shade = n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9;
-            // Daylight, blended over the open cells at this corner.
-            let day = lit(at[0], at[1], at[2]);
+            // Light, blended over the open cells at this corner.
+            const here = seen(front[0], front[1], front[2]);
+            const v1 = !a && !stops(b1) ? at(s1[0], s1[1], s1[2]) : -1;
+            const v2 = !d && !stops(b2) ? at(s2[0], s2[1], s2[2]) : -1;
+            const v3 = !e && !(a && d) && !stops(b3) ? at(corner[0], corner[1], corner[2]) : -1;
+            let sky = here >> 4;
+            let lamp = here & 15;
             let open = 1;
-            if (!a) { day += lit(s1[0], s1[1], s1[2]); open++; }
-            if (!d) { day += lit(s2[0], s2[1], s2[2]); open++; }
-            if (!e && !(a && d)) { day += lit(corner[0], corner[1], corner[2]); open++; }
-            light.push([0.52, 0.68, 0.84, 1][ao] * shade * jitter * (day / open));
+            if (v1 >= 0) { sky += v1 >> 4; lamp += v1 & 15; open++; }
+            if (v2 >= 0) { sky += v2 >> 4; lamp += v2 & 15; open++; }
+            if (v3 >= 0) { sky += v3 >> 4; lamp += v3 & 15; open++; }
+            shades.push([0.52, 0.68, 0.84, 1][ao] * shade * jitter);
+            lights.push(sky / open, lamp / open);
           }
-          layer.quad(pos, n, tileFor(b, n[1]), uv, light);
+          layer.quad(pos, n, tileFor(b, n[1]), uv, shades, lights);
         }
       }
     }

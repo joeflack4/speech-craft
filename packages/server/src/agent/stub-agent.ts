@@ -25,6 +25,7 @@ const MATERIAL_WORDS: [RegExp, string][] = [
   [/\bblue\b/, 'wool_blue'], [/\bpurple\b/, 'wool_purple'], [/\bwhite\b/, 'wool_white'],
 ];
 const BLOCK_WORDS: [RegExp, string][] = [
+  [/\btorch(es)?\b/, 'torch'],
   [/\bgrass\b/, 'grass'], [/\bdirt\b/, 'dirt'], [/\bcobble/, 'cobble'], [/\bstone\b/, 'stone'], [/\bsand\b/, 'sand'], [/\b(log|wood)\b/, 'log'],
   [/\bplanks?\b/, 'planks'], [/\bleaves\b/, 'leaves'], [/\bglass\b/, 'glass'], [/\bwater\b/, 'water'], [/\bbricks?\b/, 'brick'], [/\bsnow\b/, 'snow'],
   [/\b(lamp|light|glow)\b/, 'lamp'], [/\bred\b/, 'wool_red'], [/\byellow\b/, 'wool_yellow'], [/\bgreen\b/, 'wool_green'], [/\bblue\b/, 'wool_blue'],
@@ -64,6 +65,13 @@ export class StubAgent implements Agent {
       return { ...done("Let's keep it friendly! I can build things, move trees, or change the time of day.", [], 'sorry', undefined, 'guard'), blocked: { reason: 'inappropriate' } };
     }
     if (/\bstop (fighting|attacking)\b|\bleave (it|them|him|her) alone\b/.test(t)) return act('stop_fighting', {}, 'Okay, no more fighting.', undefined, 'neutral');
+    const pets = candidates.filter((c) => c.refType === 'animal');
+    const lost = /\b(where(?: is|'s| are)|find|bring|fetch)\b/.exec(t)?.[1];
+    if (lost && pets.length) {
+      const one = pets.find((c) => c.label.toLowerCase().split(',')[0].split(' ').some((w) => !['a', 'the', 'your', 'pet'].includes(w) && t.includes(w)));
+      const action = lost === 'bring' || lost === 'fetch' ? 'bring_animal' : 'find_animal';
+      return act(action, { animal: one?.id ?? null }, action === 'bring_animal' ? 'Coming up!' : 'Let me look.', one?.id);
+    }
     if (/\b(attack|fight|protect me|off me|hit)\b/.test(t)) {
       const foes = candidates.filter((c) => c.refType === 'creature');
       const foe = foes.find((c) => t.includes(c.label.replace(/^(a|an|the) /, '').split(',')[0].toLowerCase()))
