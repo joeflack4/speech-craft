@@ -25,7 +25,7 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Bot | `bots.test.ts` | the bot does what a player does |
 | Same world | `bots-same-world.test.ts` | five players and Pip change one spot at once; all copies, a late joiner's and the save agree |
 | Bad network | `bots-network.test.ts` | delay and jitter, a cut while building, a slow reader, two windows with one session. `packages/bot/src/proxy.ts` makes the trouble |
-| Load, short | `bots-soak.test.ts` | the load test for 6 s with loose limits |
+| Load, short | `bots-soak.test.ts` | the load test for 6 s with loose limits, after the other tests |
 | Smoke, local | `bots-smoke.test.ts` | the smoke test against a server of its own |
 | Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |
 | Playtest | `playtest/` | see [playtest.md](playtest.md) |
