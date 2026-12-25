@@ -30,7 +30,7 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |
 | Playtest | `playtest/` | see [playtest.md](playtest.md) |
 
-Tests of coming back within and after 30 s are written but skipped until the server holds a place open (issue 73).
+Coming back within and after the wait is covered there and in `coming-back.test.ts`.
 
 ## Load
 

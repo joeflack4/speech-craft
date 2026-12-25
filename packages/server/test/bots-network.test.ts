@@ -1,6 +1,6 @@
 /** Slow and broken networks. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { B, RESUME_MS } from '@speech-craft/shared';
+import { B } from '@speech-craft/shared';
 import { differences, settle } from '../../bot/src/bot';
 import { startProxy } from '../../bot/src/proxy';
 import { random, scribble } from '../../bot/src/random';
@@ -94,16 +94,16 @@ describe('coming back after a cut', () => {
     expect(bo.messages.filter((m) => m.type === 'player_leave')).toEqual([]);
   });
 
-  it('after 30 s is a new player, and the others saw the old one leave', async () => {
-    const { port } = await start();
+  // The wait is 30 s (`RESUME_MS`); this server is told a short one.
+  it('after the wait is over is a new player, and the others saw the old one leave', async () => {
+    const { port } = await start({ resumeMs: 300 });
     const ana = await join_(port, { name: 'Ana' });
     const bo = await join_(port, { name: 'Bo' });
     ana.ws.terminate();
-    await new Promise((r) => setTimeout(r, RESUME_MS + 1000));
     await bo.next('player_leave', (m) => m.id === ana.id);
     const back = await ana.comeBack(port);
     ends.push(() => back.ws.terminate());
     expect(back.id).not.toBe(ana.id);
     expect(back.welcome.resumed).toBeFalsy();
-  }, RESUME_MS + 15_000);
+  });
 });
