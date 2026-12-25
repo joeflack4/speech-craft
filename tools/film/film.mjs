@@ -178,6 +178,8 @@ export class Film {
    */
   async shoot(id, seconds, camera, { each, speed = 1, bitrate = 110e6, out = OUT } = {}) {
     const file = `${out}/${id}${this.tall ? '-tall' : ''}.mp4`;
+    // Made aside and moved in place when it is whole: somebody may be reading the old one.
+    const made = `${TMP}/new-${id}${this.tall ? '-tall' : ''}.mp4`;
     const raw = `${TMP}/${id}${this.tall ? '-tall' : ''}.h264`;
     const n = Math.round(seconds * 60);
     const began = Date.now();
@@ -185,7 +187,7 @@ export class Film {
     let ff;
     let fd;
     if (this.hud) {
-      ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', '60', '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', ...ENCODE, file], { stdio: ['pipe', 'inherit', 'inherit'] });
+      ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', '60', '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', ...ENCODE, made], { stdio: ['pipe', 'inherit', 'inherit'] });
     } else {
       if (!(await this.ev(`film.start(${JSON.stringify({ width: this.width, height: this.height, bitrate })})`))) throw new Error('this encoder will not do');
       fd = fs.openSync(raw, 'w');
@@ -204,9 +206,10 @@ export class Film {
       fs.writeSync(fd, Buffer.from(await this.ev('film.finish()'), 'base64'));
       fs.closeSync(fd);
       // The browser's encoder has no good way to say how fine it should be, so it is given plenty, and this makes the clip.
-      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-r', '60', '-f', 'h264', '-i', raw, '-vf', 'setpts=N/60/TB,scale=in_range=pc:out_range=tv:flags=accurate_rnd,format=yuv420p', '-r', '60', ...ENCODE, file], { stdio: 'inherit' });
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-r', '60', '-f', 'h264', '-i', raw, '-vf', 'setpts=N/60/TB,scale=in_range=pc:out_range=tv:flags=accurate_rnd,format=yuv420p', '-r', '60', ...ENCODE, made], { stdio: 'inherit' });
       fs.rmSync(raw);
     }
+    for (let i = 0; ; i++) { try { fs.renameSync(made, file); break; } catch (err) { if (i > 40) throw err; await sleep(500); } }
     const took = (Date.now() - began) / 1000;
     console.log(`${path.basename(file)}: ${n} frames, ${(took / n * 1000).toFixed(0)} ms each (slowest ${slowest}), ${(fs.statSync(file).size / 1e6).toFixed(0)} MB`);
     return file;

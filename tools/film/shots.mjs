@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import * as F from './film.mjs';
 import { landShots } from './more.mjs';
+import { lifeShots } from './life.mjs';
 import { raidShots } from './raid.mjs';
 const { Film, buildServer, lastBuild, look, glide, ease, lerp, orbit, skim, pilot, setTime, sheet, OUT, TMP } = F;
 
@@ -65,9 +66,21 @@ const siegeWorld = async () => prepare('siege', from(await castleWorld(), { sett
     const top = (x, z) => { let y = 62; while (y > 0 && !shared.isSolid(game.getBlock(x, y, z))) y--; return y; };
     const clear = (x, z) => { const y = top(x, z); if (y < 32 || y > 38 || !isSoil(game.getBlock(x, y, z))) return 0; if (game.getBlock(x, y + 1, z)) game.setBlock(x, y + 1, z, 0); return y + 1; };
     let torches = 0, plants = 0;
-    // An open field to the west and south of the castle: its trees and flowers are dug up.
-    for (let x = -174; x <= -80; x++) for (let z = 98; z <= 172; z++) if (x < -123 || z > 149) for (let y = 33; y < 56; y++) { const b = game.getBlock(x, y, z); if (b && (shared.isLeaves(b) || shared.isLog(b) || shared.isFlower(b))) game.setBlock(x, y, z, 0); }
-    for (const [x, z] of [[-108,150],[-92,150],[-117,157],[-104,163],[-94,163],[-82,156],[-112,169],[-98,170],[-86,168],[-74,148],[-72,162], ...[-124,-131,-138,-145,-152,-159].flatMap((x) => [[x, 112], [x - 3, 139]]), [-128,126],[-142,125],[-156,126],[-150,118],[-136,132],[-122,150],[-134,152]]) {
+    // An open, level field of sand to the west and south of the castle, like the beach beside it: trees and flowers dug up.
+    const lie = new Map();
+    for (let x = -186; x <= -76; x++) for (let z = 88; z <= 178; z++) {
+      if (x > -122 && z < 148) continue;
+      let y = 60; while (y > 0 && (!shared.isSolid(game.getBlock(x, y, z)) || shared.isLeaves(game.getBlock(x, y, z)) || shared.isLog(game.getBlock(x, y, z)))) y--;
+      if (y < 33 || shared.isWet(game.getBlock(x, y + 1, z)) || !isSoil(game.getBlock(x, y, z))) continue;
+      // Level inside, and as the land lies at its edges.
+      const inside = Math.min(x + 186, 178 - z, z - 88) / 4;
+      const h = Math.round(Math.min(34 + Math.max(0, 6 - inside), Math.max(34 - Math.max(0, 6 - inside), y)));
+      for (let u = Math.max(h, y) + 1; u > h; u--) if (game.getBlock(x, u, z)) game.setBlock(x, u, z, 0);
+      for (let u = Math.min(y, h) - 1; u <= h; u++) game.setBlock(x, u, z, B.sand);
+      if (shared.isFlower(game.getBlock(x, h + 1, z))) game.setBlock(x, h + 1, z, 0);
+    }
+    for (let x = -184; x <= -76; x++) for (let z = 90; z <= 176; z++) if (x < -123 || z > 149) for (let y = 33; y < 56; y++) { const b = game.getBlock(x, y, z); if (b && (shared.isLeaves(b) || shared.isLog(b) || shared.isFlower(b))) game.setBlock(x, y, z, 0); }
+    for (const [x, z] of [[-108,150],[-92,150],[-117,157],[-104,163],[-94,163],[-82,156],[-112,169],[-98,170],[-86,168],[-74,148],[-72,162], ...[-124,-131,-138,-145,-152,-159].flatMap((x) => [[x, 112], [x - 3, 139]]), [-132,120],[-138,119],[-146,121],[-152,131],[-147,133],[-160,119],[-162,132],[-168,125],[-130,133],[-140,133],[-128,126],[-142,125],[-156,126],[-150,118],[-136,132],[-122,150],[-134,152]]) {
       const y = clear(x, z); if (y && game.setBlock(x, y, z, ${TORCH})) torches++;
     }
     const plant = (x, z, name) => { const y = clear(x, z); if (y && game.edit(player, [x, y, z, B[name]])) plants++; };
@@ -83,7 +96,8 @@ const siegeWorld = async () => prepare('siege', from(await castleWorld(), { sett
 const KIT = [['diamond_sword'], ['bow'], ['arrow', 64], ['arrow', 64], ['arrow', 64], ['apple', 20], ['lanternstone_sword'], ['shield'], ['arrow', 64], ['iron_helmet'], ['iron_chest'], ['iron_legs'], ['iron_boots'], ['diamond_sword'], ['diamond_helmet'], ['diamond_chest'], ['diamond_legs'], ['diamond_boots']];
 const RAID = { raiders: 40, extra: 100, waves: 1, seconds: 600, atOnce: 24, toughness: 12, hunt: true, near: 8, health: 100, attack: 50 };
 const HOSTILE = ['mossling', 'dustnip', 'grumblestone', 'glumcap'];
-const count = (f) => f.run(`return game.entities.filter((e) => ${JSON.stringify(HOSTILE)}.includes(e.kind)).length`);
+/** How many monsters are on the field: only those round the castle. */
+const count = (f) => f.run(`return game.entities.filter((e) => ${JSON.stringify(HOSTILE)}.includes(e.kind) && Math.hypot(e.pos[0] + 122, e.pos[2] - 132) < 48).length`);
 
 /** The siege: survival at night, four who defend, and somebody to call creatures from the Developer menu's buttons. */
 async function siege({ time = 0.775, raid = {}, bags = {} } = {}) {
@@ -100,7 +114,9 @@ async function siege({ time = 0.775, raid = {}, bags = {} } = {}) {
     a.tell('survival:select', { slot: 0 });
     a.at([-100, 36, 146]);
   }
+  // In the castle too: raiders come from round about every player, and nobody else is far off.
   team.caller = await f.actor('Kit');
+  team.caller.at([-100, 36, 101]);
   f.team = team;
   f.ground = (x, z) => f.ev(`(()=>{let y=62;const w=speechcraft.world;while(y>0&&[0,${TORCH}].includes(w.getBlock(${Math.floor(x)},y,${Math.floor(z)}))||[12,13,14,15,16,17,18].includes(-1))y--;return y+1})()`);
   /** Presses the menu's "Call a ..." from somebody standing at each spot, looking at the castle. */
@@ -198,7 +214,7 @@ const shore = (f) => f.run(`for (let z = 40; z > -40; z -= 3) for (let x = 120; 
  * menu's buttons. They stand close together before `lure`, players who fall back to the castle at `pace`, and come after
  * them. Call `step` before each frame.
  */
-async function march({ time = 0.775, lead = -147, stop = -122, pace = 2.4, row = 125, calls = 1, lure = ['Sam', 'Leo'], wall = false, raid = {}, spread = 1 } = {}) {
+async function march({ time = 0.775, lead = -147, stop = -122, pace = 2.4, row = 125, calls = 1, lure = ['Sam', 'Leo'], wall = false, raid = {}, spread = 1, order, apart = 2 } = {}) {
   const f = await siege({ time, raid });
   const { Sam, Tess, Leo, Ana } = f.team;
   const c = look([lead - 14, 50, row + 20], [lead, 36, row], 50);
@@ -207,9 +223,9 @@ async function march({ time = 0.775, lead = -147, stop = -122, pace = 2.4, row =
   Tess.at(T).face([-150, 36, row]);
   Ana.at(A).face([-150, 36, row]);
   const heights = {};
-  for (const z of [row - 2, row + 2]) heights[z] = await floor(f, Array.from({ length: 70 }, (_, i) => [-180 + i, z]));
+  for (const z of [row - apart, row + apart]) heights[z] = await floor(f, Array.from({ length: 70 }, (_, i) => [-180 + i, z]));
   const y = (x, z) => { const h = heights[z]; const u = Math.min(68, Math.max(0, x + 180 - 0.5)); const i = Math.floor(u); return h[i] + (h[i + 1] - h[i]) * Math.min(1, Math.max(0, (u - i - 0.3) / 0.4)); };
-  const runners = lure.map((n, i) => [f.team[n], row + (i ? 2 : -2)]);
+  const runners = lure.map((n, i) => [f.team[n], row + (i ? apart : -apart)]);
   const stand = (x, look = Math.PI / 2) => { for (const [a, z] of runners) a.at([x, y(x, z), z + 0.5], look, 0); };
   if (wall) { const [p, q] = [await top(row), await top(row + 8)]; Sam.at(p).face([-150, 36, row]); Leo.at(q).face([-150, 36, row]); } else { stand(lead + 12); for (const n of ['Sam', 'Leo']) if (!lure.includes(n)) f.team[n].at([-100, 36, 101]); }
   await f.run('game.changeSettings({peaceful:false}); return startRaid(game)');
@@ -217,9 +233,9 @@ async function march({ time = 0.775, lead = -147, stop = -122, pace = 2.4, row =
   await f.run('const was = dice.roll; dice.roll = () => { dice.roll = was; return 0.5; };');
   await f.pass(0.8, c);
   if (!wall) stand(lead);
-  const near = wall ? -124 : lead;
+  const near = wall ? -120 : lead;
   // The slow stones in front, then the stumps, the quick little ones behind.
-  const rows = [['grumblestone', 7, 6], ['mossling', 10, 8], ['glumcap', 5, 9.5], ['mossling', 12, 11], ['dustnip', 8, 12.6], ['mossling', 12, 14.2], ['grumblestone', 4, 15.4]];
+  const rows = order ?? [['mossling', 9, 6], ['grumblestone', 7, 7.6], ['mossling', 12, 9.2], ['dustnip', 8, 10.6], ['mossling', 12, 12], ['grumblestone', 5, 13.4], ['mossling', 7, 14.6], ['glumcap', 3, 15.6]];
   const spots = [];
   for (const [kind, n, back] of rows) { const m = Math.round(n * calls); for (let i = 0; i < m; i++) spots.push([near - back - 6 - Math.random() * 0.9, row + (((i + 0.5) / m - 0.5) * 22 + (Math.random() - 0.5) * 1.1) * spread, kind]); }
   // The caller looks east, along the way they will go, and each one appears six blocks before them.
@@ -323,14 +339,6 @@ const shots = {
       await f.close();
     }
   },
-  async raidtest() {
-    const { f, step } = await march({ time: 0.785 });
-    console.log('monsters', await count(f));
-    const cams = [look([-172, 38.5, 128], [-120, 41, 122], 48), look([-143, 36.2, 128], [-160, 36.5, 124], 45), look([-152, 37.5, 140], [-153, 36, 124], 55), look([-160, 48, 138], [-146, 36, 124], 55)];
-    for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) await f.still(`${TMP}/siege-${i * 4 + j}.png`, cams[j]); for (let j = 0; j < 60; j++) { await step(); await f.frame(cams[0], { speed: 2 }); } }
-    console.log('monsters', await count(f), await f.ev('film.bench()'));
-    await f.close();
-  },
   async 'ask-castle'() {
     const f = await open({ world: { time: 0.268 }, name: 'Cam' });
     const a = await f.actor('Sam');
@@ -365,7 +373,7 @@ const shots = {
     await f.close();
   },
 };
-Object.assign(shots, landShots({ open, shoot, floor, answered, tall }), raidShots({ march, siege, floor, count, foes, volley, shoot, tall }));
+Object.assign(shots, lifeShots({ open, shoot, floor, answered, tall, foes, volley }), landShots({ open, shoot, floor, answered, tall }), raidShots({ march, siege, floor, count, foes, volley, shoot, tall }));
 buildServer();
 for (const id of args.filter((a) => !a.startsWith('--'))) {
   console.log(`== ${id}`);
