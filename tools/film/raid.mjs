@@ -29,7 +29,7 @@ export function raidShots({ march, siege, floor, count, foes, volley, shoot, tal
       const { f, step, lead, row } = await march({ time: 0.777, pace: 2.5 });
       const way = await ground(f, [[lead - 0.6, row], [lead + 12, row], [lead + 27, row]]);
       await report(f, 'raid-front');
-      await shoot(f, 'raid-front', 10, (t) => { const e = Math.min(1, (t * 2.45) / 27.6); const p = way(e); return look(up(p, 1.3 + t * 0.09), [p[0] - 9, p[1] + 0.9, row - 0.5], tall ? 58 : 42); }, { each: step });
+      await shoot(f, 'raid-front', 10, (t) => { const e = Math.min(1, (t * 2.45) / 27.6); const p = way(e); return tall ? look(up(p, 2 + t * 0.14), [p[0] - 9, p[1] + 0.3, row - 3], 52) : look(up(p, 1.3 + t * 0.09), [p[0] - 9, p[1] + 0.9, row - 0.5], 42); }, { each: step });
       await f.close();
     },
     /** Low beside them, a little ahead, so that they come at the camera and past it. */
@@ -188,7 +188,7 @@ export function raidShots({ march, siege, floor, count, foes, volley, shoot, tal
       console.log('wall is hit at', mid, broken);
       if (!broken) throw new Error('the wall held');
       await report(f, id);
-      await shoot(f, id, 16, (t, k) => { const e = glide(k, 0.2); return inside ? look([mid[0] + 8.5 - e * 1.5, mid[1] + 1.6 + e * 0.4, mid[2] + 4 - e * 3], [mid[0], mid[1] + 1, mid[2]], tall ? 64 : 48) : look([mid[0] - 8.5 + e * 1.2, mid[1] + 1.9, mid[2] + 6 - e * 4], [mid[0], mid[1] + 1, mid[2] - 1], tall ? 66 : 50); }, { each: step });
+      await shoot(f, id, 16, (t, k) => { const e = glide(k, 0.2); return inside ? look([mid[0] + 8.5 - e * 1.5, mid[1] + 1.6 + e * 0.4, mid[2] + 4 - e * 3], [mid[0], mid[1] + (tall ? 0.6 : 1), mid[2]], tall ? 44 : 48) : look([mid[0] - 8.5 + e * 1.2, mid[1] + 1.9, mid[2] + 6 - e * 4], [mid[0], mid[1] + 1, mid[2] - 1], tall ? 66 : 50); }, { each: step });
       console.log('broken', await f.run('return game.state.broken.size'));
       await f.close();
     }

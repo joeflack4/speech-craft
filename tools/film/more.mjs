@@ -90,7 +90,7 @@ export function landShots({ open, shoot, floor, answered, tall }) {
       await shoot(f, 'ask-dragon', 11, c, { speed: (t) => (t < 1.7 ? 1 : t < 5 ? 0.5 : 1), each: (t, i) => { if (i === 60) ask(f, a, asks, t, 'make a huge dragon', hit); answered(f, asks); } });
       const o = await lastBuild(f);
       console.log(JSON.stringify(o));
-      if (!tall) {
+      {
         await f.pass(1, c(11));
         await shoot(f, 'ask-turn', 8, (t) => c(11 - t * 0.35), { each: (t, i) => { if (i === 60) ask(f, a, asks, t, 'turn the dragon around', hit); answered(f, asks); } });
         await f.pass(1, c(8));

@@ -141,76 +141,6 @@ const sleep = F.sleep;
 const floor = (f, spots) => f.run(`return ${JSON.stringify(spots.map(([x, z]) => [Math.floor(x), Math.floor(z)]))}.map(([x,z])=>{let y=62;while(y>0&&!shared.isSolid(game.getBlock(x,y,z)))y--;return y+1})`);
 
 /**
- * The raid comes over the west field with everything the game lets there be: 24 raiders at once, and more called with the
- * Developer menu's buttons. Two stand out in the field and fall back to the wall, two shoot from the top of it.
- * `step(t)` moves them all; call it before each frame.
- */
-async function horde(o = {}) {
-  const f = await siege(o);
-  const { Sam, Tess, Leo, Ana } = f.team;
-  const c = look([-166, 50, 142], [-112, 40, 122], 45);
-  const top = async (z) => { for (let x = -123; x < -112; x++) { const [y] = await floor(f, [[x, z]]); if (y >= 41) return [x + 0.5, y, z + 0.5]; } throw new Error('no wall'); };
-  const [T, A] = [await top(122), await top(113)];
-  console.log('on the wall', T, A);
-  Tess.at(T).face([-150, 36, 130]);
-  Ana.at(A).face([-150, 36, 130]);
-  const from = o.out ?? -133;
-  const line = Array.from({ length: 40 }, (_, i) => -160 + i);
-  const [g1, g2] = [await floor(f, line.map((x) => [x, 136])), await floor(f, line.map((x) => [x, 124]))];
-  const y = (g, x) => g[Math.max(0, Math.min(39, Math.floor(x + 160)))];
-  const stand = (a, g, x, z) => a.at([x, y(g, x), z], Math.PI / 2, 0);
-  stand(Sam, g1, from, 136.5); stand(Leo, g2, from, 124.5);
-  await f.run('game.changeSettings({peaceful:false}); return startRaid(game)');
-  await f.pass(4.7, c);
-  await f.run('const was = dice.roll; dice.roll = () => { dice.roll = was; return 0.5; };');
-  const spots = [];
-  const kinds = ['mossling', 'grumblestone', 'mossling', 'dustnip', 'mossling', 'mossling', 'grumblestone', 'mossling', 'glumcap', 'mossling', 'dustnip', 'mossling'];
-  const calls = o.calls ?? 56;
-  for (let i = 0; i < calls; i++) spots.push([from - 5 - ((i * 0.7548) % 1) * 14, 114 + ((i * 0.5698) % 1) * 33, kinds[i % kinds.length]]);
-  await f.callAt(spots, [-100, 0, 128]);
-  await f.pass(0.6, c);
-  let t0;
-  const back = o.back ?? 3.2;
-  let shots = 0;
-  const step = async () => {
-    t0 ??= f.clock;
-    const t = f.clock - t0;
-    const x = Math.min(-121.5, from + t * back);
-    if (x < -121.5 || !step.there) { stand(Sam, g1, x, 136.5 - Math.min(6, t * 0.5)); stand(Leo, g2, x, 124.5); step.there = x >= -121.5; }
-    // A shot each in turn, at whatever is nearest.
-    const due = Math.floor(t / 0.75);
-    if (due > shots) {
-      shots = due;
-      const near = await f.run(`const from=${JSON.stringify([-119.5, 42, 118])};const list=game.entities.filter(e=>${JSON.stringify(HOSTILE)}.includes(e.kind)).map(e=>({pos:e.pos,vel:e.vel,id:e.id,h:e.def.height})).sort((a,b)=>Math.hypot(...a.pos.map((v,i)=>v-from[i]))-Math.hypot(...b.pos.map((v,i)=>v-from[i])));return list.slice(0,12)`);
-      const archer = shots % 2 ? Tess : Ana;
-      const goal = near[Math.floor(Math.random() * near.length)];
-      if (goal) shootAt(archer, goal);
-      for (const a of [Sam, Leo]) {
-        const foe = near.concat().sort((p, q) => Math.hypot(p.pos[0] - a.pos[0], p.pos[2] - a.pos[2]) - Math.hypot(q.pos[0] - a.pos[0], q.pos[2] - a.pos[2]))[0];
-        if (foe && Math.hypot(foe.pos[0] - a.pos[0], foe.pos[2] - a.pos[2]) < 5) { a.face([foe.pos[0], foe.pos[1] + 0.6, foe.pos[2]]); a.send({ type: 'attack', id: foe.id }); }
-      }
-    }
-  };
-  /** Draws, and lets go at the next turn. */
-  function shootAt(a, goal) {
-    if (a.drawn) {
-      const e = [a.pos[0], a.pos[1] + 1.5, a.pos[2]];
-      const d = Math.hypot(goal.pos[0] - e[0], goal.pos[2] - e[2]);
-      const time = d / 34;
-      const to = [goal.pos[0] + goal.vel[0] * time, goal.pos[1] + goal.h / 2 + 10 * time * time, goal.pos[2] + goal.vel[2] * time];
-      a.face(to);
-      a.tell('tools:shoot', { yaw: a.yaw, pitch: a.pitch });
-    } else a.face(goal.pos);
-    a.tell('survival:select', { slot: 1 });
-    a.tell('tools:draw');
-    a.drawn = true;
-  }
-  return { f, step };
-}
-
-/** The nearest beach with deep water in front, near the coast. */
-const shore = (f) => f.run(`for (let z = 40; z > -40; z -= 3) for (let x = 120; x < 240; x += 2) { const h = (a, b) => shared.heightAt(1337, a, b); if (h(x, z) >= 33 && h(x, z) <= 35 && h(x + 14, z) < 30 && h(x - 8, z) >= 33 && h(x, z + 8) >= 32 && h(x,z-8)>=32) return [x - 4, z]; } return [150, 0]`);
-/**
  * The horde: 24 raiders, which is as many as the game lets be there at once, and some 74 more called with the Developer
  * menu's buttons. They stand close together before `lure`, players who fall back to the castle at `pace`, and come after
  * them. Call `step` before each frame.
@@ -296,19 +226,6 @@ const BUILDS = {
 };
 
 const shots = {
-  async caves() {
-    const f = await open({ world: { time: 0.4 }, name: 'Cam' });
-    const found = await f.run(`const w=game.state.world;const out=[];const g=(x,y,z)=>w.getBlock(x,y,z);
-      for(let x=-150;x<150;x+=3)for(let z=-150;z<150;z+=3)for(let y=6;y<30;y+=3){ if(g(x,y,z))continue; let open=0,ore=0; for(let a=-6;a<=6;a+=2)for(let b=-4;b<=4;b+=2)for(let c=-6;c<=6;c+=2){const k=g(x+a,y+b,z+c); if(k===0)open++;} if(open<95)continue; for(let a=-7;a<=7;a++)for(let b=-5;b<=5;b++)for(let c=-7;c<=7;c++){const k=g(x+a,y+b,z+c); if(k===33&&[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].some(d=>!g(x+a+d[0],y+b+d[1],z+c+d[2])))ore++; } out.push([ore*14+open,ore,open,x,y,z]); }
-      out.sort((p,q)=>q[0]-p[0]); const pick=[]; for(const o of out){ if(pick.every(p=>Math.hypot(p[3]-o[3],p[5]-o[5])>16))pick.push(o); if(pick.length>=6)break;} return pick`);
-    console.log(JSON.stringify(found));
-    const list = [];
-    for (const [, , , x, y, z] of found.slice(0, 5)) for (const d of [0, 2.1, 4.2]) list.push([look([x, y + 0.5, z], [x + Math.cos(d) * 5, y, z + Math.sin(d) * 5], 75), 0.4, `${x},${y},${z} ${d}`]);
-    const P = (x, y, z, tx, ty, tz, n) => [look([x, y, z], [tx, ty, tz], 60), 0.3, n];
-    list.push(P(-119 + 12, 44, 51 + 12, -119, 37, 51, 'ruin1'), P(57 + 12, 44, 126 + 12, 57, 37, 126, 'ruin2'), P(-35 + 12, 44, -173 + 12, -35, 37, -173, 'ruin3'), P(168 + 12, 53, 224 + 12, 168, 46, 224, 'ruin4'), P(-338 + 12, 64, -110 + 12, -338, 57, -110, 'ruin5'), P(-46, 40, 152, -46, 37, 133, 'village'));
-    await F.scout(f, list, `${TMP}/caves.jpg`, 4);
-    await f.close();
-  },
   /** One second each in the film: asked for, grown, and the camera goes round. All of them, or FILM_BUILDS=rocket,maze. */
   async builds() {
     const names = process.env.FILM_BUILDS?.split(',') ?? Object.keys(BUILDS);
@@ -355,14 +272,6 @@ const shots = {
       speed: (t) => (t < 2.4 ? 1 : t < 11 ? 0.5 : 1),
       each: (t, i) => { if (i === 60) { const q = a.ask('build a huge castle here', [-100, 34, 128]); q.film = t; asks.push(q); } answered(f, asks); },
     });
-    await f.close();
-  },
-  async look1() {
-    const f = await open({ world: from(await castleWorld(), { time: 0.79 }), name: 'Cam' });
-    await f.frame(look([-150, 60, 180], [-95, 40, 140], 55));
-    console.log(await f.ev(`JSON.stringify([-112,-104,-100,-96,-90].map(x=>{const r=[];for(let z=130;z<152;z++){let y=62;while(!speechcraft.world.getBlock(x,y,z))y--;r.push(y+1)}return x+': '+r.join(' ')}))`));
-    const L = (p, t, fov = 55) => look(p, t, fov);
-    await F.scout(f, [[L([-150, 60, 180], [-95, 40, 140]), .79], [L([-150, 60, 180], [-95, 40, 140]), .83], [L([-150, 60, 180], [-95, 40, 140]), .9], [L([-100, 38, 185], [-100, 42, 130], 60), .8], [L([-70, 50, 170], [-100, 40, 130], 60), .8], [L([-130, 44, 134], [-90, 36, 160], 60), .8]], `${TMP}/look1.jpg`);
     await f.close();
   },
   async 'open-fly'() {
