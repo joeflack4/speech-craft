@@ -92,7 +92,9 @@ function fit(seed: number, gen: number, kind: PlaceKind, x: number, z: number, w
     const land = lie(seed, gen, box);
     const top = heightAt(seed, x, z, gen);
     const y = top - STEPS;
-    const mouth = lie(seed, gen, around(x, z, 2), 2);
+    // Flat where one walks up to it, too.
+    const before: Area = [Math.min(x, x - dx * 6) - 2, Math.min(z, z - dz * 6) - 2, Math.max(x, x - dx * 6) + 2, Math.max(z, z - dz * 6) + 2];
+    const mouth = lie(seed, gen, before, 2);
     if (!land || !mouth || y < 4) return undefined;
     // Ground enough over the level part.
     for (let i = STEPS + 1; i <= end; i++) if (heightAt(seed, x + dx * i, z + dz * i, gen) < y + 5) return undefined;
@@ -289,11 +291,13 @@ function lampPost(pad: Pad, x: number, z: number): void {
 
 /** A tent of wool, open toward +z, with its ridge along z. */
 function tent(pad: Pad, x: number, z: number, cloth: number, torn: (i: number) => boolean): void {
-  for (let dz = -1; dz <= 1; dz++) {
+  for (let dz = -1; dz <= 2; dz++) {
     for (const [dx, h] of [[-2, 1], [-1, 2], [0, 3], [1, 2], [2, 1]]) {
-      if (!(dz === 1 && torn(dx * 3 + h))) pad.set(x + dx, h, z + dz, cloth);
+      if (!(dz === 2 && torn(dx * 3 + h))) pad.set(x + dx, h, z + dz, cloth);
     }
   }
+  // A back wall, and something to sleep on.
+  pad.set(x, 1, z, B.rug_white);
   pad.set(x, 1, z - 1, cloth);
   pad.set(x, 2, z - 1, cloth);
   pad.set(x - 1, 1, z - 1, cloth);
