@@ -4,6 +4,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 const LOAD = 'packages/server/test/bots-soak.test.ts';
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   test: {
     testTimeout: 20000,
     // Tests never call a model: the helper is the offline stub unless a test builds its own.

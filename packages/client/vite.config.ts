@@ -11,6 +11,7 @@ export default defineConfig({
       '/ws': { target, ws: true },
     },
   },
+  resolve: { tsconfigPaths: true },
   worker: { format: 'es' },
   build: { outDir: 'dist', chunkSizeWarningLimit: 900 },
 });
