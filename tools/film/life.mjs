@@ -19,10 +19,10 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
     /** The outline, "Build it here?", and yes. What the asker's own screen shows, without the card. */
     async preview() {
       const f = await open({ world: { time: 0.3, settings: { features: { preview: { ask: true } } } }, name: 'Cam', distance: 10 });
-      const way = spline([[-88, 47, 160], [-80, 50, 156], [-73, 54, 148]]);
-      const c = (t, k) => look(way(glide(k, 0.3)), [-100, 38, 124], tall ? 74 : 60);
+      const way = spline([[-84, 53, 172], [-73, 56, 168], [-62, 60, 160]]);
+      const c = (t, k) => look(way(glide(k, 0.3)), [-100, 39, 121], tall ? 74 : 56);
       await f.pass(2, c(0, 0));
-      const aimed = look(way(0), [-100, 35, 126], 60);
+      const aimed = look(way(0), [-100, 35, 122], 60);
       await shoot(f, 'preview', 13, c, { speed: (t) => (t > 6 && t < 10 ? 0.6 : 1), each: async (t, i) => {
         if (i === 40) { await f.ev(`film.cam=${JSON.stringify(aimed)};speechcraft.player.yaw=${aimed.yaw};speechcraft.player.pitch=${aimed.pitch};void speechcraft.submit('build a huge castle here')`); await sleep(80); }
         if (i === 360) await f.ev("window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyY',key:'y',bubbles:true}))");
@@ -31,11 +31,27 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
       await f.close();
     },
 
+    /** Pip, face to face. It hovers before its player and looks at them; the camera stands where they look from. */
+    async 'meet-pip'() {
+      const f = await open({ name: 'Cam', world: { time: 0.29, settings: { mode: 'creative' } } });
+      await f.park([X, 60, Z]);
+      const s = await f.actor('Sam');
+      const y = await top(f, X, Z);
+      s.at([X + 0.5, y, Z + 0.5], Math.PI / 2, 0);
+      const eye = [X + 0.5, y + 1.62, Z + 0.5];
+      const pip = [eye[0] - 2.7, eye[1] - 0.25, eye[2] - 1.6];
+      const n = [2.7 / 3.14, 0, 1.6 / 3.14];
+      const c = (t, k) => { const d = (tall ? 2.0 : 1.9) - 0.12 * k; const a = 0.1 - 0.2 * k; const [dx, dz] = [n[0] * Math.cos(a) - n[2] * Math.sin(a), n[0] * Math.sin(a) + n[2] * Math.cos(a)]; return look([pip[0] + dx * d, pip[1] - 0.12, pip[2] + dz * d], [pip[0], pip[1] + 0.3, pip[2]], tall ? 54 : 46); };
+      await f.pass(3, c(0, 0));
+      await shoot(f, 'meet-pip', 6, c);
+      await f.close();
+    },
+
     async 'dig-tree'() {
       const f = await open({ name: 'Cam', world: { time: 0.29, settings: { mode: 'survival', peaceful: true }, players: { Sam: bags([['iron_axe']]) } } });
       await f.park([X, 60, Z]);
       const s = await f.actor('Sam');
-      const tree = await f.run(`const L=[6,201,203];const g=(x,y,z)=>game.getBlock(x,y,z);let best;for(let x=-70;x<20;x++)for(let z=60;z<150;z++)for(let y=33;y<45;y++){if(!L.includes(g(x,y,z))||L.includes(g(x,y-1,z)))continue;let n=0;while(L.includes(g(x,y+n,z)))n++;if(n<4)continue;let flat=0,clear=0;for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){if(shared.isSolid(g(x+a,y-1,z+b))&&!g(x+a,y,z+b)||shared.isFlower(g(x+a,y,z+b)))flat++;if(!shared.isSolid(g(x+a,y+3,z+b))&&!shared.isLeaves(g(x+a,y+3,z+b)))clear++}const s=flat+clear;if(!best||s>best[0])best=[s,x,y,z,n]}return best.slice(1)`);
+      const tree = await f.run(`const L=[6,201,203];const g=(x,y,z)=>game.getBlock(x,y,z);let best;for(let x=-70;x<20;x++)for(let z=60;z<150;z++)for(let y=33;y<45;y++){if(!L.includes(g(x,y,z))||L.includes(g(x,y-1,z)))continue;let n=0;while(L.includes(g(x,y+n,z)))n++;if(n<4||n>7||!shared.isLeaves(g(x,y+n,z))||!shared.isLeaves(g(x+1,y+n-1,z))||!shared.isLeaves(g(x-1,y+n-1,z)))continue;let flat=0,clear=0;for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){if(shared.isSolid(g(x+a,y-1,z+b))&&!g(x+a,y,z+b)||shared.isFlower(g(x+a,y,z+b)))flat++;if(!shared.isSolid(g(x+a,y+3,z+b))&&!shared.isLeaves(g(x+a,y+3,z+b)))clear++}const s=flat+clear;if(!best||s>best[0])best=[s,x,y,z,n]}return best.slice(1)`);
       const [x, y, z, n] = tree;
       console.log('tree', tree);
       s.at([x + 0.5, y, z + 2.2]).face([x + 0.5, y + 1, z + 0.5]);
@@ -141,6 +157,7 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
       const s = await f.actor('Sam');
       const y = await top(f, X, Z);
       s.at([X + 0.5, y, Z + 3.5], 0, 0);
+      await f.frame(look([X, y + 4, Z - 8], [X, y, Z]));
       const kinds = ['fluffkin', 'butterbun', 'tumblet', 'nuzzlet', 'fluffkin', 'tumblet', 'nuzzlet', 'butterbun', 'tumblet'];
       for (const [i, kind] of kinds.entries()) { s.at([X + 0.5 + Math.sin(i * 1.3) * 2.6, y, Z + 3.5 + Math.cos(i * 2.1)], Math.sin(i * 2) * 0.7, 0); s.tell('animals:call', { kind }); await f.pass(0.2); }
       s.at([X + 0.5, y, Z + 2.8], 0, -0.25);
@@ -201,15 +218,15 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
 
     /** Dusk, and they come out. */
     async 'night-fall'() {
-      const f = await night({ time: 0.7625 });
+      const f = await night({ time: 0.767 });
       const { s, y } = f;
       s.at([X + 0.5, y, Z + 0.5], -Math.PI / 2, 0);
       const way = spline([[X - 5.2, y + 1.6, Z + 3.4], [X - 5, y + 2, Z + 1.6], [X - 5.6, y + 2.5, Z - 0.6]]);
       const c = (t, k) => look(way(glide(k, 0.2)), [X + 6, y + 1.3, Z], tall ? 66 : 52);
-      const spots = [[15, -5, 'mossling'], [17, 2, 'mossling'], [16, 6, 'dustnip'], [20, -2, 'grumblestone'], [21, 5, 'mossling'], [23, 0, 'glumcap'], [19, -8, 'mossling'], [25, 3, 'mossling'], [24, -6, 'grumblestone'], [18, 9, 'mossling']];
+      const spots = [[10, -5, 'mossling'], [11, 2, 'mossling'], [10, 6, 'dustnip'], [12, -2, 'grumblestone'], [13, 5, 'mossling'], [13, 0, 'glumcap'], [12, -7, 'mossling'], [14, 3, 'mossling'], [14, -4, 'grumblestone'], [13, 8, 'mossling']];
       await call(f, spots.map(([dx, dz, kind]) => [X + dx - 6 + 6, Z + dz, kind]), true);
       await f.pass(0.3, c(0, 0));
-      await shoot(f, 'night-fall', 10, c, { speed: 1.5, each: () => {} });
+      await shoot(f, 'night-fall', 10, c, { speed: 1.3 });
       await f.close();
     },
     async 'night-bow'() {
@@ -265,6 +282,8 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
         cells.push([x, u, z, corner ? 6 : pane ? 9 : u === 0 ? 4 : 7]);
       }
       for (let r = 0; r <= d + 1; r++) for (let x = -w - 1; x <= w + 1; x++) for (const z of r === d + 1 ? [0] : [-(d + 1 - r), d + 1 - r]) cells.push([x, 4 + r - (r === d + 1 ? 0 : 0), z, r % 2 ? 15 : 11]);
+      for (let r = 0; r < d; r++) for (const x of [-w, w]) for (let z = -(d - r); z <= d - r; z++) cells.push([x, 4 + r, z, 7]);
+      cells.sort((p, q) => p[1] - q[1]);
       const names = ['Sam', 'Tess', 'Leo', 'Ana'];
       const team = [];
       for (const n of names) team.push(await f.actor(n));
@@ -307,9 +326,10 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
     /** Sam and Pip watch the sun go down over the lake. */
     async 'end-sunset'() {
       const f = await open({ name: 'Cam', world: { time: 0.7285, settings: { mode: 'creative' } } });
-      await f.park([-126, 60, -62]);
-      await f.frame(look([-120, 48, -62], [-150, 36, -52]));
-      const spot = await f.run(`const g=(x,y,z)=>game.getBlock(x,y,z);let best;for(let x=-150;x<-112;x++)for(let z=-90;z<-40;z++){let y=44;while(y>30&&!shared.isSolid(g(x,y,z)))y--;if(y<33||y>37||g(x,y+1,z)&&!shared.isFlower(g(x,y+1,z)))continue;let n=0;for(let d=2;d<45;d++)for(const e of [-8,-4,0,4,8])if(g(x-d,32,z+Math.round(d*.33)+e)===10&&!g(x-d,33,z+Math.round(d*.33)+e))n++;let block=0;for(let d=1;d<9;d++)for(let u=1;u<4;u++)for(const e of [-1,0,1])if(shared.isSolid(g(x+d,y+u+Math.floor(d/4),z-Math.round(d*.33)+e))||shared.isLeaves(g(x+d,y+u,z+e)))block++;const s=n-block*4;if(!best||s>best[0])best=[s,x,y+1,z]}return best`);
+      await f.park([210, 60, 14]);
+      await f.frame(look([210, 48, 14], [180, 36, 14]));
+      // A beach with nothing but water to the west of it, and no trees about.
+      const spot = await f.run(`const g=(x,y,z)=>game.getBlock(x,y,z);let best;for(let x=150;x<275;x++)for(let z=-60;z<90;z+=2){let y=44;while(y>30&&!shared.isSolid(g(x,y,z)))y--;if(y<32||y>35||shared.isLeaves(g(x,y,z))||g(x,y+1,z)&&!shared.isFlower(g(x,y+1,z)))continue;let n=0;for(let d=2;d<70;d+=2)for(const e of [-10,-5,0,5,10])if(!shared.isSolid(g(x-d,33,z+Math.round(d*.35)+e))&&g(x-d,32,z+Math.round(d*.35)+e)===10)n++;let block=0;for(let d=-8;d<20;d++)for(let u=1;u<10;u+=2)for(const e of [-6,-3,0,3,6])if(shared.isSolid(g(x+d,y+u+Math.max(0,Math.floor(d/5)),z-Math.round(d*.35)+e))||shared.isLeaves(g(x+d,y+u,z+e)))block++;const s=n-block*2;if(!best||s>best[0])best=[s,x,y+1,z]}return best`);
       console.log('spot', spot);
       const [, x, y, z] = spot;
       const s = await f.actor('Sam');
@@ -318,10 +338,15 @@ export function lifeShots({ open, shoot, floor, answered, tall, foes, volley }) 
       const yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
       s.at([x + 0.5, y, z + 0.5], yaw, 0.05);
       const back = (d, side, h) => [x + 0.5 - Math.cos(a) * d - Math.sin(a) * side, y + h, z + 0.5 - Math.sin(a) * d + Math.cos(a) * side];
-      const way = spline([back(4.6, -1.5, 1.5), back(6.2, -1.0, 2), back(9, -0.4, 3.2)]);
-      const c = (t, k) => look(way(glide(k, 0.25)), back(-14, 0.4, 2.2 + k * 0.4), tall ? 66 : 48);
-      await f.pass(3, c(0, 0));
-      await shoot(f, 'end-sunset', 20, c);
+      const land = await floor(f, [back(9, -1, 0), back(12, -0.8, 0), back(16, -0.4, 0)].map((p) => [p[0], p[2]]));
+      const lift = (i, h) => Math.max(h, land[i] - y + 1.6);
+      const way = spline([back(9, -1, lift(0, 1.9)), back(12, -0.8, lift(1, 2.9)), back(16, -0.4, lift(2, 4.4))]);
+      const c = (t, k) => { const p = way(glide(k, 0.25)); const m = back(-20, 0.3, 0); return look(p, [m[0], p[1] + (tall ? 5.6 : 4.4), m[2]], tall ? 62 : 48); };
+      // The evening is held where it is best.
+      const hold = () => setTime(f, 0.7335);
+      await hold();
+      await f.pass(3, c(0, 0), hold);
+      await shoot(f, 'end-sunset', 22, c, { each: hold });
       await f.close();
     },
 

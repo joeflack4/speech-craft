@@ -11,7 +11,8 @@ const tall = args.includes('--tall');
 const draft = args.includes('--draft');
 const out = draft ? TMP : OUT;
 const port = Number(process.env.FILM_PORT || 8530);
-const open = (o) => Film.open({ port, tall, ...o });
+let last;
+const open = async (o) => (last = await Film.open({ port, tall, ...o }));
 const shoot = (f, id, s, cam, o = {}) => f.shoot(id, s, cam, { out, ...o });
 
 const WORLDS = `${TMP}/worlds`;
@@ -377,6 +378,6 @@ Object.assign(shots, lifeShots({ open, shoot, floor, answered, tall, foes, volle
 buildServer();
 for (const id of args.filter((a) => !a.startsWith('--'))) {
   console.log(`== ${id}`);
-  try { await shots[id](); } catch (err) { console.log(`FAILED ${id}`, err.stack); }
+  try { await shots[id](); } catch (err) { console.log(`FAILED ${id}`, err.stack); try { await last?.close(); } catch { /* it was closed */ } }
   for (const file of [`${out}/${id}${tall ? '-tall' : ''}.mp4`]) try { console.log(sheet(file)); } catch { /* it has other names */ }
 }

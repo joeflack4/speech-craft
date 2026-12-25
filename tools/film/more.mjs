@@ -45,6 +45,8 @@ export function landShots({ open, shoot, floor, answered, tall }) {
       a.at([-100, await top(f, -100, 172), 172.5]).face([-100, 36, 128]);
       a.tell('pip:options', { fights: true, shown: false, look: 'lantern' });
       await f.park([-100, 70, 175]);
+      // The small trees that stood right before the camera are dug up.
+      await f.run('for (let x=-106;x<=-82;x++) for (let z=146;z<=170;z++) for (let y=34;y<48;y++) { const b=game.getBlock(x,y,z); if (shared.isLeaves(b)||shared.isLog(b)) game.setBlock(x,y,z,0); }');
       const y = await top(f, -90, 163);
       const way = spline([[-90, y + 1.3, 166], [-91, y + 1.6, 162], [-94, y + 3.4, 157]]);
       const to = spline([[-101, y + 6, 135], [-101, y + 8, 132], [-100, y + 9.5, 126]]);
@@ -113,7 +115,7 @@ export function landShots({ open, shoot, floor, answered, tall }) {
       const f = await open({ world: { time: 0.3, weather: 'rain' }, name: 'Cam' });
       await f.frame(look([-14, 60, 330], [-28, 42, 314]));
       const at = await top(f, -14, 330);
-      const way = spline([[-10, at + 5, 332], [-16, at + 3.5, 330], [-24, at + 3, 327]]);
+      const way = spline([[-4, at + 10, 338], [-8, at + 8.5, 335], [-13, at + 7.5, 331]]);
       const c = (t, k) => look(way(glide(k, 0.2)), [-28, 43, 314], tall ? 74 : 58);
       await f.pass(12, c(0, 0));
       await shoot(f, 'weather-snow', 9, c);
@@ -145,25 +147,30 @@ export function landShots({ open, shoot, floor, answered, tall }) {
     async cave() {
       const f = await open({ world: { time: 0.4 }, name: 'Cam' });
       await f.frame(look([3, 8, 3], [8, 8, 3], 70));
-      // The longest open way out of the cavern.
-      const hall = await f.run(`const g=(x,y,z)=>game.state.world.getBlock(Math.floor(x),Math.floor(y),Math.floor(z)); let best=[0]; for(let y=8;y<=12;y++)for(let i=0;i<96;i++){const a=i/96*6.283;let r=0;while(r<60){const [x,z]=[3+Math.cos(a)*r,3+Math.sin(a)*r];if([[0,0,0],[0,1.3,0],[0,-1.3,0],[1.2,0,0],[-1.2,0,0],[0,0,1.2],[0,0,-1.2]].some(d=>g(x+d[0],y+d[1],z+d[2])))break;r+=0.5}if(r>best[0])best=[r,a,y]} return best`);
-      console.log('hall', hall);
-      const [r, a, y] = hall;
-      const p = (d) => [3 + Math.cos(a) * d, y, 3 + Math.sin(a) * d];
-      const s = await f.actor('Sam');
+      // A straight way over a cave's floor, 20 blocks long and high enough, past as many glowing crystals as there are.
+      const best = await f.run(`const g=(x,y,z)=>game.getBlock(x,y,z), solid=(x,y,z)=>shared.isSolid(g(x,y,z)), ore=[];
+        for(let x=-64;x<70;x++)for(let z=-64;z<70;z++)for(let y=3;y<20;y++)if(g(x,y,z)===33&&[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].some(d=>!g(x+d[0],y+d[1],z+d[2])))ore.push([x,y,z]);
+        const foot=new Map(), at=(x,z,y)=>{for(const d of [0,1,-1])if(solid(x,y-1+d,z)&&[0,1,2,3,4].every(u=>!g(x,y+d+u,z)))return y+d;};
+        let best=[-1];
+        for(let x=-60;x<66;x+=2)for(let z=-60;z<66;z+=2)for(let y=4;y<14;y++){ if(!solid(x,y-1,z)||g(x,y,z))continue;
+          for(let i=0;i<8;i++){const a=i*Math.PI/4,c=Math.cos(a),q=Math.sin(a);let h=y,ok=true;const way=[];for(let d=0;d<=20&&ok;d++){const X=Math.round(x+c*d),Z=Math.round(z+q*d);const n=at(X,Z,h);if(n===undefined||at(Math.round(x+c*d-q),Math.round(z+q*d+c),n)===undefined||at(Math.round(x+c*d+q),Math.round(z+q*d-c),n)===undefined)ok=false;else{h=n;way.push([X,h,Z]);}}
+            if(!ok)continue;let s=0;for(const o of ore){const d=(o[0]-x)*c+(o[2]-z)*q,e=Math.abs((o[0]-x)*-q+(o[2]-z)*c);if(d>7&&d<30&&e<9&&e>1.5&&Math.abs(o[1]-y-2)<6)s+=1/(1+e*0.15);}if(s>best[0])best=[s,a,way];}}
+        return [ore.length,...best]`);
+      const [ores, score, a, line] = best;
+      console.log('crystals', ores, 'score', score, 'from', line?.[0], a);
+      const y = (d) => { const u = Math.min(19, Math.max(0, d)); const i = Math.floor(u); return line[i][1] + (line[i + 1][1] - line[i][1]) * (u - i); };
+      const soft = (d) => [-2, -1, 0, 1, 2].reduce((n, e) => n + y(d + e), 0) / 5;
+      const p = (d, side = 0, up = 0) => [line[0][0] + 0.5 + Math.cos(a) * d - Math.sin(a) * side, soft(d) + up, line[0][2] + 0.5 + Math.sin(a) * d + Math.cos(a) * side];
       // Torches along the way, as anybody down there would put them.
-      const lit = await f.run(`const out=[]; for (let d=5; d<${r}+6; d+=7) for (const side of [-3,3]) { const x=Math.floor(3+Math.cos(${a})*d-Math.sin(${a})*side), z=Math.floor(3+Math.sin(${a})*d+Math.cos(${a})*side); let y=${y}; while(y>2&&!game.getBlock(x,y,z))y--; if(!game.getBlock(x,y+1,z)&&shared.isSolid(game.getBlock(x,y,z))){game.setBlock(x,y+1,z,${TORCH});out.push([x,y+1,z])} } return out`);
-      console.log('torches', lit.length);
-      const path = [];
-      for (let d = 9; d < r + 2; d += 0.5) path.push([p(d), await f.run(`let y=${y};while(y>2&&!shared.isSolid(game.getBlock(${Math.floor(p(d)[0])},y,${Math.floor(p(d)[2])})))y--;return y+1`)]);
-      const walk = (t) => { const k = Math.floor(Math.min(path.length - 1, Math.max(0, t * 5))); const q = path[k][0]; s.at([q[0], path[k][1], q[2]], Math.atan2(-Math.cos(a), -Math.sin(a)), 0); };
+      await f.run(`for (const [d, e] of [[5,2],[8,-2],[12,2],[15,-2],[19,2],[22,-2]]) { const x=Math.floor(${line[0][0]}+0.5+Math.cos(${a})*d-Math.sin(${a})*e), z=Math.floor(${line[0][2]}+0.5+Math.sin(${a})*d+Math.cos(${a})*e); let y=${line[10][1]}+3; while(y>2&&!shared.isSolid(game.getBlock(x,y,z)))y--; if(!game.getBlock(x,y+1,z))game.setBlock(x,y+1,z,${TORCH}); }`);
+      const s = await f.actor('Sam');
+      const walk = (t) => { const d = Math.min(18, 5 + t * 1.25); s.at([p(d)[0], Math.ceil(y(d) - 0.01), p(d)[2]], Math.atan2(-Math.cos(a), -Math.sin(a)), 0); };
       walk(0);
-      const c = (t, k) => look(lerp(p(1), p(Math.min(r - 3, 16)), glide(k, 0.25)), lerp(p(12), p(r + 4), k).map((v, i) => (i === 1 ? v - 1.2 : v)), tall ? 80 : 66);
-      await f.pass(3, c(0, 0));
+      const c = (t) => { const d = Math.min(18, 5 + t * 1.25); return look(p(d - 4.2, 0.7, 2.1), p(d + 5, -0.4, 1.5), tall ? 74 : 60); };
+      await f.pass(3, c(0));
       await shoot(f, 'cave', 10, c, { each: (t) => walk(t) });
       await f.close();
     },
-
     async village() {
       const f = await open({ world: { time: 0.725 }, name: 'Cam' });
       const way = spline([[-30, 50, 98], [-40, 46, 104], [-52, 42, 110], [-66, 40.5, 122]]);
