@@ -36,7 +36,7 @@ Friends can build and talk to Pip in that world, using the host's Pip keys and d
 ### Optional extras
 
 - **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
-- **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead.
+- **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead, once a grown-up agrees ([Voice](#voice)).
 - **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
 ## Play in a browser, or with other players
@@ -215,7 +215,7 @@ Plants that guard your home from creatures. Plant them on grass, dirt, sand or s
 1. The client sends your words, where you stand and what you point at.
 2. The server turns that into a short summary and a list of **candidates**: places ("where you are pointing", "by the water") and objects ("the stone house you built", "a tree 6 blocks away").
 3. The agent library ([packages/effects](packages/effects/README.md)) breaks the request into steps and answers small closed questions: which action from the **catalogue** (`packages/shared/src/catalogue.ts`), which size, which object. It can only choose; it never writes code or coordinates.
-4. Who answers, in order: **Jev** (TypeSafe's decision model, about 0.1-0.2 s), then a **Hugging Face chat model**, then **offline rules**. Fixed safety checks run first, then a model check.
+4. Who answers, in order: **Jev** (TypeSafe's decision model, about 0.1-0.2 s), then a **Hugging Face chat model**, then **offline rules**. Fixed safety checks run first, then a model check. If no model answers, Pip refuses.
 5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change can be undone.
 6. The chat model writes Pip's reply from what really happened. Refusals and bad news use fixed words.
 
@@ -234,17 +234,41 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
 
-The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); after that Pip carries on with rules and templates. Each player may ask 20 times a minute. A turn costs about $0.0002.
+The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. A turn costs about $0.0002.
 
 ### Privacy
 
-- With keys set, **what you type or say to Pip, a short description of your surroundings and the last few messages are sent to TypeSafe and Hugging Face** (and its inference provider). Without keys nothing leaves your computer.
-- Messages with phone numbers, addresses, passwords or worrying content are stopped before any model sees them, by short English word lists. This is a careful start for a children's game, not a finished safeguard.
+- **With keys set, and only after a grown-up has said yes,** what you type or say to Pip, a short description of your surroundings and the last few messages go to TypeSafe and Hugging Face (and its inference provider). The first message brings up a notice that says so. **No, keep it on this computer** gives you Pip with the offline rules. Without keys nothing leaves the computer that runs the game, and there is no notice.
+- The server only passes on a message that comes with that yes. What was said without it doesn't reach a model later on as context either.
+- Messages with phone numbers, addresses, passwords or worrying content are stopped before any model sees them, by English word lists. A model then checks the rest.
+- **When no model can check a message, Pip refuses it,** kindly: with keys set, but the service down or over its daily limit. Without keys, or with the online helper off, nothing is sent and the replies are fixed templates, so Pip goes on with the word lists alone. If only the chat model has a key, it does the checking as well.
 - Player-to-player `/say` chat and player names are never sent to a model; rude or private ones are hidden.
+- This is a careful start, not a finished safeguard. [What the privacy laws for children ask, and what is missing](docs/privacy-review.md). The [phrases it is tested with](packages/effects/README.md#safety).
+
+### For parents
+
+**For parents**, on the title screen and in the menu, has four switches. All start on, so that the game plays as it did, and because the steps that send something away wait for a yes of their own.
+
+| Switch | Off means |
+| --- | --- |
+| Pip's online helper | Pip uses the offline rules only |
+| Voice input | Nothing is recorded, and the server takes no recordings |
+| Chat between players | Nobody reads what others type, to each other or to Pip |
+| Playing with friends | No inviting, no joining, and no playing in a browser on another computer |
+
+- The switches are kept in `parents.json` in `DATA_DIR` and count for everyone who plays on that computer's server. The server keeps to them; they are not only hidden. They can only be changed in a browser on that computer. In Docker, or without a screen, edit the file (`{"helper":false,"voice":true,"chat":true,"friends":true}`) and restart.
+- When you visit a friend's world, your own computer's switches count as well as your friend's.
+- The yes to the notice is kept in the browser, for each browser. If somebody new gets the words, it asks again.
+- **A small hurdle, not real protection:** all this is behind a multiplication sum. An older child can do it, look it up, or edit the file.
 
 ### Voice
 
-In a browser with speech recognition, that is used by default. In Chrome and Edge it **sends audio to the browser maker's online service**. To keep audio on your computer, pick "On this computer (whisper)" in the menu. The desktop app always uses whisper. Spoken replies use the operating system's voices.
+The game listens only while you hold **V** or the Talk button, with a red sign on the screen that says where the sound goes.
+
+- **Whisper on this computer comes first,** if it is set up: whisper.cpp, a speech model and ffmpeg ([where it looks](#settings-environment-variables-or-a-env-file)). The recording is deleted as soon as it has become words.
+- **The browser's speech recognition** is used only where whisper isn't set up (or if you pick it in the menu), and only after a grown-up has read the notice and said yes. In Chrome and Edge it **sends the sound to the browser maker's online service**. The desktop app doesn't have it.
+- With neither, Pip says so, and you can type.
+- Spoken replies only use voices that are on the computer, because the others send the text away.
 
 ## Settings (environment variables, or a `.env` file)
 
@@ -276,7 +300,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 
 ## Known gaps
 
-- Safety checks are English-only and word-list based in front of the models. Do not run this for strangers yet.
+- The word lists know only English, and the model check can be wrong. Do not run this for strangers yet.
 - No accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
 - Pip remembers "it" only while the server runs, and cannot name a sign or add windows, furniture or animals. It can put a door on a building, one wall that faces you.
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
