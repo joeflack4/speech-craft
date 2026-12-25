@@ -53,3 +53,28 @@ npm run smoke -- https://the-address
 The invite code is read from `INVITE_CODE`, never from the command line, and is not printed. The address may also be in
 `SMOKE_URL`. Two bots join, each places a glass block in the air above the spawn, each must see the other's, and both
 blocks are taken away again. It needs a creative world and two free places. The deploy runs it after each deploy.
+
+## Real browsers
+
+```
+npm run e2e
+```
+
+It builds the game, starts a server with `AGENT=stub` and a temporary data folder, and plays it with two and three
+headless pages: placing and breaking blocks, walking, chat, joining late, a full server and a restart. Before any page
+script runs, pointer lock, speech and the microphone are replaced (`e2e/harness.ts`), and the browser is never shown.
+On Windows it uses the installed Edge; elsewhere run `npx playwright-core install chromium` first
+(`E2E_BROWSER_CHANNEL` picks another). A failed test leaves a screenshot and each page's messages in `e2e/artifacts/`.
+
+Against a running game, with the invite code in the environment:
+
+```
+E2E_URL=https://the-address E2E_CODE=the-code npm run e2e
+```
+
+It plays in that game's main world, so point it at one where a few test blocks don't matter. The full server and
+restart tests are left out there. The cut-connection test is skipped everywhere until the server holds a player's place
+(issue 73).
+
+`.github/workflows/ci.yml` runs all of this on every push and pull request: typecheck, `npm test` (with the short load
+test), the container and its `/api/health`, then the browser tests.
