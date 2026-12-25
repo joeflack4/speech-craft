@@ -1,0 +1,16 @@
+/* Under Pip's log and the hint, out of the way. */
+#compass { left: 12px; top: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+#compass .face { width: 46px; height: 46px; border-radius: 50%; background: #fff6dd; border: 3px solid #3c4a6b; position: relative; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+#compass i { position: absolute; inset: 0; }
+#compass i::before, #compass i::after { content: ''; position: absolute; left: 50%; margin-left: -6px; border: 6px solid transparent; }
+#compass i::before { top: -1px; border-bottom: 17px solid #ff4f7b; }
+#compass i::after { bottom: -1px; border-top: 17px solid #9aa6c4; }
+#compass.there .face { background: #ffe58a; }
+#compass span { font-size: 12px; background: rgba(20, 28, 50, 0.65); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+#panel .card:has(.mapbox) { width: min(840px, 94vw); }
+.maprow { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+.maprow > canvas { width: min(480px, 80vw, 66vh); aspect-ratio: 1; border-radius: 12px; border: 4px solid #8a6a45; }
+.maprow > div { width: 230px; }
+.mapbox ul { list-style: none; padding: 0; margin: 10px 0; }
+.mapbox li { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
+.mapbox li b { display: block; }

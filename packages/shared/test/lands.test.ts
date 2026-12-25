@@ -29,8 +29,8 @@ function count(seed: number, [x, z]: [number, number]): Map<number, number> {
 }
 
 describe('generator 3', () => {
-  it('is what new worlds get, with the sea where it was', () => {
-    expect([GENERATOR, SEA]).toEqual([3, seaLevel(2)]);
+  it('keeps the sea where it was, as the newer ones do', () => {
+    expect([GENERATOR, SEA, seaLevel(3)]).toEqual([4, seaLevel(2), seaLevel(2)]);
   });
 
   it('has each kind of land with its own ground, trees and plants', () => {

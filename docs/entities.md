@@ -41,9 +41,15 @@ Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction
 `GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 from version 2). Left out, it is the newest.
 
 Never change what a released version makes, or the ground moves under people's builds. `packages/shared/test/generator.test.ts` holds a stored hash of version 1; a change to the land, caves (`caves.ts`) or ores (`ores.ts`) needs a new version.
+Version 4 adds places (`places.ts`) to version 3's land: at most one in each `REGION` square, planned from the seed alone and stamped into the chunks it covers, so a chunk never needs its neighbours. Nothing is within `PLACE_CLEAR` of the start but the little first camp. `placesNear` lists them, `buildPlace` gives a place's blocks and chests, `yardAt` its levelled ground and `calmAt` where creatures don't appear. A new kind is a line in `PlaceKind`, its `fit` rule and a function in `DRAW`. The server fills chests once (`features/places.ts`).
+
 Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, grounds and small plants (ids 200-215). Code that means "a trunk", "leaves", "a small plant" or "ground to dig" uses `isLog`, `isLeaves`, `isFlower` and `isEarth`, not one block id. Each kind of leaves also has a `freeLeaf` form that gives none back, for those Pip puts down in survival (ids 225-230).
 
 `world.groundY` is the surface: where a cave opens on a hillside it gives the height the hill had, unless someone has changed that block.
+
+## Map, boats and fishing
+
+`features/map.ts` keeps each player's walked chunks and found places by name (limits in `MAP`); `markFound` puts a place on one. `features/boats.ts`: a boat is a saved flying entity with `pick`, so it can be pointed at; its rower's game moves it and the server checks each move with `boatFits`. `features/fishing.ts` keeps each line, when it bites and whether the pull was in time.
 
 ## Weather (`features/weather.ts`)
 

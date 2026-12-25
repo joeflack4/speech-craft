@@ -187,7 +187,7 @@ describe('what a bad client sends', () => {
   it('large messages go compressed', async () => {
     const { server } = await start();
     expect((await play(server.port, 'Ana')).ws.extensions).toContain('permessage-deflate');
-    expect(PROTOCOL).toBe(31);
+    expect(PROTOCOL).toBe(32);
   });
 });
 

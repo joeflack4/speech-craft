@@ -17,6 +17,7 @@ import { fixesFor } from './build-limits';
 import { FULL, blockFull } from './caps';
 import { buildContext } from './context';
 import { Guesses, browserAddresses, codeCookie, cookieCode, messageLimit, newCode, onlyHere, tryCode } from './door';
+import { findPlace, placeQuestion } from './features/find';
 import { pipTurn } from './features/pip';
 import { FRIEND_PORTS, decodeInvite, encodeInvite, inviteCodes, newKey, relay } from './friends';
 import './features';
@@ -396,6 +397,22 @@ export async function startServer(options: ServerOptions = {}) {
         tellOthers(event);
         return;
       }
+      // So is "is there anything to find here?", from what the world says is there.
+      const wanted = !moderate(text) && placeQuestion(text);
+      if (wanted) {
+        const found = findPlace(room.game, player, wanted);
+        const reply = `${found.message}.`.replace(/([.!?])\.$/, '$1');
+        const event = {
+          type: 'agent_event' as const, requesterId: player.id, stage: 'result' as const, reply, emote: 'happy' as const,
+          focusPosition: found.position, results: [{ action: 'find_place', ...found }], trace: [],
+        };
+        tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+        note('user', player.name, text);
+        note('agent', PERSONA.name, reply);
+        send(player, event);
+        tellOthers(event);
+        return;
+      }
       // "Yes", "no" and "move it here" to a build that is waiting are settled here.
       const answered = !moderate(text) && answerByWord(room.game, player, text, view);
       if (answered) {
@@ -458,7 +475,7 @@ export async function startServer(options: ServerOptions = {}) {
       const failures = outcome.results.filter((r) => !r.ok).map((r) => `${r.message}.`);
       const allFailed = failures.length > 0 && failures.length === outcome.results.length;
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
-      const plans = outcome.results.filter((r) => r.ok && r.action === 'build_plan').map((r) => `${r.message}.`);
+      const plans = outcome.results.filter((r) => r.ok && (r.action === 'build_plan' || r.action === 'find_place')).map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
       let reply = held ? held.reply : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
       // "Try again in a little while" isn't so when the day's limit is reached.

@@ -1,5 +1,6 @@
 import { B, BLOCKS, isCrop, isFlower, isLeaves, isLog, isPlant } from './blocks';
 import { isShaped, rayBoxes, blockBoxes, fenceJoins } from './shapes';
+import { PLACE_GEN, yardAt } from './places';
 import { CHUNK_SIZE, GENERATOR, HEIGHT, chunkIndex, generateChunk, heightAt } from './terrain';
 import type { Edit, Vec3 } from './types';
 
@@ -88,6 +89,13 @@ export class World {
     }
   }
 
+  /** What has been changed in one chunk, without making the chunk. */
+  *editsIn(cx: number, cz: number): Generator<Edit> {
+    for (const [i, b] of this.edits.get(chunkKey(cx, cz)) ?? []) {
+      yield [cx * CHUNK_SIZE + (i % CHUNK_SIZE), Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE)), cz * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE), b];
+    }
+  }
+
   apply(edits: readonly Edit[]): void {
     for (const [x, y, z, b] of edits) this.setBlock(x, y, z, b);
   }
@@ -118,7 +126,7 @@ export class World {
   /** Where a cave opens to the sky, the ground is still the hillside, not the cave floor. */
   private overCave(x: number, y: number, z: number): number {
     if (this.gen < 2) return y;
-    const h = heightAt(this.seed, x, z, this.gen);
+    const h = (this.gen >= PLACE_GEN ? yardAt(this.seed, x, z) : undefined) ?? heightAt(this.seed, x, z, this.gen);
     if (y >= h) return y;
     const edits = this.edits.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)));
     return edits?.has(chunkIndex(mod(x, CHUNK_SIZE), h, mod(z, CHUNK_SIZE))) ? y : h;

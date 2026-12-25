@@ -2,7 +2,7 @@
  * "How do I make a pickaxe?", answered from the recipe list without a model. Every word of the answer comes from the
  * game's own names; none of the player's words are repeated.
  */
-import { BLOCK_LIST, animalHelp, blockItem, bookRecipes, canCraft, farmSource, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
+import { BLOCK_LIST, animalHelp, blockItem, bookRecipes, canCraft, farmSource, fishSource, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
 
 const QUESTION = /^(?:(?:hey|hi|ok|okay|so|and)[, ]+)?(?:pip[,:]? +)?(?:how +(?:(?:do|can|would|should) +(?:i|you|we)|to) +(?:make|craft|get|build)|(?:what(?: +do +i +need|'?s +the +recipe| +is +the +recipe) +|recipe +)(?:to +make|for)) +(?:(?:a|an|some|the|more|my) +)?([a-z ]{2,30}?)(?: +please)?(?: +pip)?[ ?.!]*$/;
 /** Other words children use. */
@@ -35,7 +35,7 @@ const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]
 export function source(item: string, recipes: CraftRecipe[]): string | undefined {
   const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
   const title = itemDef(item)!.name;
-  const grown = farmSource(item);
+  const grown = farmSource(item) ?? fishSource(item);
   if (grown) return grown;
   if (made?.place === 'furnace') return `${title}: put ${name(Object.keys(made.inputs)[0])} in a furnace, with coal or wood to burn.`;
   if (made) return `${title}: you need ${needs(made)}${made.place ? `, at a ${made.place}` : ''}.`;
