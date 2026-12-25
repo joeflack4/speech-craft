@@ -1,35 +1,86 @@
-// Runs play tests: the real game, real mouse movement, a video of each run.
-//   node playtest/run.mjs edges            every window place, with the game as it is
-//   node playtest/run.mjs edges --old      the same with the old mouse capture, to see the bug
-//   node playtest/run.mjs session          a longer stretch of play
-//   --only bottom,right                    just these places (inside, bottom, right, left, full)
-//   --my-world                             play a copy of the world saved by the installed game
-//   --world <folder>                       play a copy of this saved world
+// Runs play tests: the game is played, checked and filmed.
+//   node playtest/run.mjs                    every scenario, quietly: a browser nobody sees and a server of its own
+//   node playtest/run.mjs survival pip       just these
+//   --real                                   the desktop app in view, with the real mouse and keyboard (Windows)
+//   --repeat 10                              that many times over, to see that they are steady
+//   --software                               draw without a graphics card, as CI does
+//   --only bottom,right                      real runs: these window places (inside, bottom, right, left, full)
+//   --old                                    real runs: the old mouse capture, to see the camera bug
+//   --my-world                               play a copy of the world saved by the installed game
+//   --world <folder>                         play a copy of this saved world
 import fs from 'node:fs';
 import path from 'node:path';
+import { open, run } from './lib/game.mjs';
+
+const SCENARIOS = ['session', 'survival', 'creatures', 'raid', 'garden', 'pip', 'map', 'menu', 'together', 'edges'];
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const names = args.filter((a, i) => !a.startsWith('--') && !['--only', '--world'].includes(args[i - 1]));
-const scenarios = names.length && !names.includes('all') ? names : ['edges', 'session'];
-const world = flag('--my-world') ? path.join(process.env.APPDATA ?? '', 'Speech Craft', 'world') : value('--world');
-if (world && !fs.existsSync(world)) { console.error(`No saved world at ${world}`); process.exit(2); }
-const options = { oldCapture: flag('--old'), world, only: value('--only')?.split(',') };
+const names = args.filter((a, i) => !a.startsWith('--') && !['--only', '--world', '--repeat'].includes(args[i - 1]));
+const fail = (why) => { console.error(why); process.exit(2); };
 
-console.log('Play test: the mouse and keyboard are in use while this runs. Leave them alone until it ends.');
-const all = [];
-for (const name of scenarios) {
+run.real = flag('--real');
+run.software = flag('--software');
+run.oldCapture = flag('--old');
+run.world = flag('--my-world') ? path.join(process.env.APPDATA ?? '', 'Speech Craft', 'world') : value('--world');
+if (run.world && !fs.existsSync(run.world)) fail(`No saved world at ${run.world}`);
+if (!run.real && (run.oldCapture || flag('--only'))) fail('--old and --only are about the real window and mouse: add --real.');
+const repeat = Number(value('--repeat') ?? 1);
+
+const chosen = names.length && !names.includes('all') ? names : SCENARIOS;
+const unknown = chosen.filter((n) => !SCENARIOS.includes(n));
+if (unknown.length) fail(`No scenario called ${unknown.join(', ')}. There are: ${SCENARIOS.join(', ')}.`);
+const scenarios = [];
+for (const name of chosen) {
   const scenario = await import(`./scenarios/${name}.mjs`);
-  console.log(`\n== ${name}: ${scenario.about}`);
-  all.push(...(await scenario.run(options)));
+  // A scenario runs both ways unless it says otherwise.
+  if (scenario.only && scenario.only !== (run.real ? 'real' : 'quiet')) console.log(`Leaving out ${name}: it only runs ${scenario.only === 'real' ? 'with --real' : 'quietly'}.`);
+  else scenarios.push({ name, ...scenario });
+}
+
+if (run.real) {
+  console.log('\nTHE MOUSE AND KEYBOARD OF THIS COMPUTER ARE ABOUT TO BE TAKEN OVER, and the game comes into view.\nLeave them alone until it ends. Press Ctrl+C now to stop.');
+  for (let s = 8; s > 0; s--) {
+    process.stdout.write(` ${s}`);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  console.log();
+} else console.log('Quiet play test: nothing appears on screen, and your mouse and keyboard stay yours.');
+
+const all = [];
+for (let round = 1; round <= repeat; round++) {
+  for (const scenario of scenarios) {
+    console.log(`\n== ${scenario.name}${repeat > 1 ? ` (${round} of ${repeat})` : ''}: ${scenario.about}`);
+    let results;
+    try {
+      results = await scenario.run({ world: run.world, oldCapture: run.oldCapture, only: value('--only')?.split(',') });
+    } catch (err) {
+      console.error(`  ${err.message}`);
+      // What was still open is kept, with its pictures and video.
+      results = [];
+      for (const game of [...open].reverse()) {
+        if (!err.message.startsWith('Gave up')) {
+          await game.picture('gave up');
+          game.checks.push({ when: 'The scenario ran to its end', ok: false, lines: [`BAD ${err.message.split('\n')[0]}`] });
+        }
+        results.unshift({ name: game.name ? `${scenario.name}, ${game.name}` : scenario.name, ...(await game.finish()) });
+      }
+      if (!results.length) results = [{ name: scenario.name, passed: false, seconds: 0, checks: [{ when: 'It started', ok: false, lines: [`BAD ${err.message}`] }], out: '' }];
+    }
+    for (const r of results) all.push({ ...r, round });
+    for (const r of results) {
+      // Kept beside the next round's, which writes over the folder.
+      if (repeat > 1 && !r.passed && r.out) fs.cpSync(r.out, `${r.out}-failed-${round}`, { recursive: true });
+    }
+  }
 }
 
 console.log('\nResults');
 for (const r of all) {
-  console.log(`${r.passed ? 'PASS' : 'FAIL'}  ${r.name}`);
+  console.log(`${r.passed ? 'PASS' : 'FAIL'}  ${r.name}${repeat > 1 ? ` #${r.round}` : ''} (${r.seconds} s)`);
   for (const c of r.checks.filter((c) => !c.ok)) for (const line of c.lines.filter((l) => l.startsWith('BAD'))) console.log(`        ${c.when}: ${line.slice(4)}`);
-  console.log(`        ${path.relative(process.cwd(), r.out)}`);
+  if (r.out) console.log(`        ${path.relative(process.cwd(), r.out)}`);
 }
 const failed = all.filter((r) => !r.passed).length;
 console.log(failed ? `\n${failed} of ${all.length} failed.` : `\nAll ${all.length} passed.`);

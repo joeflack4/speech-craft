@@ -1,18 +1,17 @@
 // A longer stretch of play: walk, jump, break, place, fly, open and close the bag, the menu and the chat box.
 // After each step the camera must still turn every way. That is how a "sometimes" bug is hunted: by checking the
 // same thing after everything a player does.
-import { sleep, startGame } from '../lib/game.mjs';
+import { run as how, sleep, startGame } from '../lib/game.mjs';
 import { bounds, places } from '../lib/places.mjs';
 
 export const about = 'Plays for a while (walk, jump, break, place, fly, bag, menu, chat) and checks the camera after each step.';
 
-const ESC = 27;
-
-export async function run({ oldCapture, world, only }) {
-  const place = places()[only?.[0] ?? 'inside'];
-  const tag = `${only?.[0] ?? 'inside'}-${oldCapture ? 'old' : 'new'}`;
-  console.log(`\nPlay session: ${place.label}${oldCapture ? ' (old mouse capture)' : ''}`);
-  const game = await startGame({ name: `session-${tag}`, window: bounds(place), fullscreen: !!place.fullscreen, oldCapture, world });
+export async function run({ only }) {
+  const { oldCapture, real } = how;
+  // Window places are of a real screen; a quiet run has none.
+  const place = real ? places()[only?.[0] ?? 'inside'] : { label: 'Quiet run' };
+  const name = real ? `session-${only?.[0] ?? 'inside'}-${oldCapture ? 'old' : 'new'}` : 'session';
+  const game = await startGame({ name, window: real ? bounds(place) : undefined, fullscreen: !!place.fullscreen, world: { time: 0.4 } });
   await game.say(`Play session\n${place.label}`);
   await game.enter();
   await game.checkLook('At the start');
@@ -68,17 +67,17 @@ export async function run({ oldCapture, world, only }) {
   await game.say('Opening the blocks panel and closing it with Esc');
   await game.press('Tab');
   await sleep(400);
-  await game.input.key(ESC);
+  await game.esc();
   await sleep(900);
   const afterEsc = await game.page.evaluate(() => ({ menu: !document.getElementById('menu').hidden, captured: !!document.pointerLockElement }));
   await game.expect('Esc closes the panel without opening the menu', !afterEsc.menu && afterEsc.captured, afterEsc.menu ? 'the menu opened' : afterEsc.captured ? '' : 'mouse not captured');
   if (afterEsc.menu) { await game.press('KeyP'); await sleep(400); }
 
   await game.say('Esc opens the menu, Esc closes it');
-  await game.input.key(ESC);
+  await game.esc();
   await sleep(700);
   await game.input.move(-400, 250);
-  await game.input.key(ESC);
+  await game.esc();
   await sleep(1500);
   const afterMenu = await game.page.evaluate(() => ({ menu: !document.getElementById('menu').hidden, captured: !!document.pointerLockElement }));
   await game.expect('Esc closes the menu and it stays closed', !afterMenu.menu && afterMenu.captured, afterMenu.menu ? 'the menu opened again' : afterMenu.captured ? '' : 'mouse not captured');
@@ -91,7 +90,7 @@ export async function run({ oldCapture, world, only }) {
   await game.page.keyboard.type('/say hello from the play test');
   await game.press('Enter');
   await sleep(600);
-  if (!(await game.state()).captured) { await game.page.mouse.click(640, 360); await sleep(400); }
+  if (!(await game.state()).captured) { await game.button('left'); await sleep(400); }
   await game.checkLook('After chatting');
 
   if (survival) {
@@ -110,5 +109,5 @@ export async function run({ oldCapture, world, only }) {
     await game.checkLook('While flying');
   }
 
-  return [{ name: `Play session, ${place.label.toLowerCase()}`, ...(await game.finish()) }];
+  return [{ name: real ? `Play session, ${place.label.toLowerCase()}` : 'Play session', ...(await game.finish()) }];
 }

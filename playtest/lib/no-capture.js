@@ -1,0 +1,33 @@
+// Only for quiet runs: the page never gets the real mouse. The capture is pretended, the way a browser does it, so
+// that the game still takes the movement, loses the mouse on Esc and opens its menu.
+(() => {
+  if (window.__noCapture) return;
+  window.__noCapture = true;
+  let locked = null;
+  const changed = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 0);
+  Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => locked });
+  HTMLCanvasElement.prototype.requestPointerLock = function () {
+    if (locked !== this) { locked = this; changed(); }
+    return Promise.resolve();
+  };
+  Document.prototype.exitPointerLock = () => { if (locked) { locked = null; changed(); } };
+  // Esc takes the mouse back and the page doesn't see that press.
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !locked) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    document.exitPointerLock();
+  }, true);
+  // While captured every click goes to what holds the mouse.
+  addEventListener('mousedown', (e) => {
+    if (!locked || e.target === locked || !e.isTrusted) return;
+    e.stopImmediatePropagation();
+    locked.dispatchEvent(new MouseEvent('mousedown', e));
+  }, true);
+  // The harness puts its pointer back in the middle now and then: that is not the player's hand.
+  addEventListener('mousemove', (e) => {
+    if (!window.__recentre) return;
+    window.__recentre = false;
+    e.stopImmediatePropagation();
+  }, true);
+})();
