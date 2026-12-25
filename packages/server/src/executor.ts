@@ -685,7 +685,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'find_animal':
       case 'find_place':
       case 'stop_fighting':
-      case 'craft_item': {
+      case 'craft_item':
+      case 'pip_gear': {
         if (!ctx.pip) { fail("I can't do that here"); break; }
         const { give, ...done } = ctx.pip.act(v.action, p);
         if (give !== undefined) out.give = give;

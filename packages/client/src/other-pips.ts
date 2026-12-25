@@ -89,7 +89,7 @@ export class OtherPips {
       const at = pip.root.position;
       light.at(at.x, at.y + 0.5, at.z, dt);
       light.on(pip.root);
-      tag.position.copy(at).y += look === 'friend' ? 1.9 : 0.55;
+      tag.position.copy(at).y += look === 'friend' ? (pip.asleep ? 1.1 : 1.9) : 0.55;
     }
   }
 }

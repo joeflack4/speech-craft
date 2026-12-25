@@ -17,6 +17,7 @@ import './boats';
 import './fishing';
 import './water';
 import './pip';
+import './pip-hearts';
 import './plans';
 import './weather';
 // What Pip can't build with what is in the bag.

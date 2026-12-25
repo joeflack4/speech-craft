@@ -43,6 +43,8 @@ export interface Target {
   /** Set for players and entities, to know the same one again. */
   player?: GamePlayer;
   entity?: Entity;
+  /** Set for a player's Pip, which is theirs: the player. */
+  pip?: GamePlayer;
 }
 
 export const playerTarget = (game: Game, player: GamePlayer): Target => ({
@@ -143,7 +145,7 @@ export function chooseTarget(game: Game, e: Entity): Target | undefined {
   const reach = (t: Target) => (t.player ? mind.notice ?? range : range);
   const near = providers.flatMap((provide) => provide(game, e))
     .map((t) => ({ t, d: Math.hypot(...t.pos.map((v, i) => v - e.pos[i])) }))
-    .filter(({ d, t }) => d <= reach(t) && t.alive() && !(t.player && mind.leavesPlayers))
+    .filter(({ d, t }) => d <= reach(t) && t.alive() && !((t.player || t.pip) && mind.leavesPlayers))
     .sort((a, b) => a.d - b.d);
   for (const { t, d } of near) {
     // Some armor makes a player harder to notice.
@@ -156,6 +158,15 @@ export function chooseTarget(game: Game, e: Entity): Target | undefined {
   const old = mind.target;
   if (old?.alive() && e.age - mind.seenAt < MEMORY && flat(e.pos, old.pos) < SIGHT * 1.5) return old;
   return mind.goal?.alive() ? mind.goal : undefined;
+}
+
+/** Makes it go for this at once, unless it is one that hurts nobody. */
+export function turnTo(game: Game, e: Entity, t: Target): void {
+  const mind = mindOf(e);
+  if (!creature(e.kind) || mind.leavesPlayers || harmless(game, mind)) return;
+  mind.target = t;
+  mind.seenAt = e.age;
+  mind.chooseAt = e.age + 1;
 }
 
 /** The gap between a creature's side and its target's. */
@@ -176,7 +187,7 @@ function throwSpore(game: Game, e: Entity, c: Creature, t: Target): void {
 
 function strike(game: Game, e: Entity, c: Creature, t: Target): void {
   if (c.throws) throwSpore(game, e, c, t);
-  else if (gap(e, t) <= c.reach + 0.6 && level(e, t) && sees(game, e, t)) t.hurt(game, t.player || t.entity ? harm(game, e, c) : c.damage, `a ${c.name.toLowerCase()}`, [...e.pos]);
+  else if (gap(e, t) <= c.reach + 0.6 && level(e, t) && sees(game, e, t)) t.hurt(game, t.player || t.entity || t.pip ? harm(game, e, c) : c.damage, `a ${c.name.toLowerCase()}`, [...e.pos]);
 }
 
 function wander(game: Game, e: Entity, mind: Mind): void {
@@ -239,7 +250,7 @@ for (const c of CREATURES) {
   registerBehaviour(c.kind, {
     tick: think,
     hurt(e, game, _amount, by) {
-      // Pip's hits don't draw it, or put it off.
+      // Pip's hits don't put it off. When Pip can get hurt, they draw it (features/pip-hearts.ts).
       if (by.pip) return;
       const mind = mindOf(e);
       if (by.player && !mind.leavesPlayers && !harmless(game, mind)) {

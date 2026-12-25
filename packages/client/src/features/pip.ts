@@ -28,6 +28,10 @@ function foe(g: ClientGame, player: string): { at: Vec3 } | null {
   return { at: [entity.pos[0], entity.pos[1] + (entityKind(entity.kind)?.height ?? 1) * 0.6, entity.pos[2]] };
 }
 
+/** A player's Pip, if it is here to be seen. */
+export const pipAvatar = (player: string, me: string): Avatar | undefined => (player === me ? mine : others.get(player));
+export const pipFighting = (player: string): boolean => targets.has(player);
+
 registerServerMessage('pip:aim', (_game, data: { id: string; target: string | null }) => {
   if (data.target) targets.set(data.id, data.target);
   else targets.delete(data.id);

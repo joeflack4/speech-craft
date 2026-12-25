@@ -120,7 +120,7 @@ export const heldThings = new Map<string, {
 }>();
 
 /** An item as a solid thing about one block across: a cube for a block, and otherwise its picture made thick. */
-function model(id: string): THREE.Object3D | null {
+export function model(id: string): THREE.Object3D | null {
   const item = itemDef(id);
   if (!item) return null;
   const own = heldThings.get(id);

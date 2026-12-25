@@ -11,6 +11,9 @@ export const PIP_FIGHT = {
   reach: 10,
   /** Pip itself never goes further from them than this. */
   leash: 8,
+  /** While it can get hurt: how far to the side of a creature it stands, and how far out at least, to draw it away. */
+  side: 1.1,
+  out: 4,
   /** Seconds between hits, and before the first. */
   every: 1.2,
   first: 0.4,
@@ -59,6 +62,21 @@ export const PIP_ACTIONS: ActionSpec[] = [
       // The kinds of tool come first, so that "a pickaxe" means any of them.
       item: { kind: 'choice', label: 'Item', options: [...TOOL_KINDS.map((k) => option(k, k)), ...allCraftable.map((id) => option(id, itemDef(id)!.name.toLowerCase()))] },
       count: { kind: 'score', label: 'How many', min: 1, max: 64, default: 1 },
+    },
+  },
+  {
+    id: 'pip_gear', groups: ['craft'], title: 'Give the helper something, or take it back', done: 'Okay', minProbability: 0.55,
+    description: "Hand the helper a sword, tool, armor or snack from the player's bag to carry, wear or eat, or ask for it back. Never for making new things or for giving the player blocks.",
+    examples: ['carry this sword', 'wear the iron armor', 'hold this pickaxe', 'have something to eat'],
+    params: {
+      do: { kind: 'choice', label: 'What to do', default: 'take', options: [
+        { id: 'take', label: 'take it', hint: 'carry, hold, use, wear, put on', quiet: true },
+        { id: 'back', label: 'give it back', hint: 'return, take off', quiet: true },
+        { id: 'eat', label: 'eat', hint: 'have a snack', quiet: true },
+      ] },
+      thing: { kind: 'choice', label: 'Which thing', default: 'this', options: ['this', 'all', 'sword', 'tool', 'pickaxe', 'axe', 'shovel', 'hoe', 'shears', 'armor', 'helmet', 'chest', 'legs', 'boots']
+        .map((id) => ({ id, label: id === 'this' ? 'the thing held' : id === 'all' ? 'everything' : id === 'chest' ? 'breastplate' : id === 'legs' ? 'leg guards' : id, quiet: true })) },
+      material: { kind: 'choice', label: 'Made of', default: 'any', options: ['any', 'wooden', 'stone', 'iron', 'diamond', 'breezestone', 'lanternstone', 'cloth'].map((id) => ({ id, label: id, quiet: true })) },
     },
   },
 ];

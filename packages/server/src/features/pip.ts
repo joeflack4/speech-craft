@@ -1,10 +1,9 @@
 /**
  * Pip in the game: fighting beside the player and crafting for them. The server decides all of it.
- * Creatures never go for Pip and nothing can hurt it. Hearts and equipment of its own (issue 63) would go here:
- * `Fighter` for what it has, `strength` for what it hits with.
+ * Its own things are in pip-gear.ts, and its hearts, when it can get hurt, in pip-hearts.ts.
  */
 import {
-  B, PIP_CRAFT_REACH, PIP_FIGHT, blockName, bookRecipes, catalogueFor, creature, itemDef, rayToEntity,
+  B, PIP_CRAFT_REACH, PIP_FIGHT, PIP_WEAPON_SHARE, blockName, bookRecipes, catalogueFor, creature, itemDef, rayToEntity,
   type ActionSpec, type Candidate, type Vec3, unturned,
 } from '@speech-craft/shared';
 import { timeName, type TurnContext } from '../context';
@@ -14,33 +13,13 @@ import { bagOf, sendBag, type Slots } from '../inventory';
 import { addLimits, type Limits } from '../limits';
 import { amount, missingWords, planCraft, type Plan } from '../pip-craft';
 import { listed, name, source } from '../recipe-help';
+import { gearWords, type GearWords } from '../pip-words';
 import { animalAct, animalCandidates } from './animals';
 import { findPlace } from './find';
+import { fighterOf, willing, type Fighter } from './pip-fighter';
+import { asleep, gearByWords, gearIds, wearPip } from './pip-gear';
+import { drawToPip } from './pip-hearts';
 import { heldSlot } from './survival';
-
-interface Fighter {
-  /** The player's own switches: may Pip join fights, and is it shown at all. */
-  fights: boolean;
-  shown: boolean;
-  /** Told to stop, until asked to fight again. */
-  stopped: boolean;
-  /** Asked to protect: takes on whatever comes close. */
-  guard: boolean;
-  target?: string;
-  /** What the clients were last told it is after. */
-  told?: string;
-  readyAt: number;
-  /** How the player's Pip looks, and what the others were last told of it: null for hidden. */
-  look?: 'lantern' | 'friend';
-  seenAs?: 'lantern' | 'friend' | null;
-}
-const fighters = new WeakMap<GamePlayer, Fighter>();
-function fighterOf(player: GamePlayer): Fighter {
-  let f = fighters.get(player);
-  if (!f) fighters.set(player, (f = { fights: true, shown: true, stopped: false, guard: false, readyAt: 0 }));
-  return f;
-}
-const willing = (f: Fighter) => f.fights && f.shown;
 
 /** Whose last request was something that can't be undone, so that "undo" doesn't reach past it. By name. */
 const lasting = (game: Game) => game.scratch('pip-lasting', () => ({ now: new Map<string, string>() })).now;
@@ -57,12 +36,18 @@ const nearest = (game: Game, player: GamePlayer, match: (e: Entity) => boolean =
   game.nearestEntity(player.pos, 'hostile', PIP_FIGHT.reach, (e) => match(e) && fair(game, player, e));
 const called = (e: Entity) => e.def.name.toLowerCase();
 
-/** A share of what the player's own hit would be with what is in their hand. */
+/**
+ * A share of what the player's own hit would be with what is in their hand. With a sword of its own, a bigger share of
+ * that sword's, if that is more.
+ */
 export function strength(game: Game, player: GamePlayer, target: Entity): number {
   const item = game.settings.mode === 'survival' ? bagOf(game, player)[heldSlot(player)]?.item : undefined;
-  const tool = item ? itemDef(item)?.tool : undefined;
-  const night = target.faction === 'hostile' && timeName(game.state.time) === 'night' ? tool?.nightDamage ?? 0 : 0;
-  return Math.max(PIP_FIGHT.least, ((tool?.damage ?? 2) + night) * PIP_FIGHT.share);
+  const night = target.faction === 'hostile' && timeName(game.state.time) === 'night';
+  const damage = (id: string | undefined, bare: number) => {
+    const tool = id ? itemDef(id)?.tool : undefined;
+    return (tool?.damage ?? bare) + (night ? tool?.nightDamage ?? 0 : 0);
+  };
+  return Math.max(PIP_FIGHT.least, damage(item, 2) * PIP_FIGHT.share, damage(gearIds(game, player)[0], 0) * PIP_WEAPON_SHARE);
 }
 
 function aim(game: Game, player: GamePlayer, f: Fighter, target?: Entity): void {
@@ -74,7 +59,7 @@ function aim(game: Game, player: GamePlayer, f: Fighter, target?: Entity): void 
 function fight(game: Game, player: GamePlayer): void {
   const f = fighterOf(player);
   let target: Entity | undefined;
-  if (!player.vitals.dead && willing(f) && !f.stopped) {
+  if (!player.vitals.dead && willing(f) && !f.stopped && !asleep(game, player)) {
     const current = f.target ? game.entity(f.target) : undefined;
     target = fair(game, player, current) ? current : f.guard ? nearest(game, player) : undefined;
   }
@@ -86,6 +71,9 @@ function fight(game: Game, player: GamePlayer): void {
   game.tell('pip:strike', { id: player.id, target: target.id });
   // It counts as the player's, without turning the creature round, stopping its blow or shoving it: Pip is no shield.
   game.damageEntity(target, strength(game, player, target), { player, pip: true });
+  // Its sword wears half as fast as a player's.
+  if (game.settings.mode === 'survival' && gearIds(game, player)[0] && (f.swings = (f.swings ?? 0) + 1) % 2 === 0) wearPip(game, player, 0);
+  drawToPip(game, player, target);
 }
 
 registerClientMessage('pip:options', (game, player, data) => {
@@ -147,6 +135,7 @@ function attack(game: Game, player: GamePlayer, wanted: string | null, ctx: Turn
   if (named && !inSight(game, player, named)) return no(`I can't get to that ${called(named)} from here`);
   const target = named ?? nearest(game, player);
   Object.assign(f, { stopped: false, guard: !named, target: target?.id });
+  if (asleep(game, player)) return no("Zzz... I'm still sleepy. Give me something to eat, or let me rest a moment");
   if (named) return yes(`I'm helping you fight the ${called(named)}`);
   return yes(target ? `I'll protect you from the ${called(target)}` : "I don't see any creatures close by, so I'll keep watch");
 }
@@ -232,6 +221,22 @@ addLimits((game, player): Limits => {
   return { 'craft_item.item': why };
 });
 
+// ---------- its own things ----------
+
+/** A request about its things, noted so that "undo" doesn't reach past it. */
+export function gearRequest(game: Game, player: GamePlayer, words: GearWords): Done {
+  const done = gearByWords(game, player, words);
+  if (done.ok) lasting(game).set(player.name, 'giving things');
+  return done;
+}
+
+/** What was asked, filled in from the words themselves where the helper left it open. */
+function gear(game: Game, player: GamePlayer, params: Record<string, string | number | boolean | null>, ctx: TurnContext): Done {
+  const heard = gearWords(ctx.said ?? '');
+  const pick = (key: keyof GearWords, open: string) => (params[key] && params[key] !== open ? String(params[key]) : heard?.[key] ?? open);
+  return gearRequest(game, player, { do: pick('do', 'take') as GearWords['do'], thing: pick('thing', 'this'), material: pick('material', 'any') });
+}
+
 // ---------- one request ----------
 
 export interface PipTurn {
@@ -285,6 +290,7 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
     act(action, params) {
       if (action === 'bring_animal' || action === 'find_animal') return animalAct(game, player, action, params.animal === null ? null : String(params.animal));
       if (action === 'find_place') return findPlace(game, player, String(params.place));
+      if (action === 'pip_gear') return gear(game, player, params, ctx);
       const done = action === 'craft_item' ? craft(game, player, String(params.item), Number(params.count))
         : action === 'attack' ? attack(game, player, params.target === null ? null : String(params.target), ctx) : stop(player);
       if (done.ok) lasting(game).set(player.name, action === 'craft_item' ? 'crafting' : 'fighting');
