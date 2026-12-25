@@ -1,6 +1,7 @@
 /** Original block art, drawn procedurally into one atlas at startup. */
 import { B, BLOCKS, BLOCK_LIST, blockBoxes, hash, shapeId } from '@speech-craft/shared';
 import { farmPaint } from './farm-art';
+import { landPaint, landTops } from './land-art';
 import { furnitureIcon, furniturePaint } from './furniture-art';
 import { plantPaint } from './garden-art';
 import {
@@ -213,6 +214,7 @@ export function makeAtlas(): HTMLCanvasElement {
       default:
         if (ores[block.id]) paint = ores[block.id];
         else if (farmPaint(block.id)) paint = farmPaint(block.id)!;
+        else if (landPaint(block.id)) paint = landPaint(block.id)!;
         else if (used[block.id]) paint = used[block.id];
         else if (block.furniture) paint = furniturePaint(block.id) ?? paint;
         else if (block.kind === 'plant') paint = plantPaint(block.key);
@@ -221,6 +223,7 @@ export function makeAtlas(): HTMLCanvasElement {
     }
     tile(block.id, paint);
   }
+  for (const [index, paint] of landTops) tile(index, paint);
   tile(TILE_GRASS_TOP, meadow);
   tile(TILE_LOG_TOP, (x, y) => {
     const d = Math.hypot(x - 7.5, y - 7.5);

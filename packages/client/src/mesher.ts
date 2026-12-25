@@ -11,6 +11,10 @@ export const TILE_LOG_TOP = 241;
 export const TILE_WORKBENCH_TOP = 242;
 export const TILE_FURNACE_TOP = 243;
 export const TILE_CHEST_TOP = 244;
+export const TILE_MOSS_TOP = 245;
+export const TILE_LITTER_TOP = 246;
+export const TILE_JUNGLE_TOP = 247;
+export const TILE_AMBER_TOP = 248;
 
 /** `light` is sky light and block light for each corner, 0 to 1. */
 export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array }
@@ -36,6 +40,10 @@ export const FACES: { n: V3; corners: V3[] }[] = [
 export function tileFor(block: number, ny: number): number {
   if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
   if (block === B.log && ny !== 0) return TILE_LOG_TOP;
+  if (block === B.jungle_log && ny !== 0) return TILE_JUNGLE_TOP;
+  if (block === B.amber_log && ny !== 0) return TILE_AMBER_TOP;
+  if (block === B.moss_grass) return ny > 0 ? TILE_MOSS_TOP : ny < 0 ? B.dirt : block;
+  if (block === B.litter) return ny > 0 ? TILE_LITTER_TOP : ny < 0 ? B.dirt : block;
   // Furrows on top, plain earth round the sides.
   if ((block === B.soil || block === B.wet_soil) && ny <= 0) return B.dirt;
   if (ny !== 0) {

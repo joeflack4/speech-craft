@@ -15,3 +15,4 @@ export * from './animals';
 export * from './thinking';
 export * from './furniture';
 export * from './pip';
+export * from './weather';

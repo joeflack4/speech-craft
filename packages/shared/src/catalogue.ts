@@ -26,7 +26,11 @@ export const GIVE_BLOCKS = [
   // The blocks before the ores, so that "give me diamond" means the block.
   'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
   'coal_ore', 'iron_ore', 'diamond_ore', 'lanternstone_ore', 'breezestone_ore',
+  // Last, so that "give me leaves" or "a log" still means the usual ones.
+  'jungle_log', 'amber_log', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles', 'mud', 'moss_grass', 'litter',
+  'fern', 'toadstool', 'reeds', 'bluebell', 'tulip', 'seashell',
 ] as const;
+export const WEATHERS = ['clear', 'rain', 'storm'] as const;
 
 /** The ways Pip can turn something, seen by the player. */
 export const TURN_WAYS = ['right', 'left', 'around', 'toward_me'] as const;
@@ -49,6 +53,10 @@ const WORDS: Record<string, string> = {
   pirate_ship: 'ship, boat, sailing ship, pirates', rocket: 'spaceship, space ship, rocket ship', treasure_cave: 'cave, secret cave, treasure',
   playground: 'play park, slide, swings, seesaw', windmill: 'wind mill', market_stall: 'market, shop, store, stand, stall', dinosaur: 'dino',
   dragon: 'dragon statue', maze: 'labyrinth, hedge maze',
+  toadstool: 'mushroom', litter: 'fallen leaves', moss_grass: 'jungle grass', seashell: 'shell', pine_needles: 'pine leaves',
+};
+const WEATHER_WORDS: Record<string, string> = {
+  clear: 'sunny, dry, stop the rain, no more rain, stop the storm', rain: 'raining, rainy, shower, snow, snowing', storm: 'stormy, thunder, thunderstorm',
 };
 
 const PLAN_WORDS: Record<string, string> = {
@@ -69,7 +77,7 @@ export const GROUPS: ActionGroup[] = [
   { id: 'nature', label: 'Shape the land', hint: 'Water, hills, holes, plants and scenery, or clearing and flattening ground', examples: ['add a waterfall here', 'flatten the ground'] },
   { id: 'craft', label: 'Craft an item', hint: 'Make a tool, weapon or other item for the bag from what the player carries', examples: ['make me a pickaxe', 'craft some torches'] },
   { id: 'fight', label: 'Fight or protect', hint: 'Attack creatures, defend the player, or stop fighting', examples: ['attack that mossling', 'protect me'] },
-  { id: 'world', label: 'Change the whole world', hint: 'The time of day', examples: ['make it night'] },
+  { id: 'world', label: 'Change the whole world', hint: 'The time of day and the weather', examples: ['make it night', 'make it rain'] },
   { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, hand them a block, or bring or find an animal', examples: ['take me to the tower', 'give me glass'] },
   { id: 'undo', label: 'Take back or bring back', hint: 'Undo or redo what the helper did last', examples: ['undo', 'I liked it better before'] },
 ];
@@ -142,6 +150,10 @@ export const CATALOGUE: ActionSpec[] = [
   {
     id: 'set_time', groups: ['world'], title: 'Change the time of day', done: 'I made it {time}', description: 'Morning, noon, sunset or night.',
     examples: ['make it night'], params: { time: { kind: 'choice', label: 'Time', options: opts(TIMES) } },
+  },
+  {
+    id: 'set_weather', groups: ['world'], title: 'Change the weather', done: 'I changed the weather', description: 'Rain (snow where it is cold), a storm with soft thunder, or clear skies.',
+    examples: ['make it rain', 'stop the rain', 'stop the storm', 'make it snow'], params: { weather: { kind: 'choice', label: 'Weather', options: opts(WEATHERS, WEATHER_WORDS).map((o) => (o.id === 'clear' ? { ...o, label: 'clear or stop' } : o)) } },
   },
   {
     id: 'teleport_player', groups: ['me'], title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',

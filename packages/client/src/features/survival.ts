@@ -1,5 +1,5 @@
 /** Survival on screen: the hotbar with your things, digging that takes a while, the bag and crafting. */
-import { B, BAG_SLOTS, HOTBAR_SLOTS, bookRecipes, canOpen, digSeconds, facingFromYaw, itemDef, knowsRecipe, placement, raycast, type Stack, type Vec3 } from '@speech-craft/shared';
+import { B, BAG_SLOTS, HOTBAR_SLOTS, bookRecipes, canOpen, digSeconds, facingFromYaw, isEarth, itemDef, knowsRecipe, placement, raycast, type Stack, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerServerMessage, type Aim, type ClientGame } from '../hooks';
 import { note } from '../menu';
 import { recipeBook } from '../recipe-book';
@@ -133,7 +133,7 @@ function use(game: ClientGame, aim: Aim): void {
   if (aim.block && (usableBlocks.has(aimed) || canOpen(aimed))) { game.send({ type: 'interact', block: aim.block.block }); return; }
   const stack = held(game);
   const item = stack ? itemDef(stack.item) : undefined;
-  if (item?.tool?.kind === 'hoe' && aim.block && (aimed === B.grass || aimed === B.dirt)) { select(game); game.tell('farming:till', { block: aim.block.block }); return; }
+  if (item?.tool?.kind === 'hoe' && aim.block && isEarth(aimed)) { select(game); game.tell('farming:till', { block: aim.block.block }); return; }
   if (item?.food) { game.tell('survival:eat', { slot: select(game) }); return; }
   if (!aim.block || item?.block === undefined) return;
   const edits = placement((x, y, z) => game.world.getBlock(x, y, z), item.block, facingFromYaw(game.player.yaw), aim.block);
