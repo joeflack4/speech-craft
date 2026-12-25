@@ -25,6 +25,8 @@ function loadKeys() {
 async function main() {
   await app.whenReady();
   loadKeys();
+  // The speech program and model that came with the app; run from source, those `npm run voice` fetched.
+  process.env[app.isPackaged ? 'SPEECH_CRAFT_VOICE_DIR' : 'SPEECH_CRAFT_VOICE_SPARE'] = path.join(app.isPackaged ? process.resourcesPath : __dirname, 'voice');
   const host = '127.0.0.1';
   server = await startServer({
     port: await pickPort(host),
