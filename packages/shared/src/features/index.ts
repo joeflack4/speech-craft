@@ -20,3 +20,4 @@ export * from './map';
 export * from './boats';
 export * from './find';
 export * from './fishing';
+export * from './preview';
