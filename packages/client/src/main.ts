@@ -22,7 +22,8 @@ import { Outline } from './outline';
 import { capture, LookFilter } from './pointer';
 import { Player } from './player';
 import { Remotes } from './remote';
-import { ForParents, isHere } from './parents';
+import { me, whoAmI } from './me';
+import { ForParents } from './parents';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
 import { initSounds, setListening } from './sounds';
@@ -194,7 +195,7 @@ const voice = new VoiceInput({
     setListening(active);
     $('mic').classList.toggle('on', active);
     $('listening').hidden = !active;
-    $('listeningto').textContent = how === 'browser' ? "The sound goes to your browser's maker" : isHere() ? 'The sound stays on this computer' : 'The sound goes to the computer that runs the game';
+    $('listeningto').textContent = how === 'browser' ? "The sound goes to your browser's maker" : me.owner && !me.hosted ? 'The sound stays on this computer' : 'The sound goes to the computer that runs the game';
     avatar.setMood(active ? 'listening' : 'idle');
   },
   interim(text) { chatInput.value = text; },
@@ -755,6 +756,7 @@ sessionStorage.removeItem(GOODBYE);
 
 bindMenu();
 drawHotbar();
+void whoAmI();
 
 // ---------- loop ----------
 let last = performance.now();
