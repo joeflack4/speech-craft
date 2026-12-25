@@ -34,7 +34,7 @@ export function pipSpot(game: Game, player: GamePlayer): Vec3 {
   const [fx, fz] = forwardFromYaw(player.yaw);
   const [px, py, pz] = player.pos;
   const at = (ahead: number, right: number, y = py): Vec3 => [px + fx * ahead - fz * right, y, pz + fz * ahead + fx * right];
-  if (asleep(game, player)) return at(1.3, 1.1);
+  if (asleep(game, player)) return at(3, 1.2);
   const target = fighterOf(player).target;
   const foe = target ? game.entity(target) : undefined;
   if (!foe) return at(2.7, 1.6);

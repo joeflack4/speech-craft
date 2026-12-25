@@ -20,6 +20,7 @@ import { addItem, bagOf, recordOf } from '../src/inventory';
 import { launch } from '../src/projectiles';
 import { startServer } from '../src/server';
 import { GameState } from '../src/state';
+import { Worlds } from '../src/worlds';
 import { Client } from './client-kit';
 import { gearWords } from '../src/pip-words';
 
@@ -187,6 +188,69 @@ describe("Pip's things", () => {
     a.tell('give', { from: 0 });
     a.state.setTime(0);
     expect(strength(a.game, a.player, e)).toBe(9 / 2);
+  });
+});
+
+describe('item totals', () => {
+  it('stay the same when the player dies and drops the bag', () => {
+    const a = arena();
+    a.game.changeSettings({ features: { survival: { keepBag: false } } });
+    a.give(a.one('iron_sword'), a.one('iron_boots'), { item: 'apple', count: 5 });
+    a.tell('give', { from: 0 });
+    a.tell('give', { from: 1 });
+    const before = a.total();
+    a.game.damagePlayer(a.player, 100, 'drowning');
+    expect(a.total()).toEqual(before);
+    expect(gearIds(a.game, a.player)).toEqual(['iron_sword', '', '', '', '', 'iron_boots']);
+    a.game.respawn(a.player);
+    a.run(1);
+    expect(a.total()).toEqual(before);
+  });
+
+  it('stay the same through deleting a world and bringing it back', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sc-pip-'));
+    try {
+      const worlds = new Worlds(dir, 1337);
+      const { id } = worlds.create('Pip', undefined, 'survival');
+      const a = arena({ state: worlds.open(id) });
+      a.give(...KIT.map((item) => a.one(item)));
+      for (let from = 0; from < KIT.length; from++) a.tell('give', { from });
+      const before = a.total();
+      worlds.save(id, a.state);
+      worlds.remove(id);
+      worlds.restore(id);
+      const b = arena({ state: worlds.open(id) });
+      expect(gearIds(b.game, b.player)).toEqual(KIT);
+      expect(b.total()).toEqual(before);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('stay the same with two connections of one player, over a real server', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sc-pip-'));
+    const state = new GameState(1337);
+    const bag = [{ item: 'iron_sword', count: 1 }, ...Array(BAG_SLOTS - 1).fill(null)];
+    state.extra = { settings: { mode: 'survival', peaceful: true, mods: {}, features: {} }, data: { survival: { players: { '@ana': { bag } } } } };
+    state.save(dir);
+    const server = await startServer({ port: 0, host: '127.0.0.1', dataDir: dir, env: { EFFECTS_DECIDERS: 'rules', HF_TOKEN_PATH: '/nonexistent' } });
+    try {
+      const give = { type: 'feature', name: 'pip:give', data: { from: 0 } } as const;
+      const first = await Client.join(server.port, 'Ana', undefined, 'tab-number-one');
+      const second = await Client.join(server.port, 'Ana', undefined, 'tab-number-two');
+      expect(second.welcome.name).toBe('Ana 2');
+      second.client.send(give);
+      first.client.send(give);
+      await first.client.next('feature', (m) => m.name === 'pip:wears' && (m.data as any).gear[0] === 'iron_sword');
+      // The same tab again takes the old connection's place, and finds the same Pip.
+      const again = await Client.join(server.port, 'Ana', undefined, 'tab-number-one');
+      const own = await again.client.told('pip:own');
+      expect(own.slots.filter(Boolean)).toEqual([{ item: 'iron_sword', count: 1 }]);
+      expect((await again.client.told('survival:bag')).slots.filter(Boolean)).toEqual([]);
+      await again.client.close();
+      await second.client.close();
+    } finally {
+      await server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
