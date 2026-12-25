@@ -1,6 +1,7 @@
 /** Rename, delete and bring back worlds, from the title screen of the computer that runs the game. */
 import type { DeletedWorld, WorldInfo } from '@speech-craft/shared';
-import { isHere, sum } from './parents';
+import { whoAmI } from './me';
+import { sum } from './parents';
 import './world-admin.css';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] => {
@@ -23,8 +24,11 @@ export class WorldTools {
   private readonly overlay = el('div', '', 'overlay');
   private readonly card = el('div', '', 'card');
 
-  constructor(private readonly picked: () => WorldInfo | undefined, private readonly reload: () => Promise<void>) {
-    if (!isHere()) return;
+  constructor(private readonly picked: () => WorldInfo | undefined, private readonly reload: () => Promise<void>) {}
+
+  /** The buttons are only for the owner, so they go on the page once the server has said who that is. */
+  private mount(): void {
+    if (this.row.isConnected) return;
     this.row.id = 'worldtools';
     this.row.append(button('Rename', () => this.showRename()), button('Delete', () => this.showDelete()), this.bin);
     this.told.id = 'worldtold';
@@ -41,7 +45,11 @@ export class WorldTools {
 
   /** When the list is drawn again. */
   update(): void {
-    if (isHere()) void this.deleted().then((worlds) => { this.bin.hidden = !worlds.length; });
+    void whoAmI().then(async ({ owner }) => {
+      if (!owner) return;
+      this.mount();
+      this.bin.hidden = !(await this.deleted()).length;
+    });
   }
 
   private async deleted(): Promise<DeletedWorld[]> {

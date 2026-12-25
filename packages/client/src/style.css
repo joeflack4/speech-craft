@@ -69,10 +69,10 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #worlds button b { overflow-wrap: anywhere; }
 #worlds button small { font-weight: 400; white-space: nowrap; }
 #worlds button.on { background: #ffd76a; color: #2b2440; }
-#worldbuttons, #newform, #joinform, #codeform { display: flex; gap: 8px; }
+#worldbuttons, #newform, #joinform, #ownerform, #codeform { display: flex; gap: 8px; }
 #codeform { flex-wrap: wrap; }
 #codeform p { flex-basis: 100%; margin: 0; }
-#newform input:not([type=checkbox]), #joinform input, #codeform input { flex: 1; min-width: 0; }
+#newform input:not([type=checkbox]), #joinform input, #ownerform input, #codeform input { flex: 1; min-width: 0; }
 #newform { flex-wrap: wrap; }
 #newkeeprow { order: 1; width: 100%; }
 #newkeeprow[hidden] { display: none; }

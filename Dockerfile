@@ -2,7 +2,7 @@ FROM node:24-slim AS build
 WORKDIR /app
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 # Includes packages/effects (the agent library), which `npm run build` compiles first and bundles into the server.
-# Keys are not baked in: pass TYPESAFE_API_KEY and HF_TOKEN at run time (Secret Manager on Cloud Run).
+# Nothing secret is baked in. The hosted version's settings and codes are given when it starts (see docs/hosting.md).
 COPY . .
 RUN npm ci && npm run build
 
