@@ -4,7 +4,7 @@
  */
 import {
   B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, toolDrops,
-  type Edit, type ItemDef, type Vec3,
+  type Edit, type ItemDef, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { dropBag, dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
@@ -105,13 +105,13 @@ export function wear(game: Game, player: GamePlayer): void {
 }
 
 const nearTrunk = (game: Game, [x, y, z]: Vec3) => {
-  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) if (game.getBlock(x + dx, y + dy, z + dz) === B.log) return true;
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) if (isLog(game.getBlock(x + dx, y + dy, z + dz))) return true;
   return false;
 };
 
 /** What digging a block gives. Leaves sometimes turn into food instead, so placing them again is no food machine. */
 function drops(game: Game, at: Vec3, block: number, held?: ItemDef): { item: string; count: number }[] {
-  if (block === B.leaves && held?.tool?.kind !== 'shears') {
+  if (isLeaves(block) && held?.tool?.kind !== 'shears') {
     const roll = Math.random();
     if (roll < BERRIES) return [{ item: 'berries', count: 1 }];
     if (roll < BERRIES + APPLE && nearTrunk(game, at)) return [{ item: 'apple', count: 1 }];

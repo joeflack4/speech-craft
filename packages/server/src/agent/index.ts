@@ -29,7 +29,7 @@ export const DAILY_LIMITS = {
  */
 const ABOUT = `Changing this block world when asked, and nothing else. It can: build ${STRUCTURES.join(', ')}; add ${FEATURES.join(', ')}; `
   + 'build a whole castle, village, farm, harbour, treehouse camp or fortress; put a door on a building; put furniture in a house (beds, chairs, tables, benches, shelves, wardrobes, rugs, curtains, pictures, clocks and reading lamps); move, copy or remove trees and builds; make its own builds bigger, smaller or a different material; fill or clear areas; '
-  + 'plant a field of crops; set the time of day; teleport the player; hand them a block; undo and redo building. Talking about the game is also its job. '
+  + 'plant a field of crops; set the time of day; make it rain, storm or clear up; teleport the player; hand them a block; undo and redo building. Talking about the game is also its job. '
   + "It can also help the player fight creatures that are close, stop fighting when asked, craft items from the player's bag, and lead a friendly animal to the player or say where one is. "
   + 'It never fights people or breaks builds by fighting, and it cannot undo crafting or fighting. '
   + 'It cannot add windows, animals or people to anything, so it never offers to.';

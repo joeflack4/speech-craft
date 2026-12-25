@@ -37,10 +37,16 @@ beforeEach(() => {
 
 interface Options { mode?: 'survival' | 'creative'; on?: boolean; time?: number; state?: GameState; half?: number }
 /** A flat meadow in the sky that counts as land, not as something built. */
+const flatten = (state: GameState, half: number) => {
+  for (let x = -half; x <= half; x++) for (let z = -half; z <= half; z++) for (let y = F - 3; y < F + 6; y++) state.set(x, y, z, y === F ? B.grass : y < F ? B.stone : B.air);
+  return state;
+};
+const flatState = (half: number) => flatten(new GameState(1337, 2), half);
+
 function arena({ mode = 'survival', on = false, time = NOON, state, half = 24 }: Options = {}) {
   const built = !!state;
   state ??= new GameState(1337);
-  if (!built) for (let x = -half; x <= half; x++) for (let z = -half; z <= half; z++) for (let y = F - 3; y < F + 6; y++) state.set(x, y, z, y === F ? B.grass : y < F ? B.stone : B.air);
+  if (!built) flatten(state, half);
   state.drainEdits();
   state.setTime(time);
   vi.spyOn(state.world, 'placed').mockReturnValue(false);
@@ -448,7 +454,8 @@ describe('where they appear', () => {
   });
 
   it('when full, only unmet ones far away make room: fed, friends and penned ones never vanish', () => {
-    const w = arena({ on: true, half: 32 });
+    // Generator 2, whose ground out past the floor is below it, so that those out there are free to wander.
+    const w = arena({ on: true, half: 32, state: flatState(32) });
     const far = (x: number, z: number) => w.call(FLUFFKIN, [x, UP, z]);
     w.state.set(300, F, 300, B.grass);
     for (let x = 297; x <= 303; x++) for (let z = 297; z <= 303; z++) w.state.set(x, F, z, B.grass);

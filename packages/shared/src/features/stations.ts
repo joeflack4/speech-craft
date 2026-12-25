@@ -5,7 +5,7 @@
 import { registerRecipe } from '../crafting';
 
 /** How many seconds one of each burns for. */
-const FUEL: Record<string, number> = { coal: 64, coal_block: 640, log: 16, planks: 12, stick: 4 };
+const FUEL: Record<string, number> = { coal: 64, coal_block: 640, log: 16, jungle_log: 16, amber_log: 16, planks: 12, stick: 4 };
 export const fuelSeconds = (item: string): number => (Object.hasOwn(FUEL, item) ? FUEL[item] : 0);
 export const fuelItems = (): string[] => Object.keys(FUEL);
 
@@ -31,3 +31,14 @@ recipe('glass', 'Glass', { sand: 1 }, 'glass', 1, 'furnace', 8);
 recipe('stone', 'Stone', { cobble: 1 }, 'stone', 1, 'furnace', 8);
 recipe('brick', 'Brick', { dirt: 1 }, 'brick', 1, 'furnace', 8);
 recipe('coal', 'Coal from wood', { log: 1 }, 'coal', 1, 'furnace', 8);
+
+// What grows in the newer lands does the same jobs, and its small plants each have one.
+for (const leaves of ['willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles']) recipe(`wool_${leaves}`, 'White Wool', { [leaves]: 4 }, 'wool_white', 1, 'workbench');
+recipe('wool_red_tulip', 'Red Wool', { wool_white: 1, tulip: 1 }, 'wool_red', 1, 'workbench');
+recipe('wool_blue_bluebell', 'Blue Wool', { wool_white: 1, bluebell: 1 }, 'wool_blue', 1, 'workbench');
+recipe('wool_green_fern', 'Green Wool', { wool_white: 1, fern: 1 }, 'wool_green', 1, 'workbench');
+recipe('wool_purple_toadstool', 'Purple Wool', { wool_white: 1, toadstool: 1 }, 'wool_purple', 1, 'workbench');
+recipe('glass_shells', 'Glass from shells', { seashell: 4 }, 'glass', 1, 'workbench');
+recipe('sticks_reeds', 'Sticks from reeds', { reeds: 3 }, 'stick', 2);
+recipe('brick_mud', 'Brick', { mud: 1 }, 'brick', 1, 'furnace', 8);
+for (const log of ['jungle_log', 'amber_log']) recipe(`coal_${log}`, 'Coal from wood', { [log]: 1 }, 'coal', 1, 'furnace', 8);

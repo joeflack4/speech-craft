@@ -3,7 +3,7 @@ import {
   B, BLOCKS, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
   inTheWay, isReplaceable, isSolid, namedPieces, pieceItem, planFromChoices, PLANS, seaLevel, shapeId, validateCall,
   type ActionCall, type Plan, type PlanId, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
-  type StructureId, type Vec3, type Wanted,
+  type StructureId, type Vec3, type Wanted, fallsAt, type Weather,
 } from '@speech-craft/shared';
 import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, roomFor, type Lifted } from './containers';
 import type { TurnContext } from './context';
@@ -462,6 +462,17 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         state.setTime(next);
         out.timeChanged = true;
         ok(`I made it ${String(p.time)}`);
+        break;
+      }
+      case 'set_weather': {
+        if (!state.weatherOn) { fail('Weather is switched off in the menu'); break; }
+        const next = String(p.weather) as Weather;
+        tx.weather = [tx.weather?.[0] ?? state.weather.kind, next];
+        ctx.pip?.moved();
+        state.setWeather(next);
+        const here = fallsAt(state.seed, state.gen, Math.floor(ctx.view.pos[0]), Math.floor(ctx.view.pos[2]));
+        ok(next === 'clear' ? 'I made the sky clear' : !here ? `I made it ${next === 'storm' ? 'storm' : 'rain'}, but none falls here in the desert`
+          : next === 'storm' ? 'I made a storm with soft thunder' : here === 'snow' ? 'I made it snow, because it is cold here' : 'I made it rain');
         break;
       }
       case 'teleport_player': {

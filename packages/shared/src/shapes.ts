@@ -1,5 +1,5 @@
 /** What shaped blocks (doors, ladders, stairs, slabs, fences, gates, trapdoors) look like, bump into and do. */
-import { B, BLOCKS, isSolid } from './blocks';
+import { B, BLOCKS, isSolid, isFlower } from './blocks';
 import { SHAPE_FAMILIES, shapeId } from './shape-table';
 import { furnitureBoxes, furniturePartner, furniturePlacement, furnitureTurn, furnitureWhyNot } from './furniture';
 import { HEIGHT } from './terrain';
@@ -25,7 +25,7 @@ export const toggled = (id: number): number => { const s = BLOCKS[id]!.shape!; r
 /** The same block shut, so that an opened door still counts as the one that was built. */
 export const closedForm = (id: number): number => (id === B.wet_soil ? B.soil : canOpen(id) && BLOCKS[id].shape!.open ? toggled(id) : id);
 /** Where a block can be put without wiping anything out. */
-export const isReplaceable = (id: number): boolean => id === B.air || id === B.water || id === B.flower;
+export const isReplaceable = (id: number): boolean => id === B.air || id === B.water || isFlower(id);
 /** Something a door or a slab can rest on: a whole block, or one with a full top. */
 export const holdsUp = (id: number): boolean => {
   const s = BLOCKS[id]?.shape;
