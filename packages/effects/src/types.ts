@@ -17,6 +17,10 @@ export interface ActionSpec {
   done?: string;
   /** How sure (0 to 1) the agent has to be before it does this. For actions that are hard to take back. */
   minProbability?: number;
+  /** The app reads the whole message for this one, such as a list of furniture, so one call does for all of it. */
+  readsAll?: true;
+  /** It may come with `parts`, a list that the app checks itself. */
+  takesParts?: true;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */
   groups?: string[];
 }
@@ -43,6 +47,9 @@ export interface HistoryEntry {
 
 export type Limits = Record<string, Record<string, string>>;
 
+/** `offer` follows "I can", such as "make 8 ladders first". */
+export interface Fix { call: Pick<ActionCall, 'action' | 'params'>; offer: string }
+
 /** Ways of working out what is wanted, for trying out side by side. See `styles`. */
 export interface Thinking {
   /** "flat", "tree", "tree-fast" or "graph". An unknown one means the default. */
@@ -65,6 +72,8 @@ export interface TurnInput {
    * `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. What isn't listed is fine.
    */
   limits?: Limits;
+  /** For some of those: what would make it possible, in the same form. Pip offers it, and a "yes" then does it. */
+  fixes?: Record<string, Record<string, Fix>>;
   /** How to work out what this message asks for. What is left out comes from the agent's own options. */
   thinking?: Thinking;
   /** Whose memory to use ("it", "make it bigger"). The speaker by default. */
@@ -82,6 +91,8 @@ export interface ActionCall {
   amends?: true;
   /** "Next to it" or "by the tree": beside what an earlier call of this turn makes (its index), or beside a candidate. */
   near?: { call: number } | { candidate: string };
+  /** Only for an action with `takesParts`. The app has to check what is in them. */
+  parts?: { part: string; place: string; size: number; material: string }[];
 }
 
 export const EMOTES = ['happy', 'thinking', 'confused', 'excited', 'sorry', 'neutral'] as const;

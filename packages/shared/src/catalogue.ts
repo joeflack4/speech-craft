@@ -7,6 +7,7 @@ const opts = (ids: readonly string[], hints: Record<string, string> = {}): Choic
 export const STRUCTURES = [
   'house', 'cabin', 'tower', 'castle_wall', 'bridge', 'fountain', 'well', 'statue', 'staircase', 'pyramid', 'igloo',
   'treehouse', 'path', 'fence_pen', 'garden', 'campfire', 'lighthouse',
+  'pirate_ship', 'rocket', 'treasure_cave', 'playground', 'windmill', 'market_stall', 'dinosaur', 'dragon', 'maze', 'snowman',
 ] as const;
 export const FEATURES = [
   'waterfall', 'pond', 'river_segment', 'hill', 'pit', 'tree', 'big_tree', 'flowers', 'forest_patch', 'lamp_post', 'rainbow',
@@ -29,6 +30,10 @@ export const GIVE_BLOCKS = [
   'door', 'ladder', 'wood_stairs', 'stone_stairs', 'wood_slab', 'stone_slab', 'fence', 'gate', 'trapdoor',
 ] as const;
 
+/** The ways Pip can turn something, seen by the player. */
+export const TURN_WAYS = ['right', 'left', 'around', 'toward_me'] as const;
+const TURN_WORDS: Record<string, string> = { right: 'sideways, a bit, clockwise', around: 'round, backwards, the other way', toward_me: 'face me, face this way, look at me' };
+
 export type StructureId = (typeof STRUCTURES)[number];
 export type FeatureId = (typeof FEATURES)[number];
 export type MaterialId = (typeof MATERIALS)[number];
@@ -45,6 +50,9 @@ const WORDS: Record<string, string> = {
   lanternstone_ore: 'lanternstone, glowing crystal', torch: 'torches',
   door: 'doors', ladder: 'ladders', wood_stairs: 'stairs', stone_stairs: 'stone steps', wood_slab: 'slab', stone_slab: 'stone slab',
   fence: 'fences', gate: 'gates', trapdoor: 'hatch',
+  pirate_ship: 'ship, boat, sailing ship, pirates', rocket: 'spaceship, space ship, rocket ship', treasure_cave: 'cave, secret cave, treasure',
+  playground: 'play park, slide, swings, seesaw', windmill: 'wind mill', market_stall: 'market, shop, store, stand, stall', dinosaur: 'dino',
+  dragon: 'dragon statue', maze: 'labyrinth, hedge maze',
 };
 
 const PLAN_WORDS: Record<string, string> = {
@@ -77,7 +85,7 @@ export const CATALOGUE: ActionSpec[] = [
     params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
   },
   {
-    id: 'build_plan', groups: ['build'], title: 'Build a big place from many parts', done: 'I built a {plan}',
+    id: 'build_plan', takesParts: true, groups: ['build'], title: 'Build a big place from many parts', done: 'I built a {plan}',
     description: 'A whole place made of many buildings together: a castle, a village, a farm, a harbour, a treehouse camp or a fortress. Not one house, tower or wall.',
     examples: ['make a castle', 'build a village here', 'I want a farm'],
     params: { plan: { kind: 'choice', label: 'Place', options: opts(PLAN_IDS, PLAN_WORDS) }, material, size, at },
@@ -97,6 +105,11 @@ export const CATALOGUE: ActionSpec[] = [
     id: 'move_object', groups: ['change'], title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
     examples: ['move this tree', 'move the house over there'], params: { target, to: destination },
     done: 'I moved it',
+  },
+  {
+    id: 'turn_object', groups: ['change'], title: 'Turn something round', done: 'I turned it', description: 'Rotate a tree or build that stands: left, right, the other way round, or so that it faces the player. Not changing what it is made of.',
+    examples: ['turn the house around', 'turn it left', 'turn it right', 'turn it', 'turn the house', 'make it face me', 'rotate the boat'],
+    params: { target, direction: { kind: 'choice', label: 'Which way', options: opts(TURN_WAYS, TURN_WORDS), default: 'right' } },
   },
   {
     id: 'remove_object', groups: ['change'], title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',

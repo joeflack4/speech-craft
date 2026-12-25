@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid,
+  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid, turnBlock,
   type BuildArgs, type Edit, type Plan, type Vec3, isLeaves
 } from '@speech-craft/shared';
 import { lift, putDown, type Box } from './containers';
@@ -43,7 +43,8 @@ export interface Transaction {
   /** The changes that put back what was there before. */
   restored?: Change[];
   /** Chests and furnaces that went along with a move, from and to. Their blocks aren't in `changes`. */
-  carried?: [Vec3, Vec3][];
+  /** The third is how many quarters they were turned on the way. */
+  carried?: [Vec3, Vec3, number?][];
   /** Chests and furnaces that stayed where they were while what they stand in was made again. */
   kept?: Vec3[];
 }
@@ -273,7 +274,9 @@ export class GameState {
       const [from, to] = backwards ? [next, prev] : [prev, next];
       if (same(from, this.get(x, y, z))) this.set(x, y, z, to);
     }
-    putDown(this, lifted, (at) => carried.find((pair) => String(pair[backwards ? 1 : 0]) === String(at))![backwards ? 0 : 1]);
+    const pairOf = (at: Vec3) => carried.find((pair) => String(pair[backwards ? 1 : 0]) === String(at))!;
+    const turned = lifted.map((l) => ({ ...l, block: turnBlock(l.block, (backwards ? -1 : 1) * (pairOf(l.at)[2] ?? 0)) }));
+    putDown(this, turned, (at) => pairOf(at)[backwards ? 0 : 1]);
     for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
     for (const obj of backwards ? tx.removed : tx.added) this.index(obj);
     if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);

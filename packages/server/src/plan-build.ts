@@ -5,8 +5,8 @@
  * ground, deep water or too much height are left out.
  */
 import {
-  B, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isPlant, isSolid, isTilled, isWater, layoutPlan,
-  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3, isLeaves
+  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isLeaves, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
+  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3,
 } from '@speech-craft/shared';
 import { boxKind } from './containers';
 import type { TurnContext } from './context';
@@ -269,8 +269,8 @@ export function buildPlan(
 export const planCells = (state: GameState, ctx: TurnContext, plan: Plan, args: BuildArgs): Edit[] =>
   arrange(choose(state, ctx, plan, args), plan, args.seed, true, true).edits;
 
-/** Moves or copies a plan, with the ground made ready where it lands. */
-export function movePlan(state: GameState, obj: WorldObject, x: number, z: number, player: string, tx: Transaction, copy: boolean): { obj: WorldObject; stages: Vec3[][] } {
+/** Moves or copies a plan, with the ground made ready where it lands. With `turn` (quarters) it turns where it is. */
+export function movePlan(state: GameState, obj: WorldObject, x: number, z: number, player: string, tx: Transaction, copy: boolean, turn = 0): { obj: WorldObject; stages: Vec3[][] } {
   const recipe = obj.recipe!;
   const plan = recipe.plan!;
   const [fx, fz] = FACING_DIR[recipe.args.facing];
@@ -279,19 +279,21 @@ export function movePlan(state: GameState, obj: WorldObject, x: number, z: numbe
   const kept = state.intact(obj).filter(([cx, cy, cz, b]) =>
     b !== B.air && !(cy < obj.baseY && (b === B.dirt || b === B.cobble)) && (cx - obj.center[0]) * fx + (cz - obj.center[1]) * fz >= from.layout.rect[2]);
   if (!copy) state.erase(obj, tx);
-  const site = findSpot({ ...from, x, z }, false);
-  const level = levelOf(site);
+  const facing = FACINGS[(FACINGS.indexOf(recipe.args.facing) + turn) % 4];
+  const site = turn ? { ...from, x, z, facing } : findSpot({ ...from, x, z }, false);
+  const level = turn ? obj.baseY : levelOf(site);
   const cells = noCells();
   const [dx, dy, dz] = [site.x - obj.center[0], level - obj.baseY, site.z - obj.center[1]];
   for (const [cx, cy, cz, b] of kept) {
-    const [nx, nz] = [cx + dx, cz + dz];
-    if (!taken(state, nx, nz, level, false)) put(cells, [nx, cy + dy, nz, b], 1);
+    const [ux, uz] = turnColumn(cx, cz, obj.center[0], obj.center[1], turn);
+    const [nx, nz] = [ux + dx, uz + dz];
+    if (turn || !taken(state, nx, nz, level, false)) put(cells, [nx, cy + dy, nz, turnBlock(b, turn)], 1);
   }
   groundWork(site, level, cells, false);
   const { edits, stages } = finish(state, cells);
   const moved = state.stamp(edits, {
     kind: obj.kind, name: obj.name, by: player, natural: false, baseY: level, center: [site.x, site.z],
-    recipe: { ...recipe, args: { ...recipe.args, x: site.x, z: site.z } },
+    recipe: { ...recipe, args: { ...recipe.args, x: site.x, z: site.z, facing: site.facing } },
   }, tx, copy ? state.newId() : obj.id);
   return { obj: moved, stages };
 }

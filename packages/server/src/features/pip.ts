@@ -10,7 +10,7 @@ import {
 import { timeName, type TurnContext } from '../context';
 import type { Entity, Game, GamePlayer } from '../game';
 import { registerClientMessage, registerSystem } from '../hooks';
-import { bagOf, sendBag } from '../inventory';
+import { bagOf, sendBag, type Slots } from '../inventory';
 import { addLimits, type Limits } from '../limits';
 import { amount, missingWords, planCraft, type Plan } from '../pip-craft';
 import { listed, name, source } from '../recipe-help';
@@ -157,6 +157,12 @@ function placesBy(game: Game, player: GamePlayer): Set<string> {
   return found;
 }
 const envOf = (game: Game, player: GamePlayer) => ({ recipes: bookRecipes(game.settings), places: placesBy(game, player) });
+
+/** What making this from the bag would leave in it, and what to call it, or null if it can't be made now. */
+export function couldCraft(game: Game, player: GamePlayer, item: string, count: number): { bag: Slots; what: string } | null {
+  const plan = planCraft(envOf(game, player), bagOf(game, player), item, count);
+  return plan.ok ? { bag: plan.bag, what: amount(plan.item, plan.count) } : null;
+}
 
 /** Why a plan didn't work, to say after "you need" or alone. */
 function short(game: Game, plan: Plan & { ok: false }): { needs: string } | { other: string } {

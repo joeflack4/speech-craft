@@ -4,8 +4,8 @@ import { guess } from './deciders/rules.js';
 import { describeBriefly } from './describe.js';
 import { CHANGE_LAST, CHAT, OTHER, UNCLEAR } from './intents.js';
 import { blockedParam, hiddenOptions, isBlocked, reasonsFor, sayLimit } from './limits.js';
-import { findNear, isWhere, resolveRef } from './refs.js';
-import type { ActionCall, ActionGroup, ActionSpec, Candidate, Limited, Limits, ParamSpec, ParamValue, TraceEntry } from './types.js';
+import { findNear, isWhere, resolveRef, type Mentioned } from './refs.js';
+import type { ActionCall, ActionGroup, ActionSpec, Candidate, Fix, Limited, Limits, ParamSpec, ParamValue, TraceEntry } from './types.js';
 import { AGAIN, BIGGER, content, core, SMALLER, statedNumber } from './words.js';
 
 export interface StepInput {
@@ -16,6 +16,8 @@ export interface StepInput {
   context: AskContext;
   /** What "it" means for a kind of thing. */
   previous: (refType: string) => string | undefined;
+  /** What the earlier sentences of this message were about, for a kind of thing. */
+  earlier?: (refType: string) => Mentioned | undefined;
   /** The call that "make it bigger" would change. `index`: it's from this same turn. */
   last?: { call: ActionCall; index?: number };
   /** The index of the call before this one in the same turn, if there is one. */
@@ -24,6 +26,7 @@ export interface StepInput {
   helper: string;
   groups: readonly ActionGroup[];
   limits?: Limits;
+  fixes?: Record<string, Record<string, Fix>>;
   /** Keep what `limits` rules out off the lists. */
   filter: boolean;
   hopLimit: number;
@@ -187,6 +190,13 @@ const FITS = 0.7;
 const LIKELY = 0.4;
 const stated = (a: Answer | undefined): ParamValue | undefined => (a && a.value !== null && (typeof a.value === 'boolean' || a.probability >= LIKELY) ? a.value : undefined);
 
+/** "The boulder", where there is a "big rock". */
+const SURE_OF_THING = 0.85;
+const closeCall = (among: readonly Candidate[]) => {
+  const [near, next] = among.map((c) => c.distance ?? 0).sort((a, b) => a - b);
+  return near !== undefined && next !== undefined && near > next * 0.6;
+};
+
 export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSpec, trace: TraceEntry[], more: Extra = {}): Promise<StepResult> {
   const { text, step, candidates } = input;
   const note = (question: string, answer: unknown, how: string) => trace.push({ stage: 'params', step, decider: 'code', question, answer, note: how });
@@ -195,16 +205,21 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
   const defaulted: string[] = [];
   const extra: Question[] = [];
   const guesses: Record<string, string | undefined> = {};
+  const unsure = new Set<string>();
   for (const [name, p] of Object.entries(spec.params)) {
     if (p.kind !== 'ref') continue;
     const fitting = candidates.filter((c) => c.refType === p.refType);
-    const found = resolveRef(name, p, text, candidates, input.previous(p.refType), input.helper);
+    const found = resolveRef(name, p, text, candidates, input.previous(p.refType), input.helper, input.earlier?.(p.refType));
     if ('id' in found) {
       params[name] = found.id;
       note(name, found.id, found.how);
+    } else if (found.how === 'unclear') {
+      if (!p.optional) return { kind: 'clarify', question: found.question };
     } else if ((found.how === 'ask' || found.how === 'unknown') && fitting.length) {
       const among = found.how === 'ask' ? found.among : fitting;
-      guesses[name] = found.how === 'ask' ? found.guess : undefined;
+      // The nearest one is a fair guess, unless it's hard to take back and another is about as near.
+      guesses[name] = found.how === 'ask' && !(spec.minProbability && closeCall(found.among)) ? found.guess : undefined;
+      if (found.how === 'ask' && !guesses[name]) unsure.add(name);
       // Close ones first: a model gets at most 40.
       const sorted = [...among].sort((a, b) => Number(b.focused ?? false) - Number(a.focused ?? false) || (a.distance ?? Infinity) - (b.distance ?? Infinity)).slice(0, 40);
       extra.push({
@@ -223,7 +238,10 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
   };
   for (const [name, p] of Object.entries(spec.params)) {
     if (name in params) continue;
-    const value = stated(values[name]);
+    const given = values[name];
+    // What isn't there by that name, or could be several, takes a surer answer before it's changed.
+    const doubtful = p.kind === 'ref' && spec.minProbability && given && given.probability < (guesses[`${name}?`] ? SURE_OF_THING : unsure.has(name) ? spec.minProbability : 0);
+    const value = doubtful ? undefined : stated(given);
     if (value !== undefined) {
       params[name] = value;
       const limited = limit(name);
@@ -234,6 +252,7 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
       const unknown = guesses[`${name}?`];
       if (guesses[name]) params[name] = guesses[name]!;
       else if (unknown) return { kind: 'clarify', question: `I can't see "${unknown}". Can you point at what you mean?` };
+      else if (unsure.has(name)) return { kind: 'clarify', question: 'Which one do you mean? Point at it and tell me again.' };
       else if (p.optional) params[name] = null;
       else {
         const usual = candidates.find((c) => c.refType === p.refType && c.focused)?.id ?? input.previous(p.refType);

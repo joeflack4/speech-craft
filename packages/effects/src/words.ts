@@ -6,6 +6,8 @@ const SAME_SIZE: Record<string, string> = {
   giant: 'huge', gigantic: 'huge', enormous: 'huge', massive: 'huge', humongous: 'huge', ginormous: 'huge',
 };
 
+export const SIZES: ReadonlySet<string> = new Set(['large', 'small', 'huge']);
+
 const STOP = new Set(
   `a an the this that these those it its them they here there over up down out of off to in on at by for from with and or then now please just some any me my mine you your we us our i
   is are be do does did can could will would should one ones thing things stuff object item place spot block right left really very so too also again back way more as into onto next near another even`.split(/\s+/),
@@ -63,10 +65,11 @@ const phrases = (text: string) =>
     .replace(/\b(get rid of|take away|take down|knock down|tear down|blow up)\b/g, 'remove')
     .replace(/\b(take (it|that|this) (away|down))\b/g, 'remove $2')
     .replace(/\b(take (it|that|this) back|put (it|that|this) back( how it was)?|go back|oops)\b/g, 'undo that')
+    .replace(/\bbring (it|that|this) back\b/g, 'redo that')
     .replace(/\bmake (it|this|that|the)\b/g, 'set $1');
 export const verbOf = (word: string) => VERB_CLASSES[word] ?? word;
 
-const POLITE = /^(ok(ay)?|hey|hi|hello|well|so|now|then|also|and|please|pls|just|maybe)\b\s*/;
+const POLITE = /^(ok(ay)?|hey|hi|hello|well|so|now|then|also|and|please|pls|just|maybe|um+|uh+|er+|hmm+|first|after that)\b\s*/;
 const ASKING = /^((can|could|would|will) (you|we|i|u)( please)?( (have|get|see))?|i (want|need|wanna)( you)?( to( (have|see))?)?|i('d| would) (like|love)( you)?( to( (have|see))?)?|we (want|need)( you)?( to)?|let's( (have|get))?|how about|what about|help me( to)?|try to|go ahead and)\b\s*/;
 
 /** Takes "Hey Pip, could you please" off the front. `asked`: it was phrased as a wish. */
@@ -83,6 +86,12 @@ export function core(text: string, name?: string): { text: string; asked: boolea
     rest = without;
   }
   return { text: rest.replace(/\s+(please|now|pls)$/, ''), asked };
+}
+
+/** The verb that an example such as "build me a house" starts with. "I want a farm" has none. */
+export function leadVerb(text: string): string {
+  const first = words(core(text).text)[0] ?? '';
+  return STOP.has(first) && !PLAIN_VERBS.has(first) ? '' : verbOf(first);
 }
 
 const WHERE = /\b(next to|near(?:by)?|close to|beside|behind|in front of|in(?=\s+(?:the|my|our|your|this|that)\b)|on top of|on|under|above|over|around|at|by|inside|between|to|into)\s+(?!(?:me|us)\b)/;
@@ -105,4 +114,14 @@ export function parts(text: string): { what: string; where: string; to: boolean 
 export const BIGGER = /\b(bigger|larger|taller|higher|longer|wider|deeper|louder|faster)\b/;
 export const SMALLER = /\b(smaller|shorter|tinier|lower|narrower|shallower|quieter|slower)\b/;
 export const AGAIN = /\b(another( one)?|again|one more)\b/;
+/** How often to do it, in "undo twice" or "undo the last three things". */
+export function timesSaid(text: string): number {
+  const t = clean(text);
+  if (/\btwice\b/.test(t)) return 2;
+  const said = /\b(\w+) (?:more )?(?:times|things|steps|changes|builds)\b/.exec(t)?.[1];
+  const n = said === undefined ? 1 : /^\d+$/.test(said) ? Number(said) : NUMBERS.indexOf(said);
+  return Math.min(10, Math.max(1, n));
+}
+
+export const YES = /^(yes|yeah|yep|yup|ye|sure|ok|okay|please|please do|do it|go ahead|of course|sounds good|good idea|yes do it|yes do that|do that)( (please|pip|yes|do it|do that|go ahead|you can|make (it|them)))*$/;
 export const REFUSES = /^(don't|dont|do not|never|stop|no don't|please don't)\b/;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CANDIDATES, turn, VOXEL_ACTIONS } from '../demo/voxel.ts';
-import { createAgent, STYLES, type ActionGroup, type ActionSpec, type AgentOptions, type Answer, type Decider, type Limits, type Question, type TraceEntry } from '../src/index.ts';
+import { checkCall, createAgent, splitSteps, STYLES, type ActionGroup, type ActionSpec, type AgentOptions, type Answer, type Decider, type Limits, type Question, type TraceEntry } from '../src/index.ts';
 
 const GROUPS: ActionGroup[] = [
   { id: 'build', label: 'Build something new', hint: 'Buildings and scenery', examples: ['build a house'] },
@@ -107,6 +107,89 @@ describe('flat', () => {
   it('is the default, also for a style nobody knows', async () => {
     const a = createAgent({ actions: ACTIONS, deciders: [], client: null, engine: null });
     expect((await a.decide(turn('make it night', { thinking: { style: 'magic' } }))).trace.find((t) => t.stage === 'style')?.answer).toBe('flat');
+  });
+});
+
+describe.each(STYLES.map((s) => s.id))('%s: several sentences', (style) => {
+  const ask = (text: string, more = {}) => agent(style).decide(turn(text, more));
+  it.each([
+    ['I am sick of the big rock. remove it', 'obj:rock'], ['the big rock is in the way, get rid of that', 'obj:rock'],
+    ['see the birch tree? remove it', 'obj:tree2'], ['remove that', 'obj:tree1'], ['this looks silly, remove it', 'obj:tree1'],
+  ])('knows what "it" is: %s', async (text, target) => {
+    expect((await ask(text)).calls).toMatchObject([{ action: 'remove_object', params: { target } }]);
+  });
+  it.each(['that dragon is scary, remove it', 'build a house here and remove it'])('never removes something else: %s', async (text) => {
+    const d = await ask(text);
+    expect(d.calls.filter((c) => c.action === 'remove_object')).toEqual([]);
+    expect(d.question).toBeTruthy();
+  });
+  it('asks which one, when two are about as near', async () => {
+    const trees = ['a', 'b'].map((id, i) => ({ id, refType: 'object', label: `Pine tree`, distance: 10 + i }));
+    const context = { summary: '', candidates: trees };
+    expect(await ask('remove the pine tree', { context })).toMatchObject({ kind: 'clarify', question: expect.stringContaining('Which one') });
+    expect(await ask('the pine tree is ugly. remove it', { context })).toMatchObject({ kind: 'clarify', question: expect.stringContaining('Which tree') });
+    trees[1]!.distance = 40;
+    expect((await ask('remove the pine tree', { context })).calls).toMatchObject([{ params: { target: 'a' } }]);
+  });
+  it.each([['undo that, undo that', 1], ['oops, take that back', 1], ['undo twice', 2], ['undo the last three things', 3], ['build a house and build a house', 2], ['make it night, make it night', 1]])('%s: %i', async (text, times) => {
+    expect((await ask(text)).calls).toHaveLength(times);
+  });
+  it('makes a waterfall big, not another thing', async () => {
+    const { calls } = await ask('add a water fall and make it big');
+    expect(calls).toMatchObject([{ action: 'add_feature', params: { feature: 'waterfall', size: 'large' } }]);
+  });
+});
+
+describe('an offer', () => {
+  const limits: Limits = { 'build_structure.structure': { house: 'you need 8 more planks' } };
+  const fixes = { 'build_structure.structure': { house: { call: { action: 'craft_item', params: { item: 'planks' } }, offer: 'make 8 planks first' } } };
+  it.each(STYLES.map((s) => s.id))('%s: is made, and a yes takes it up once', async (style) => {
+    const a = agent(style, [], { execute: () => ({ ok: true }) });
+    const no = await a.handle(turn('build a house here', { limits, fixes }));
+    expect(no).toMatchObject({ calls: [], reply: "I can't do that right now: you need 8 more planks. I can make 8 planks first. Shall I?" });
+    expect((await a.handle(turn('Yes please!'))).calls).toEqual([{ action: 'craft_item', params: { item: 'planks' } }]);
+    expect((await a.handle(turn('yes'))).calls).toEqual([]);
+  });
+  it('is forgotten after another message, and for other people', async () => {
+    const a = agent('flat');
+    const offer = () => a.handle(turn('build a house here', { limits, fixes }));
+    await offer();
+    expect((await a.decide(turn('yes', { speaker: 'Kim' }))).calls).toEqual([]);
+    await a.handle(turn('make it night'));
+    expect((await a.decide(turn('yes'))).calls).toEqual([]);
+    await offer();
+    expect((await a.decide(turn('yes', { limits: { 'craft_item.item': { planks: 'no logs' } } }))).calls).toEqual([]);
+  });
+});
+
+describe('splitting', () => {
+  it.each([
+    ['build a tower a house and a pond', ['build a tower', 'build a house', 'build a pond']],
+    ['a tower on the left plus a house on the right', ['a tower on the left', 'a house on the right']],
+    ['I want a house with a pond next to it', ['I want a house', 'I want a pond next to it']],
+    ['um I want flowers and um then can you do like a wall', ['um I want flowers', 'can you do like a wall']],
+    ['make it night and light a bridge', ['make it night', 'light a bridge']],
+    ['build a house with a tower', ['build a house with a tower']],
+    ['build a wall between a pond and a tower', ['build a wall between a pond and a tower']],
+    ['build a house and have a party in the house', ['build a house and have a party in the house']],
+    ['build a tower out of stone and glass', ['build a tower out of stone and glass']],
+  ])('%s', (text, steps) => expect(splitSteps(text, ACTIONS)).toEqual(steps));
+});
+
+describe('the parts of a call', () => {
+  const plan: ActionSpec = { id: 'build_plan', title: 'Build a place', description: '', examples: [], takesParts: true, params: { plan: { kind: 'choice', label: 'Plan', options: [{ id: 'castle', label: 'castle' }] }, size: { kind: 'score', label: 'Size', min: 1, max: 5, default: 3 }, at: { kind: 'ref', label: 'Where', refType: 'place' } } };
+  const at = CANDIDATES[0]!.id;
+  const part = { part: 'keep', place: 'centre', size: 3, material: 'stone' };
+  it('come through as they are, and nothing else with them', () => {
+    expect(checkCall({ action: 'build_plan', params: { at }, parts: [{ ...part, evil: 'x' }] }, [plan], CANDIDATES)).toEqual({ call: { action: 'build_plan', params: { size: 3, at }, parts: [part] } });
+    expect(checkCall({ action: 'build_plan', params: { plan: 'castle', size: 2, at } }, [plan], CANDIDATES)).toEqual({ call: { action: 'build_plan', params: { plan: 'castle', size: 2, at } } });
+  });
+  it.each([[[]], ['keep'], [[null]], [[{ ...part, size: 9 }]], [[{ ...part, part: '../x' }]], [[{ ...part, place: 5 }]], [Array(9).fill(part)]])('are refused: %j', (parts) => {
+    expect(checkCall({ action: 'build_plan', params: { plan: 'castle', size: 3, at }, parts }, [plan], CANDIDATES)).toHaveProperty('problem');
+  });
+  it('are only for actions that take them, and nothing is built without a plan or parts', () => {
+    expect(checkCall({ action: 'undo_last', params: {}, parts: [part] }, ACTIONS, CANDIDATES)).toHaveProperty('problem');
+    expect(checkCall({ action: 'build_plan', params: { size: 3, at } }, [plan], CANDIDATES)).toHaveProperty('problem');
   });
 });
 
@@ -222,11 +305,12 @@ describe('graph', () => {
   });
   it('makes what is missing first, only when that was asked for', async () => {
     const limits: Limits = { 'build_structure.structure': { house: 'you need 40 more planks' } };
+    const fixes = { 'build_structure.structure': { house: { call: { action: 'craft_item', params: { item: 'planks' } }, offer: 'make 40 planks first' } } };
     const script = (missing: Say) => model({ kind: [['build', 0.9]], build: [['build_structure', 0.9]], structure: [['house', 0.9]], missing: [missing] });
-    const yes = await agent('graph', [script(['first_0', 0.9]).decider]).decide(turn('a house with whatever it takes please', { limits }));
+    const yes = await agent('graph', [script(['first', 0.9]).decider]).decide(turn('a house with whatever it takes please', { limits, fixes }));
     expect(yes).toMatchObject({ calls: [{ action: 'craft_item', params: { item: 'planks' } }], limited: [{ option: 'house' }], question: expect.stringContaining('40 more planks') });
     expect(paths(yes.trace)[0]).toBe('build > build_structure > missing > craft_item > planks');
-    const no = await agent('graph', [script(['tell', 0.9]).decider]).decide(turn('a house please', { limits }));
+    const no = await agent('graph', [script(['tell', 0.9]).decider]).decide(turn('a house please', { limits, fixes }));
     expect(no).toMatchObject({ kind: 'clarify', calls: [] });
   });
 });

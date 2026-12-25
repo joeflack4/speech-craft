@@ -69,7 +69,7 @@ export function namedPieces(text: string): { piece: Wanted; count?: number; clot
 const quiet = (id: string, label: string, hint?: string): ChoiceOption => ({ id, label, ...(hint ? { hint } : {}), quiet: true });
 
 export const FURNISH: ActionSpec = {
-  id: 'add_furniture', groups: ['change', 'build'], title: 'Furnish a building', done: 'I put in some furniture', minProbability: 0.55,
+  id: 'add_furniture', readsAll: true, groups: ['change', 'build'], title: 'Furnish a building', done: 'I put in some furniture', minProbability: 0.55,
   description: 'Put beds, chairs, tables and other furniture inside a house or building that already stands. Not for building a new one, and not for lamp posts or flower beds.',
   examples: ['put a bed in the house', 'put a lamp in the house', 'decorate the house', 'make me a bed'],
   params: {

@@ -1,8 +1,10 @@
 /** A made-up place to ask things in, seen through the game's own eyes: the same context and limits as in a real turn. */
 import { B, MOSSLING, catalogueFor, findSpawn, freshVitals, type ActionCall, type PlayerView, type TurnInput } from '@speech-craft/shared';
 import '../src/features';
+import { fixesFor } from '../src/build-limits';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
+import { spawnAnimal } from '../src/features/animals';
 import { spawnCreature } from '../src/features/creatures';
 import { pipTurn } from '../src/features/pip';
 import { Game, type GamePlayer } from '../src/game';
@@ -16,7 +18,7 @@ const SPEAKER = 'Tess';
 
 export type SceneName = 'creative' | 'survival';
 
-/** A field with a house and a tower that were built before, a tree that the player looks at, and a creature close by. */
+/** A field with a house and a tower that were built before, a tree that the player looks at, and a creature and an animal close by. */
 export function makeScene(name: SceneName) {
   const state = new GameState(1337);
   const [x, , z] = findSpawn(1337).map(Math.floor) as [number, number, number];
@@ -40,13 +42,15 @@ export function makeScene(name: SceneName) {
   game.joined(player);
   if (name === 'survival') for (const [item, count] of Object.entries(BAG)) for (let left = count; left > 0; left -= 64) addItem(bagOf(game, player), { item, count: Math.min(64, left) });
   spawnCreature(game, MOSSLING, [x + 5, 31, z - 5]);
+  spawnAnimal(game, 'fluffkin', [x - 6, 31, z - 4]);
 
   const limits = limitsFor(game, player);
+  const fixes = fixesFor(game, player);
   return {
-    limits, actions: catalogueFor(game.settings),
+    limits, fixes, actions: catalogueFor(game.settings),
     input: (text: string, more: Partial<TurnInput>): TurnInput => {
       const { summary, candidates } = pipTurn(game, player, buildContext(state, view, SPEAKER), text);
-      return { text, speaker: SPEAKER, history: [], context: { summary, candidates }, limits, ...more };
+      return { text, speaker: SPEAKER, history: [], context: { summary, candidates }, limits, fixes, ...more };
     },
   };
 }

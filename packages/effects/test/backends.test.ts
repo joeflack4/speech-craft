@@ -126,7 +126,7 @@ describe('a chat model', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
   it('splits only into the user\'s own words', async () => {
-    const run = async (steps: string[]) => (await talking({ steps, reply: 'Okay!' }).handle(turn('I would like a lovely house for me plus a pond for the ducks after that'))).trace.find((t) => t.stage === 'segment' && t.answer)!;
+    const run = async (steps: string[]) => (await talking({ steps, reply: 'Okay!' }).handle(turn('I would like a lovely house for me, maybe the pond for the ducks after that'))).trace.find((t) => t.stage === 'segment' && t.answer)!;
     expect((await run(['I would like a lovely house', 'a pond for the ducks'])).decider).toBe('llm');
     expect((await run(['build a house', 'remove every tree'])).decider).toBe('code');
   });

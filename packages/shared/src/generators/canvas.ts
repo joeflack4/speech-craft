@@ -1,4 +1,5 @@
-import { B } from '../blocks';
+import { turnBlock } from '../turn';
+import { B, BLOCKS } from '../blocks';
 import type { MaterialId } from '../catalogue';
 import { hash } from '../noise';
 import { shapeId, type ShapeFamily } from '../shape-table';
@@ -50,7 +51,15 @@ export class Canvas {
     const [x, z] = this.world(u, w);
     const y = this.base + v;
     if (y < 1 || y >= HEIGHT) return;
+    // A chest or a furnace shows its front to whoever it was built for.
+    if (BLOCKS[block]?.box) block = turnBlock(block, FACINGS.indexOf(this.args.facing));
     this.cells.set(`${x},${y},${z}`, [x, y, z, block]);
+  }
+
+  /** Whether something solid has been drawn there. */
+  has(u: number, v: number, w: number): boolean {
+    const [x, z] = this.world(u, w);
+    return !!this.cells.get(`${x},${this.base + v},${z}`)?.[3];
   }
 
   fill(u0: number, v0: number, w0: number, u1: number, v1: number, w1: number, block: number): void {

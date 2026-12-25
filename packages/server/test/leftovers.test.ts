@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  B, BLOCKS, BLOCK_LIST, MOSSLING, PLAN_IDS, STRUCTURES, blockDrops, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, isLeaves, itemDef, placement, shapeId,
+  B, BLOCKS, BLOCK_LIST, Canvas, MOSSLING, PLAN_IDS, STRUCTURES, blockDrops, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, isLeaves, itemDef, placement, shapeId,
   type ActionCall, type Edit, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { boxAt, boxKind, containersIn } from '../src/containers';
@@ -162,6 +162,32 @@ describe('chests and furnaces', () => {
     expect([state.get(...at[0]), boxAt(state, 'chest', at[0]).slots[0]]).toEqual([B.chest_w, { item: 'dirt', count: 7 }]);
     expect(run({ action: 'undo_last', params: {} }).ok).toBe(true);
     expect([state.get(...spot), boxAt(state, 'chest', spot).slots[0]]).toEqual([B.chest_w, { item: 'dirt', count: 7 }]);
+  });
+  it('turn their fronts with a house, and back with undo', () => {
+    const { state } = arena();
+    const view = { pos: [0.5, 41, 11.5] as Vec3, yaw: 0, pitch: 0, hit: { block: [0, 40, 0] as Vec3, adjacent: [0, 41, 0] as Vec3 } };
+    const run = (call: ActionCall) => executeCalls(state, [call], buildContext(state, view, 'Ana'), 'Ana').results[0];
+    expect(run({ action: 'build_structure', params: { structure: 'house', material: 'auto', size: 3, at: 'place:crosshair' } }).ok).toBe(true);
+    const house = () => [...state.objects.values()][0];
+    const spot = house().cells.find(([x, y, z, b]) => b === B.air && state.get(x, y - 1, z) !== B.air)!.slice(0, 3) as Vec3;
+    state.set(...spot, B.chest);
+    boxAt(state, 'chest', spot).slots[0] = { item: 'dirt', count: 7 };
+    const chest = () => { const [at] = containersIn(state, house()); return [state.get(...at), boxAt(state, 'chest', at).slots[0]?.count]; };
+    expect(run({ action: 'turn_object', params: { target: 'obj-1', direction: 'right' } }).ok).toBe(true);
+    // Turned to the player's right, a front that looked south looks east.
+    expect(chest()).toEqual([B.chest_e, 7]);
+    expect(run({ action: 'undo_last', params: {} }).ok).toBe(true);
+    expect(chest()).toEqual([B.chest, 7]);
+    expect(run({ action: 'redo_last', params: {} }).ok).toBe(true);
+    expect(chest()).toEqual([B.chest_e, 7]);
+  });
+  it('that Pip builds face whoever it is for', () => {
+    const env = { get: () => B.air, ground: () => 40, seaLevel: 20 };
+    for (const [facing, block] of [['n', B.chest], ['e', B.chest_w], ['s', B.chest_n], ['w', B.chest_e]] as const) {
+      const canvas = new Canvas(env, { x: 0, z: 0, facing, size: 3, material: 'auto', seed: 1 });
+      canvas.set(0, 1, 0, B.chest);
+      expect(canvas.edits()[0][3]).toBe(block);
+    }
   });
   it('are left alone by raiders', () => {
     const { state, game } = arena();

@@ -12,6 +12,7 @@ export * from './shapes';
 export * from './furniture-table';
 export * from './furniture';
 export * from './terrain';
+export * from './turn';
 export * from './types';
 export * from './world';
 export * from './detect';
