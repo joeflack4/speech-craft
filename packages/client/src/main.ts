@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {
-  B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
+  B, BLOCKS, DAY_SECONDS, PROTOCOL, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
   type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
+import { Blobs, type Caster } from './blobs';
 import { Chunks } from './chunks';
-import { DETAIL_CHOICES, SlowWatch, pixelRatio, viewDistance } from './detail';
+import { DETAIL_CHOICES, SlowWatch, levelOf, pixelRatio, viewDistance } from './detail';
 import { Entities } from './entities';
 import './features';
 import { weatherDetail } from './features/weather';
@@ -14,15 +15,17 @@ import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
-import { choiceControl, drawMenuSections, para, withInfo } from './menu';
+import { look as scenery, move } from './look';
+import { choiceControl, drawMenuSections, note, para, toggleControl, withInfo } from './menu';
 import { setBrightness } from './light';
 import { Music } from './music';
 import { Net, type Handlers, type NetSocket } from './net';
+import { netSign } from './net-sign';
 import { Outline } from './outline';
 import { capture, LookFilter } from './pointer';
 import { Player } from './player';
-import { Remotes } from './remote';
-import { me, whoAmI } from './me';
+import { Remotes, people } from './remote';
+import { askAgain, me, newServer, whoAmI } from './me';
 import { ForParents } from './parents';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
@@ -58,13 +61,15 @@ const camera = new THREE.PerspectiveCamera(75, 1, 0.08, 800);
 camera.rotation.order = 'YXZ';
 /** Automatic has found this computer slow. Kept until the page is left. */
 let slowed = false;
-const lowDetail = () => settings.detail === 'low' || (settings.detail === 'auto' && slowed);
+const lowDetail = () => levelOf(settings.detail, slowed) === 'low';
+scenery.calm = settings.calm;
 const slowWatch = new SlowWatch();
 /** True once the first view is all there, so loading isn't taken for slowness. */
 let viewed = false;
 const resize = () => {
+  scenery.level = levelOf(settings.detail, slowed);
   weatherDetail.low = lowDetail();
-  renderer.setPixelRatio(pixelRatio(lowDetail(), devicePixelRatio));
+  renderer.setPixelRatio(pixelRatio(scenery.level, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -77,6 +82,8 @@ const remotes = new Remotes(scene);
 const avatar = new Avatar(scene);
 const entities = new Entities(scene);
 const highlight = new Outline(scene);
+const blobs = new Blobs(scene);
+sky.shadows(renderer, scene, scenery.level === 'high');
 
 let world: World;
 let player: Player;
@@ -169,6 +176,7 @@ function toggleTrace(): void {
 async function submit(text: string): Promise<void> {
   const clean = text.trim();
   if (!clean || !joined) return;
+  if (net.state !== 'in') return addLog('system', '', 'Still coming back. Try that again in a moment.');
   if (clean.startsWith('/')) {
     const say = /^\/say\s+(.+)/i.exec(clean);
     if (say) send({ type: 'chat', text: say[1].slice(0, 300) });
@@ -350,7 +358,11 @@ function aim(): Aim {
   return { entity: picked && !wall ? picked.entity : null, block };
 }
 
+/** The world events going on, to be stopped before the world is taken afresh. */
+const going = new Map<string, Record<string, unknown>>();
+
 function worldEvent(name: string, active: boolean, payload: Record<string, unknown>, elapsed: number): void {
+  if (active) going.set(name, payload); else going.delete(name);
   for (const handler of eventHandlers.get(name) ?? []) {
     try { if (active) handler.start?.(clientGame, payload, elapsed); else handler.stop?.(clientGame, payload); } catch (err) { console.error(`event ${name} failed:`, err); }
   }
@@ -420,6 +432,8 @@ addEventListener('mousemove', (e) => {
 });
 
 function localEdit(x: number, y: number, z: number, block: number): void {
+  // It would never reach the server, and be gone again on coming back.
+  if (net.state !== 'in') return flashHint('Coming back…');
   each((f) => f.editing?.(clientGame, [x, y, z, block]));
   chunks.apply([[x, y, z, block]]);
   send({ type: 'edit', x, y, z, block });
@@ -501,10 +515,14 @@ function bindMenu(): void {
     saveSettings(settings);
     applyDetail();
   }), 'Detail', () => [
+    para('**High** adds real shadows from the sun, for a computer that has strength to spare.'),
     para('**Low** helps a slow computer: the picture is a bit softer, and you see less far unless you have chosen how far.'),
     para('**Automatic** turns to Low by itself if the game stays slow, and tells you.'),
     para('Creatures, plants, light and warnings are always there. Edges stop being smoothed the next time the game starts in Low.'),
-  ]));
+  ]), toggleControl('Less movement', settings.calm, (on) => {
+    settings.calm = scenery.calm = on;
+    saveSettings(settings);
+  }), note('Stops leaves and flowers swaying, and clouds and water drifting.'));
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
   const otherPips = $<HTMLInputElement>('otherpips');
@@ -542,6 +560,8 @@ function applyDistance(): void {
 function applyDetail(): void {
   resize();
   applyDistance();
+  chunks?.dress();
+  sky.shadows(renderer, scene, scenery.level === 'high');
 }
 
 function watchSpeed(now: number): void {
@@ -567,15 +587,33 @@ function queueEdits(edits: Edit[], animate: boolean): void {
   else chunks.apply(edits);
 }
 
+/** Takes out what the server is about to tell us afresh. */
+function clearWorld(): void {
+  for (const [name, payload] of [...going]) worldEvent(name, false, payload, 0);
+  for (const id of others.keys()) remotes.remove(id);
+  others.clear();
+  for (const id of [...entities.views.keys()]) entities.remove(id, false);
+  editQueue.length = 0;
+  $('thinking').hidden = true;
+}
+
 const handlers: Handlers = {
   welcome(msg) {
+    // Coming back: we were already in this world.
+    const before = joined ? player : null;
+    if (before) clearWorld();
     myId = msg.id;
     dayTime = msg.time;
     world = new World(msg.seed, msg.gen);
     world.apply(msg.edits);
     player = new Player(world);
     player.pos = [...msg.spawn];
-    chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
+    if (before) {
+      // The same player carries on where they are; a new one starts at the spawn, looking the same way.
+      if (msg.resumed) Object.assign(player, { pos: before.pos, vel: before.vel, flying: before.flying });
+      Object.assign(player, { yaw: before.yaw, pitch: before.pitch });
+      chunks.reset(world, msg.seed, msg.edits);
+    } else chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
     applyDistance();
     msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p); });
     friends.entered(msg.world, !!friendCode, msg.host);
@@ -587,10 +625,14 @@ const handlers: Handlers = {
     hold(msg.safety);
     msg.entities.forEach((entity) => entities.add(entity));
     vitals.set(msg.vitals, true);
+    if (before && !msg.vitals.dead) vitals.showDeath(null);
     drawMenuSections($('topsections'), $('menusections'), clientGame);
-    each((f) => f.entered?.(clientGame));
+    // A resumed player's features keep what they know.
+    if (before && msg.resumed) each((f) => f.settingsChanged?.(clientGame));
+    else each((f) => f.entered?.(clientGame));
     for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
     drawHotbar();
+    if (before) return addLog('system', '', 'Back in the world.');
     flashHint('Point somewhere, press T and say "build me a house here"', 8);
     addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
   },
@@ -639,6 +681,11 @@ const handlers: Handlers = {
   feature(msg) { try { messageHandlers.get(msg.name)?.(clientGame, msg.data); } catch (err) { console.error(`message ${msg.name} failed:`, err); } },
   teleport(msg) { player.pos = [...msg.pos]; player.vel = [0, 0, 0]; },
   give(msg) { hotbar[selected] = msg.block; drawHotbar(); },
+  // The server is from another version than this page.
+  reload() {
+    net.stop();
+    location.reload();
+  },
   removed() {
     net.stop();
     sessionStorage.setItem(GOODBYE, 'Thank you for playing! The host has ended your visit this time. What you built is still there.');
@@ -701,13 +748,34 @@ const net = new Net({
   open: (url) => new WebSocket(url) as unknown as NetSocket,
   handlers,
   before: (msg) => { if (joined) each((f) => f.message?.(clientGame, msg)); },
-  closed({ refusal }) {
+  // A friend's game, and a server from before this, are left to the reload below.
+  comesBack: () => !friendCode && newServer,
+  lost() {
+    clientGame.closePanel();
+    addLog('system', '', 'Lost the connection to the world. Coming back…');
+  },
+  failed(tries) {
+    // A server that restarted may want the invite code again, which only the title screen asks for.
+    if (tries >= 2) void askAgain().then(({ needsCode }) => {
+      if (!needsCode || net.state !== 'back') return;
+      net.stop();
+      sessionStorage.setItem(GOODBYE, 'Type the invite code again to come back.');
+      location.reload();
+    });
+  },
+  closed({ wasIn, refusal }) {
     if (friendCode && joined) {
       sessionStorage.setItem(GOODBYE, "Your friend's game has closed.");
       location.reload();
       return;
     }
     const why = refusal || (friendCode ? "Couldn't join your friend's game." : '');
+    // Turned away after playing: the reason is shown on a fresh title screen.
+    if (why && wasIn) {
+      sessionStorage.setItem(GOODBYE, why);
+      location.reload();
+      return;
+    }
     if (why) {
       release();
       music.leaveGame();
@@ -728,7 +796,7 @@ const net = new Net({
 
 function connect(): void {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`;
-  net.connect(url, () => ({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world }));
+  net.connect(url, () => ({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world, v: PROTOCOL }));
 }
 
 /** Leaves the title screen for the picked world, or for a friend's. */
@@ -757,12 +825,20 @@ sessionStorage.removeItem(GOODBYE);
 bindMenu();
 drawHotbar();
 void whoAmI();
+// No ping on the computer that runs the game, or through a friend's game, where it would measure nothing.
+netSign(net, () => ({ measure: !friendCode, ping: !me.owner || me.hosted }));
 
 // ---------- loop ----------
 let last = performance.now();
 let sinceState = 0;
 let fps = 60;
 let worstFrame = 0;
+
+function shadowCasters(): Caster[] {
+  const casters: Caster[] = dead() ? [] : [[...player.pos, 0.42]];
+  if (avatar.visible) casters.push([avatar.root.position.x, avatar.root.position.y, avatar.root.position.z, avatar.look === 'friend' ? 0.4 : 0.32]);
+  return remotes.casters(entities.casters(casters));
+}
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -784,7 +860,9 @@ function frame(now: number): void {
   camera.position.set(...player.eye);
   camera.rotation.set(player.pitch, player.yaw, 0);
   chunks.update(player.pos[0], player.pos[2]);
+  move(dt);
   dayTime = (dayTime + dt / DAY_SECONDS) % 1;
+  sky.under = !chunks.lightAt(...(camera.position.toArray().map(Math.floor) as Vec3))[0];
   sky.update(dayTime, camera.position);
   remotes.update(dt);
   entities.update(dt);
@@ -814,6 +892,8 @@ function frame(now: number): void {
     bubble.style.top = `${Math.max(150, Math.min(innerHeight - 170, y))}px`;
   }
   entities.draw(camera);
+  if (lowDetail()) blobs.hide();
+  else blobs.draw(world, shadowCasters());
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
@@ -824,6 +904,10 @@ requestAnimationFrame(frame);
   get world() { return world; },
   get game() { return clientGame; },
   submit,
+  /** For tests: the connection's state, and where the other players are drawn. */
+  get connection() { return net.state; },
+  get me() { return myId; },
+  get others() { return [...people].map(([id, { name, group }]) => ({ id, name, pos: group.position.toArray() })); },
   lightAt: (x: number, y: number, z: number) => chunks?.lightAt(x, y, z),
   stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   resetWorst: () => { worstFrame = 0; },

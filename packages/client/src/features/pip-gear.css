@@ -1,0 +1,16 @@
+#piphearts { position: absolute; right: calc(100% + 18px); bottom: 2px; display: flex; align-items: center; gap: 2px; }
+#piphearts[hidden] { display: none; }
+#piphearts b { margin-right: 4px; font-size: 13px; white-space: nowrap; color: #fff; text-shadow: 0 1px 2px #000; }
+#vitals #piphearts i, .piphealth i { width: 14px; height: 14px; }
+.piphealth i { background: rgba(20, 28, 50, 0.75); clip-path: polygon(50% 96%, 4% 48%, 4% 22%, 20% 6%, 38% 6%, 50% 20%, 62% 6%, 80% 6%, 96% 22%, 96% 48%); }
+#vitals #piphearts .full, .piphealth .full { background: #ffb347; }
+#vitals #piphearts .half, .piphealth .half { background: linear-gradient(90deg, #ffb347 50%, rgba(20, 28, 50, 0.75) 50%); }
+#pipgear { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 8px; }
+#pipgear .slots { grid-template-columns: repeat(6, 46px); }
+#pipgear .slot { position: relative; }
+#pipgear .slot.ready { border-color: #ffd76a; }
+#pipgear .ghost { opacity: 0.22; filter: grayscale(1); }
+#pipgear .ready .ghost { opacity: 0.55; filter: none; }
+#pipgear .piphealth { display: flex; gap: 2px; margin-bottom: 2px; }
+/* The bag has one more row to fit in. */
+#bag .recipes { max-height: clamp(96px, calc(96vh - 650px), 230px); }

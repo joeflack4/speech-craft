@@ -80,6 +80,7 @@ export class Batch {
     const mesh = new THREE.InstancedMesh(geometry, bucket?.mesh.material ?? material(m), room);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(room * 3), 3);
     mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
     if (bucket) {
       mesh.instanceMatrix.array.set(bucket.mesh.instanceMatrix.array);
       mesh.instanceColor.array.set(bucket.mesh.instanceColor!.array);

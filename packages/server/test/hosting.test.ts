@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALERT_TEXT, Alerts } from '../src/alerts';
 import { Backup, bucketStore, type Store } from '../src/backup';
 import { startHosting } from '../src/hosting';
@@ -129,8 +129,7 @@ describe('backup', () => {
     writeFileSync(join(dir, 'world.json'), 'first');
     backup.changed();
     expect(made.kept.has('world.json')).toBe(false); // not on the caller's time
-    await new Promise((r) => setTimeout(r, 150));
-    expect(made.text('world.json')).toBe('first');
+    await vi.waitFor(() => expect(made.text('world.json')).toBe('first'), { timeout: 10_000 });
     writeFileSync(join(dir, 'world.json'), 'the last save');
     expect(await backup.stop()).toBe(true);
     expect(made.text('world.json')).toBe('the last save');

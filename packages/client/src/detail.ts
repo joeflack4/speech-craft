@@ -1,17 +1,24 @@
 /**
  * How much is drawn. Low is for weak computers: fewer dots, no edge smoothing (from the next start) and, unless the player
- * has picked how far to see, less far. Automatic turns to Low when frames stay slow. Nothing that matters in play goes.
+ * has picked how far to see, less far. Automatic turns to Low when frames stay slow. High adds what costs much, such as
+ * real sun shadows. Nothing that matters in play goes.
  * No DOM.
  */
-export type DetailChoice = 'auto' | 'normal' | 'low';
-export const DETAIL_CHOICES: { id: DetailChoice; label: string }[] = [{ id: 'auto', label: 'Automatic' }, { id: 'normal', label: 'Normal' }, { id: 'low', label: 'Low' }];
+import type { Level } from './look';
+
+export type DetailChoice = 'auto' | 'high' | 'normal' | 'low';
+export const DETAIL_CHOICES: { id: DetailChoice; label: string }[] = [{ id: 'auto', label: 'Automatic' }, { id: 'high', label: 'High' }, { id: 'normal', label: 'Normal' }, { id: 'low', label: 'Low' }];
+
+/** Automatic never goes up to High by itself. `slow` is true once it has found the computer slow. */
+export const levelOf = (choice: DetailChoice, slow: boolean): Level =>
+  (choice === 'auto' ? (slow ? 'low' : 'normal') : choice);
 
 /** How far Low draws, in chunks, for a player who has not picked. */
 export const LOW_DISTANCE = 4;
 
 export const viewDistance = (low: boolean, chosen: number, picked: boolean): number => (low && !picked ? Math.min(chosen, LOW_DISTANCE) : chosen);
 /** Screen dots drawn for each dot of the page. */
-export const pixelRatio = (low: boolean, device: number): number => (low ? Math.min(device, 1) * 0.75 : Math.min(device, 1.5));
+export const pixelRatio = (level: Level, device: number): number => (level === 'low' ? Math.min(device, 1) * 0.75 : Math.min(device, level === 'high' ? 2 : 1.5));
 
 /** A frame this long is under about 22 a second. A screen held to 30 a second is not slow. */
 const SLOW_MS = 45;

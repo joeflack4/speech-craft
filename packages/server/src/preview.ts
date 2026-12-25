@@ -15,11 +15,13 @@ import { craftInto, pipTurn } from './features/pip';
 import type { Game, GamePlayer } from './game';
 import { registerClientMessage, registerSystem } from './hooks';
 import { bagOf, copySlots } from './inventory';
+import { gearRequest } from './features/pip';
+import { gearWords } from './pip-words';
 
 /** What may be asked about first. */
 const BUILDS = new Set(['build_structure', 'add_feature', 'build_plan', 'fill_area', 'copy_object', 'resize_object']);
 /** Done at once beside a build that waits, as neither cares about the other. The rest waits with it, to stay in order. */
-const QUICK = new Set(['set_time', 'set_weather', 'give_block', 'attack', 'stop_fighting', 'bring_animal', 'find_animal']);
+const QUICK = new Set(['set_time', 'set_weather', 'give_block', 'attack', 'stop_fighting', 'bring_animal', 'find_animal', 'pip_gear']);
 const QUESTION = 'Build it here?';
 
 export interface Request {
@@ -196,11 +198,21 @@ const WORDS: [RegExp, 'yes' | 'no' | 'move'][] = [
   [/^((no )?move it here|move it over here|move it there|move here|put it here( instead)?|over here( instead)?)$/, 'move'],
 ];
 
-/** For a short, plain answer typed or said while something waits. Anything else is for the helper. */
+/** "Take this sword" and "give me my armor back" are read by code too. */
+function gearAnswer(game: Game, player: GamePlayer, text: string): Answer | undefined {
+  const words = gearWords(text);
+  if (!words) return undefined;
+  const { ok, message } = gearRequest(game, player, words);
+  const done: Answer = { reply: `${message}.`.replace(/([.!?])\.$/, '$1'), emote: ok ? 'happy' : 'sorry', results: [{ action: 'pip_gear', ok, message }] };
+  game.send(player, { type: 'agent_event', requesterId: player.id, stage: 'result', ...done, trace: [] });
+  return done;
+}
+
+/** For a short, plain answer typed or said while something waits, or about Pip's things. Anything else is for the helper. */
 export function answerByWord(game: Game, player: GamePlayer, text: string, view: PlayerView): Answer | undefined {
   const plain = text.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\bpip\b/g, ' ').replace(/\s+/g, ' ').trim();
   const what = WORDS.find(([words]) => words.test(plain))?.[1];
-  return what && reply(game, player, what, view);
+  return what ? reply(game, player, what, view) : gearAnswer(game, player, text);
 }
 
 const cellAt = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && Math.abs(n) < 1e6);
