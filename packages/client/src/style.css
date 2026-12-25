@@ -131,3 +131,5 @@ progress::-moz-progress-bar { background: #7ff0c0; }
 .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 52vh; overflow: auto; margin-bottom: 10px; }
 .picker button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; font-size: 13px; }
 .picker canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+/* A question that waits for a newer one to be answered (questions.ts). */
+.waiting { display: none !important; }
