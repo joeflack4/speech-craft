@@ -105,6 +105,7 @@ export class Game {
       return c?.player && c.stats().chunks > 0 && c.stats().pending === 0;
     }, null, { timeout: 45000 });
     await this.waitFor(() => window.speechcraft.player.onGround || window.speechcraft.player.flying);
+    await this.input.clicked?.();
     // A reload took the strip away.
     if (this.strip) await this.caption(this.strip);
   }

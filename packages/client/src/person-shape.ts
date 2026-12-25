@@ -793,7 +793,7 @@ function drawClothes(s: Shape, look: Look, c: Colours): void {
     case 3:
       cloth(s, 0.93, 0.62, 0.008, () => main, 10);
       skirt(s, 0.655, 0.27, 0.31, main, second, 0.035);
-      s.turned('body', 0, 0, [[0.682, 0.206, second], [0.676, 0.218, second], [0.632, 0.231, second], [0.626, 0.21, shade(second, 0.7)]], { deep: DEEP, fine: 26 });
+      s.turned('body', 0, 0, [[0.682, 0.206, second], [0.676, 0.218, second], [0.632, 0.231, second], [0.626, 0.21, shade(second, 0.7)]], { deep: 0.93, fine: 26 });
       collar(s, pale);
       button(s, 0, 0.8, front(0.8, 0.012), second);
       button(s, 0, 0.745, front(0.745, 0.012), second);
@@ -803,7 +803,7 @@ function drawClothes(s: Shape, look: Look, c: Colours): void {
     case 4:
       cloth(s, 0.93, 0.55, 0.01, () => second, 12);
       skirt(s, 0.6, 0.31, 0.29, main, shade(main, 0.8), 0.022, 16);
-      s.turned('body', 0, 0, [[0.615, 0.208, shade(main, 0.8)], [0.61, 0.219, shade(main, 0.8)], [0.575, 0.222, shade(main, 0.8)]], { deep: DEEP, fine: 26 });
+      s.turned('body', 0, 0, [[0.615, 0.208, shade(main, 0.8)], [0.61, 0.219, shade(main, 0.8)], [0.575, 0.23, shade(main, 0.8)]], { deep: 0.93, fine: 26 });
       collar(s, pale, 0.018);
       for (const x of [-1, 1]) s.egg('body', [x * 0.034, 0.835, front(0.835, 0.02)], [0.036, 0.022, 0.013], main, { turn: [0, 0, x * 0.4], fine: 9 });
       button(s, 0, 0.835, front(0.835, 0.03), shade(main, 0.8), 0.014);

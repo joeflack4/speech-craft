@@ -93,6 +93,12 @@ export class BrowserInput {
     this.at = [...this.middle];
   }
 
+  /** After a click on a button, the pointer is there and not in the middle. */
+  clicked() {
+    this.at = [NaN, NaN];
+    return this.recentre();
+  }
+
   async recentre() {
     if (this.at[0] === this.middle[0] && this.at[1] === this.middle[1]) return;
     await this.page.evaluate(() => { window.__recentre = true; });
