@@ -6,6 +6,8 @@ export * from './noise';
 export * from './protocol';
 export * from './shape-table';
 export * from './shapes';
+export * from './furniture-table';
+export * from './furniture';
 export * from './terrain';
 export * from './types';
 export * from './world';

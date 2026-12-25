@@ -3,9 +3,10 @@
  * Ids are handed out in ranges, so features built at the same time don't clash:
  *   0-20 the first blocks, 21-29 survival, 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
  *   80-99 farming (crop-table.ts),
- *   100-199 shaped blocks.
+ *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts).
  */
 import { FARM_BLOCKS } from './crop-table';
+import { FURNITURE_BLOCKS, type Furniture, type FurnitureKey } from './furniture-table';
 import { SHAPED_BLOCKS, type Shape, type ShapeFamily } from './shape-table';
 
 /** `shape` blocks fill only part of their cell; see shapes.ts. */
@@ -28,6 +29,8 @@ export interface BlockDef {
   /** The item that places it, when several blocks share one, such as the directions of a door. */
   item?: string;
   shape?: Shape;
+  /** A shaped block that is furniture. */
+  furniture?: Furniture;
   /** The mod it belongs to. Hidden while that is off. */
   mod?: string;
 }
@@ -104,6 +107,7 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   plant(74, 'pinchfern', 'Pinchfern', 0x3fae6a),
   ...FARM_BLOCKS,
   ...SHAPED_BLOCKS,
+  ...FURNITURE_BLOCKS,
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -132,7 +136,7 @@ export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Rec
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
-  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily,
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily | FurnitureKey,
   number
 >;
 
@@ -141,7 +145,7 @@ export const isPlant = (id: number): boolean => BLOCKS[id]?.kind === 'plant';
 export const isCrop = (id: number): boolean => BLOCKS[id]?.kind === 'crop';
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
 /** Blocks that shine, drawn at full brightness. */
-export const glows = (id: number): boolean => id === B.lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;
+export const glows = (id: number): boolean => id === B.lamp || id === B.floor_lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;
 /** Blocks that completely hide the face behind them. */
 export const isOpaque = (id: number): boolean => BLOCKS[id]?.kind === 'cube' && id !== B.glass;
 export const blockName = (id: number): string => BLOCKS[id]?.name ?? 'Unknown';
