@@ -11,6 +11,21 @@ import { drift } from './look';
 const CLOUD_HEIGHT = HEIGHT + 30;
 const CLOUD_SPAN = 420;
 
+/** How thick the cloud is that is seen looking along `v`, a point of the sky 360 away, and how much of it can show. */
+const CLOUDS = `
+uniform float wet, drift;
+uniform sampler2D puffs;
+vec2 clouds(vec3 v) {
+  // None below the horizon.
+  float room = clamp(v.y * 0.012 - 0.15, 0.0, 1.0);
+  if (room <= 0.0 || cameraPosition.y >= ${CLOUD_HEIGHT}.0) return vec2(0.0);
+  vec2 at = (cameraPosition.xz + v.xz * ((${CLOUD_HEIGHT}.0 - cameraPosition.y) / v.y) + vec2(drift * 1.4, 0.0)) / ${CLOUD_SPAN}.0;
+  vec2 both = texture2D(puffs, at).rg;
+  float thick = mix(both.r, max(both.r, 0.35 + both.g), wet);
+  return vec2(thick, clamp(thick * 2.9 - 0.6, 0.0, 1.0) * room * 0.93);
+}
+`;
+
 // The colours are handed over as the screen has them, so that no pixel has to convert any.
 const VERTEX = `
 uniform vec3 horizon, zenith, glow, sunDir;
@@ -29,22 +44,13 @@ void main() {
 
 const FRAGMENT = `
 uniform vec3 cloudLight, cloudDark;
-uniform float wet, drift;
-uniform sampler2D puffs;
 varying vec3 vDir;
 varying vec3 vSky;
+${CLOUDS}
 void main() {
-  vec3 colour = vSky;
-  // How much cloud there can be: none below the horizon.
-  float room = clamp(vDir.y * 0.012 - 0.15, 0.0, 1.0);
-  if (room > 0.0 && cameraPosition.y < ${CLOUD_HEIGHT}.0) {
-    vec2 at = (cameraPosition.xz + vDir.xz * ((${CLOUD_HEIGHT}.0 - cameraPosition.y) / vDir.y) + vec2(drift * 1.4, 0.0)) / ${CLOUD_SPAN}.0;
-    vec2 both = texture2D(puffs, at).rg;
-    float thick = mix(both.r, max(both.r, 0.35 + both.g), wet);
-    // Soft shade round the edges, bright in the middle.
-    colour = mix(colour, mix(cloudDark, cloudLight, clamp(thick * 1.7 - 0.6, 0.0, 1.0)), clamp(thick * 2.9 - 0.6, 0.0, 1.0) * room * 0.93);
-  }
-  gl_FragColor = vec4(colour, 1.0);
+  vec2 here = clouds(vDir);
+  // Soft shade round the edges, bright in the middle.
+  gl_FragColor = vec4(mix(vSky, mix(cloudDark, cloudLight, clamp(here.x * 1.7 - 0.6, 0.0, 1.0)), here.y), 1.0);
 }
 `;
 
@@ -82,10 +88,25 @@ export class Dome {
   // Only the half above the horizon: below it the background has the horizon's colour, and costs nothing.
   readonly mesh = new THREE.Mesh(new THREE.SphereGeometry(360, 40, 12, 0, Math.PI * 2, 0, Math.PI * 0.51), new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, depthWrite: false }));
 
+  /** 0 where there are no clouds of the dome's to hide behind, as on Low. */
+  readonly veiled = { value: 0 };
+
   constructor() {
     this.mesh.renderOrder = 1;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
+  }
+
+  /** Lets the clouds pass in front of the sun, the moon or the stars, which are drawn after the dome. */
+  veil<M extends THREE.Material>(material: M): M {
+    const { puffs, wet } = this.uniforms;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { puffs, wet, drift, veiled: this.veiled });
+      shader.vertexShader = `varying vec3 vFrom;\n${shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFrom = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;')}`;
+      shader.fragmentShader = `varying vec3 vFrom;\nuniform float veiled;\n${CLOUDS}${shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (veiled > 0.5) gl_FragColor.a *= 1.0 - clouds(normalize(vFrom) * 360.0).y;')}`;
+    };
+    material.customProgramCacheKey = () => 'veiled';
+    return material;
   }
 
   /** `dir` is toward the sun. */

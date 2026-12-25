@@ -133,7 +133,7 @@ The sky lights everything under it. Closed rooms and caves are dark, and light f
 
 ## Looks
 
-Puffy clouds drift over, the sun and moon are round, sunrise and sunset are warm, and rain brings a grey cover. Water stirs and darkens where it is deep, flowers sway, leaves rustle, and small bits fly when you dig, build, splash, light a torch or ask Pip for something. All of it is drawn by the game itself.
+Puffy clouds drift over, the sun and moon are round, sunrise and sunset are warm, and rain brings a grey cover. Water stirs and darkens where it is deep, flowers sway, and small bits fly when you dig, build, splash, light a torch or ask Pip for something. All of it is drawn by the game itself.
 
 ![A pink sunset with drifting clouds over willows and a pond](docs/screenshots/sunset.jpg)
 ![Fluffkins and other creatures on a meadow, each with a soft shadow](docs/screenshots/meadow-friends.jpg)
@@ -146,7 +146,7 @@ Puffy clouds drift over, the sun and moon are round, sunrise and sunset are warm
 
 - **Low:** a plainer and softer picture, and less far unless you have set how far.
 - **Normal:** everything above.
-- **High:** also real shadows from the sun. For a computer with strength to spare.
+- **High:** also rustling leaves and real shadows from the sun. For a computer with strength to spare.
 - **Automatic**, the usual choice: Normal, turning to Low and saying so if the game stays slow. It never picks High.
 
 Creatures, plants, light and warnings look after you in all of them. To measure speed: `npm run build`, then `npx tsx packages/client/bench/run.ts hills` (see the top of that file).

@@ -63,7 +63,7 @@ On the client, `game.batch.add(object)` draws an object's plain boxes (and geome
 
 ## Looks
 
-`client/src/look.ts` says how fancy the picture is (`look.level`: `low`, `normal` or `high`) and whether **Less movement** is on (`look.calm`); put anything that costs much behind it, and nothing at all on Low. `surface.ts` adds to the chunk shaders: variants by place, rustling, swaying and moving water, all from the time and place. A new tile that looks the same any way up can join `TURN` there. `particles.ts` is the one pool of flying bits (`features/particles.ts` says when), `blobs.ts` the soft shadows, `dome.ts` and `clouds.ts` the sky.
+`client/src/look.ts` says how fancy the picture is (`look.level`: `low`, `normal` or `high`) and whether **Less movement** is on (`look.calm`); put anything that costs much behind it, and nothing at all on Low. `surface.ts` adds to the chunk shaders: variants by place, rustling (High), swaying and moving water, all from the time and place. A new tile that looks the same any way up can join `TURN` there. `particles.ts` is the one pool of flying bits (`features/particles.ts` says when), `blobs.ts` the soft shadows, `dome.ts` and `clouds.ts` the sky.
 
 ## Server (`hooks.ts`, `game.ts`)
 

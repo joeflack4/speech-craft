@@ -67,6 +67,7 @@ export class Sky {
 
   constructor(scene: THREE.Scene) {
     scene.add(this.sun, this.sun.target, this.hemi, this.sunDisc, this.moonDisc, this.stars, this.dome.mesh);
+    this.dome.veil(this.stars.material as THREE.Material);
     scene.fog = this.fog;
     scene.background = this.colour;
     this.colour.copy(DAY);
@@ -143,9 +144,10 @@ export class Sky {
     this.sun.position.copy(this.sun.target.position).addScaledVector(dir, 90);
 
     this.dome.mesh.visible = fancy && !this.under;
+    this.dome.veiled.value = fancy ? 1 : 0;
     this.faces ??= {
-      sun: [this.sunDisc.material, disc('#ffe873', '#fff6b8', '255,214,120', false)],
-      moon: [this.moonDisc.material, disc('#e6ecff', '#c3cbe8', '150,170,240', true)],
+      sun: [this.sunDisc.material, this.dome.veil(disc('#ffe873', '#fff6b8', '255,214,120', false))],
+      moon: [this.moonDisc.material, this.dome.veil(disc('#e6ecff', '#c3cbe8', '150,170,240', true))],
     };
     this.sunDisc.material = this.faces.sun[fancy ? 1 : 0];
     this.moonDisc.material = this.faces.moon[fancy ? 1 : 0];

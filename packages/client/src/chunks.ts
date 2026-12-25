@@ -41,7 +41,7 @@ export class Chunks {
   }
 
   /** After the detail has changed. */
-  dress(): void { dress(Object.values(this.materials), look.level !== 'low'); }
+  dress(): void { dress(Object.values(this.materials), look.level); }
 
   /** Sky and block light in a cell. Inside something that keeps light out, it is the best of what is round it. */
   lightAt(x: number, y: number, z: number): [number, number] {

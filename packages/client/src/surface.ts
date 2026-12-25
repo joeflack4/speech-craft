@@ -1,11 +1,11 @@
 /**
  * What the chunk shaders add to the atlas picture, on top of tiled.ts: pictures that stay in their own tile, and above
- * Low, turned and mirrored variants by place, rustling leaves, swaying plants and moving water. All of it is worked out
+ * Low, turned and mirrored variants by place, on High rustling leaves, swaying plants and moving water. All of it is worked out
  * from the time and the place, so no chunk is made again.
  */
 import type * as THREE from 'three';
 import { B } from '@speech-craft/shared';
-import { drift, sway } from './look';
+import { drift, sway, type Level } from './look';
 import { ATLAS_COLS, INSET, TILE_GRASS_TOP } from './mesher';
 
 export type Surface = 'solid' | 'water' | 'cutout' | 'other';
@@ -47,8 +47,10 @@ const SOLID = `
 #ifdef FANCY
 {
   ${APART}
-  // Leaves can't move without gaps between joined faces, so their picture stirs instead.
+  // Leaves can't move without gaps between joined faces, so their picture stirs instead. Only on High: every pixel pays.
+#ifdef RUSTLE
   within.x = fract(within.x + vMore.x * sway * 0.055 * wave(drift * 0.24 + vPlace.x * 0.21 + vPlace.z * 0.14 + floor(vPlace.y * 3.0) * 0.27));
+#endif
   ivec3 cell = ivec3(floor(vPlace - vFacing * 0.5));
   int h = cell.x * 73856093 ^ cell.y * 19349663 ^ cell.z * 83492791;
   vec3 pick = vec3((ivec3(h >> 13) >> ivec3(0, 1, 2)) & 1);
@@ -128,12 +130,12 @@ export function surface<M extends THREE.Material>(material: M, kind: Surface = '
 }
 
 /** Puts the extras in or takes them out. On Low there are none, so it draws as quickly as without them. */
-export function dress(materials: THREE.Material[], fancy: boolean): void {
+export function dress(materials: THREE.Material[], level: Level): void {
+  const wanted = level === 'low' ? {} : level === 'high' ? { FANCY: 1, RUSTLE: 1 } : { FANCY: 1 };
   for (const material of materials) {
-    if (!!material.defines?.FANCY === fancy) continue;
-    material.defines = { ...material.defines };
-    if (fancy) material.defines.FANCY = 1;
-    else delete material.defines.FANCY;
+    const { FANCY, RUSTLE, ...others } = material.defines ?? {};
+    if (!!FANCY === 'FANCY' in wanted && !!RUSTLE === 'RUSTLE' in wanted) continue;
+    material.defines = { ...others, ...wanted };
     material.needsUpdate = true;
   }
 }
