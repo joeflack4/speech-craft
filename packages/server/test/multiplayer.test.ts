@@ -237,7 +237,7 @@ describe('inviting friends from another computer', () => {
     b.client.send({ type: 'settings', patch: { peaceful: false, features: { raid: { waves: 5 }, thinking: { style: 'graph' }, animals: { on: false } } } });
     expect((await a.client.next('settings')).settings).toMatchObject({ peaceful: false, features: { animals: { on: false } } });
     a.client.send({ type: 'settings', patch: { features: { raid: { waves: 4 } } } });
-    expect((await a.client.next('settings')).settings.features).toEqual({ animals: { on: false }, raid: { waves: 4 } });
+    expect((await a.client.next('settings')).settings.features).toEqual({ animals: { on: false }, raid: { waves: 4 }, water: { on: true } });
     const [x, y, z] = a.welcome.spawn.map(Math.floor);
     b.client.send({ type: 'edit', x: x + 2, y: y + 2, z, block: B.brick });
     expect((await a.client.next('edits')).edits).toEqual([[x + 2, y + 2, z, B.brick]]);
@@ -297,7 +297,7 @@ describe('creatures with two players', () => {
     const b = await Client.join(own.port, 'Bo');
     expect(a.welcome).toMatchObject({ settings: { mode: 'creative', peaceful: true }, entities: [], vitals: { hp: 20, dead: false }, events: [] });
     a.client.send({ type: 'settings', patch: { features: { 'test-creature': { damage: 20 } } } });
-    expect((await b.client.next('settings')).settings.features).toEqual({ 'test-creature': { damage: 20 } });
+    expect((await b.client.next('settings')).settings.features).toEqual({ 'test-creature': { damage: 20 }, water: { on: true } });
     b.client.send({ type: 'state', pos: [a.welcome.spawn[0] + 40, a.welcome.spawn[1], a.welcome.spawn[2]], yaw: 0, pitch: 0 });
     a.client.send({ type: 'feature', name: 'test-creature:spawn' });
     const seen = await Promise.all([a, b].map(async (p) => (await p.client.next('entity_spawn')).entities[0].id));

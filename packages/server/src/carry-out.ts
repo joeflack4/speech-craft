@@ -1,5 +1,6 @@
 /** Does what Pip decided on, and tells everyone what came of it. */
 import type { ActionCall, Edit } from '@speech-craft/shared';
+import { tooFull } from './caps';
 import type { TurnContext } from './context';
 import { dropItem } from './dropped-items';
 import { executeCalls, type ExecuteOutcome } from './executor';
@@ -14,7 +15,10 @@ import { holdBack } from './reveal';
 export function carryOut(game: Game, player: GamePlayer, calls: readonly ActionCall[], ctx: TurnContext): { outcome: ExecuteOutcome; reveal: () => void } {
   const { state } = game;
   const bag = game.settings.mode === 'survival' ? bagOf(game, player) : undefined;
-  const outcome = executeCalls(state, calls, ctx, player.name, bag);
+  const full = tooFull(state, calls);
+  const outcome: ExecuteOutcome = full
+    ? { results: [{ action: calls[0].action, ok: false, message: full }], timeChanged: false, stages: [], spill: [] }
+    : executeCalls(state, calls, ctx, player.name, bag);
   // Pip may have taken away what a door, a ladder or a torch was held by.
   dropLoose(game, player, state.changedCells());
   pointOut(game, player, outcome.results);

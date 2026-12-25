@@ -31,6 +31,6 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
     const mesh = meshChunk(world, cx, cz, around, light);
     // A copy goes to the screen, for the things that move about.
     const copy = light.slice();
-    post({ cx, cz, mesh, light: copy }, [copy.buffer, ...Object.values(mesh).flatMap((m) => [m.positions.buffer, m.normals.buffer, m.uvs.buffer, m.colors.buffer, m.light.buffer, m.indices.buffer])]);
+    post({ cx, cz, mesh, light: copy }, [copy.buffer, ...Object.values(mesh).flatMap((m) => [m.positions.buffer, m.normals.buffer, m.uvs.buffer, m.colors.buffer, m.light.buffer, m.indices.buffer, ...(m.flow ? [m.flow.buffer] : [])])]);
   }
 };

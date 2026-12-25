@@ -2,7 +2,7 @@
  * Boats: made from planks, put on water and rowed, with room for one more. The player who rows moves it in their own
  * game and the server checks every move, so it never goes faster than a boat or leaves the water.
  */
-import { B, isFlower } from '../blocks';
+import { B, isFlower, isWet } from '../blocks';
 import { registerRecipe } from '../crafting';
 import { registerEntityKind } from '../entities';
 import { registerItem } from '../items';
@@ -35,7 +35,7 @@ export function boatFits(get: GetBlock, x: number, y: number, z: number): boolea
   for (const dx of [-BOAT.hull, BOAT.hull]) {
     for (const dz of [-BOAT.hull, BOAT.hull]) {
       const [bx, bz] = [Math.floor(x + dx), Math.floor(z + dz)];
-      if (get(bx, water, bz) !== B.water || !open(get(bx, water + 1, bz)) || !open(get(bx, water + 2, bz))) return false;
+      if (!isWet(get(bx, water, bz)) || !open(get(bx, water + 1, bz)) || !open(get(bx, water + 2, bz))) return false;
     }
   }
   return true;

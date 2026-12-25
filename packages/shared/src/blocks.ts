@@ -4,7 +4,7 @@
  *   0-20 the first blocks, 21-29 survival (21-25 are the torch's), 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
  *   80-99 farming (crop-table.ts),
  *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts), 200-215 the woods, grounds and plants of the newer lands,
- *   216-224 chests and furnaces facing other ways, 225-230 the leaves Pip makes for free.
+ *   216-224 chests and furnaces facing other ways, 225-230 the leaves Pip makes for free, 231-236 flowing water (features/water.ts).
  */
 import { FARM_BLOCKS } from './crop-table';
 import { FURNITURE_BLOCKS, type Furniture, type FurnitureKey } from './furniture-table';
@@ -95,6 +95,11 @@ function boxes(from: number, south: BlockDef): BlockDef[] {
   ];
 }
 
+/** Water on the move: 231-235 are that many blocks from a source, and 236 is falling. Only sources are saved as blocks. */
+export const FLOW_REACH = 5;
+export const FALLING = 236;
+const flowing = (id: number, key: string): BlockDef => def(id, key, 'Water', 0x3b82d6, 0x3b82d6, 0x3b82d6, 'liquid', { tile: 10, dig: { seconds: Infinity } });
+
 /** Every block, in no special order. Look one up by id with `BLOCKS[id]`. */
 export const BLOCK_LIST: readonly BlockDef[] = [
   def(0, 'air', 'Air', 0x000000, 0x000000, 0x000000, 'air'),
@@ -107,7 +112,7 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   def(7, 'planks', 'Planks', 0xc4935a),
   def(8, 'leaves', 'Leaves', 0x2f9a62),
   def(9, 'glass', 'Glass', 0xcdefff),
-  def(10, 'water', 'Water', 0x3b82d6, 0x3b82d6, 0x3b82d6, 'liquid'),
+  def(10, 'water', 'Water', 0x3b82d6, 0x3b82d6, 0x3b82d6, 'liquid', { item: 'water_bucket' }),
   def(11, 'brick', 'Brick', 0xb4533c),
   def(12, 'snow', 'Snow', 0xf4f8fb),
   def(13, 'lamp', 'Glow Lamp', 0xffe28a),
@@ -163,6 +168,8 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   freed(228, foliage(204, 'amber_leaves', 'Amber Leaves', 0xd9662f)),
   freed(229, foliage(205, 'gold_leaves', 'Gold Leaves', 0xe8b32e)),
   freed(230, foliage(206, 'pine_needles', 'Pine Needles', 0x2b6e68)),
+  ...Array.from({ length: FLOW_REACH }, (_, i) => flowing(231 + i, `flow_${i + 1}`)),
+  flowing(FALLING, 'falling_water'),
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -204,6 +211,12 @@ const LOGS = new Set([B.log, B.jungle_log, B.amber_log]);
 const LEAVES = new Set(BLOCK_LIST.filter((b) => b.id === B.leaves || /(_leaves|pine_needles|^leaves)(_free)?$/.test(b.key)).map((b) => b.id));
 export const isLog = (id: number): boolean => LOGS.has(id);
 export const isLeaves = (id: number): boolean => LEAVES.has(id);
+/** Water that came from a source somewhere else. */
+export const isFlow = (id: number): boolean => id > 230 && id <= FALLING;
+/** A source or flowing. */
+export const isWet = (id: number): boolean => id === B.water || isFlow(id);
+/** The block as building, digging and undo see it: flowing water comes and goes by itself, so it counts as air. */
+export const dry = (id: number): number => (isFlow(id) ? B.air : id);
 /** The flower and the other small plants that stand like it. */
 export const isFlower = (id: number): boolean => BLOCKS[id]?.kind === 'flower';
 /** Ground that a hoe tills and seeds hide in. */

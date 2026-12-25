@@ -3,7 +3,7 @@
  * is checked here, and nothing here does anything in creative.
  */
 import {
-  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, slabJoined, toolDrops,
+  B, BLOCKS, EYE_HEIGHT, FALLING, HEIGHT, isWet, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, slabJoined, toolDrops,
   type Edit, type ItemDef, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { dropBag, dropItem } from '../dropped-items';
@@ -229,7 +229,7 @@ function remember(game: Game, player: GamePlayer): void {
 /** On something, or holding on to a ladder. */
 const standing = (game: Game, [x, y, z]: Vec3): boolean => !!bodyBumps(game.state.get, [x, y - 0.05, z], 0.6, 0.1)
   || [0.01, 1].some((up) => BLOCKS[game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z))]?.shape?.family === 'ladder');
-const water = (game: Game, [x, y, z]: Vec3, up: number): boolean => game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z)) === B.water;
+const water = (game: Game, [x, y, z]: Vec3, up: number): boolean => isWet(game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z)));
 
 /** Whether any block under the feet is soft. Half on the edge of one counts. */
 const softUnder = (game: Game, [x, y, z]: Vec3): boolean => [x - 0.299, x + 0.299].some((ex) =>
@@ -257,7 +257,10 @@ function falls(game: Game, player: GamePlayer, run: Run, dt: number): void {
 }
 
 function breathe(game: Game, player: GamePlayer, run: Run, dt: number): void {
-  if (!water(game, player.pos, EYE_HEIGHT)) { run.air = 0; return; }
+  // Only water that fills its cell covers a head: a shallow flow doesn't.
+  const [x, y, z] = player.pos;
+  const head = game.getBlock(Math.floor(x), Math.floor(y + EYE_HEIGHT), Math.floor(z));
+  if (head !== B.water && head !== FALLING) { run.air = 0; return; }
   const before = run.air;
   run.air += dt;
   if (before < BREATH_SECONDS - 4 && run.air >= BREATH_SECONDS - 4) hint(game, player, 'Swim up for air!');

@@ -137,7 +137,7 @@ export function buildContext(state: GameState, view: PlayerView, speaker: string
     if (tree?.natural && !objects.has(tree.id)) { addObject(tree, false); trees++; }
   }
 
-  const looking = focused ? `a ${focused.name}` : hit ? `${blockName(state.get(...hit.block)).toLowerCase()} ${dist(hit.block)} blocks away` : 'the sky';
+  const looking = focused ? `a ${focused.name}` : hit ? `${blockName(state.wet(...hit.block)).toLowerCase()} ${dist(hit.block)} blocks away` : 'the sky';
   const names = [...objects.values()].slice(0, 5).map((o) => o.name);
   const last = state.lastObjectId ? state.objects.get(state.lastObjectId) : undefined;
   const summary = [

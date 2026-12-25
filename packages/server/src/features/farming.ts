@@ -85,7 +85,7 @@ function growCrop(game: Game, f: Farm, key: string, at: Vec3, block: number): vo
     const seconds = crop?.seconds ?? SAPLING_SECONDS;
     f.growing.set(key, (waiting = { block, left: seconds * (0.7 + 0.6 * farmDice.roll()) }));
   }
-  const wet = under === B.wet_soil || (!isTilled(under) && (wetAt(game.state.get, x, y - 1, z) || rainedOn(game, x, y - 1, z)));
+  const wet = under === B.wet_soil || (!isTilled(under) && (wetAt(game.state.wet, x, y - 1, z) || rainedOn(game, x, y - 1, z)));
   waiting.left -= BEAT * (wet ? WET_SPEED : 1);
   if (waiting.left > 0) return;
   f.growing.delete(key);
@@ -96,7 +96,7 @@ function growCrop(game: Game, f: Farm, key: string, at: Vec3, block: number): vo
 
 function tend(game: Game, f: Farm, key: string, [x, y, z]: Vec3, block: number): void {
   if ((((x + z) % WATER_BEATS) + WATER_BEATS) % WATER_BEATS === f.beat % WATER_BEATS) {
-    game.setBlock(x, y, z, wetAt(game.state.get, x, y, z) || rainedOn(game, x, y, z) ? B.wet_soil : B.soil);
+    game.setBlock(x, y, z, wetAt(game.state.wet, x, y, z) || rainedOn(game, x, y, z) ? B.wet_soil : B.soil);
   }
   const idle = isCrop(game.getBlock(x, y + 1, z)) ? 0 : (f.idle.get(key) ?? 0) + BEAT;
   if (idle < IDLE_SECONDS) { f.idle.set(key, idle); return; }
@@ -117,7 +117,7 @@ registerClientMessage('farming:till', (game, player, data) => {
   if (!isEarth(was)) return;
   if (game.getBlock(x, y + 1, z) !== B.air) { hint(game, player, 'Clear the top first.'); return; }
   if (game.state.farm.size >= FARM_LIMIT) { hint(game, player, "That's a big enough farm."); return; }
-  if (!game.setBlock(x, y, z, wetAt(game.state.get, x, y, z) || rainedOn(game, x, y, z) ? B.wet_soil : B.soil)) return;
+  if (!game.setBlock(x, y, z, wetAt(game.state.wet, x, y, z) || rainedOn(game, x, y, z) ? B.wet_soil : B.soil)) return;
   wear(game, player);
   sendBag(game, player);
   if (was !== B.dirt) findSeeds(game, player, SEED_IN_GRASS);

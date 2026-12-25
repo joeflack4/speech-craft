@@ -1,5 +1,5 @@
 /** First-person movement with box collision against the voxel world. */
-import { B, BLOCKS, FACINGS, FACING_DIR, HEIGHT, bodyBumps, inTheWay, unstick, type Box, type Edit, type Vec3, type World } from '@speech-craft/shared';
+import { BLOCKS, FACINGS, FACING_DIR, HEIGHT, bodyBumps, deepWater, flowPush, inTheWay, unstick, type Box, type Edit, type Vec3, type World } from '@speech-craft/shared';
 
 export const EYE = 1.62;
 const HALF = 0.3;
@@ -96,7 +96,7 @@ export class Player {
     this.vel[0] = ((-sin * forward + cos * strafe) / len) * speed;
     this.vel[2] = ((-cos * forward - sin * strafe) / len) * speed;
 
-    const inWater = this.world.getBlock(Math.floor(this.pos[0]), Math.floor(this.pos[1] + 0.4), Math.floor(this.pos[2])) === B.water;
+    const inWater = deepWater(this.world.getBlock(Math.floor(this.pos[0]), Math.floor(this.pos[1] + 0.4), Math.floor(this.pos[2])));
     const up = keys.has('Space');
     const wall = this.flying ? undefined : this.ladder();
     if (this.flying) {
@@ -120,8 +120,10 @@ export class Player {
     this.vel[2] += this.shove[1];
     for (const i of [0, 1] as const) this.shove[i] = Math.abs(this.shove[i]) < 0.1 ? 0 : this.shove[i] * Math.exp(-6 * dt);
 
-    const blockedX = this.moveAxis(0, this.vel[0] * dt);
-    const blockedZ = this.moveAxis(2, this.vel[2] * dt);
+    // Flowing water carries gently; walls stop it as they stop walking.
+    const [fx, fz] = this.flying ? [0, 0] : flowPush(this.get, this.pos);
+    const blockedX = this.moveAxis(0, (this.vel[0] + fx) * dt);
+    const blockedZ = this.moveAxis(2, (this.vel[2] + fz) * dt);
     const hitY = this.moveAxis(1, this.vel[1] * dt);
     this.onGround = (hitY && this.vel[1] < 0) || (!!wall && this.vel[1] === 0);
     if (hitY) this.vel[1] = 0;

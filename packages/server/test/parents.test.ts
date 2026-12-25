@@ -96,7 +96,7 @@ describe('the switches on the server', () => {
   });
   it('friends off: no inviting, joining or playing from another computer', async () => {
     const { server, base, change } = await start();
-    const headers = { Host: 'my-pc:8080' };
+    const headers = { Host: 'my-pc:8080', Cookie: `speech-craft-code=${server.code.replace(/-/g, '')}` };
     const far = await join1(server.port, 'Far', { headers });
     const near = await join1(server.port, 'Near');
     await near.wait((m) => m.type === 'welcome');
@@ -133,7 +133,7 @@ describe('the switches on the server', () => {
 });
 
 describe('the yes of the computer that hosts', () => {
-  const guest = { headers: { Host: 'my-pc:8080' } };
+  const guest = (server: { code: string }) => ({ headers: { Host: 'my-pc:8080', Cookie: `speech-craft-code=${server.code.replace(/-/g, '')}` } });
 
   /** A server with the real helper, keys from `env`, and every request to a model noted instead of sent. */
   async function host(dir: string, env: Record<string, string>) {
@@ -174,7 +174,7 @@ describe('the yes of the computer that hosts', () => {
     const sent = models();
     const dir = folder();
     const first = await host(dir, { TYPESAFE_API_KEY: 'test-key-1' });
-    const far = await join1(first.server.port, 'Far', guest);
+    const far = await join1(first.server.port, 'Far', guest(first.server));
     await askOnline(far);
     expect(sent).toEqual([]);
     await first.say(true);
@@ -191,7 +191,7 @@ describe('the yes of the computer that hosts', () => {
     // The same folder, and now Hugging Face gets the words as well.
     const next = await host(dir, { TYPESAFE_API_KEY: 'test-key-1', HF_TOKEN: 'test-key-2' });
     expect((await next.info()).agreed).toMatchObject({ yes: true });
-    const again = await join1(next.server.port, 'Far', guest);
+    const again = await join1(next.server.port, 'Far', guest(next.server));
     await askOnline(again);
     expect(sent).toEqual([]);
     await next.say(true);
