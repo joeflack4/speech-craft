@@ -51,6 +51,21 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
   const best = (word: string, among: string[]) => Math.max(0, ...among.map((v) => alike(word, v)));
   const uses = (word: string) => actions.filter((a) => best(word, vocabulary.get(a.id)!) > 0).length;
 
+  // In "a castle wall" or "a castle with a tower", one noun only describes the other, and counts for less.
+  const spoken = words(what).map(same);
+  const isThing = (w: string | undefined) => w !== undefined && uses(w) > 0;
+  const withAt = spoken.indexOf('with');
+  const described = (w: string) => {
+    const at = spoken.indexOf(w);
+    if (withAt > 0 && at > withAt && spoken.slice(0, withAt).some(isThing)) return 0.25;
+    return isThing(w) && isThing(spoken[at + 1]) ? 0.4 : 1;
+  };
+
+  // "Castle" is the whole name of one thing and only part of "castle wall", so it counts for less there.
+  const named = (a: Option, w: string) => (a.vocabulary ?? []).some((v) => { const [first, second] = content(v); return first === w && second === w; });
+  const partOnly = (a: Option, w: string) => !named(a, w) && actions.some((b) => named(b, w));
+  const share = (a: Option, w: string) => (partOnly(a, w) ? 0.5 : 1) / Math.max(1, uses(w) - actions.filter((b) => partOnly(b, w) && best(w, vocabulary.get(b.id)!) > 0).length);
+
   const scores: Record<string, number> = {};
   for (const a of actions) {
     const matches = verbs.get(a.id)!.has(verb);
@@ -59,7 +74,7 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
     for (const [list, weight] of [[nouns, 3], [places, to ? 3 : 0.8]] as const) {
       for (const w of list) {
         const inOptions = best(w, vocabulary.get(a.id)!);
-        points += factor * weight * (inOptions ? inOptions / uses(w) : best(w, content(`${a.label} ${(a.examples ?? []).join(' ')}`)) * 0.2);
+        points += factor * weight * (list === nouns ? described(w) : 1) * (inOptions ? inOptions * share(a, w) : best(w, content(`${a.label} ${(a.examples ?? []).join(' ')}`)) * 0.2);
       }
     }
     if (a.examples?.some((e) => clean(e) === said || core(e).text === request)) points += 6;
