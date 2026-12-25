@@ -20,7 +20,7 @@ import type { Player, Room, Rooms, Said } from './rooms';
 
 const AGENT_TIMEOUT = 60_000;
 /** Time for the helper to turn and look before the world changes. */
-const LOOK_MS = 600;
+const LOOK_MS = 350;
 
 function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
@@ -169,7 +169,8 @@ export function makePipTurn({ rooms, parents, helper, pip, moderate }: PipTurnDe
         // One for each call, in order, with what waits counted as done.
         let next = 0;
         const results = held ? calls.map((_, i) => (held.held.has(i) ? { ok: true, message: held.reply, object: undefined } : done[next++])) : done;
-        const said = await withTimeout(agent.reply!(input, decision, results));
+        // A build that waits for a yes is asked about in the game's words, so no model is asked for any.
+        const said = await withTimeout(agent.reply!(held ? { ...input, plain: true } : input, decision, results));
         result = { ...decision, ...said, trace: [...decision.trace, ...said.trace] };
       } else result = decided as TurnResult;
 

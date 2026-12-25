@@ -65,6 +65,8 @@ export interface TurnInput {
   thinking?: Thinking;
   /** Whose memory to use for "it" and "make it bigger". */
   sessionId?: string;
+  /** The app says it in its own words, so no model is asked to write any. */
+  plain?: true;
 }
 
 export interface ActionCall {

@@ -6,6 +6,9 @@ import type { Persona } from './persona.js';
 import { EMOTES, type ActionSpec, type Candidate, type Decision, type Emote, type ExecResult, type Reply, type TraceEntry, type TurnInput } from './types.js';
 import { alike, clean, content, core } from './words.js';
 
+/** Milliseconds for a model to word what was done. Chat waits as long as any request: our own words there are few. */
+export const REPLY_WAIT = 2000;
+
 export interface ReplyTools {
   actions: readonly ActionSpec[];
   persona: Persona;
@@ -109,7 +112,7 @@ export async function writeReply(input: TurnInput, decision: Decision, results: 
     return { reply: tools.help ?? `Here's what I can do:\n${describeCatalogue(actions)}`, emote: 'excited', trace };
   }
   const { done, failed } = decision.kind === 'act' ? outcome(decision, results, actions, input.context.candidates) : { done: [], failed: [] };
-  if (!client) return byTemplate();
+  if (!client || input.plain) return byTemplate();
   // Bad news comes in fixed words: a model may smooth it over.
   if (failed.length) return byTemplate('something failed');
   if (decision.limited) return byTemplate("something can't be done now");
@@ -124,7 +127,8 @@ export async function writeReply(input: TurnInput, decision: Decision, results: 
   const start = performance.now();
   let written: { reply: string; emote: Emote };
   try {
-    const { data, costUsd } = await client.json(system(persona), `${quoted('facts', facts)}\n${earlier ? `${quoted('earlier', earlier)}\n` : ''}${quoted('message', input.text)}`, 140);
+    // What was done can be said in our own words, so the wait for a model's is short.
+    const { data, costUsd } = await client.json(system(persona), `${quoted('facts', facts)}\n${earlier ? `${quoted('earlier', earlier)}\n` : ''}${quoted('message', input.text)}`, 140, decision.kind === 'act' ? REPLY_WAIT : undefined);
     const emote = EMOTES.find((e) => e === data.emote) ?? fallback.emote;
     written = { reply: typeof data.reply === 'string' ? data.reply.trim() : '', emote };
     trace.push({ stage: 'reply', decider: 'llm', answer: written.reply, request: true, ms: Math.round(performance.now() - start), costUsd });

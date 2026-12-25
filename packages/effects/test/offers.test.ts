@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { turn, VOXEL_ACTIONS } from '../demo/voxel.ts';
-import { createAgent, RulesDecider, type ChatClient } from '../src/index.ts';
+import { ChatClient, createAgent, RulesDecider } from '../src/index.ts';
+import { REPLY_WAIT } from '../src/reply.ts';
 
-const says = (reply: string, seen: string[] = []): ChatClient => ({ model: 'stub', async json(_system: string, user: string) { seen.push(user); return { data: { reply, emote: 'happy' }, costUsd: 0, tokens: 0 }; } }) as unknown as ChatClient;
+const says = (reply: string, seen: string[] = []) => ({ model: 'stub', async json(_system: string, user: string) { seen.push(user); return { data: { reply, emote: 'happy' }, costUsd: 0, tokens: 0 }; } }) as unknown as ChatClient;
 const answer = async (text: string, written: string, more = {}, seen: string[] = []) =>
   (await createAgent({ actions: VOXEL_ACTIONS, deciders: [new RulesDecider()], client: says(written, seen), engine: null, execute: () => ({ ok: true }) }).handle(turn(text, more))).reply;
 
@@ -29,5 +30,32 @@ describe('what Pip offers', () => {
   });
   it('takes a template when nothing honest is left', async () => {
     expect(await answer('hello Pip', 'I can make you a unicorn!')).toContain("Hi, I'm Pip");
+  });
+});
+
+describe('the wait for a model\'s words', () => {
+  const engine = (within: unknown[]) => createAgent({
+    actions: VOXEL_ACTIONS, deciders: [new RulesDecider()], engine: null,
+    client: { model: 'stub', async json(system: string, _u: string, _n: number, ms?: number) { if (system.startsWith('You are')) within.push(ms); return { data: { reply: 'Lovely.', emote: 'happy' }, costUsd: 0, tokens: 0 }; } } as unknown as ChatClient,
+  });
+  it('is short when something was done, as that can be said in our own words', async () => {
+    const within: unknown[] = [];
+    const agent = engine(within);
+    await agent.handle(turn('build me a house here'));
+    await agent.handle(turn('hello Pip'));
+    expect(within).toEqual([REPLY_WAIT, undefined]);
+  });
+  it('gives up on a slow one', async () => {
+    const slow = (async (_url: unknown, { signal }: { signal: AbortSignal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))) as typeof fetch;
+    const client = new ChatClient({ apiKey: 'stub', fetch: slow });
+    await expect(client.json('s', 'u', 10, 20)).rejects.toThrow();
+  });
+  it('isn\'t there when the app says it in its own words', async () => {
+    const within: unknown[] = [];
+    const agent = engine(within);
+    const input = turn('build me a house here');
+    const decision = await agent.decide!(input);
+    await agent.reply!({ ...input, plain: true }, decision, [{ ok: true }]);
+    expect(within).toEqual([]);
   });
 });
