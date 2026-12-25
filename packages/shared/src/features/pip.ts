@@ -26,7 +26,7 @@ export const PIP_CRAFT_REACH = 6;
 /** "A pickaxe", of whatever it can be made from. */
 export const TOOL_KINDS: readonly string[] = Object.keys(KINDS);
 const WORDS: Record<string, string> = {
-  planks: 'boards', lamp: 'torch, light', workbench: 'work bench', chest: 'box', furnace: 'oven', shears: 'scissors',
+  planks: 'boards', lamp: 'torch, light', floor_lamp: 'reading lamp', bed_white: 'bed', bed_red: 'bed', rug_white: 'rug, carpet', workbench: 'work bench', chest: 'box', furnace: 'oven', shears: 'scissors',
   iron: 'iron bar, ingot', pickaxe: 'pick', sword: 'blade',
 };
 

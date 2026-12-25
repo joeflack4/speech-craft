@@ -17,7 +17,7 @@ type Cell = [number, number];
 /** u0, u1, w0, w1: the cells a part covers, from its own middle. */
 export type Rect = [number, number, number, number];
 
-export interface Piece {
+export interface PlanPiece {
   part: PartId;
   size: number;
   material: MaterialId;
@@ -34,7 +34,7 @@ export interface Piece {
 }
 
 export interface Layout {
-  pieces: Piece[];
+  pieces: PlanPiece[];
   /** Half-size of the yard. */
   hu: number;
   hw: number;
@@ -49,7 +49,7 @@ const flat = (level: number): BuildEnv => ({ get: (_x, y) => (y <= level ? B.dir
 const isBuilding = (part: PartId): part is BuildingPart => (BUILDING_PARTS as readonly string[]).includes(part);
 export const isWater = (part: PartId) => part === 'basin' || part === 'pier' || part === 'boat' || part === 'pond' || part === 'moat';
 
-function generate(p: Pick<Piece, 'part' | 'size' | 'material' | 'shape'>, x: number, z: number, facing: Facing, level: number, seed: number): Edit[] {
+function generate(p: Pick<PlanPiece, 'part' | 'size' | 'material' | 'shape'>, x: number, z: number, facing: Facing, level: number, seed: number): Edit[] {
   const args = { x, z, facing, size: p.size, material: p.material, seed };
   const env = flat(level);
   if (isBuilding(p.part)) return generatePart(p.part, env, args, p.shape);
@@ -58,13 +58,13 @@ function generate(p: Pick<Piece, 'part' | 'size' | 'material' | 'shape'>, x: num
 }
 
 /** The blocks of one part, standing with the plan's middle at (x, z) and its floor at `level`. */
-export function buildPiece(p: Piece, x: number, z: number, facing: Facing, level: number, seed: number): Edit[] {
+export function buildPiece(p: PlanPiece, x: number, z: number, facing: Facing, level: number, seed: number): Edit[] {
   const [fx, fz] = FACING_DIR[facing];
   const turned = FACINGS[(FACINGS.indexOf(facing) + p.q) % 4];
   return generate(p, x - fz * p.u + fx * p.w, z + fx * p.u + fz * p.w, turned, level + (p.shape.lift ?? 0), seed);
 }
 
-function measure(part: PartId, size: number, material: MaterialId, q: number, shape: PartShape): Piece {
+function measure(part: PartId, size: number, material: MaterialId, q: number, shape: PartShape): PlanPiece {
   const cells = generate({ part, size, material, shape: { ...shape, lift: undefined } }, 0, 0, FACINGS[q], LEVEL, 1).filter((c) => c[3] !== B.air);
   const us = cells.map((c) => c[0]);
   const ws = cells.map((c) => -c[2]);
@@ -91,8 +91,8 @@ const BETWEEN = 2;
 
 const clamp = (n: number) => Math.min(5, Math.max(1, n));
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
-const width = (p: Piece) => p.box[1] - p.box[0] + 1;
-const depth = (p: Piece) => p.box[3] - p.box[2] + 1;
+const width = (p: PlanPiece) => p.box[1] - p.box[0] + 1;
+const depth = (p: PlanPiece) => p.box[3] - p.box[2] + 1;
 
 /** `size` 1 to 5 changes how much there is and how big it is. `material`, unless 'auto', is for the whole plan. */
 export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'auto'): Layout {
@@ -100,7 +100,7 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
   const wanted = plan.parts.filter((p) => n >= (p.from ?? 1));
   const sizeOf = (p: PlanPart) => clamp(p.size + n - 3);
   const madeOf = (p: PlanPart) => (material === 'auto' ? p.material : material);
-  const pieces: Piece[] = [];
+  const pieces: PlanPiece[] = [];
   const add = (p: PlanPart, q: number, shape: PartShape, u: number, w: number) => {
     const made = measure(p.part, sizeOf(p), madeOf(p), q, shape);
     pieces.push({ ...made, u, w, extra: p.from !== undefined });
@@ -114,7 +114,7 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
     || p.place === 'on_top' || p.place.startsWith('outside');
 
   // ---- the grid inside ----
-  const slots = new Map<PlaceId, Piece[]>();
+  const slots = new Map<PlaceId, PlanPiece[]>();
   let turn = 0;
   for (const p of wanted.filter((x) => !edge(x))) {
     const spread = SPREAD[p.place];
@@ -128,8 +128,8 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
     }
   }
   /** Gaps between the parts in one place: a wide one in the middle where the way in runs. */
-  const gaps = (slot: PlaceId, list: Piece[]) => list.slice(1).map((_, i) => (GRID[slot]![0] === 0 && list.length % 2 === 0 && i === list.length / 2 - 1 ? 5 : BETWEEN));
-  const across = (slot: PlaceId, list: Piece[]) => sum(list.map(width)) + sum(gaps(slot, list));
+  const gaps = (slot: PlaceId, list: PlanPiece[]) => list.slice(1).map((_, i) => (GRID[slot]![0] === 0 && list.length % 2 === 0 && i === list.length / 2 - 1 ? 5 : BETWEEN));
+  const across = (slot: PlaceId, list: PlanPiece[]) => sum(list.map(width)) + sum(gaps(slot, list));
   const cols = [-1, 0, 1].map((c) => Math.max(c ? 0 : 3, ...[...slots].filter(([s]) => GRID[s]![0] === c).map(([s, l]) => across(s, l))));
   const rows = [-1, 0, 1].map((r) => Math.max(r ? 0 : 3, ...[...slots].filter(([s]) => GRID[s]![1] === r).map(([, l]) => Math.max(...l.map(depth)))));
 
@@ -211,7 +211,7 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
     }
   }
   const inside = [...slots.values()].flat();
-  const area = (p: Piece) => width(p) * depth(p);
+  const area = (p: PlanPiece) => width(p) * depth(p);
   const over = new Map<PartId, number>();
   for (const p of wanted.filter((x) => x.place === 'on_top')) {
     if (p.part === 'pier' || p.part === 'boat') {
@@ -222,7 +222,7 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
       const [fu, fw] = [[0, 1], [1, 0], [0, -1], [-1, 0]][water.q];
       const nth = over.get(p.part) ?? 0;
       over.set(p.part, nth + 1);
-      const along = (x: Piece) => (water.q % 2 ? width(x) : depth(x));
+      const along = (x: PlanPiece) => (water.q % 2 ? width(x) : depth(x));
       const half = Math.floor(((water.q % 2 ? depth(water) : width(water)) - 1) / 2);
       // The first pier on the left and the first boat on the right, and the next ones between them.
       const side = (p.part === 'pier' ? -1 : 1) * (nth ? -1 : 1) * Math.max(2, half - (nth ? 4 : 3));
@@ -249,14 +249,14 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
     rect[2] = Math.min(rect[2], p.w + p.box[2] - 1);
     rect[3] = Math.max(rect[3], p.w + p.box[3] + 1);
   }
-  const rank = (p: Piece) => (p.shape.lift !== undefined ? 6 : p.part === 'moat' || p.part === 'basin' || p.part === 'pond' ? 0
+  const rank = (p: PlanPiece) => (p.shape.lift !== undefined ? 6 : p.part === 'moat' || p.part === 'basin' || p.part === 'pond' ? 0
     : p.part === 'wall' ? 1 : p.part === 'gate' ? 2 : p.part === 'corner_tower' || towers.some((t) => t.part === p.part && p.u !== 0 && Math.abs(p.u) === hu) ? 3 : 4);
   pieces.sort((a, b) => rank(a) - rank(b));
   return { pieces, hu, hw, rect, paths: pathsFor(pieces, rect) };
 }
 
 /** A wide way from the near edge to the middle, and a narrower one to it from every door. */
-function pathsFor(pieces: Piece[], rect: Rect): Cell[] {
+function pathsFor(pieces: PlanPiece[], rect: Rect): Cell[] {
   const covered = (u: number, w: number) => pieces.some((p) => p.part !== 'wall' && p.part !== 'gate' && p.part !== 'moat' && p.shape.lift === undefined
     && u >= p.u + p.box[0] && u <= p.u + p.box[1] && w >= p.w + p.box[2] && w <= p.w + p.box[3]);
   const cells = new Map<string, Cell>();

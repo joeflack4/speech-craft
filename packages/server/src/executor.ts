@@ -1,13 +1,14 @@
 /** Validates the agent's calls against the catalogue and applies them to the world. */
 import {
   B, BLOCKS, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
-  inTheWay, isReplaceable, isSolid, seaLevel, shapeId, validateCall, PLANS, planFromChoices,
+  inTheWay, isReplaceable, isSolid, namedPieces, pieceItem, planFromChoices, PLANS, seaLevel, shapeId, validateCall,
   type ActionCall, type Plan, type PlanId, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
-  type StructureId, type Vec3,
+  type StructureId, type Vec3, type Wanted,
 } from '@speech-craft/shared';
 import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, roomFor, type Lifted } from './containers';
 import type { TurnContext } from './context';
 import { plantField } from './field';
+import { described, piecesIn, planFurniture, type Want } from './furnish';
 import type { Slots } from './inventory';
 import { affords, settle, settleReplay } from './materials';
 import { besidePlan, buildPlan, movePlan, planArgs, planCells, planName } from './plan-build';
@@ -171,6 +172,26 @@ function doorSpot(state: GameState, ctx: TurnContext, obj: WorldObject): Edit[] 
   return undefined;
 }
 
+/** The pieces asked for: those named in what was said, else the one the helper chose. */
+function wantedPieces(said: string, piece: string, colour: string): Want[] | 'usual' {
+  const cloth = colour === 'usual' ? undefined : (colour as Want['cloth']);
+  const named = namedPieces(said).map((w) => ({ ...w, cloth: w.cloth ?? cloth }));
+  if (named.length) return named;
+  return piece === 'furniture' ? 'usual' : [{ piece: piece as Wanted, cloth }];
+}
+
+/** The building meant: one of the kind said, then the one looked at, then the last one built, then the nearest. */
+function buildingFor(state: GameState, ctx: TurnContext, player: string): WorldObject | undefined {
+  const [px, , pz] = ctx.view.pos;
+  const focused = ctx.candidates.find((c) => c.focused && c.refType === 'object')?.id;
+  const off = (o: WorldObject) => Math.hypot(o.center[0] - px, o.center[1] - pz);
+  const said = (ctx.said ?? '').toLowerCase();
+  const named = (o: WorldObject) => Number(new RegExp(`\\b${o.kind.replace(/_/g, ' ')}\\b`).test(said));
+  const near = [...state.objects.values()].filter((o) => !o.natural && off(o) <= 24)
+    .sort((a, b) => named(b) - named(a) || Number(b.id === focused) - Number(a.id === focused) || Number(b.id === state.lastBy.get(player)) - Number(a.id === state.lastBy.get(player)) || off(a) - off(b));
+  return near.find((o) => typeof planFurniture(state, o, [{ piece: 'rug' }], ctx.view.pos) !== 'string') ?? near[0];
+}
+
 /** `bag` is given in survival: Pip then only builds with what is in it. */
 export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx: TurnContext, player: string, bag?: Slots): ExecuteOutcome {
   const out: ExecuteOutcome = { results: [], timeChanged: false, stages: [] };
@@ -224,23 +245,33 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       seed: Math.floor(Math.random() * 1e9),
     });
 
+    /** Puts the furniture a building had back into what it was rebuilt as. */
+    const refit = (pieces: Want[], obj: WorldObject): WorldObject => {
+      if (!pieces.length) return obj;
+      const plan = planFurniture(state, obj, pieces, ctx.view.pos, bag);
+      return typeof plan === 'string' ? obj : state.amend(obj, plan.edits, step);
+    };
+
     const build = (wanted: Recipe, name: string) => {
       let recipe = wanted;
+      let pieces: Want[] = [];
       if (replaced) {
         mendObject(state, replaced);
         const full = fullInside(state, replaced);
         if (full) return fail(full);
         recipe = { ...recipe, args: { ...recipe.args, facing: replaced.recipe!.args.facing } };
+        pieces = piecesIn(state, replaced);
         state.erase(replaced, step);
       } else recipe = ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe);
       const g = generateClear(state, recipe, ctx);
       if (g.cells.length > MAX_EDITS) return fail("That's too big for me to build in one go");
       if (!g.cells.length) return fail("I couldn't fit anything there");
-      const obj = state.stamp(g.cells, {
+      let obj = state.stamp(g.cells, {
         kind: recipe.kind, name, by: player, natural: false, recipe: g.recipe,
         // Read before stamping, so it is the ground level and not the new roof.
         baseY: state.ground(g.recipe.args.x, g.recipe.args.z), center: [g.recipe.args.x, g.recipe.args.z],
       }, step, replaced?.id);
+      obj = refit(pieces, obj);
       state.lastBy.set(player, obj.id);
       const size = ['tiny ', 'small ', '', 'big ', 'huge '][recipe.args.size - 1];
       const what = `${size}${name}`;
@@ -364,11 +395,13 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (size < 1 || size > 5) { fail(`It's already as ${size > 5 ? 'big' : 'small'} as I can make it`); break; }
         const material = (v.action === 'recolor_object' ? p.material : recipe.args.material) as MaterialId;
         const next: Recipe = { ...recipe, args: { ...recipe.args, size, material } };
+        const pieces = piecesIn(state, target);
         state.erase(target, step);
         if (recipe.plan) {
           const done = buildPlan(state, ctx, step, player, recipe.plan, next.args, MAX_EDITS, target.id);
           if (typeof done === 'string') { problem = done; fail(done); break; }
           stages = done.stages;
+          done.obj = refit(pieces, done.obj);
           current.set(String(p.target), done.obj);
           state.lastBy.set(player, done.obj.id);
           ok(`I rebuilt the ${done.obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: done.obj.id, position: centreOf(done.obj) });
@@ -376,10 +409,10 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         }
         const g = generateClear(state, next, ctx);
         const name = v.action === 'recolor_object' ? `${label(material)} ${label(recipe.kind)}` : target.name;
-        const obj = state.stamp(g.cells, {
+        const obj = refit(pieces, state.stamp(g.cells, {
           kind: target.kind, name, by: player, natural: false, recipe: g.recipe, baseY: target.baseY,
           center: [g.recipe.args.x, g.recipe.args.z],
-        }, step, target.id);
+        }, step, target.id));
         current.set(String(p.target), obj);
         state.lastBy.set(player, obj.id);
         ok(`I rebuilt the ${obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: obj.id, position: centreOf(obj) });
@@ -398,6 +431,28 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         current.set(String(p.target), obj);
         state.lastBy.set(player, obj.id);
         ok(`I put a door on the ${obj.name}`, { objectId: obj.id, position: [door[0][0] + 0.5, door[0][1] + 1, door[0][2] + 0.5] });
+        break;
+      }
+      case 'add_furniture': {
+        // In survival, "make me a chair" with no building in mind is for the bag.
+        const made = namedPieces(ctx.said ?? '');
+        if (ctx.pip && bag && made.length === 1 && /\b(make|craft) me\b/i.test(ctx.said!) && !/\b(in|into|inside|to|here|house|cabin|tower)\b/i.test(ctx.said!)) {
+          const { piece, cloth, count } = made[0];
+          const { give, ...done } = ctx.pip.act('craft_item', { item: pieceItem(piece, cloth ?? 'white'), count: count ?? 1 });
+          out.results.push({ action: 'craft_item', ...done });
+          break;
+        }
+        const target = p.where === null ? buildingFor(state, ctx, player) : object(p.where);
+        if (!target) { fail(p.where === null ? "I don't see a house of mine close by. Ask me to build one first" : "I can't find that any more"); break; }
+        if (target.natural) { fail(`A ${target.name} has no room for furniture`); break; }
+        if (p.where === null) mendObject(state, target);
+        const plan = planFurniture(state, target, wantedPieces(ctx.said ?? '', String(p.piece), String(p.colour)), ctx.view.pos, bag);
+        if (typeof plan === 'string') { fail(plan); break; }
+        const obj = state.amend(target, plan.edits, step);
+        current.set(String(p.where), obj);
+        state.lastBy.set(player, obj.id);
+        const missed = plan.missed.length ? `. There was no room for the ${plan.missed.map((m) => (m === 'floor_lamp' ? 'lamp' : m)).join(' or the ')}` : '';
+        ok(`I put ${described(plan.placed)} in the ${obj.name}${missed}`, { objectId: obj.id, position: [plan.edits[0][0] + 0.5, plan.edits[0][1] + 0.5, plan.edits[0][2] + 0.5] });
         break;
       }
       case 'set_time': {

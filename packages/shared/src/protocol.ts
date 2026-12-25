@@ -20,7 +20,7 @@ export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent:
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 23;
+export const PROTOCOL = 24;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }

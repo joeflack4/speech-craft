@@ -6,7 +6,7 @@
  */
 import {
   B, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isPlant, isSolid, isTilled, isWater, layoutPlan,
-  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type Piece, type Plan, type Vec3,
+  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3,
 } from '@speech-craft/shared';
 import { boxKind } from './containers';
 import type { TurnContext } from './context';
@@ -151,14 +151,14 @@ function finish(state: GameState, cells: Cells): { edits: Edit[]; stages: Vec3[]
   return { edits, stages: stages.filter(Boolean) };
 }
 
-interface Arranged { edits: Edit[]; stages: Vec3[][]; level: number; built: Piece[]; left: [PartId, string][] }
+interface Arranged { edits: Edit[]; stages: Vec3[][]; level: number; built: PlanPiece[]; left: [PartId, string][] }
 
 /** Everything a plan would put down on a site, without doing it. */
 function arrange(site: Site, plan: Plan, seed: number, byHand: boolean, extras: boolean): Arranged {
   const { state, layout, x, z, facing } = site;
   const level = levelOf(site);
   const cells = noCells();
-  const built: Piece[] = [];
+  const built: PlanPiece[] = [];
   const left: [PartId, string][] = [];
   layout.pieces.forEach((given, i) => {
     if (given.extra && !extras) return;
@@ -208,7 +208,7 @@ function counts(parts: PartId[]): string {
 export const planName = (plan: Plan, material: MaterialId) =>
   `${material === 'auto' ? '' : `${material.replace('wool_', '').replace(/_/g, ' ')} `}${plan.name}`;
 
-function sentence(plan: Plan, args: BuildArgs, built: Piece[], left: [PartId, string][]): string {
+function sentence(plan: Plan, args: BuildArgs, built: PlanPiece[], left: [PartId, string][]): string {
   const name = `${SIZE_WORDS[args.size - 1]}${planName(plan, args.material)}`;
   let text = `Here's ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name} with ${counts(built.map((p) => p.part))}`;
   for (const why of new Set(left.map(([, w]) => w))) {

@@ -222,6 +222,12 @@ Chests and furnaces keep their slots in `state.containers`, by kind and position
 
 Blocks 80-99 are in `shared/src/crop-table.ts`: tilled soil (dry and wet), four stages for each of the `CROPS`, and two sapling stages. A block of kind `crop` is drawn like a flower, walked through and seen through, and Pip and raiders leave it alone. The stage is the block, so nothing else is saved; `state.farm` holds where they are. The server grows them once a second while anyone is in the world, twice as fast with water within `WATER_REACH`, and turns unused soil back to dirt. Random choices come from `farmDice`. Cooked food is ordinary furnace and workbench recipes. Pip's `plant_field` is in `server/src/field.ts`.
 
+## Furniture (`features/furniture.ts`)
+
+Blocks 165-199 are in `shared/src/furniture-table.ts` and what they look like, bump into and need is in `shared/src/furniture.ts`: add a piece there and it is drawn, outlined, given an icon and placed. A piece that hangs on a wall, the foot of a bed and the top of a wardrobe have no direction of their own; `fenceJoins` works it out from the neighbours. `partnerOf` gives the other cell of a door, bed or wardrobe.
+
+The server says who is sitting or lying where (`furniture:pose`); `poseOf` and `getUp` are exported. The player's own position stays beside the seat or bed, and only the camera and what others see move. Each player's bed is in `game.data('furniture')`. Pip's furnishing is `planFurniture` in `server/src/furnish.ts`.
+
 ## Creative, survival and the tutorial
 
 The switch and the table of differences are in `packages/client/src/features/mode.ts`. When a survival rule starts to work, take `soon` off its row there and change the note under the switch.

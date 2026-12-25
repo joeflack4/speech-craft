@@ -9,7 +9,7 @@ import { registerSystem } from '../hooks';
 import { addItem, bagOf, sendBag } from '../inventory';
 
 /** In survival, what falls goes to whoever made it fall, or lies where it was if their bag is full. */
-function give(game: Game, player: GamePlayer, item: string, [x, y, z]: Vec3): void {
+export function give(game: Game, player: GamePlayer, item: string, [x, y, z]: Vec3): void {
   if (game.settings.mode !== 'survival') return;
   const left = addItem(bagOf(game, player), { item, count: 1 });
   if (left) dropItem(game, [x + 0.5, y + 0.25, z + 0.5], left);

@@ -20,6 +20,7 @@ export const LIGHT_SOURCES: Readonly<Record<number, number>> = {
   [B.lanternstone_block]: 14,
   [B.lanternstone_ore]: 9,
   [B.furnace_lit]: 12,
+  [B.floor_lamp]: 13,
   ...Object.fromEntries([0, 1, 2, 3, 4].map((facing) => [shapeId('torch', facing), 13])),
 };
 

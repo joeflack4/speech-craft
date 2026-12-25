@@ -28,17 +28,17 @@ export const DAILY_LIMITS = {
  * writer from offering things the game can't do.
  */
 const ABOUT = `Changing this block world when asked, and nothing else. It can: build ${STRUCTURES.join(', ')}; add ${FEATURES.join(', ')}; `
-  + 'build a whole castle, village, farm, harbour, treehouse camp or fortress; put a door on a building; move, copy or remove trees and builds; make its own builds bigger, smaller or a different material; fill or clear areas; '
+  + 'build a whole castle, village, farm, harbour, treehouse camp or fortress; put a door on a building; put furniture in a house (beds, chairs, tables, benches, shelves, wardrobes, rugs, curtains, pictures, clocks and reading lamps); move, copy or remove trees and builds; make its own builds bigger, smaller or a different material; fill or clear areas; '
   + 'plant a field of crops; set the time of day; teleport the player; hand them a block; undo and redo building. Talking about the game is also its job. '
   + "It can also help the player fight creatures that are close, stop fighting when asked, craft items from the player's bag, and lead a friendly animal to the player or say where one is. "
   + 'It never fights people or breaks builds by fighting, and it cannot undo crafting or fighting. '
-  + 'It cannot add windows, furniture, animals or people to anything, so it never offers to.';
+  + 'It cannot add windows, animals or people to anything, so it never offers to.';
 
 /** What the library is told besides the actions. Its own persona for Pip already fits a children's building game. */
 export const HELPER = { persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, guard: { requireModel: 'if_sent' as const }, groups: GROUPS };
 
 /** Short enough to read in a speech bubble or hear out loud. */
-const HELP = 'I can build things like houses, towers and whole castles, add waterfalls, ponds and rainbows, move or remove trees, '
+const HELP = 'I can build things like houses, towers and whole castles, put furniture in them, add waterfalls, ponds and rainbows, move or remove trees, '
   + 'make things bigger, turn day into night, craft tools from your bag, help you fight creatures, and undo building. Try "build me a house here"!';
 
 const set = (env: NodeJS.ProcessEnv) => Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== ''));

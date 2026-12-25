@@ -69,6 +69,11 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
   const partOnly = (a: Option, w: string) => !named(a, w) && actions.some((b) => named(b, w));
   const fairShare = (a: Option, w: string) => (partOnly(a, w) ? 0.5 : 1) / Math.max(1, uses(w) - actions.filter((b) => partOnly(b, w) && best(w, vocabulary.get(b.id)!) > 0).length);
 
+  // "Flower bed" and "lamp post" are names of their own: neither a bed nor a lamp.
+  const heard = words(what);
+  const pairs = heard.slice(1).map((w, i) => `${heard[i]} ${w}`).filter((p) => content(p).length === 2);
+  const wholeName = (a: Option) => pairs.some((p) => (a.vocabulary ?? []).some((v) => clean(v).includes(p)));
+
   const scores: Record<string, number> = {};
   for (const a of actions) {
     const matches = verbs.get(a.id)!.has(verb);
@@ -80,6 +85,7 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
         points += factor * weight * (list === nouns ? described(w) : 1) * (inOptions ? inOptions * fairShare(a, w) : best(w, content([a.label, ...(a.examples ?? []), ...(a.phrases ?? [])].join(' '))) * 0.2);
       }
     }
+    if (wholeName(a)) points += factor * 3;
     if ([...(a.examples ?? []), ...(a.phrases ?? [])].some((e) => clean(e) === said || core(e).text === request)) points += 6;
     scores[a.id] = requests ? points : points * 0.25;
   }

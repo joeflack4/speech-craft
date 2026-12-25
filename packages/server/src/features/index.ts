@@ -10,6 +10,7 @@ import './creatures';
 import './garden';
 import './raid';
 import './animals';
+import './furniture';
 import './pip';
 import './plans';
 // What Pip can't build with what is in the bag.
