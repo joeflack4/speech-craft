@@ -20,7 +20,8 @@ export class PipFriend {
   readonly head: THREE.Group;
   /** The name over its head. */
   readonly tag = textSprite('Pip', 0.24);
-  private readonly hands: THREE.Mesh[];
+  readonly hands: THREE.Mesh[];
+  readonly body: THREE.Group;
   private readonly pos: Vec3 = [0, 0, 0]; // feet
   private vy = 0;
   private onGround = false;
@@ -36,6 +37,7 @@ export class PipFriend {
     const { body, head, hands } = explorer({ suit: new THREE.Color(0xffd76a), accent: new THREE.Color(0x3c4a6b) });
     this.head = head;
     this.hands = hands;
+    this.body = body;
     // A little lantern on top and a light on its chest.
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), glow);
     lamp.position.y = 0.66;
@@ -128,8 +130,17 @@ export class PipFriend {
   }
 
   /** Arms and head. `point` raises an arm toward what is meant. */
-  pose(mood: string, age: number, point: boolean): void {
+  pose(mood: string, age: number, point: boolean, asleep = false): void {
     const t = this.clock;
+    this.figure.rotation.z = 0;
+    if (asleep) {
+      // Curled on its side, breathing slowly.
+      this.hands.forEach((h, i) => h.position.set(i ? 0.14 : -0.14, 0.72, -0.3));
+      this.figure.position.y = 0.3 + Math.sin(t * 1.4) * 0.02;
+      this.figure.rotation.set(0, 0, 1.35);
+      this.head.rotation.set(-0.5, 0, -0.25);
+      return;
+    }
     const swing = this.walking ? Math.sin(t * 11) * 0.16 : Math.sin(t * 2) * 0.02;
     this.hands.forEach((h, i) => {
       h.position.set(i ? 0.37 : -0.37, 0.64, i ? swing : -swing);

@@ -23,6 +23,7 @@ import './water';
 import './preview';
 import './weather';
 import './pip';
+import './pip-gear';
 import './pip-state';
 import './lantern';
 // Last, so that it sees what the others did with the mouse.
