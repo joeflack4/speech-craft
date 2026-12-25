@@ -17,7 +17,7 @@ recipe('chest', 'Chest', { planks: 8 }, 'chest', 1, 'workbench');
 recipe('furnace', 'Furnace', { cobble: 8 }, 'furnace', 1, 'workbench');
 recipe('lamp', 'Glow Lamp', { glass: 1, coal: 1 }, 'lamp', 1, 'workbench');
 recipe('lamp_lanternstone', 'Glow Lamps', { glass: 1, lanternstone: 1 }, 'lamp', 2, 'workbench');
-// There are no sheep, so wool is fluff pressed out of leaves, then coloured.
+// Wool also comes from fluffkins; without one it is fluff pressed out of leaves, then coloured.
 recipe('wool_white', 'White Wool', { leaves: 4 }, 'wool_white', 1, 'workbench');
 recipe('wool_red', 'Red Wool', { wool_white: 1, berries: 1 }, 'wool_red', 1, 'workbench');
 recipe('wool_yellow', 'Yellow Wool', { wool_white: 1, flower: 1 }, 'wool_yellow', 1, 'workbench');

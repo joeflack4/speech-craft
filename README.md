@@ -187,6 +187,19 @@ Four pieces (helmet or cap, chest, legs, boots), made at a workbench from the ta
 - **Wear** follows **Tools wear out**, with a warning before a piece breaks. Worn armor is kept or dropped by the same rule as your bag.
 - **Creative** has no armor: nothing is shown or worn, and what you wore is there again in survival.
 
+## Friendly animals
+
+Creative, survival and peaceful worlds have a few gentle animals on grass and snow. Nothing can hurt them.
+
+| Animal | Comes for | Right click a grown one for |
+| --- | --- | --- |
+| Fluffkin | flowers or goldtuft | white wool |
+| Butterbun | leaves or moonroot | a cup of milk |
+| Tumblet | any seeds | an egg (fry it in a furnace) |
+| Nuzzlet | berries, apples or saplings | a present of seeds, once it is your friend |
+
+Hold their food to lead them, into a fenced pen for example. Feed two of a kind and they have a baby. Feed a nuzzlet three times and it is your friend: right click it to name it and have it follow, sit or stay. Ask Pip "where is Biscuit?" or "how do I tame a nuzzlet?". Animals you have fed or befriended stay for good. The menu has a switch to turn animals off.
+
 ## Creatures
 
 In survival, creatures come out at night, and at any time in dark places under ground. They can hurt you, and you can fight back with your hands, a tool, a sword or a bow. Before each attack a yellow **!** appears and the eyes glow orange: step back, or hit a small one to stop it.

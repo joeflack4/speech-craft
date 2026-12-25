@@ -62,7 +62,7 @@ export const GROUPS: ActionGroup[] = [
   { id: 'craft', label: 'Craft an item', hint: 'Make a tool, weapon or other item for the bag from what the player carries', examples: ['make me a pickaxe', 'craft some torches'] },
   { id: 'fight', label: 'Fight or protect', hint: 'Attack creatures, defend the player, or stop fighting', examples: ['attack that mossling', 'protect me'] },
   { id: 'world', label: 'Change the whole world', hint: 'The time of day', examples: ['make it night'] },
-  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, or hand them a block', examples: ['take me to the tower', 'give me glass'] },
+  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, hand them a block, or bring or find an animal', examples: ['take me to the tower', 'give me glass'] },
   { id: 'undo', label: 'Take back or bring back', hint: 'Undo or redo what the helper did last', examples: ['undo', 'I liked it better before'] },
 ];
 

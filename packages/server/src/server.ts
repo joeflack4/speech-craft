@@ -10,6 +10,7 @@ import {
   type Agent, type ClientMessage, type Decision, type Hosting, type PlayerInfo, type Safety, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
+import { useNameCheck } from './features/animals';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
@@ -116,6 +117,7 @@ export async function startServer(options: ServerOptions = {}) {
   const parents = new Parents(dataDir);
   const safety = (): Safety => ({ online: parents.switches.helper ? helper.online : [], chat: parents.switches.chat });
   const moderate = await loadModeration();
+  useNameCheck(moderate);
   let nextPlayer = 1;
   let sttRunning = 0;
 

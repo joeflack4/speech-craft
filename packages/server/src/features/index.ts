@@ -9,5 +9,6 @@ import './containers';
 import './creatures';
 import './garden';
 import './raid';
+import './animals';
 import './pip';
 import './plans';
