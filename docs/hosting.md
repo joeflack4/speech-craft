@@ -15,7 +15,7 @@ The server is one or the other from the moment it starts. `packages/server/src/a
 | The code cookie | `HttpOnly; SameSite=Strict` | the same, and `Secure` |
 | Listens on | `127.0.0.1` unless `HOST` says otherwise | `0.0.0.0` unless `HOST` says otherwise |
 
-The owner has the grown-up switches, renaming and deleting worlds, Pip's usage, removing a player, and the world's own settings in play.
+The owner has the grown-up switches, deleting anybody's world, Pip's usage, removing a player, and the world's own settings in play.
 
 At a host:
 
@@ -28,7 +28,7 @@ At a host:
 - `GET /api/health` says only `{ "ok": true }` to anybody but the owner.
 - The invite code is not printed, as a host keeps what is printed.
 
-Whose world is whose: there are no accounts, so each browser gets a cookie (`speech-craft-me`, a random number, a year), and a world keeps a mark made from its maker's cookie. `GET /api/worlds` says of each world whether it is `made` (it came with the game), `mine` or `other`, who made it (the name they played under), and how many are in it now. Only a world's maker can rename it; the ready-made world keeps its name. Clearing the cookies makes a browser a stranger to its own worlds: it can still play in them, but not rename them. One browser can make five worlds at a host.
+Whose world is whose: there are no accounts, so each browser gets a cookie (`speech-craft-me`, a random number, a year), and a world keeps a mark made from its maker's cookie. `GET /api/worlds` says of each world whether it is `made` (it came with the game), `mine` or `other`, who made it (the name they played under), and how many are in it now. Only a world's maker can rename it; the ready-made world keeps its name. Its maker can also delete it, bring it back and remove it for good, and so can the owner. Clearing the cookies makes a browser a stranger to its own worlds: it can still play in them, but not rename or delete them. One browser can have five worlds at a host, and five deleted ones.
 
 `GET /api/me` answers `{ owner, hosted, needsCode }` for either kind, so the page never guesses from its address.
 

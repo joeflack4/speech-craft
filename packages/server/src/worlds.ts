@@ -7,6 +7,8 @@ import { GameState } from './state';
 
 export const MAIN_WORLD = 'main';
 export const MAX_WORLDS = 100;
+/** How many one browser can have at a host, and how many of its deleted ones are kept. */
+export const MAX_OWN_WORLDS = 5;
 const MAX_WORLD_NAME = 30;
 /** Ids become folder names, so nothing else is accepted. */
 const ID = /^(main|w-[0-9a-f]{8})$/;
@@ -105,14 +107,14 @@ export class Worlds {
     return this.get(id);
   }
 
-  /** The ones waiting to be brought back, the latest first. */
-  deleted(): DeletedWorld[] {
+  /** The ones waiting to be brought back, the latest first. `maker` is not for a page. */
+  deleted(): (DeletedWorld & { maker?: string })[] {
     let ids: string[] = [];
     try { ids = readdirSync(join(this.dataDir, DELETED)); } catch { /* none yet */ }
     return ids.filter((id) => ID.test(id)).flatMap((id) => {
       try {
-        const { name, deletedAt = 0 } = this.load(this.trash(id));
-        return [{ id, name, deletedAt }];
+        const { name, deletedAt = 0, maker } = this.load(this.trash(id));
+        return [{ id, name, deletedAt, ...(maker ? { maker } : {}) }];
       } catch { return []; }
     }).sort((a, b) => b.deletedAt - a.deletedAt);
   }

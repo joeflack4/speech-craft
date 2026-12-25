@@ -830,7 +830,7 @@ function enter(code = '', worldToOpen = ''): void {
   connect();
   lock();
 }
-$('play').addEventListener('click', () => enter());
+$('play').addEventListener('click', () => void title.ready().then((ready) => { if (ready) enter(); }));
 $('tutorialstart').textContent = tutorialLabel();
 $('tutorialstart').onclick = async () => {
   const button = $<HTMLButtonElement>('tutorialstart');

@@ -96,22 +96,34 @@ export class Title {
     this.draw();
   }
 
+  /**
+   * Play was pressed: true once `world` is the one to open. With a new world's form still open, that world is what
+   * they mean, so it is made first: opening the picked one instead looks just as if the new world had been made.
+   */
+  async ready(): Promise<boolean> {
+    if (!$('newform').hidden) return this.create();
+    if (!$('joinform').hidden && $<HTMLInputElement>('joincode').value.trim()) { $<HTMLFormElement>('joinform').requestSubmit(); return false; }
+    return true;
+  }
+
   private showForm(form = '', field = ''): void {
+    $('play').textContent = form === 'newform' ? 'Create and play' : 'Play';
     for (const id of ['newform', 'joinform', 'ownerform']) $(id).hidden = id !== form;
     $('worldbuttons').hidden = !!form;
     this.problem('');
     if (field) $(field).focus();
   }
 
-  private async create(): Promise<void> {
+  /** True when the world was made, and picked. */
+  private async create(): Promise<boolean> {
     const name = $<HTMLInputElement>('newname');
     const button = $<HTMLButtonElement>('newcreate');
-    if (button.disabled) return;
+    if (button.disabled) return false;
     button.disabled = true;
     try {
       const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value, by: this.myName(), mode: $<HTMLSelectElement>('newmode').value, keepBag: $<HTMLInputElement>('newkeep').checked }) });
       const made = await res.json();
-      if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return; }
+      if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return false; }
       this.worlds.unshift(made);
       name.value = '';
       $<HTMLInputElement>('newkeep').checked = true;
@@ -119,8 +131,10 @@ export class Title {
       this.pick(made.id);
       $('worlds').scrollTop = 0;
       $('play').focus();
+      return true;
     } catch {
       this.problem("The new world couldn't be made.");
+      return false;
     } finally {
       button.disabled = false;
     }

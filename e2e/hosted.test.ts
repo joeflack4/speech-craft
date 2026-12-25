@@ -54,6 +54,51 @@ describe.skipIf(!!REMOTE)('a hosted game', () => {
     await expect.poll(() => blockAt(ben, spot), { timeout: 30_000 }).toBe(B.planks);
   });
 
+  it('Play with a name typed makes that world, which is its own, stays in the list, and can be deleted by its maker', async () => {
+    const eve = await table.open('Eve', server.url, (page) => type(page, INVITE));
+    const { page } = eve;
+    const picked = () => page.locator('#worlds button.on b').textContent();
+    const home = async () => { await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.getElementById('home')!.click())]); await page.locator('#worlds button').first().waitFor(); };
+    const land = () => page.evaluate(() => { const { world } = (window as any).speechcraft; return world.seed as number; });
+    await page.click('#newworld');
+    await page.fill('#newname', 'Eve land');
+    // Not "Create": this is what sent people into the Starter world.
+    await page.click('#play');
+    await joined(eve);
+    const [x, y, z] = (await position(eve)).map(Math.floor);
+    const spot = [x + 2, y + 5, z];
+    const seed = await land();
+    await page.evaluate(([a, b, c, block]) => (window as any).speechcraft.game.edit([a, b, c, block]), [...spot, B.planks]);
+    await expect.poll(() => blockAt(eve, spot)).toBe(B.planks);
+
+    await home();
+    expect(await picked()).toBe('Eve land');
+    await page.locator('#worlds button', { hasText: 'Starter world' }).click();
+    await page.click('#play');
+    await joined(eve);
+    expect(await land()).not.toBe(seed);
+    expect(await blockAt(eve, spot)).not.toBe(B.planks);
+
+    // Over a restart too, with what was built.
+    await home();
+    await server.restart();
+    await page.reload();
+    await page.locator('#worlds button', { hasText: 'Eve land' }).click();
+    await page.click('#play');
+    await joined(eve);
+    expect(await land()).toBe(seed);
+    await expect.poll(() => blockAt(eve, spot), { timeout: 30_000 }).toBe(B.planks);
+
+    await home();
+    await page.locator('#worldtools').getByRole('button', { name: 'Delete', exact: true }).click();
+    const [a, b] = (await page.locator('#worlddialog .sum span').textContent())!.match(/\d+/g)!.map(Number);
+    await page.fill('#worlddialog .sum input', String(a * b));
+    await page.getByRole('button', { name: 'Delete this world' }).click();
+    await page.locator('#worlddialog').waitFor({ state: 'hidden' });
+    expect(await page.locator('#worlds button', { hasText: 'Eve land' }).count()).toBe(0);
+    await page.locator('#worldtools').getByRole('button', { name: 'Deleted worlds' }).waitFor();
+  });
+
   it('keeps a survival world and a bag over a restart, and a cut wire is mended', async () => {
     const wire = await startWire(server.port);
     try {

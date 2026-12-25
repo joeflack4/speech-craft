@@ -17,10 +17,8 @@ import type { Settings } from './settings';
 import { turnAway } from './sockets';
 import { sttConfig, sweepRecordings, transcribe } from './stt';
 import { worldRoutes } from './world-admin';
-import { MAX_WORLDS, type KeptWorld, type Worlds } from './worlds';
+import { MAX_OWN_WORLDS, MAX_WORLDS, type KeptWorld, type Worlds } from './worlds';
 
-/** How many worlds one browser may make at a host. */
-const MAX_OWN_WORLDS = 5;
 
 const CODE_WRONG = "That code isn't right. Ask the person who runs the game.";
 const OWNER_WRONG = "That owner code isn't right.";
@@ -119,7 +117,7 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
     if (worlds.list().length >= MAX_WORLDS) { res.status(409).json({ message: `There is only room for ${MAX_WORLDS} worlds.` }); return; }
     const mark = whose(req, res);
     // At a host the worlds are shared by everybody with the code, so one browser can't fill the list.
-    if (settings.hosted && worlds.list().filter((w) => w.maker === mark).length >= MAX_OWN_WORLDS) { res.status(409).json({ message: `You can make ${MAX_OWN_WORLDS} worlds here. Play in one of yours, or ask the owner to delete one.` }); return; }
+    if (settings.hosted && worlds.list().filter((w) => w.maker === mark).length >= MAX_OWN_WORLDS) { res.status(409).json({ message: `You can make ${MAX_OWN_WORLDS} worlds here. Delete one of yours first.` }); return; }
     const by = typeof req.body?.by === 'string' && !moderate(req.body.by) ? req.body.by : '';
     try {
       res.status(201).json(shown(worlds.create(name, undefined, req.body?.mode === 'survival' ? 'survival' : 'creative', req.body?.keepBag !== false, { mark, name: by }), mark, isOwner(req)));
@@ -129,7 +127,9 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
     }
   });
   worldRoutes(app, worlds, {
-    isLocal: isOwner,
+    isOwner,
+    mayAsk: (req) => access.sameOrigin(req) && access.mayEnter(req) === 'ok',
+    made: (req, world) => !!world.maker && world.maker === access.browser(req).mark,
     moderate,
     shut: (id) => rooms.shut(id),
     // Only its maker names a world, and whoever sits at the computer that runs the game. One that came with a hosted game keeps its name.

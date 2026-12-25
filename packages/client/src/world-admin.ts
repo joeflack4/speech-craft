@@ -1,4 +1,4 @@
-/** Rename a world you made; delete and bring back worlds, for the one who runs the game. */
+/** Rename, delete and bring back the worlds you made. The one who runs the game can delete and bring back any. */
 import type { DeletedWorld, WorldInfo } from '@speech-craft/shared';
 import { whoAmI } from './me';
 import { sum } from './parents';
@@ -48,15 +48,15 @@ export class WorldTools {
   /** When the list is drawn again. */
   update(): void {
     void whoAmI().then(async ({ owner, hosted }) => {
-      // Only its maker names a world. Deleting and bringing back are for the one who runs the game.
+      // Only its maker names a world.
       const mine = this.picked()?.kind === 'mine' || (owner && !hosted);
-      if (!owner && !mine && !this.row.isConnected) return;
+      const waiting = (await this.deleted()).length > 0;
+      if (!owner && !mine && !waiting && !this.row.isConnected) return;
       this.mount();
       this.rename.hidden = !mine;
-      this.remove.hidden = !owner;
-      if (!owner) this.bin.hidden = true;
-      this.row.hidden = !owner && !mine;
-      if (owner) this.bin.hidden = !(await this.deleted()).length;
+      this.remove.hidden = !owner && !mine;
+      this.bin.hidden = !waiting;
+      this.row.hidden = !owner && !mine && !waiting;
     });
   }
 

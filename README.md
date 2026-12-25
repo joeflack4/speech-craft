@@ -23,7 +23,7 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-On the title screen, pick your [character](#characters) and a world, or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. On the computer that runs the game, **Rename** and **Delete** are under the list. Delete asks a grown-up's sum, and the world moves to **Deleted worlds**, where **Bring back** returns it; only **Remove for good** there erases it. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
+On the title screen, pick your [character](#characters) and a world, or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. **Rename** and **Delete** are under the list, for the worlds you made; whoever runs the game can delete any. Delete asks a grown-up's sum, and the world moves to **Deleted worlds**, where **Bring back** returns it; only **Remove for good** there erases it. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
 ### Characters

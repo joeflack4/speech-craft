@@ -99,6 +99,53 @@ describe('at a host', () => {
     expect((await joe.ask('POST', '/api/worlds/w-00000000/rename', { name: 'Nothing' })).status).toBe(404);
   });
 
+  it('its maker deletes a world, brings it back and removes it for good; a friend can do none of it', async () => {
+    const { port } = await hosted();
+    const joe = await browser(port);
+    const friend = await browser(port);
+    const id = (await joe.ask('POST', '/api/worlds', { name: 'Hut', by: 'Joe' })).body.id as string;
+    const has = async () => (await joe.worlds()).some((w) => w.id === id);
+
+    expect((await friend.ask('DELETE', `/api/worlds/${id}`)).status).toBe(403);
+    expect((await joe.ask('DELETE', '/api/worlds/main')).status).toBe(403);
+    expect((await call(port, 'DELETE', `/api/worlds/${id}`, { headers: FAR })).status).toBe(403);
+    expect(await has()).toBe(true);
+
+    expect((await joe.ask('DELETE', `/api/worlds/${id}`)).status).toBe(200);
+    expect(await has()).toBe(false);
+    const waiting = (await joe.ask('GET', '/api/deleted-worlds')).body;
+    expect(waiting).toMatchObject([{ id, name: 'Hut' }]);
+    expect(waiting[0].maker).toBeUndefined();
+    expect((await friend.ask('GET', '/api/deleted-worlds')).body).toEqual([]);
+    expect((await friend.ask('POST', `/api/deleted-worlds/${id}/restore`)).status).toBe(403);
+    expect((await friend.ask('DELETE', `/api/deleted-worlds/${id}`)).status).toBe(403);
+
+    expect((await joe.ask('POST', `/api/deleted-worlds/${id}/restore`)).body).toMatchObject({ id, name: 'Hut', kind: 'mine' });
+    expect((await joe.ask('DELETE', `/api/worlds/${id}`)).status).toBe(200);
+    expect((await joe.ask('DELETE', `/api/deleted-worlds/${id}`)).status).toBe(200);
+    expect((await joe.ask('GET', '/api/deleted-worlds')).body).toEqual([]);
+  });
+
+  it('deleting makes room for another world, up to five deleted ones, and the owner looks after them all', async () => {
+    const { port } = await hosted();
+    const joe = await browser(port);
+    const make = async () => joe.ask('POST', '/api/worlds', { name: 'One of many' });
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      ids.push((await make()).body.id);
+      expect((await joe.ask('DELETE', `/api/worlds/${ids[i]}`)).status).toBe(200);
+    }
+    for (let i = 0; i < 5; i++) ids.push((await make()).body.id);
+    const sixth = await joe.ask('DELETE', `/api/worlds/${ids[5]}`);
+    expect(sixth.status).toBe(409);
+    expect(sixth.body.message).toMatch(/for good/);
+    expect((await joe.ask('POST', `/api/deleted-worlds/${ids[0]}/restore`)).status).toBe(409);
+    const owner = await browser(port);
+    expect((await owner.ask('POST', '/api/owner', { code: OWNER })).status).toBe(200);
+    expect((await owner.ask('GET', '/api/deleted-worlds')).body).toHaveLength(5);
+    expect((await owner.ask('DELETE', `/api/worlds/${ids[5]}`)).status).toBe(200);
+  });
+
   it('a world is still its maker\'s after the server has slept, and the browser has come back', async () => {
     const first = await hosted();
     const joe = await browser(first.port);

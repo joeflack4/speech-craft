@@ -1,11 +1,19 @@
-/** Renaming, deleting and bringing back worlds: only for a page on the computer that runs the game. */
+/** Renaming, deleting and bringing back worlds: for whoever made them, and for the one who runs the game. */
 import type { IncomingMessage } from 'node:http';
 import express, { type Express, type Request, type Response } from 'express';
 import type { WorldInfo } from '@speech-craft/shared';
-import { MAX_WORLDS, type KeptWorld, type Worlds } from './worlds';
+import { MAX_OWN_WORLDS, MAX_WORLDS, type KeptWorld, type Worlds } from './worlds';
+
+/** What tells whose a world is, whether it is in the list or deleted. */
+type Owned = Pick<KeptWorld, 'id' | 'maker'>;
 
 export interface WorldDeps {
-  isLocal(req: IncomingMessage): boolean;
+  /** The one who runs the game, who looks after everybody's worlds. */
+  isOwner(req: IncomingMessage): boolean;
+  /** May this request come in at all? */
+  mayAsk(req: IncomingMessage): boolean;
+  /** Did this browser make the world? */
+  made(req: IncomingMessage, world: Owned): boolean;
   moderate(text: string): string | null;
   /** Lets go of a world. False while somebody has it open. */
   shut(id: string): boolean;
@@ -15,21 +23,24 @@ export interface WorldDeps {
   shown(req: IncomingMessage, world: KeptWorld): WorldInfo;
 }
 
-export function worldRoutes(app: Express, worlds: Worlds, { isLocal, moderate, shut, mayRename, shown }: WorldDeps): void {
+export function worldRoutes(app: Express, worlds: Worlds, { isOwner, mayAsk, made, moderate, shut, mayRename, shown }: WorldDeps): void {
   const say = (res: Response, status: number, message: string) => { res.status(status).json({ message }); };
-  /** Runs `work` for a page here, and for a world that is in `among`: paths are only made from those ids. */
-  const forHost = (among: (() => { id: string }[]) | null, work: (req: Request, res: Response, id: string) => void) => (req: Request, res: Response) => {
-    if (!isLocal(req)) return say(res, 403, 'Only the computer that runs the game can do this.');
+  /** Runs `work` for a world in `among` that is this browser's own, or any for the owner. Paths are only made from those ids. */
+  const forKeeper = (among: () => Owned[], work: (req: Request, res: Response, id: string) => void) => (req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store');
-    const id = among?.().find((w) => w.id === req.params.id)?.id;
-    if (among && !id) return say(res, 404, 'That world is not here any more.');
-    try { work(req, res, id ?? ''); } catch (err) {
+    if (!mayAsk(req)) return say(res, 403, 'Not allowed.');
+    const world = among().find((w) => w.id === req.params.id);
+    if (!world) return say(res, 404, 'That world is not here any more.');
+    if (!isOwner(req) && !made(req, world)) return say(res, 403, 'Only the one who made this world can do this.');
+    try { work(req, res, world.id); } catch (err) {
       console.error('could not change a world:', err);
       say(res, 500, "That didn't work. Try again.");
     }
   };
   const all = () => worlds.list();
   const gone = () => worlds.deleted();
+  /** Everybody else has a limit, so that one browser can't fill the disk. */
+  const fullOf = (req: IncomingMessage, among: Owned[]) => !isOwner(req) && among.filter((w) => made(req, w)).length >= MAX_OWN_WORLDS;
 
   app.post('/api/worlds/:id/rename', express.json({ limit: '2kb' }), (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -46,18 +57,24 @@ export function worldRoutes(app: Express, worlds: Worlds, { isLocal, moderate, s
       say(res, 500, "That didn't work. Try again.");
     }
   });
-  app.delete('/api/worlds/:id', forHost(all, (_req, res, id) => {
+  app.delete('/api/worlds/:id', forKeeper(all, (req, res, id) => {
     if (all().length < 2) return say(res, 409, 'This is your only world. Make another one first.');
+    if (fullOf(req, gone())) return say(res, 409, `You have ${MAX_OWN_WORLDS} deleted worlds already. Remove one of them for good first.`);
     if (!shut(id)) return say(res, 409, 'Somebody is playing in that world. Try again when they have left.');
     worlds.remove(id);
     res.json({ ok: true });
   }));
-  app.get('/api/deleted-worlds', forHost(null, (_req, res) => { res.json(gone()); }));
-  app.post('/api/deleted-worlds/:id/restore', forHost(gone, (_req, res, id) => {
+  app.get('/api/deleted-worlds', (req, res) => {
+    if (!mayAsk(req)) return say(res, 403, 'Not allowed.');
+    const owner = isOwner(req);
+    res.set('Cache-Control', 'no-store').json(gone().filter((w) => owner || made(req, w)).map(({ maker: _maker, ...world }) => world));
+  });
+  app.post('/api/deleted-worlds/:id/restore', forKeeper(gone, (req, res, id) => {
     if (all().length >= MAX_WORLDS) return say(res, 409, `There is only room for ${MAX_WORLDS} worlds.`);
-    res.json(shown(_req, worlds.restore(id)));
+    if (fullOf(req, all())) return say(res, 409, `You can have ${MAX_OWN_WORLDS} worlds here. Delete one first.`);
+    res.json(shown(req, worlds.restore(id)));
   }));
-  app.delete('/api/deleted-worlds/:id', forHost(gone, (_req, res, id) => {
+  app.delete('/api/deleted-worlds/:id', forKeeper(gone, (_req, res, id) => {
     worlds.destroy(id);
     res.json({ ok: true });
   }));
