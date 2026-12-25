@@ -122,13 +122,14 @@ jobs:
           # Never more than one copy: the worlds live in its memory. It sleeps when nobody is connected.
           # A connection may last an hour (3600 s); the page comes back by itself after that.
           # No model keys: Pip uses his offline rules here (AGENT=stub) until issue 66 is settled.
+          # The limits (10 players, 3 worlds open, 6 in a world, 15 idle minutes) are the server's own hosted defaults.
           gcloud run deploy "$SERVICE" --source . \
             --project "$PROJECT_ID" --region "$REGION" \
             --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" \
             --service-account "$RUNTIME_SA" --no-invoker-iam-check \
             --min-instances 0 --max-instances 1 --concurrency 100 \
             --cpu 1 --memory 512Mi --timeout 3600 \
-            --set-env-vars "NODE_ENV=production,APP_URL=$APP_URL,HOSTED=1,AGENT=stub,BACKUP_BUCKET=$BUCKET,MAX_PLAYERS=10,MAX_OPEN_WORLDS=3,MAX_PLAYERS_PER_WORLD=6,IDLE_MINUTES=15" \
+            --set-env-vars "NODE_ENV=production,APP_URL=$APP_URL,HOSTED=1,AGENT=stub,BACKUP_BUCKET=$BUCKET" \
             --set-secrets "OWNER_CODE=speech-craft-owner-code:latest,INVITE_CODE=speech-craft-invite-code:latest,ALERT_NTFY_TOPIC=speech-craft-ntfy-topic:latest" \
             --quiet
           echo "APP_URL=$APP_URL" >> "$GITHUB_ENV"

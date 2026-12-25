@@ -5,11 +5,18 @@ import type { ClientMessage, ServerMessage } from '@speech-craft/shared';
 export interface NetSocket {
   readonly readyState: number;
   send(data: string): void;
+  close(): void;
   onopen: (() => void) | null;
   onmessage: ((e: { data: string }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((e?: { reason?: string }) => void) | null;
 }
 const OPEN = 1;
+
+/** How long to wait before each try at coming back. The last one is used from then on. */
+export const WAITS = [500, 1000, 2000, 4000, 8000, 10_000];
+/** A try that gets nowhere in this long is given up. */
+export const TRY_MS = 10_000;
+export const NO_ROOM = 'There is no room just now. Try again in a while.';
 
 /** `back`: the connection was lost. `refused`: the server would not let us in, and said why. */
 export type NetState = 'idle' | 'connecting' | 'in' | 'back' | 'refused';
@@ -20,47 +27,121 @@ export interface NetOptions {
   handlers: Handlers;
   /** Every message, before its handler. */
   before?(msg: ServerMessage): void;
-  /** The connection ended. `wasIn`: we had been let in. `refusal`: what the server said, if it turned us away. */
+  /** Whether a lost connection should be made again from here. If not, `closed` hears of it. */
+  comesBack?(): boolean;
+  /** The line dropped and is being made again. */
+  lost?(): void;
+  /** Another try failed; `tries` of them so far. */
+  failed?(tries: number): void;
+  /** The connection ended for good. `wasIn`: we had been let in. `refusal`: what the server said, if it turned us away. */
   closed(how: { wasIn: boolean; refusal: string }): void;
 }
 
 export class Net {
   state: NetState = 'idle';
   private socket: NetSocket | null = null;
+  private url = '';
+  private hello: (() => ClientMessage) | null = null;
   private refusal = '';
+  private lastError = '';
+  private wasIn = false;
+  private tries = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private heard = 0;
 
   constructor(private readonly options: NetOptions) {}
 
-  /** `hello` is what to say once the line is open. */
+  /** `hello` is what to say once the line is open, each time. */
   connect(url: string, hello: () => ClientMessage): void {
     this.stop();
-    this.refusal = '';
+    this.url = url;
+    this.hello = hello;
+    this.wasIn = false;
+    this.tries = 0;
     this.state = 'connecting';
-    const socket = (this.socket = this.options.open(url));
-    socket.onopen = () => this.send(hello());
-    socket.onmessage = (e) => this.receive(JSON.parse(e.data));
-    socket.onclose = () => {
-      const wasIn = this.state === 'in';
-      this.state = this.refusal ? 'refused' : 'back';
-      this.options.closed({ wasIn, refusal: this.refusal });
-    };
+    this.attempt();
   }
 
   /** What can't be sent now is dropped: it would be stale later. */
   send(msg: ClientMessage): void {
-    if (this.socket?.readyState === OPEN) this.socket.send(JSON.stringify(msg));
+    if (this.state === 'in' && this.socket?.readyState === OPEN) this.socket.send(JSON.stringify(msg));
   }
+
+  /** Try again at once, such as when the computer says it is online again. */
+  now(): void {
+    if (this.state === 'back' && !this.socket && this.timer !== undefined) this.attempt();
+  }
+
+  /** Gives up on a line that has gone silent. */
+  drop(): void {
+    if (this.socket) this.ended();
+  }
+
+  /** How long since the server said anything. */
+  quietFor(): number { return Date.now() - this.heard; }
 
   /** Stops listening, such as when the page is about to be left. */
   stop(): void {
-    if (this.socket) this.socket.onopen = this.socket.onmessage = this.socket.onclose = null;
-    this.socket = null;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.release();
     this.state = 'idle';
   }
 
+  private release(): void {
+    const socket = this.socket;
+    if (!socket) return;
+    socket.onopen = socket.onmessage = socket.onclose = null;
+    this.socket = null;
+  }
+
+  private attempt(): void {
+    clearTimeout(this.timer);
+    this.refusal = this.lastError = '';
+    const socket = (this.socket = this.options.open(this.url));
+    this.timer = this.wasIn ? setTimeout(() => this.drop(), TRY_MS) : undefined;
+    socket.onopen = () => socket.send(JSON.stringify(this.hello!()));
+    socket.onmessage = (e) => this.receive(JSON.parse(e.data));
+    socket.onclose = (e) => this.ended(e?.reason);
+  }
+
+  private ended(reason?: string): void {
+    const socket = this.socket!;
+    this.release();
+    socket.close();
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    // The server put us out on purpose, such as for a join from somewhere else: coming back would undo that.
+    if (reason === 'gone') this.refusal ||= this.lastError;
+    if (this.refusal) {
+      this.state = 'refused';
+      this.options.closed({ wasIn: this.wasIn, refusal: this.refusal });
+      return;
+    }
+    const first = this.state === 'in';
+    this.state = 'back';
+    if (!this.wasIn || !this.options.comesBack?.()) {
+      this.options.closed({ wasIn: this.wasIn, refusal: '' });
+      return;
+    }
+    this.timer = setTimeout(() => this.attempt(), WAITS[Math.min(this.tries, WAITS.length - 1)]);
+    if (first) this.options.lost?.();
+    else this.options.failed?.(this.tries);
+    this.tries++;
+  }
+
   private receive(msg: ServerMessage): void {
-    if (msg.type === 'welcome') this.state = 'in';
-    else if (msg.type === 'error' && this.state !== 'in') this.refusal = msg.message;
+    this.heard = Date.now();
+    if (msg.type === 'welcome') {
+      this.state = 'in';
+      this.wasIn = true;
+      this.tries = 0;
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    } else if (msg.type === 'error') {
+      this.lastError = msg.message;
+      if (this.state !== 'in') this.refusal = msg.message;
+    } else if (msg.type === 'closing' && msg.why === 'full') this.refusal = NO_ROOM;
     this.options.before?.(msg);
     (this.options.handlers[msg.type] as ((m: ServerMessage) => void) | undefined)?.(msg);
   }

@@ -2,7 +2,7 @@
 import { B } from '@speech-craft/shared';
 import type { Browser } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+import { REMOTE, Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
 
 let server: GameServer;
 let browser: Browser;
@@ -16,12 +16,12 @@ afterAll(async () => {
   await browser?.close();
   await server?.close();
 });
-beforeEach(({ task, onTestFailed }) => {
-  table = new Table(browser);
-  onTestFailed(async () => { await table.keep(task.name); });
+beforeEach(() => { table = new Table(browser); });
+// Before the pages close, so a failed test still has them for its screenshot.
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail' || task.result?.errors?.length) await table.keep(task.name);
+  await table.clear();
 });
-// Vitest runs this after onTestFailed, so a failed test's pages are still open for their screenshot.
-afterEach(async () => { await table.clear(); });
 
 /** A spot in the air a few steps from a player, so a block there is new. */
 async function airNear(seat: Seat): Promise<number[]> {
@@ -95,8 +95,7 @@ describe('playing together', () => {
     await sees(cat, second, B.air);
   });
 
-  // Needs `window.speechcraft.others` (sc-client, issue 74).
-  it.skip('when one walks, the other sees them move', async () => {
+  it('when one walks, the other sees them move', async () => {
     const ann = await table.join('Ann', server.url);
     const ben = await table.join('Ben', server.url);
     const drawn = () => ben.page.evaluate(() => (window as any).speechcraft.others.find((p: any) => p.name === 'Ann')?.pos as number[] | undefined);
@@ -111,8 +110,20 @@ describe('playing together', () => {
     }, { timeout: 30_000 }).toBeLessThan(0.5);
   });
 
-  // Needs the player limits of issue 73 (sc-server).
-  it.skip('a full server says so kindly', async () => {});
+  // A server of its own, with room for one. A remote one can't be filled on purpose.
+  it.skipIf(!!REMOTE)('a full server says so kindly', async () => {
+    const small = await startGame({ MAX_PLAYERS: '1' });
+    try {
+      await table.join('Ann', small.url);
+      const ben = await table.open('Ben', small.url);
+      await ben.page.click('#play');
+      await ben.page.locator('#startproblem', { hasText: 'The game is full just now. Try again in a little while!' }).waitFor();
+      expect(await ben.page.locator('#start').isVisible()).toBe(true);
+    } finally {
+      await table.clear();
+      await small.close();
+    }
+  });
 
   // Needs coming back without a reload (issues 73 and 74).
   it.skip('a page whose connection is cut comes back in the same place', async () => {

@@ -29,8 +29,10 @@ export class BrowserCode {
   private saved: { code: string; old: string[] };
   private readonly file: string;
 
-  constructor(private readonly dir: string) {
+  /** `fixed`: the code is set from outside, so it is neither kept in a file nor changed here. */
+  constructor(private readonly dir: string, readonly fixed?: string) {
     this.file = join(dir, 'browser-code.json');
+    if (fixed) { this.saved = { code: fixed, old: [] }; return; }
     try {
       const { code, old } = JSON.parse(readFileSync(this.file, 'utf8'));
       if (!/^[0-9A-Z]{4}(-[0-9A-Z]{4}){2}$/.test(code)) throw new Error('not a code');
@@ -46,6 +48,7 @@ export class BrowserCode {
   /** Whether this was the code once. */
   was(given: string): boolean { return this.saved.old.some((c) => tidyCode(c) === tidyCode(given)); }
   renew(): void {
+    if (this.fixed) return;
     this.saved = { code: newCode(), old: [...this.saved.old, this.saved.code].slice(-OLD_KEPT) };
     this.write();
   }
@@ -64,9 +67,10 @@ export class BrowserCode {
 }
 
 /** The code a browser was given, kept in a cookie so that it stays out of addresses. */
-export const cookieCode = (req: IncomingMessage): string => new RegExp(`(?:^|;)\\s*${COOKIE}=([0-9A-Z]{12})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? '';
+export const cookieCode = (req: IncomingMessage): string => new RegExp(`(?:^|;)\\s*${COOKIE}=([0-9A-Z]{8,40})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? '';
 
-export const codeCookie = (code: string): string => `${COOKIE}=${tidyCode(code)}; Path=/; HttpOnly; SameSite=Strict`;
+/** `secure`: only over HTTPS, as at a host. */
+export const codeCookie = (code: string, secure = false): string => `${COOKIE}=${tidyCode(code)}; Path=/; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict`;
 
 const same = (a: string, b: string) => {
   const [x, y] = [Buffer.from(tidyCode(a)), Buffer.from(tidyCode(b))];
@@ -77,6 +81,9 @@ const same = (a: string, b: string) => {
  * Whether what was typed or remembered is the code. The right one gets in however much others are guessing: it is far
  * too long to be found by trying. A wrong one counts as a guess. None at all, or one that was good before, doesn't.
  */
+/** Whether this is the code, without counting a guess. */
+export const isCode = (given: string, code: BrowserCode): boolean => !!given && same(given, code.code);
+
 export function tryCode(guesses: Guesses, given: string, code: BrowserCode): 'ok' | 'none' | 'wrong' | 'wait' {
   if (given && same(given, code.code)) return 'ok';
   if (!given || code.was(given)) return 'none';
