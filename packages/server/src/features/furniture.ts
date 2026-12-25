@@ -41,7 +41,7 @@ interface Night {
 const nightOf = (game: Game) => game.scratch<Night>('furniture', () => ({ poses: new Map(), agreed: new Set(), facing: new WeakMap(), told: 'null' }));
 /** The foot of each player's own bed, by lower-case name. Saved with the world. */
 const homes = (game: Game) => game.data<{ beds: Record<string, Vec3> }>('furniture', () => ({ beds: {} })).beds;
-const homeOf = (game: Game, player: GamePlayer): Vec3 | undefined => { const beds = homes(game); const name = player.name.toLowerCase(); return Object.hasOwn(beds, name) ? beds[name] : undefined; };
+export const homeOf = (game: Game, player: GamePlayer): Vec3 | undefined => { const beds = homes(game); const name = player.name.toLowerCase(); return Object.hasOwn(beds, name) ? beds[name] : undefined; };
 
 export const poseOf = (game: Game, player: GamePlayer): Pose | undefined => nightOf(game).poses.get(player);
 

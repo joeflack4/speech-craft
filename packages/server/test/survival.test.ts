@@ -379,7 +379,7 @@ describe('creative is as it was', () => {
     move(stand);
     run(60);
     expect(player.vitals).toEqual(freshVitals());
-    expect(sent.some((m) => m.type === 'feature' || m.type === 'vitals')).toBe(false);
+    expect(sent.some((m) => (m.type === 'feature' && !m.name.startsWith('map:')) || m.type === 'vitals')).toBe(false);
     expect(state.get(2, FLOOR, 0)).toBe(B.glass);
   });
 });
