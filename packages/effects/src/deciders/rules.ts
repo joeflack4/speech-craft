@@ -1,5 +1,5 @@
 import type { Answer, AskContext, AskResult, Decider, Option, Question } from '../decider.js';
-import { CHANGE_LAST, CHAT, UNCLEAR } from '../intents.js';
+import { CHANGE_LAST, CHAT, OTHER, RESERVED, UNCLEAR } from '../intents.js';
 import { AGAIN, alike, BIGGER, clean, content, core, parts, PLAIN_VERBS, REFUSES, same, SMALLER, statedNumber, verbOf, words } from '../words.js';
 
 const TALK = /^(hi|hiya|hello|hey|yo|good (morning|evening|night|afternoon)|bye|goodbye|see you|thanks|thank you|thx|cool|wow|nice|awesome|great|yay|lol|haha+|yes|no|nope|yeah|ok|okay|sorry|i love you|you('re| are) )\b/;
@@ -24,16 +24,19 @@ export class RulesDecider implements Decider {
   }
 }
 
-/** The verbs that an action's title and examples start with. */
+/** What the rules make of one question, for code that wants a first look without asking anybody. */
+export const guess = (q: Question & { kind: 'choice' }, text: string, context: AskContext): Answer | null => (q.role === 'intent' ? intent(q.options, text, context) : choice(q.options, text));
+
+/** The verbs that an action's title and examples start with. A group has those of its actions instead. */
 function leads(o: Option): Set<string> {
-  return new Set([o.label, ...(o.examples ?? [])].map((t) => verbOf(words(core(t).text)[0] ?? '')).filter(Boolean));
+  return new Set([...(o.phrases ?? [o.label]), ...(o.examples ?? [])].map((t) => verbOf(words(core(t).text)[0] ?? '')).filter(Boolean));
 }
 
 function intent(options: Option[], text: string, context: AskContext): Answer {
   const { text: request, asked } = core(text, context.helperName);
   const said = clean(text);
   const all = words(request);
-  const actions = options.filter((o) => ![CHAT, UNCLEAR, CHANGE_LAST].includes(o.id));
+  const actions = options.filter((o) => !RESERVED.includes(o.id));
   const verbs = new Map(actions.map((a) => [a.id, leads(a)]));
   const first = verbOf(all[0] ?? '');
   const known = PLAIN_VERBS.has(first) || [...verbs.values()].some((v) => v.has(first));
@@ -59,10 +62,10 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
     for (const [list, weight] of [[nouns, 3], [places, to ? 3 : 0.8]] as const) {
       for (const w of list) {
         const inOptions = best(w, vocabulary.get(a.id)!);
-        points += factor * weight * (inOptions ? inOptions / uses(w) : best(w, content(`${a.label} ${(a.examples ?? []).join(' ')}`)) * 0.2);
+        points += factor * weight * (inOptions ? inOptions / uses(w) : best(w, content([a.label, ...(a.examples ?? []), ...(a.phrases ?? [])].join(' '))) * 0.2);
       }
     }
-    if (a.examples?.some((e) => clean(e) === said || core(e).text === request)) points += 6;
+    if ([...(a.examples ?? []), ...(a.phrases ?? [])].some((e) => clean(e) === said || core(e).text === request)) points += 6;
     scores[a.id] = requests ? points : points * 0.25;
   }
 
@@ -83,9 +86,15 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
   scores[CHAT] = halt ? 0 : REFUSES.test(request) || REFUSES.test(said) ? 12 : talks && !(known || asked) ? 5 : QUESTION.test(request) && !known ? 5 : !requests ? 1.5 : 0;
   scores[UNCLEAR] = 0.9;
 
-  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const offered = new Set(options.map((o) => o.id));
+  const ranked = Object.entries(scores).filter(([id]) => offered.has(id)).sort((a, b) => b[1] - a[1]);
+  if (!ranked.length) return { value: UNCLEAR, probability: 0 };
   const [top, second] = [ranked[0]!, ranked[1]];
-  return { value: top[0], probability: top[1] / (top[1] + (second?.[1] ?? 0) + 0.4) };
+  const share = (points: number, rival: number) => points / (points + rival + 0.4);
+  return {
+    value: top[0], probability: share(top[1], second?.[1] ?? 0),
+    ranked: ranked.map(([value, points], i) => ({ value, probability: share(points, i ? top[1] : second?.[1] ?? 0) })),
+  };
 }
 
 function choice(options: Option[], text: string): Answer | null {
@@ -97,6 +106,7 @@ function choice(options: Option[], text: string): Answer | null {
 function pick(options: Option[], said: string[]): Answer | null {
   let found: { id: string; points: number; at: number; hits: number } | null = null;
   for (const o of options) {
+    if (o.id === OTHER) continue;
     const names = [...content(o.label), ...content(o.id.replace(/[_-]/g, ' '))];
     const hints = content(o.hint ?? '');
     const scored = said.map((w) => Math.max(0, ...names.map((n) => alike(w, n)), ...hints.map((h) => alike(w, h) * 0.8)));

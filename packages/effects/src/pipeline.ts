@@ -6,14 +6,20 @@ import { checkText, checkWithModel, refusal, type BlockReason, type GuardOptions
 import { SessionMemory } from './memory.js';
 import type { Persona } from './persona.js';
 import { writeReply } from './reply.js';
+import { sayLimit } from './limits.js';
 import { segment } from './segment.js';
-import { decideStep } from './steps.js';
-import type { ActionCall, ActionSpec, Decision, ExecResult, OnProgress, Reply, TraceEntry, TurnEngine, TurnInput } from './types.js';
+import type { StepResult } from './steps.js';
+import { HOPS, styleOf } from './styles/index.js';
+import type { ActionCall, ActionGroup, ActionSpec, Decision, ExecResult, Limited, OnProgress, Reply, Thinking, TraceEntry, TurnEngine, TurnInput } from './types.js';
 import { checkCall } from './validate.js';
 import { describeCall } from './describe.js';
 
 export interface PipelineOptions {
   actions: readonly ActionSpec[];
+  /** The kinds of request, for the styles that ask for that first. */
+  groups: readonly ActionGroup[];
+  /** How it decides when a turn doesn't say. */
+  thinking: Thinking;
   persona: Persona;
   deciders: readonly Decider[];
   /** Writes replies and helps to split requests. Null: templates and rules only. */
@@ -27,6 +33,21 @@ export interface PipelineOptions {
   maxSteps: number;
   maxCalls: number;
   minProbability: number;
+}
+
+/** Where it went, such as build, build_structure, castle. */
+function pathOf(result: StepResult, actions: readonly ActionSpec[]): string[] {
+  const limited = result.kind === 'clarify' ? result.limited : undefined;
+  const call = result.kind === 'call' ? result.call : undefined;
+  const action = call?.action ?? limited?.action;
+  const spec = actions.find((a) => a.id === action);
+  const main = Object.entries(spec?.params ?? {}).find(([, p]) => p.kind === 'choice' && p.default === undefined)?.[0];
+  const value = limited?.option ?? (main && call ? String(call.params[main]) : undefined);
+  const path = result.path ?? [];
+  return [
+    ...path, ...(action && path.at(-1) !== action ? [action] : []), ...(value ? [value] : []),
+    ...(limited ? ["can't be done now"] : result.kind === 'clarify' ? ['asks'] : result.kind === 'chat' && path.at(-1) !== 'chat' ? ['chat'] : []),
+  ];
 }
 
 export const sessionOf = (input: TurnInput) => input.sessionId ?? input.speaker;
@@ -78,41 +99,60 @@ export class LocalEngine implements TurnEngine {
   }
 
   private async plan(input: TurnInput, context: AskContext, lastCall: ActionCall | undefined, client: ChatClient | null, onProgress: OnProgress): Promise<Decision> {
-    const { actions, persona, memory, maxSteps, maxCalls, minProbability } = this.options;
+    const { actions, groups, thinking: usual, persona, memory, maxSteps, maxCalls, minProbability } = this.options;
     const { candidates } = input.context;
+    const thinking = input.thinking ?? {};
+    const style = styleOf(thinking.style, usual.style);
+    const filter = thinking.filter ?? usual.filter ?? true;
+    const hopLimit = thinking.hopLimit ?? usual.hopLimit ?? HOPS.default;
+    const names = thinking.deciders ?? usual.deciders;
+    const chain = names ? this.chain.only(names) : this.chain;
+    const start = performance.now();
     const trace: TraceEntry[] = [];
-    const { steps, cut } = await segment(input.text, actions, maxSteps, client, trace);
+    const { steps, cut } = await segment(input.text, actions, maxSteps, style.splitsItself || (names && !names.includes('llm')) ? null : client, trace);
     onProgress({ stage: 'understanding' });
 
     const calls: ActionCall[] = [];
     const questions: string[] = [];
+    const limited: Limited[] = [];
     const knownIds = new Set(Object.values(lastCall?.params ?? {}).filter((v) => typeof v === 'string'));
     for (const [step, text] of steps.entries()) {
       const index = calls.length - 1;
       const last = index >= 0 ? { call: calls[index]!, index } : lastCall ? { call: lastCall } : undefined;
       const changeable = last && actions.find((a) => a.id === last.call.action && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
-      const result = await decideStep(this.chain, {
-        text, step, actions, candidates, context, sure: minProbability, helper: persona.name,
+      const found = await style.decide(chain, {
+        text, step, actions, groups, candidates, context, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), sure: minProbability, helper: persona.name,
         previous: (refType) => memory.previous(sessionOf(input), refType, candidates, input.history),
         ...(changeable ? { last } : {}),
         ...(index >= 0 ? { earlierCall: index } : {}),
       }, trace);
-      if (result.kind === 'clarify') questions.push(result.question);
-      if (result.kind !== 'call') continue;
-      const checked = checkCall(result.call, actions, candidates, knownIds);
-      if ('problem' in checked) {
-        trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: checked.problem });
-        questions.push('Can you say that another way?');
-      } else if (result.replaces !== undefined) calls[result.replaces] = checked.call;
-      else if (calls.length < maxCalls) calls.push(checked.call);
-      else trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: `more than ${maxCalls} calls` });
+      for (const result of found) {
+        trace.push({ stage: 'path', step, decider: 'code', answer: pathOf(result, actions) });
+        if (result.kind === 'clarify') {
+          questions.push(result.question);
+          if (result.limited) limited.push(result.limited);
+        }
+        if (result.kind !== 'call') continue;
+        const checked = checkCall(result.call, actions, candidates, knownIds);
+        if ('problem' in checked) {
+          trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: checked.problem });
+          questions.push('Can you say that another way?');
+        } else if (result.replaces !== undefined) calls[result.replaces] = checked.call;
+        else if (calls.length < maxCalls) calls.push(checked.call);
+        else trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: `more than ${maxCalls} calls` });
+      }
     }
+    trace.push({
+      stage: 'style', decider: 'code', answer: style.id, ms: Math.round(performance.now() - start),
+      note: `${input.limits && Object.keys(input.limits).length ? `lists ${filter ? 'without' : 'with'} what can't be done` : 'nothing ruled out'}${style.id === 'graph' ? `, ${hopLimit} hops at most` : ''}`,
+    });
 
     const focus = this.focusOf(calls, input);
-    const question = questions[0] ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
+    // What can't be done is said before anything is asked.
+    const question = (limited.length ? [...new Set(questions)].filter((q) => limited.some((l) => q.startsWith(sayLimit(l.reason)))).slice(0, 2).join(' ') : questions[0]) ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
     return {
       kind: calls.length ? 'act' : question ? 'clarify' : 'chat',
-      calls, trace, ...(focus ? { focus } : {}), ...(question ? { question } : {}),
+      calls, trace, ...(focus ? { focus } : {}), ...(question ? { question } : {}), ...(limited.length ? { limited } : {}),
     };
   }
 

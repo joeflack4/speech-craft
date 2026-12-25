@@ -6,8 +6,8 @@ import type { Duplex } from 'node:stream';
 import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
-  MAX_TEXT, PROTOCOL, findSpawn, freshVitals, parseClientMessage,
-  type Agent, type ClientMessage, type Decision, type Hosting, type PlayerInfo, type Safety, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
+  MAX_TEXT, PROTOCOL, findSpawn, freshVitals, parseClientMessage, thinkingFrom,
+  type Agent, type ClientMessage, type Decision, type Hosting, type PlayerInfo, type Safety, type ServerMessage, type ThinkingOptions, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { useNameCheck } from './features/animals';
@@ -331,6 +331,7 @@ export async function startServer(options: ServerOptions = {}) {
       const input: TurnInput = {
         text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: before,
         context: { summary: ctx.summary, candidates: ctx.candidates }, limits: limitsFor(room.game, player),
+          thinking: thinkingFrom(room.game.options<ThinkingOptions>('thinking')),
       };
       const twoStep = !!(agent.decide && agent.reply);
       let lookedAt = 0;

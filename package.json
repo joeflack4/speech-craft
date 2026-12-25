@@ -16,6 +16,7 @@
     "build": "npm run build -w @speech-craft/effects && npm run build -w @speech-craft/client -w @speech-craft/server",
     "start": "node packages/server/dist/server.cjs",
     "test": "npm run build -w @speech-craft/effects && vitest run && npm test -w @speech-craft/effects",
+    "eval": "npm run build -w @speech-craft/effects && tsx packages/server/eval/run.ts",
     "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present",
     "desktop": "npm run build && npm run start -w speech-craft-desktop",
     "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop"
