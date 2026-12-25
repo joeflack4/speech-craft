@@ -164,6 +164,13 @@ export function couldCraft(game: Game, player: GamePlayer, item: string, count: 
   return plan.ok ? { bag: plan.bag, what: amount(plan.item, plan.count) } : null;
 }
 
+/** Makes it in `bag`, a copy, to see what a build would then have to work with. */
+export function craftInto(game: Game, player: GamePlayer, bag: Slots, item: string, count: number): boolean {
+  const plan = planCraft(envOf(game, player), bag, item, count);
+  if (plan.ok) bag.splice(0, bag.length, ...plan.bag);
+  return plan.ok;
+}
+
 /** Why a plan didn't work, to say after "you need" or alone. */
 function short(game: Game, plan: Plan & { ok: false }): { needs: string } | { other: string } {
   const recipes = bookRecipes(game.settings).filter((r) => r.output.item === plan.item);

@@ -10,13 +10,15 @@ import {
 import { carryOut } from './carry-out';
 import { buildContext, type TurnContext } from './context';
 import { executeCalls } from './executor';
-import { pipTurn } from './features/pip';
+import { craftInto, pipTurn } from './features/pip';
 import type { Game, GamePlayer } from './game';
 import { registerClientMessage, registerSystem } from './hooks';
 import { bagOf, copySlots } from './inventory';
 
-/** What may be asked about first. Anything else waits with it, so that the calls stay in order. */
+/** What may be asked about first. */
 const BUILDS = new Set(['build_structure', 'add_feature', 'build_plan', 'fill_area', 'copy_object', 'resize_object']);
+/** Done at once beside a build that waits, as neither cares about the other. The rest waits with it, to stay in order. */
+const QUICK = new Set(['set_time', 'set_weather', 'give_block', 'attack', 'stop_fighting', 'bring_animal', 'find_animal']);
 const QUESTION = 'Build it here?';
 
 export interface Request {
@@ -64,8 +66,11 @@ function contextFor(game: Game, player: GamePlayer, p: Omit<Pending, 'shown' | '
 function tryOut(game: Game, player: GamePlayer, calls: readonly ActionCall[], ctx: TurnContext): Look {
   const state = game.state.scratch();
   const bag = game.settings.mode === 'survival' ? copySlots(bagOf(game, player)) : undefined;
-  const only = calls.map((c) => (BUILDS.has(c.action) ? c : { action: 'nothing', params: {} }));
-  const pip = ctx.pip && { ...ctx.pip, act: () => ({ ok: false, message: '' }), refuseUndo: () => null, moved: () => {} };
+  // Crafting counts, so that a build it pays for is still asked about. It happens to the copy of the bag.
+  const only = calls.map((c) => (BUILDS.has(c.action) || c.action === 'craft_item' ? c : { action: 'nothing', params: {} }));
+  const act: NonNullable<TurnContext['pip']>['act'] = (action, params) =>
+    ({ ok: action === 'craft_item' && !!bag && craftInto(game, player, bag, String(params.item), Number(params.count)), message: '' });
+  const pip = ctx.pip && { ...ctx.pip, act, refuseUndo: () => null, moved: () => {} };
   const { results } = executeCalls(state, only, { ...ctx, places: new Map(ctx.places), pip }, player.name, bag);
   const solid = new Map<string, Edit>();
   const names: string[] = [];
@@ -75,7 +80,7 @@ function tryOut(game: Game, player: GamePlayer, calls: readonly ActionCall[], ct
     for (const [x, y, z, b] of obj.cells) if (b !== B.air && state.get(x, y, z) === b) solid.set(`${x},${y},${z}`, [x, y, z, b]);
   }
   const edits = [...solid.values()];
-  const worked = results.filter((r) => r.ok);
+  const worked = results.filter((r) => r.ok && r.action !== 'craft_item');
   return {
     solid: edits,
     cells: edits.flatMap(([x, y, z]) => [x, y, z]),
@@ -102,17 +107,30 @@ export function dropPreview(game: Game, player: GamePlayer): void {
   if (waiting(game).delete(player.id)) game.tell('preview:hide', {}, player);
 }
 
+export interface Asked {
+  reply: string;
+  focusPosition?: Vec3;
+  /** Which of the calls wait for the yes. The others are to be done now. */
+  held: ReadonlySet<number>;
+}
+
 /** Holds a big build back and shows where it would go. Undefined if there is nothing to ask about. */
-export function askFirst(game: Game, player: GamePlayer, request: Request): { reply: string; focusPosition?: Vec3 } | undefined {
+export function askFirst(game: Game, player: GamePlayer, request: Request): Asked | undefined {
   if (!asksFirst(game.settings) || !request.calls.some((c) => BUILDS.has(c.action))) return undefined;
-  const draft = { ...request, seed: Math.floor(Math.random() * 1e9) };
+  const held = request.calls.flatMap((c, i) => (QUICK.has(c.action) && !c.near ? [] : [i]));
+  // "Next to it" counts along the calls, which are fewer now.
+  const calls = held.map((i): ActionCall => {
+    const c = request.calls[i];
+    return c.near && 'call' in c.near ? { ...c, near: { call: held.indexOf(c.near.call) } } : c;
+  });
+  const draft = { ...request, calls, seed: Math.floor(Math.random() * 1e9) };
   const first = contextFor(game, player, draft);
-  const shown = tryOut(game, player, request.calls, first);
+  const shown = tryOut(game, player, calls, first);
   // What can't be done goes the usual way, which says why.
   if (!shown.worked || !shown.big) return undefined;
   show(game, player, { ...draft, first, shown, until: 0 });
   const what = shown.names.length === 1 ? `the ${shown.names[0]}` : 'it';
-  return { reply: `Here's where ${what} would go. ${QUESTION}`, focusPosition: centre(shown.solid) };
+  return { reply: `Here's where ${what} would go. ${QUESTION}`, focusPosition: centre(shown.solid), held: new Set(held) };
 }
 
 const say = (reply: string, emote: Emote = 'happy', results: Answer['results'] = [], focusPosition?: Vec3): Answer => ({ reply, emote, results, focusPosition });

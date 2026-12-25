@@ -90,11 +90,14 @@ describe('what is asked for by name still goes', () => {
 });
 
 describe('a field, and furniture', () => {
-  it('a field leaves their dirt and flowers', () => {
+  it('a field tills the dirt and grass they laid, and leaves their flowers and planks', () => {
     const state = arena();
-    const mine = place(state, [0, FLOOR, -10, B.dirt], [1, FLOOR + 1, -10, B.flower]);
+    const dirt = place(state, [0, FLOOR, -10, B.dirt]);
+    const mine = place(state, [1, FLOOR + 1, -10, B.flower], [-1, FLOOR, -10, B.planks]);
     expect(call(state, 'plant_field', { crop: 'mixed', at: 'place:crosshair' }).ok).toBe(true);
-    expect(gone(state, mine)).toBe(0);
+    expect([gone(state, mine), gone(state, dirt), state.byHand(0, FLOOR, -10)]).toEqual([0, 1, true]);
+    call(state, 'undo_last', {});
+    expect([gone(state, dirt), state.byHand(0, FLOOR, -10)]).toEqual([0, true]);
   });
   it('furniture goes round their things', () => {
     const { state, obj } = withHouse();
