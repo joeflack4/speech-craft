@@ -4,18 +4,20 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import {
-  B, BOAT, BUCKET, FALLING, WATER, WATER_BUCKET, blockItem, generateFeature, shapeId, freshVitals, isFlow, flowPush,
+  B, BOAT, BUCKET, FALLING, WATER, WATER_BUCKET, blockItem, generateFeature, generateStructure, seaLevel, shapeId, MAX_CHUNKS, freshVitals, isFlow, flowPush,
   type Edit, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
 import { startServer } from '../src/server';
 import { boats } from '../src/features/boats';
+import { CAPS } from '../src/caps';
 import { Game, type GamePlayer } from '../src/game';
 import { bagOf, countItems } from '../src/inventory';
 import { moveBody } from '../src/physics';
 import { costs } from '../src/materials';
-import { GameState, newTransaction } from '../src/state';
-import { wetAt } from '../src/water';
+import { GameState, newTransaction, type WorldObject } from '../src/state';
+import { poolTop, wetAt } from '../src/water';
+import { FLOOR, built } from './plans-kit';
 import { Worlds } from '../src/worlds';
 
 const F = 40;
@@ -348,3 +350,124 @@ describe('buckets', () => {
     expect(w.put(-12, F + 1, 14, B.brick)).toBe(true);
   });
 });
+
+/** A feature or a harbour as Pip builds it, in ground of its own. */
+function pips(kind: 'waterfall' | 'fountain' | 'pond' | 'river_segment' | 'harbour', size: number) {
+  let state: GameState;
+  let made: WorldObject;
+  if (kind === 'harbour') {
+    const built_ = built(kind, size, 'water');
+    made = built_.obj;
+    state = new GameState(5, 3);
+    for (let x = made.min[0] - 8; x <= made.max[0] + 8; x++) for (let z = made.min[2] - 8; z <= made.max[2] + 8; z++) for (let y = FLOOR - 5; y <= made.max[1] + 2; y++) state.set(x, y, z, built_.state.get(x, y, z));
+    state.addObject(made, newTransaction('Ana'));
+  } else {
+    state = ground(34);
+    const env = { get: state.get, ground: state.ground, seaLevel: 20 };
+    const args = { x: 0, z: 0, facing: 'n' as const, size, material: 'auto' as const, seed: 1 };
+    const cells = kind === 'fountain' ? generateStructure(kind, env, args) : generateFeature(kind, env, args);
+    made = state.stamp(cells, { kind, name: kind, by: 'Ana', baseY: F, center: [0, 0], natural: false }, newTransaction('Ana'));
+  }
+  const w = world(state);
+  w.player.pos = [made.center[0], made.max[1], made.center[1]];
+  return { ...w, made };
+}
+
+describe("Pip's water when somebody builds or digs beside it", () => {
+  const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const each = (['waterfall', 'fountain', 'pond', 'river_segment', 'harbour'] as const).flatMap((kind) => [1, 3, 5].map((size) => [kind, size] as const));
+  it.each(each)('a %s of size %i looks the same', (kind, size) => {
+    const w = pips(kind, size);
+    const water = w.made.cells.filter((c) => c[3] === B.water);
+    expect(water.length).toBeGreaterThan(0);
+    // The level of its pool, or of the sea it lies in.
+    const top = kind === 'waterfall' || kind === 'fountain' ? poolTop(w.made) : Math.max(...water.map((c) => c[1]));
+    const beside = (filled: boolean) => [...new Map(water.flatMap(([x, y, z]) => SIDES.map(([dx, dz]): Vec3 => [x + dx, y, z + dz]))
+      .filter((p) => { const b = w.state.wet(...p); return filled ? b !== B.air && b !== B.water && !isFlow(b) : b === B.air; })
+      .map((p) => [String(p), p])).values()];
+    const above = () => w.flows().filter(([, y]) => y > top);
+    const change = (cells: Vec3[], b: number) => { for (const [x, y, z] of cells) w.state.set(x, y, z, b); w.run(200); };
+    // Built right up against it, then taken away again.
+    const open = beside(false);
+    change(open, B.brick);
+    expect(above()).toEqual([]);
+    change(open, B.air);
+    expect(above()).toEqual([]);
+    // Dug right beside it.
+    change(beside(true), B.air);
+    expect(above()).toEqual([]);
+    expect(water.every(([x, y, z]) => w.state.wet(x, y, z) === B.water)).toBe(true);
+  });
+});
+
+describe('flowing water and the limits on a world', () => {
+  it('is still there when its chunk has been forgotten, and is no changed block', () => {
+    const w = world();
+    w.put(0, F + 1, 0, B.water);
+    const before = w.state.world.editCount;
+    w.run();
+    expect(w.state.world.editCount).toBe(before);
+    for (let i = 0; i <= MAX_CHUNKS; i++) w.state.world.chunk(1000 + i, 0);
+    expect(w.at(1, 0)).toBe(231);
+    expect(w.flows()).toHaveLength(60);
+    // And it dries in a chunk that has been made again.
+    w.state.set(0, F + 1, 0, B.air);
+    for (const [cx, cz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) w.state.world.unload(cx, cz);
+    w.run(400);
+    expect(w.flows()).toEqual([]);
+    expect(w.at(1, 0)).toBe(B.air);
+  }, 20_000);
+
+  it('runs on in a full world, where no new block is made by scooping', () => {
+    const w = world();
+    w.player.pos = [2.5, F + 1, 0.5];
+    w.put(0, F + 1, 0, B.water);
+    w.state.set(2, F + 1, 3, B.water);
+    const { edits } = CAPS;
+    try {
+      CAPS.edits = w.state.world.editCount;
+      w.run();
+      expect(w.flows().length).toBeGreaterThan(30);
+      // A source that was changed before can be taken; one of the land can't.
+      w.game.message(w.player, 'water:scoop', { block: [0, F + 1, 0] });
+      expect(w.at(0, 0)).not.toBe(B.water);
+      const land = new GameState(1337);
+      const sea = world(land);
+      const [x, y, z] = seaAt(land);
+      sea.player.pos = [x + 0.5, y, z + 0.5];
+      CAPS.edits = 0;
+      sea.game.message(sea.player, 'water:scoop', { block: [x, y, z] });
+      expect(land.wet(x, y, z)).toBe(B.water);
+      expect(land.world.editCount).toBe(0);
+    } finally {
+      CAPS.edits = edits;
+    }
+  });
+
+  it('is in the older copy of the save too, waiting cells and all', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'water-'));
+    try {
+      const w = world();
+      w.put(0, F + 1, 0, B.water);
+      w.run(WATER.ticks * 3);
+      w.state.save(dir);
+      const [flows, waiting] = [sorted(w.flows()), [...w.state.stirred.keys()]];
+      expect(waiting.length).toBeGreaterThan(0);
+      w.run();
+      w.state.save(dir);
+      rmSync(join(dir, 'world.json'));
+      const again = GameState.load(dir, 1);
+      expect(sorted([...again.world.flowCells()])).toEqual(flows);
+      expect([...again.stirred.keys()]).toEqual(waiting);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+/** The top of the sea somewhere in the generated land. */
+function seaAt(state: GameState): Vec3 {
+  const level = seaLevel(state.gen);
+  for (let x = 0; x < 4000; x += 8) for (let z = -96; z < 96; z += 8) if (state.wet(x, level, z) === B.water) return [x, level, z];
+  throw new Error('no sea');
+}

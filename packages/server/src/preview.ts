@@ -7,6 +7,7 @@ import {
   B, BIG_BUILD, PREVIEW_SECONDS, asksFirst, inTheWay,
   type ActionCall, type Edit, type Emote, type PlayerView, type Vec3,
 } from '@speech-craft/shared';
+import { tooFull } from './caps';
 import { carryOut } from './carry-out';
 import { buildContext, type TurnContext } from './context';
 import { executeCalls } from './executor';
@@ -117,6 +118,8 @@ export interface Asked {
 /** Holds a big build back and shows where it would go. Undefined if there is nothing to ask about. */
 export function askFirst(game: Game, player: GamePlayer, request: Request): Asked | undefined {
   if (!asksFirst(game.settings) || !request.calls.some((c) => BUILDS.has(c.action))) return undefined;
+  // A full world says so instead of asking.
+  if (tooFull(game.state, request.calls)) return undefined;
   const held = request.calls.flatMap((c, i) => (QUICK.has(c.action) && !c.near ? [] : [i]));
   // "Next to it" counts along the calls, which are fewer now.
   const calls = held.map((i): ActionCall => {

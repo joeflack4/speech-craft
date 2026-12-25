@@ -3,7 +3,8 @@ import { B, BUCKET, CHUNK_SIZE, WATER, WATER_BUCKET, WATER_SETTINGS, isFlow, typ
 import type { Game, GamePlayer } from '../game';
 import { registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, copySlots, sendBag } from '../inventory';
-import { flowAt } from '../water';
+import { FULL, blockFull } from '../caps';
+import { flowAt, held } from '../water';
 import { heldSlot } from './survival';
 
 /** How far from the eyes to the middle of the water that can be scooped up. */
@@ -32,6 +33,7 @@ export function runWater(game: Game): void {
   state.waterTick++;
   if (!state.flowOn || !state.stirred.size) return;
   const players = game.players;
+  const keeps = (x: number, y: number, z: number) => held(state, x, y, z);
   let done = 0;
   for (const [key, due] of state.stirred) {
     if (done >= WATER.budget) break;
@@ -43,7 +45,7 @@ export function runWater(game: Game): void {
     const now = state.wet(x, y, z);
     if (now !== B.air && !isFlow(now)) continue;
     done++;
-    const next = flowAt(state.wet, x, y, z);
+    const next = flowAt(state.wet, x, y, z, keeps);
     if (next !== now && (now !== B.air || room(game, x, z))) state.flow(x, y, z, next);
   }
 }
@@ -62,6 +64,8 @@ registerClientMessage('water:scoop', (game, player, data) => {
   const [x, y, z] = block as Vec3;
   const eyes = game.eyes(player);
   if (game.getBlock(x, y, z) !== B.water || Math.hypot(x + 0.5 - eyes[0], y + 0.5 - eyes[1], z + 0.5 - eyes[2]) > REACH) return;
+  // Taking water from the land is a change to it like any other.
+  if (blockFull(game.state, x, y, z)) return hint(game, player, `${FULL.world}.`);
   if (game.settings.mode !== 'survival') { game.setBlock(x, y, z, B.air); return; }
   const bag = bagOf(game, player);
   const slot = heldSlot(player);

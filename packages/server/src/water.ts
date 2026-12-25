@@ -73,13 +73,37 @@ export function stir(state: GameState, changes: readonly Change[], made?: readon
   }
 }
 
+const pools = new WeakMap<WorldObject, number>();
+
+/** The level of the pools and moats of something Pip made: the highest that has half as much water as the fullest. */
+export function poolTop(obj: WorldObject): number {
+  let top = pools.get(obj);
+  if (top === undefined) {
+    const levels = new Map<number, number>();
+    for (const [, y, , b] of obj.cells) if (b === B.water) levels.set(y, (levels.get(y) ?? 0) + 1);
+    const most = Math.max(0, ...levels.values());
+    pools.set(obj, (top = Math.max(-1, ...[...levels].filter(([, n]) => n * 2 >= most).map(([y]) => y))));
+  }
+  return top;
+}
+
+/**
+ * Water that Pip stood up above its pools, such as a falling sheet or the jet of a fountain. It never runs sideways or
+ * down, whatever is dug or built beside it, so that it keeps its shape. Water that somebody poured there does.
+ */
+export function held(state: GameState, x: number, y: number, z: number): boolean {
+  const obj = state.ownerOf(x, y, z);
+  return !!obj && y > poolTop(obj) && !state.byHand(x, y, z);
+}
+
 /** What should be in a cell of air or flowing water, going by what is round it: air, or a flow. */
-export function flowAt(get: GetBlock, x: number, y: number, z: number): number {
-  if (isWet(get(x, y + 1, z))) return FALLING;
+export function flowAt(get: GetBlock, x: number, y: number, z: number, keeps: (x: number, y: number, z: number) => boolean = () => false): number {
+  const above = get(x, y + 1, z);
+  if (isFlow(above) || (above === B.water && !keeps(x, y + 1, z))) return FALLING;
   let level = FLOW_REACH + 1;
   for (const [dx, dz] of SIDES) {
     const b = get(x + dx, y, z + dz);
-    if (!isWet(b)) continue;
+    if (!isWet(b) || (b === B.water && keeps(x + dx, y, z + dz))) continue;
     // Water runs sideways only from where it can't fall. Sources also rest on sources; a splash into a pool doesn't spread.
     const under = get(x + dx, y - 1, z + dz);
     if (under === B.air || isFlow(under) || (under === B.water && b !== B.water)) continue;

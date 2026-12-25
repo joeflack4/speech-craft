@@ -59,7 +59,7 @@ On the client, `game.batch.add(object)` draws an object's plain boxes (and geome
 
 ## Flowing water (`features/water.ts`, `server/src/water.ts`)
 
-`B.water` is a source. Ids 231-236 are water on the move: use `isWet(id)` for "any water" and `isFlow(id)` for the moving kind; `=== B.water` means a source only. Flowing water is never an edit. On the server, `state.get` counts it as air (for building, digging and undo) and `state.wet` and `game.getBlock` show it (for whatever moves or looks). It flows only into air, so every block holds it back. `state.set` and `state.commit` tell it what changed; code that changes blocks any other way must call `stir`. It is saved apart, as `flow` and `stirred` in `world.json`. The water mesh has a `flow` attribute, which way it runs at each corner (y below 0 where it falls), for a shader to use.
+`B.water` is a source. Ids 231-236 are water on the move: use `isWet(id)` for "any water" and `isFlow(id)` for the moving kind; `=== B.water` means a source only. Flowing water is never an edit. On the server, `state.get` counts it as air (for building, digging and undo) and `state.wet` and `game.getBlock` show it (for whatever moves or looks). It flows only into air, so every block holds it back. Sources that Pip stood up above a build's pools (`held`), such as a waterfall's sheet, never run. `state.set` and `state.commit` tell it what changed; code that changes blocks any other way must call `stir`. It is saved apart, as `flow` and `stirred` in `world.json`. The water mesh has a `flow` attribute, which way it runs at each corner (y below 0 where it falls), for a shader to use.
 
 ## Server (`hooks.ts`, `game.ts`)
 
