@@ -3,10 +3,10 @@
  * to sleep while the mod is off.
  */
 import * as THREE from 'three';
-import { DEW, GARDEN, LEAVES_PER_DEW, PLANTS, PUFF, isPlant, plant, type EntityView } from '@speech-craft/shared';
-import { registerClientFeature, registerEntityModel, type EntityModel } from '../hooks';
+import { DEW, GARDEN, LEAVES_PER_DEW, PLANTS, PUFF, isPlant, plant, type EntityView, type GardenOptions } from '@speech-craft/shared';
+import { registerClientFeature, registerDeveloperSection, registerEntityModel, registerServerMessage, type ClientGame, type EntityModel } from '../hooks';
 import { itemIcon, registerItemIcon } from '../item-icons';
-import { para, registerModGuide } from '../menu';
+import { buttonControl, note, para, registerModGuide, rowOf, settingControls } from '../menu';
 import { usableBlocks } from './survival';
 
 type At = [number, number, number];
@@ -178,7 +178,26 @@ function pinchfern(body: THREE.Group): (look: Look) => void {
   };
 }
 
-const bodies: Record<string, (body: THREE.Group) => (look: Look) => void> = { dewcup, breezebell, rootknot, syrupmoss, pinchfern };
+/** A bunch of round berries on a short stalk. They swell and fly apart when it bursts. */
+function bangleberry(body: THREE.Group): (look: Look) => void {
+  box(body, [0.09, 0.3, 0.09], [0, 0.15, 0], soft(0x24794c));
+  for (const side of [-1, 1]) box(body, [0.3, 0.06, 0.18], [side * 0.2, 0.06, 0], soft(0x3fae6a)).rotation.z = side * 0.2;
+  const bunch = joint(body, [0, 0.45, 0]);
+  const berries = ([[0, 0.14, 0], [-0.17, -0.02, 0.06], [0.17, -0.02, 0.04], [0, -0.04, -0.17], [0.02, -0.02, 0.18]] as At[]).map((at, i) =>
+    ({ at, mesh: box(bunch, [0.22, 0.22, 0.22], at, soft(i % 2 ? 0xf4604f : 0xff7f6a)) }));
+  box(bunch, [0.2, 0.06, 0.12], [0.06, 0.3, 0], soft(0x6fd996)).rotation.z = 0.4;
+  let burst = 0;
+  return ({ time, dt, acting }) => {
+    burst = acting ? Math.min(1, burst + dt * 3) : 0;
+    bunch.rotation.z = Math.sin(time * 2) * 0.1;
+    for (const { at, mesh } of berries) {
+      mesh.position.set(at[0] * (1 + burst * 5), at[1] * (1 + burst * 5), at[2] * (1 + burst * 5));
+      mesh.scale.setScalar(1 + Math.sin(burst * Math.PI) * 0.9);
+    }
+  };
+}
+
+const bodies: Record<string, (body: THREE.Group) => (look: Look) => void> = { dewcup, breezebell, rootknot, syrupmoss, pinchfern, bangleberry };
 for (const p of PLANTS) {
   registerEntityModel(p.kind, () => model(p.kind, bodies[p.item]));
   usableBlocks.add(p.block);
@@ -206,8 +225,72 @@ registerItemIcon(DEW, (ctx) => {
   fill('#ffffff', 5, 8, 2, 3);
 });
 
+// ---------- the plant tray, on R in creative ----------
+
+let purse = { dew: 0, wait: {} as Record<string, number>, at: 0 };
+let tray: { root: HTMLElement; game: ClientGame; fill: () => void; timer: number } | undefined;
+
+registerServerMessage('garden:purse', (_game, data: { dew: number; wait: Record<string, number> }) => {
+  purse = { ...data, at: performance.now() };
+  tray?.fill();
+});
+
+function openTray(game: ClientGame): void {
+  const root = document.createElement('div');
+  const heading = document.createElement('h2');
+  heading.textContent = 'Plants';
+  const dew = document.createElement('p');
+  const grid = document.createElement('div');
+  grid.className = 'picker';
+  const values = () => game.options<GardenOptions>(GARDEN);
+  const cards = PLANTS.map((p) => {
+    const button = document.createElement('button');
+    const name = document.createElement('span');
+    const cost = document.createElement('small');
+    button.title = `${p.help} Health ${Math.round((p.hp * values().health) / 100 / 2)} hearts.`;
+    button.append(game.blockIcon(p.block), name, cost);
+    name.textContent = p.name;
+    button.onclick = () => { game.holdBlock(p.block); game.closePanel(); game.hint(`Right click the ground to plant your ${p.name}.`); };
+    grid.append(button);
+    return { p, button, cost };
+  });
+  // Changed in place, so a click is never lost to a redraw.
+  const fill = () => {
+    const { costs, cooldown } = values();
+    dew.textContent = costs ? `You have ${purse.dew} glimmerdew.` : 'Plants are free.';
+    for (const { p, button, cost } of cards) {
+      const left = cooldown ? Math.ceil((purse.wait[p.item] ?? 0) - (performance.now() - purse.at) / 1000) : 0;
+      const short = costs && purse.dew < p.cost[DEW];
+      cost.textContent = left > 0 ? `ready in ${left} s` : costs ? `${p.cost[DEW]} dew` : 'free';
+      button.disabled = left > 0 || short;
+    }
+  };
+  const done = buttonControl('Done', () => game.closePanel());
+  done.className = 'big';
+  root.append(heading, dew, grid, note('Click a plant, then right click on grass, dirt, sand or snow. R closes.'), done);
+  fill();
+  game.openPanel(root, () => { window.clearInterval(tray?.timer); tray = undefined; });
+  tray = { root, game, fill, timer: window.setInterval(fill, 500) };
+  game.tell('garden:ask');
+}
+
+registerDeveloperSection({
+  id: GARDEN, title: 'Defense plants', order: 92,
+  render(root, game) {
+    if (!game.mod(GARDEN)) { root.append(note('Turn the mod on under Mods to tune it.')); return; }
+    root.append(...settingControls(game, GARDEN), rowOf(buttonControl('Send test pests', () => game.tell('garden:pests'))));
+  },
+});
+
 registerClientFeature({
   id: GARDEN,
+  key(game, code, down) {
+    if (!down || code !== 'KeyR') return;
+    if (tray?.root.isConnected && game.panelOpen) game.closePanel();
+    else if (!game.panelOpen && game.mod(GARDEN) && game.settings.mode === 'creative') openTray(game);
+    else return;
+    return true;
+  },
   entered(game) { asleep = !game.mod(GARDEN); },
   settingsChanged(game) {
     // Another player may switch it off while our bag or block list shows its things.
@@ -251,11 +334,11 @@ function plantList(): HTMLElement {
 registerModGuide(GARDEN, () => [
   para('**Defense plants guard your home.** Plant them around your house, and they fight creatures and raiders by themselves.'),
   picture('plants.webp', 'From left to right: Dewcup, Breezebell, Rootknot, Syrupmoss and Pinchfern.'),
-  para('**In creative:** tick the box, close the menu and press **Tab**. The plants are near the end of the list. Click one, then right click on grass, dirt, sand or snow. Now start an enemy raid and watch!'),
+  para('**In creative:** tick the box, close the menu and press **R**. Click a plant, then right click on grass, dirt, sand or snow. Planting costs glimmerdew, which comes in slowly, and faster from Dewcups. Now start an enemy raid and watch!'),
   para(`**In survival:** plants cost **glimmerdew**. Dig up leaves, press **Tab** and turn ${LEAVES_PER_DEW} leaves into one drop. Make a **Dewcup** first, because it gathers more dew for you. Walk up to it to collect.`),
   picture('plants-recipes.webp', 'The plants in your recipe book.'),
   plantList(),
-  para('**A good start:** put Rootknots and Syrupmoss in front, where creatures come from, a Pinchfern beside them, and Breezebells behind. A new plant needs a few seconds to grow.'),
+  para('**A good start:** put Rootknots and Syrupmoss in front, where creatures come from, a Pinchfern beside them, and Breezebells behind. A Bangleberry bursts once, so save it for a crowd. A new plant needs a few seconds to grow.'),
   picture('plants-fight.webp', 'Breezebells blow at creatures that are held up by a Rootknot.'),
   para('**Hurt plants:** right click with glimmerdew in your hand to mend them. In creative, right click is enough. If you turn this off, the plants sleep and nothing is lost.'),
 ]);

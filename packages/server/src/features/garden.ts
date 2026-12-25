@@ -3,15 +3,15 @@
  * place and dig, the entity keeps its health and state. All the numbers are in the shared file.
  */
 import {
-  B, DEW, GARDEN, MEND, PLANTS, PLANT_LIMIT, PUFF, PUFF_CROWD, PUFF_SPEED, bodyBumps, isPlant, isSoil, isSolid, plant,
-  plantOfBlock, type Plant, type Stack, type Vec3,
+  B, DEW, GARDEN, featureSettings, MEND, PLANTS, PLANT_LIMIT, PUFF, PUFF_CROWD, PUFF_SPEED, bodyBumps, isPlant, isSoil, isSolid, plant,
+  plantOfBlock, DUSTNIP, MOSSLING, PURSE_LIMIT, type GardenOptions, type Plant, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import { dropItem } from '../dropped-items';
 import type { Entity, Game, GamePlayer } from '../game';
-import { registerBehaviour, registerSystem } from '../hooks';
+import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, sendBag } from '../inventory';
 import { launch, registerProjectile } from '../projectiles';
-import { addTargets, entityTarget } from './creatures';
+import { addTargets, entityTarget, spawnCreature } from './creatures';
 import { heldSlot, markDrops } from './survival';
 
 /** With a player this close, a creature only goes for a plant it has run into. */
@@ -32,6 +32,44 @@ export const isGrown = (e: Entity): boolean => (e.state.secs as number ?? 0) >= 
 const dewIn = (e: Entity) => (e.state.dew as number) ?? 0;
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const survival = (game: Game) => game.settings.mode === 'survival';
+const options = (game: Game) => game.options<GardenOptions>(GARDEN);
+const harm = (game: Game, p: Plant) => (p.damage! * options(game).damage) / 100;
+const mostHp = (game: Game, p: Plant) => Math.max(1, Math.round((p.hp * options(game).health) / 100));
+/** The share of its health a plant has lost, in the points its item counts. */
+const worn = (e: Entity) => Math.ceil(((e.maxHp - e.hp) * plant(e.kind)!.hp) / e.maxHp);
+
+// ---------- the dew a creative player spends ----------
+
+/** By lower-case name: dew is saved with the world, waits are not. */
+const purses = (game: Game) => game.data(GARDEN, () => ({ purse: {} as Record<string, number> })).purse;
+const times = (game: Game) => game.scratch('garden:times', () => ({ clock: 0, trickle: 0, again: new Map<string, number>(), seen: '' }));
+export const dewOf = (game: Game, player: GamePlayer): number => purses(game)[player.name.toLowerCase()] ?? options(game).start;
+function tellPurse(game: Game, player: GamePlayer): void {
+  const { clock, again } = times(game);
+  const name = `${player.name.toLowerCase()} `;
+  const wait = Object.fromEntries([...again].filter(([key, at]) => key.startsWith(name) && at > clock).map(([key, at]) => [key.slice(name.length), at - clock]));
+  game.tell('garden:purse', { dew: dewOf(game, player), wait }, player);
+}
+function setDew(game: Game, player: GamePlayer, dew: number): void {
+  purses(game)[player.name.toLowerCase()] = Math.min(PURSE_LIMIT, Math.max(0, dew));
+  game.markDirty();
+  tellPurse(game, player);
+}
+/** Why a creative player can't plant this now, if they can't. */
+function refusal(game: Game, player: GamePlayer, p: Plant): string | undefined {
+  if (survival(game)) return;
+  const { clock, again } = times(game);
+  const left = (again.get(`${player.name.toLowerCase()} ${p.item}`) ?? 0) - clock;
+  if (options(game).cooldown && left > 0) return `${p.name} is ready again in ${Math.ceil(left)} seconds.`;
+  if (options(game).costs && dewOf(game, player) < p.cost[DEW]) return `${p.name} needs ${p.cost[DEW]} glimmerdew.`;
+}
+function pay(game: Game, player: GamePlayer, p: Plant): void {
+  if (survival(game)) return;
+  const { clock, again } = times(game);
+  if (options(game).cooldown) again.set(`${player.name.toLowerCase()} ${p.item}`, clock + p.again);
+  if (options(game).costs) setDew(game, player, dewOf(game, player) - p.cost[DEW]);
+  else tellPurse(game, player);
+}
 const hint = (game: Game, player: GamePlayer, text: string) => game.tell('survival:hint', text, player);
 
 function set(game: Game, e: Entity, key: string, value: number | boolean | string): void {
@@ -43,7 +81,14 @@ function set(game: Game, e: Entity, key: string, value: number | boolean | strin
 /** Puts a plant's dew in the bag, leaving what doesn't fit in the plant. */
 function collect(game: Game, player: GamePlayer, e: Entity): void {
   const have = dewIn(e);
-  if (!survival(game) || !have) return;
+  if (!have) return;
+  if (!survival(game)) {
+    const took = Math.min(have, PURSE_LIMIT - dewOf(game, player));
+    if (!took) return;
+    set(game, e, 'dew', have - took);
+    setDew(game, player, dewOf(game, player) + took);
+    return;
+  }
   const left = addItem(bagOf(game, player), { item: DEW, count: have })?.count ?? 0;
   if (left === have) return;
   set(game, e, 'dew', left);
@@ -52,7 +97,7 @@ function collect(game: Game, player: GamePlayer, e: Entity): void {
 
 /** A plant's item, with the harm it has taken. */
 function itemOf(e: Entity): Stack {
-  const hurt = Math.ceil(e.maxHp - e.hp);
+  const hurt = worn(e);
   return { item: plant(e.kind)!.item, count: 1, ...(hurt > 0 ? { used: hurt } : {}) };
 }
 markDrops((game, at, drop) => {
@@ -91,14 +136,23 @@ function shoot(game: Game, e: Entity, p: Plant): boolean {
   const d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) || 1;
   const velocity = to.map((v, i) => ((v - from[i]) / d) * PUFF_SPEED) as Vec3;
   game.face(e, target.pos);
-  return !!launch(game, PUFF, from, velocity, { damage: p.damage!, by: { entity: e }, only: 'hostile', flySeconds: (p.range! + 2) / PUFF_SPEED, stuckSeconds: 0.1 });
+  return !!launch(game, PUFF, from, velocity, { damage: harm(game, p), by: { entity: e }, only: 'hostile', flySeconds: (p.range! + 2) / PUFF_SPEED, stuckSeconds: 0.1 });
 }
 
 function pinch(game: Game, e: Entity, p: Plant): boolean {
   const target = quarry(game, e, p, (c) => (Math.abs(c.pos[1] - e.pos[1]) < 1.2 ? flat(c.pos, e.pos) - c.def.width / 2 : Infinity));
   if (!target) return false;
   game.face(e, target.pos);
-  game.damageEntity(target, p.damage!, { entity: e });
+  game.damageEntity(target, harm(game, p), { entity: e });
+  return true;
+}
+
+/** Hurts everything hostile round it. It is used up by this. */
+function burst(game: Game, e: Entity, p: Plant): boolean {
+  if (!quarry(game, e, p, (c) => (Math.abs(c.pos[1] - e.pos[1]) < 1.5 ? flat(c.pos, e.pos) - c.def.width / 2 : Infinity))) return false;
+  for (const c of [...game.entities]) {
+    if (c.faction === 'hostile' && !c.def.flies && !c.def.item && Math.abs(c.pos[1] - e.pos[1]) < 1.5 && flat(c.pos, e.pos) <= p.blast!) game.damageEntity(c, harm(game, p), { entity: e });
+  }
   return true;
 }
 
@@ -120,6 +174,20 @@ function tick(e: Entity, game: Game, dt: number): void {
       mind.wait = 0;
       set(game, e, 'dew', dewIn(e) + 1);
     }
+    return;
+  }
+  if (p.role === 'bursts') {
+    // It swells for a moment after it has gone off, so that the burst is seen.
+    if (e.state.act === 'go') {
+      if ((mind.acted -= dt) > 0) return;
+      game.setBlock(...cellOf(e), B.air);
+      game.despawn(e);
+      return;
+    }
+    set(game, e, 'ready', true);
+    if (!burst(game, e, p)) return;
+    mind.acted = ACT_SECONDS;
+    set(game, e, 'act', 'go');
     return;
   }
   if (p.role !== 'shoots' && p.role !== 'bites') return;
@@ -204,10 +272,54 @@ addTargets((game, creature) => {
   return plants(game).filter((e) => flat(e.pos, creature.pos) <= reach && !(busy && plant(e.kind)!.role === 'slows')).map((e) => entityTarget(game, e));
 });
 
+/** A free drop now and then for each creative player. */
+function trickle(game: Game, dt: number): void {
+  const t = times(game);
+  t.clock += dt;
+  const every = options(game).trickle;
+  if (survival(game) || !every || (t.trickle += dt) < every) return;
+  t.trickle = 0;
+  for (const player of game.players) if (dewOf(game, player) < PURSE_LIMIT) setDew(game, player, dewOf(game, player) + 1);
+}
+
+/** Creatures that go only for plants, to try a garden out. */
+export function sendPests(game: Game, player: GamePlayer): number {
+  let sent = 0;
+  const kinds = [MOSSLING, DUSTNIP, MOSSLING];
+  for (let turn = 0; turn < 16 && sent < kinds.length; turn++) {
+    const angle = player.yaw + turn * 0.7;
+    const at: Vec3 = [player.pos[0] - Math.sin(angle) * 10, player.pos[1], player.pos[2] - Math.cos(angle) * 10];
+    while (at[1] < player.pos[1] + 8 && bodyBumps(game.state.get, at, 1, 1.5)) at[1]++;
+    while (at[1] > player.pos[1] - 8 && !isSolid(game.getBlock(Math.floor(at[0]), Math.floor(at[1]) - 1, Math.floor(at[2])))) at[1]--;
+    if (bodyBumps(game.state.get, at, 1, 1.5)) continue;
+    const [nearest] = plants(game).sort((a, b) => flat(a.pos, at) - flat(b.pos, at));
+    if (spawnCreature(game, kinds[sent], at, { stays: true, noDrops: true, leavesPlayers: true, target: nearest ? entityTarget(game, nearest) : player.pos })) sent++;
+  }
+  return sent;
+}
+registerClientMessage('garden:pests', (game, player) => {
+  if (game.mod(GARDEN) && !sendPests(game, player)) hint(game, player, 'No room for pests here.');
+}, { host: true });
+registerClientMessage('garden:ask', (game, player) => { if (game.mod(GARDEN)) tellPurse(game, player); });
+
 registerSystem({
   id: GARDEN,
+  settingsChanged(game, before) {
+    const was = featureSettings<GardenOptions>(before, GARDEN);
+    const now = options(game);
+    if (was.start !== now.start) for (const name of Object.keys(purses(game))) purses(game)[name] = now.start;
+    if (was.health !== now.health) {
+      for (const e of plants(game)) {
+        const share = e.hp / e.maxHp;
+        e.maxHp = mostHp(game, plant(e.kind)!);
+        e.hp = e.maxHp * share;
+      }
+    }
+    game.markDirty();
+    if (game.mod(GARDEN)) for (const player of game.players) tellPurse(game, player);
+  },
   tick(game, dt) {
-    if (game.mod(GARDEN)) hinder(game);
+    if (game.mod(GARDEN)) { hinder(game); trickle(game, dt); }
     const s = game.scratch(GARDEN, () => ({ check: 0 }));
     if ((s.check += dt) < CHECK_SECONDS) return;
     s.check = 0;
@@ -219,6 +331,8 @@ registerSystem({
     if (!game.mod(GARDEN) || !plantOfBlock(block) || game.getBlock(x, y, z) !== B.air) return false;
     if (!isSoil(game.getBlock(x, y - 1, z))) { hint(game, player, 'Plants grow on grass, dirt, sand or snow.'); return false; }
     if (plants(game).length >= PLANT_LIMIT) { hint(game, player, 'The garden is full.'); return false; }
+    const no = refusal(game, player, plantOfBlock(block)!);
+    if (no) { hint(game, player, no); return false; }
     carried.set(player, survival(game) ? (bagOf(game, player)[heldSlot(player)]?.used ?? 0) : 0);
   },
   edited(game, player, [x, y, z, block], previous) {
@@ -234,8 +348,10 @@ registerSystem({
     }
     const p = plantOfBlock(block);
     if (!p) return;
-    const planted = game.spawn(p.kind, [x + 0.5, y, z + 0.5], { yaw: player.yaw, state: { secs: 0 } });
-    if (planted) planted.hp = Math.max(1, planted.maxHp - (carried.get(player) ?? 0));
+    const planted = game.spawn(p.kind, [x + 0.5, y, z + 0.5], { yaw: player.yaw, state: { secs: 0 }, maxHp: mostHp(game, p) });
+    if (!planted) return;
+    planted.hp = Math.max(1, planted.maxHp - ((carried.get(player) ?? 0) * planted.maxHp) / p.hp);
+    pay(game, player, p);
   },
   /** Right click: mend a hurt plant, or take a Dewcup's dew. */
   useBlock(game, player, at) {

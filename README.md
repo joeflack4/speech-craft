@@ -321,7 +321,7 @@ The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off 
 
 ### Defense plants
 
-Plants that guard your home from creatures. Plant them on grass, dirt, sand or snow, one to a square, like placing a block. In creative they are free, on **E**. In survival you make them by hand in the bag screen, and **Pip** can tell you how.
+Plants that guard your home from creatures. Plant them on grass, dirt, sand or snow, one to a square, like placing a block. In creative, press **R** for the plant tray (they are in the block list on **E** too). In survival you make them by hand in the bag screen, and **Pip** can tell you how.
 
 | Plant | What it does | Health | Grows in | Made from (survival) |
 | --- | --- | --- | --- | --- |
@@ -330,8 +330,11 @@ Plants that guard your home from creatures. Plant them on grass, dirt, sand or s
 | Rootknot | Stands in the way | 30 | 5 s | 2 glimmerdew, 2 logs |
 | Syrupmoss | Slows creatures within 2.2 blocks to 0.4 of their speed | 7 | 4 s | 2 glimmerdew, 2 dirt |
 | Pinchfern | Pinches a creature close by (3 hearts), then rests 3 s | 8 | 8 s | 4 glimmerdew, 2 cobblestone |
+| Bangleberry | Bursts once when a creature comes near, hurting all within 2.8 blocks (7 hearts) | 3 | 6 s | 3 glimmerdew, 3 leaves |
 
 - **Glimmerdew** is what plants cost. Your first comes from leaves (8 make 1), and after that from Dewcups: walk up to one to collect.
+- **In creative** planting costs glimmerdew too (the drops in each recipe), and each kind has a short wait. You start with 20, get a free one every 5 s, and collect more from Dewcups.
+- **Developer > Defense plants** (host only) changes the costs, waits, starting dew, trickle, plant damage and health, and has **Send test pests**.
 - A new plant sits on a little mound while it grows. A hurt one droops and turns brown. Right click it with glimmerdew in your hand to mend half its health (free and whole in creative).
 - Plants only fight creatures that are hostile, raiders included. They never hurt players, friends or Pip's things, and don't shoot through walls. Players can't hurt them either.
 - Dig one up to get it back (hurt and growing are forgotten). If the ground under it goes, it drops as an item.
