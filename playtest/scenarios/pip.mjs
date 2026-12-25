@@ -6,19 +6,22 @@ export const about = 'Types to Pip: build a house, make it bigger, undo, "no" an
 
 const [X, Y, Z] = SPAWN.map(Math.floor);
 
-/** How many blocks stand on the lawn, once no more are appearing. */
-async function built(game) {
+/** How many blocks round where Pip builds differ from how it was at the first look, once no more are changing. */
+async function changed(game) {
   const tally = () => game.page.evaluate(([X, Y, Z]) => {
-    let n = 0;
-    for (let x = X - 14; x <= X + 14; x++) for (let z = Z - 26; z <= Z; z++) for (let y = Y; y < Y + 20; y++) if (window.speechcraft.world.getBlock(x, y, z)) n++;
-    return n;
+    const now = [];
+    for (let x = X - 32; x <= X + 32; x++) for (let z = Z - 56; z <= Z + 4; z++) for (let y = Y - 3; y < Y + 20; y++) now.push(window.speechcraft.world.getBlock(x, y, z));
+    window.__first ??= now;
+    return now.filter((b, i) => b !== window.__first[i]).length;
   }, [X, Y, Z]);
+  // A big build appears part by part over about a second, after Pip has answered.
+  await sleep(1000);
   let last = -1;
   for (let i = 0; i < 20; i++) {
     const now = await tally();
     if (now === last) return now;
     last = now;
-    await sleep(400);
+    await sleep(600);
   }
   return last;
 }
@@ -30,25 +33,25 @@ export async function run() {
   await game.enter();
   const spot = [X + 0.5, Y, Z - 10.5];
   await game.aim(spot);
-  const bare = await built(game);
+  await changed(game);
 
   const nothing = await game.ask('undo');
   await game.expect('Undo with nothing to undo is turned down', !nothing.results.some((r) => r.ok) && /nothing|undo/i.test(nothing.reply), said(nothing));
 
   const house = await game.ask('build me a house here');
-  const first = await built(game);
-  await game.expect('Pip built a house', house.results.some((r) => r.ok) && first > bare + 40, `${first - bare} blocks, ${said(house)}`);
+  const first = await changed(game);
+  await game.expect('Pip built a house', house.results.some((r) => r.ok) && first > 40, `${first} blocks, ${said(house)}`);
   await game.picture('house');
 
   const bigger = await game.ask('make it bigger');
-  const second = await built(game);
-  await game.expect('"It" meant the house', bigger.results.some((r) => r.ok) && second > first, `${second - bare} blocks, ${said(bigger)}`);
+  const second = await changed(game);
+  await game.expect('"It" meant the house', bigger.results.some((r) => r.ok) && second > first, `${second} blocks, ${said(bigger)}`);
   await game.picture('bigger');
 
   await game.ask('undo');
-  await game.expect('Undo put the smaller house back', await built(game) === first);
+  await game.expect('Undo put the smaller house back', await changed(game) === first);
   await game.ask('undo');
-  await game.expect('Undo again took the house away', await built(game) === bare);
+  await game.expect('Undo again took the house away', await changed(game) === 0);
 
   await game.say('Menu: ask before big builds');
   await game.openMenu();
@@ -58,25 +61,27 @@ export async function run() {
   await game.closeMenu();
   await game.aim(spot);
 
-  const offer = await game.ask('build me a tower here');
-  await game.need('A preview asks first', () => document.getElementById('preview')?.offsetParent);
-  await game.expect('Nothing is built yet', await built(game) === bare, said(offer));
+  const offer = await game.ask('make a camp here');
+  await game.need('A preview asks first', () => document.getElementById('preview')?.checkVisibility());
+  await game.expect('Nothing is built yet', await changed(game) === 0, said(offer));
   await game.picture('preview');
   const no = await game.ask('no');
-  await game.need('The preview went away', () => !document.getElementById('preview')?.offsetParent);
-  await game.expect('"No" builds nothing', await built(game) === bare, said(no));
+  await game.need('The preview went away', () => !document.getElementById('preview')?.checkVisibility());
+  await game.expect('"No" builds nothing', await changed(game) === 0, said(no));
 
-  await game.ask('build me a tower here');
-  await game.need('A preview asks again', () => document.getElementById('preview')?.offsetParent);
+  await game.ask('make a camp here');
+  await game.need('A preview asks again', () => document.getElementById('preview')?.checkVisibility());
   await game.say('Pressing Y');
+  const from = await game.heard();
   await game.press('KeyY');
-  await game.need('"Yes" builds it', ([X, Y, Z]) => !document.getElementById('preview')?.offsetParent && [...Array(21).keys()].some((i) => window.speechcraft.world.getBlock(X - 10 + i, Y + 4, Z - 11)), [X, Y, Z], 10000);
-  const tower = await built(game);
-  await game.expect('The tower stands', tower > bare + 20, `${tower - bare} blocks`);
-  await game.picture('tower');
+  const yes = await game.need('Pip answers the yes', (from) => window.__play.got.slice(from).find((m) => m.type === 'agent_event' && m.stage === 'result'), from, 10000);
+  await game.need('"Yes" sends the preview away', () => !document.getElementById('preview')?.checkVisibility(), null, 10000);
+  const camp = await changed(game);
+  await game.expect('The camp stands', camp > 40, `${camp} blocks, ${said(yes)}`);
+  await game.picture('camp');
 
   const moon = await game.ask('make me a cup of tea');
-  await game.expect('What can not be done changes nothing', !moon.results.some((r) => r.ok) && await built(game) === tower, said(moon));
+  await game.expect('What can not be done changes nothing', !moon.results.some((r) => r.ok) && await changed(game) === camp, said(moon));
   await game.picture('cannot');
   return [{ name: 'Talking to Pip', ...(await game.finish()) }];
 }

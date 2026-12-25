@@ -25,7 +25,9 @@ export function writeWorld(dir, { time = 0.4, settings = {}, players = {}, block
   fs.writeFileSync(path.join(dir, 'world.json'), JSON.stringify({
     version: 1, seed: SEED, generator: GENERATOR, time,
     weather: { kind: 'clear', left: 1e9 },
-    edits: blocks, game: { settings, data: { survival } },
+    edits: blocks,
+    // Nothing of what is there from the start counts as built by hand, so Pip may build over it.
+    hands: [], game: { settings, data: { survival } },
   }));
 }
 
