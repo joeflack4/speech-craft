@@ -109,7 +109,8 @@ describe('where and when creatures appear', () => {
   it('come at any time in dark places under ground', () => {
     const a = arena({ time: NOON });
     expect(mayAppear(a.game, MOSSLING, BEHIND)).toBe(false);
-    for (let y = F + 4; y < F + 7; y++) a.roof(0, 20, y, 6);
+    // Wide enough that little of the sky gets to the middle.
+    a.roof(0, 20, F + 4, 10);
     expect(mayAppear(a.game, MOSSLING, BEHIND)).toBe(true);
   });
 
@@ -173,7 +174,7 @@ describe('when they go', () => {
     const [surface] = a.about();
     const deep = a.call(MOSSLING, [-20, UP, 30]);
     const raider = spawnCreature(a.game, MOSSLING, [20, UP, 30], { stays: true })!;
-    for (let y = F + 4; y < F + 7; y++) a.roof(-20, 30, y);
+    a.roof(-20, 30, F + 4, 10);
     // As if it had appeared by itself too.
     deep.memory.mind.natural = true;
     a.state.setTime(0.3);

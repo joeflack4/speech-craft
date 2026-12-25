@@ -231,6 +231,11 @@ export function makeAtlas(): HTMLCanvasElement {
 function shapePaint(family: string, half: number, c: number): Paint {
   const wood: Paint = (x, y) => rgb(c, 0.95 + hash(14, x >> 2, y >> 3) * 0.12);
   return (x, y) => {
+    if (family === 'torch') {
+      // A wooden stick with a still flame: pale in the middle, orange round it.
+      if (y >= 1 && y <= 5 && x >= 6 && x <= 9) return (x === 7 || x === 8) && y >= 3 ? rgb(0xfff3a6) : rgb(y === 1 ? 0xff8a3c : 0xffb84d);
+      return y > 5 && (x === 7 || x === 8) ? rgb(y < 8 ? 0x3c4a6b : 0x8a6236, x === 7 ? 1.12 : 0.85) : null;
+    }
     if (family === 'ladder') {
       const rail = x === 2 || x === 3 || x === 12 || x === 13;
       return rail ? rgb(c, x % 2 ? 0.7 : 0.86) : x > 3 && x < 12 && y % 4 === 1 ? rgb(c, 1.05) : x > 3 && x < 12 && y % 4 === 2 ? rgb(c, 0.72) : null;
@@ -263,7 +268,7 @@ export function blockIcon(atlas: HTMLCanvasElement, block: number): HTMLCanvasEl
   if (family === 'door') {
     draw(shapeId('door', 0, 1), 0, 0, S, S, 4, 0, 8, 8);
     draw(block, 0, 0, S, S, 4, 8, 8, 8);
-  } else if (!family || family === 'ladder' || family === 'trapdoor') draw(block, 0, 0, S, S, 0, 0);
+  } else if (!family || family === 'ladder' || family === 'trapdoor' || family === 'torch') draw(block, 0, 0, S, S, 0, 0);
   else {
     // Seen from the front, or from the side for stairs, so that the step shows.
     for (const [x0, y0, z0, x1, y1, z1] of blockBoxes(block, family === 'fence' ? 10 : 0)) {

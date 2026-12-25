@@ -13,6 +13,7 @@ import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
 import { drawMenuSections } from './menu';
+import { setBrightness } from './light';
 import { Music } from './music';
 import { Outline } from './outline';
 import { Player } from './player';
@@ -433,11 +434,15 @@ function bindMenu(): void {
   const sensitivity = $<HTMLInputElement>('sensitivity');
   const avatarBox = $<HTMLInputElement>('avatar');
   const voiceBox = $<HTMLInputElement>('helpervoice');
+  const brightness = $<HTMLInputElement>('brightness');
   const mode = $<HTMLSelectElement>('voicemode');
   const name = $<HTMLInputElement>('name');
   distance.value = String(settings.renderDistance);
   $('distanceout').textContent = distance.value;
   sensitivity.value = String(settings.sensitivity);
+  brightness.value = String(Math.round(settings.brightness * 100));
+  setBrightness(settings.brightness);
+  brightness.oninput = () => { settings.brightness = Number(brightness.value) / 100; setBrightness(settings.brightness); saveSettings(settings); };
   avatarBox.checked = avatar.visible = settings.avatar;
   voiceBox.checked = settings.helperVoice;
   const lanternBox = $<HTMLInputElement>('lantern');
@@ -755,6 +760,7 @@ requestAnimationFrame(frame);
   get world() { return world; },
   get game() { return clientGame; },
   submit,
+  lightAt: (x: number, y: number, z: number) => chunks?.lightAt(x, y, z),
   stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   resetWorst: () => { worstFrame = 0; },
 };

@@ -117,6 +117,11 @@ export class GameState {
     return true;
   }
 
+  /** The cells changed since the last drain. */
+  changedCells(): Vec3[] {
+    return [...this.pending.values()].map(([x, y, z]): Vec3 => [x, y, z]);
+  }
+
   drainEdits(): Edit[] {
     const out = [...this.pending.values()];
     this.pending.clear();

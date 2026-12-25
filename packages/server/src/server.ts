@@ -13,6 +13,7 @@ import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
+import { dropTorches } from './features/shaped-blocks';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
@@ -352,6 +353,8 @@ export async function startServer(options: ServerOptions = {}) {
       }
       const bag = room.game.settings.mode === 'survival' ? bagOf(room.game, player) : undefined;
       const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
+      // Pip may have taken away what a torch was fixed to.
+      dropTorches(room.game, player, state.changedCells());
       flushEdits(room, 'agent');
       if (bag) sendBag(room.game, player);
       if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });

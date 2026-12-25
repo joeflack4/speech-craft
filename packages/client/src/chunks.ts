@@ -1,15 +1,18 @@
 /** Keeps meshes for the chunks around the player, built off the main thread. */
 import * as THREE from 'three';
-import { CHUNK_SIZE, chunkKey, glows, type Edit, type World } from '@speech-craft/shared';
-import type { ToWorker } from './mesh.worker';
-import type { ChunkMesh, Layer, MeshData } from './mesher';
+import { CHUNK_SIZE, HEIGHT, MAX_LIGHT, chunkKey, lightCost, lightFrom, lightIndex, type Edit, type World } from '@speech-craft/shared';
+import { litByCells, setLightSampler } from './light';
+import type { FromWorker, ToWorker } from './mesh.worker';
+import type { Layer, MeshData } from './mesher';
 
 const MAX_IN_FLIGHT = 4;
 
 export class Chunks {
   private worker = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' });
   private meshes = new Map<string, THREE.Group>();
-  private dirty = new Set<string>();
+  /** Chunks to redo. False means only if their light has changed. */
+  private dirty = new Map<string, boolean>();
+  private lights = new Map<string, Uint8Array>();
   private inFlight = new Set<string>();
   private materials: Record<Layer, THREE.Material>;
   distance = 6;
@@ -21,14 +24,36 @@ export class Chunks {
     map.colorSpace = THREE.SRGBColorSpace;
     const lit = { map, vertexColors: true };
     this.materials = {
-      solid: new THREE.MeshLambertMaterial(lit),
-      cutout: new THREE.MeshLambertMaterial({ ...lit, alphaTest: 0.5, side: THREE.DoubleSide }),
-      water: new THREE.MeshLambertMaterial({ ...lit, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide }),
-      glass: new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false }),
+      solid: litByCells(new THREE.MeshLambertMaterial(lit)),
+      cutout: litByCells(new THREE.MeshLambertMaterial({ ...lit, alphaTest: 0.5, side: THREE.DoubleSide })),
+      water: litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide })),
+      glass: litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false })),
       glow: new THREE.MeshBasicMaterial(lit),
     };
     this.post({ type: 'init', seed, gen: world.gen, edits });
-    this.worker.onmessage = (e: MessageEvent<{ cx: number; cz: number; mesh: ChunkMesh }>) => this.install(e.data.cx, e.data.cz, e.data.mesh);
+    this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.install(e.data);
+    setLightSampler((x, y, z) => this.lightAt(x, y, z));
+  }
+
+  /** Sky and block light in a cell. Inside something that keeps light out, it is the best of what is round it. */
+  lightAt(x: number, y: number, z: number): [number, number] {
+    if (y < 0 || y >= HEIGHT) return [y < 0 ? 0 : MAX_LIGHT, 0];
+    const [cx, cz] = [Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)];
+    const light = this.lights.get(chunkKey(cx, cz));
+    if (!light) return [MAX_LIGHT, 0];
+    const [lx, lz] = [x - cx * CHUNK_SIZE, z - cz * CHUNK_SIZE];
+    const block = this.world.getBlock(x, y, z);
+    if (lightCost(block) || lightFrom(block)) {
+      const v = light[lightIndex(lx, y, lz)];
+      return [v >> 4, v & 15];
+    }
+    let [sky, lamp] = [0, 0];
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const v = light[lightIndex(lx + dx, Math.max(0, Math.min(HEIGHT - 1, y + dy)), lz + dz)];
+      sky = Math.max(sky, v >> 4);
+      lamp = Math.max(lamp, v & 15);
+    }
+    return [sky, lamp];
   }
 
   private post(msg: ToWorker): void { this.worker.postMessage(msg); }
@@ -37,28 +62,49 @@ export class Chunks {
   get pending(): number { return this.inFlight.size + this.dirty.size; }
 
   apply(edits: Edit[]): void {
-    // A light that comes or goes shows further than the block itself.
-    const reach = edits.map(([x, y, z, b]) => (glows(b) || glows(this.world.getBlock(x, y, z)) ? 6 : 1));
-    this.world.apply(edits);
-    this.post({ type: 'edits', edits });
-    for (const [n, [x, , z]] of edits.entries()) {
+    // What the server echoes back is already on screen.
+    const changes = edits.filter(([x, y, z, b]) => this.world.getBlock(x, y, z) !== b);
+    if (!changes.length) return;
+    this.world.apply(changes);
+    this.post({ type: 'edits', edits: changes });
+    for (const [x, , z] of changes) {
       const cx = Math.floor(x / CHUNK_SIZE);
       const cz = Math.floor(z / CHUNK_SIZE);
       const lx = x - cx * CHUNK_SIZE;
       const lz = z - cz * CHUNK_SIZE;
-      // Faces and shading of neighbours change when the edit is on a border.
-      for (let dx = lx < reach[n] ? -1 : 0; dx <= (lx >= CHUNK_SIZE - reach[n] ? 1 : 0); dx++) {
-        for (let dz = lz < reach[n] ? -1 : 0; dz <= (lz >= CHUNK_SIZE - reach[n] ? 1 : 0); dz++) {
+      // Faces and shading change in the chunks within a block of the edit. Light can reach further: the worker sees which.
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
           const key = chunkKey(cx + dx, cz + dz);
-          if (this.meshes.has(key) || this.inFlight.has(key)) this.dirty.add(key);
+          if (!this.meshes.has(key) && !this.inFlight.has(key)) continue;
+          // Blocks from the edit to the nearest block of that chunk, or to its margin.
+          const away = (d: number, l: number) => (d < 0 ? l + 1 : d > 0 ? CHUNK_SIZE - l : 0);
+          const gx = away(dx, lx);
+          const gz = away(dz, lz);
+          if (gx <= 1 && gz <= 1) this.dirty.set(key, true);
+          else if (gx + gz <= MAX_LIGHT + 1 && !this.dirty.get(key)) this.dirty.set(key, false);
         }
       }
     }
+    // At once, not at the next frame.
+    this.flush(Math.floor(changes[0][0] / CHUNK_SIZE), Math.floor(changes[0][2] / CHUNK_SIZE));
   }
 
-  private install(cx: number, cz: number, mesh: ChunkMesh): void {
+  /** Sends off what needs redoing: changed blocks first, then the nearest to (px, pz). */
+  private flush(px: number, pz: number): void {
+    if (!this.dirty.size) return;
+    const far = (key: string) => { const [cx, cz] = key.split(',').map(Number); return Math.abs(cx - px) + Math.abs(cz - pz); };
+    for (const [key] of [...this.dirty].sort((a, b) => Number(b[1]) - Number(a[1]) || far(a[0]) - far(b[0]))) {
+      if (this.inFlight.size >= MAX_IN_FLIGHT + 5) break;
+      if (!this.inFlight.has(key)) this.request(key);
+    }
+  }
+
+  private install({ cx, cz, mesh, light }: FromWorker): void {
     const key = chunkKey(cx, cz);
     this.inFlight.delete(key);
+    if (!mesh) return;
+    this.lights.set(key, light!);
     this.remove(key);
     const group = new THREE.Group();
     for (const [layer, data] of Object.entries(mesh) as [Layer, MeshData][]) {
@@ -67,6 +113,7 @@ export class Chunks {
       g.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
       g.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
+      g.setAttribute('cellLight', new THREE.BufferAttribute(data.light, 2));
       g.setIndex(new THREE.BufferAttribute(data.indices, 1));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.materials[layer]);
@@ -87,18 +134,16 @@ export class Chunks {
 
   private request(key: string): void {
     const [cx, cz] = key.split(',').map(Number);
+    const ifLight = this.dirty.get(key) === false;
     this.inFlight.add(key);
     this.dirty.delete(key);
-    this.post({ type: 'mesh', cx, cz });
+    this.post({ type: 'mesh', cx, cz, ifLight });
   }
 
   update(x: number, z: number): void {
     const px = Math.floor(x / CHUNK_SIZE);
     const pz = Math.floor(z / CHUNK_SIZE);
-    for (const key of this.dirty) {
-      if (this.inFlight.size >= MAX_IN_FLIGHT + 4) break;
-      if (!this.inFlight.has(key)) this.request(key);
-    }
+    this.flush(px, pz);
     const r = this.distance;
     const missing: [number, string][] = [];
     for (let dx = -r; dx <= r; dx++) {
@@ -117,6 +162,7 @@ export class Chunks {
       if (Math.hypot(cx - px, cz - pz) > r + 2) {
         this.remove(key);
         this.dirty.delete(key);
+        this.lights.delete(key);
         this.world.unload(cx, cz);
         this.post({ type: 'unload', cx, cz });
       }

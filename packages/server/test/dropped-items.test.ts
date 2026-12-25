@@ -8,6 +8,7 @@ import {
 } from '@speech-craft/shared';
 import '../src/features';
 import { DROP_SECONDS, MAX_DROPS, dropItem, drops } from '../src/dropped-items';
+import { farmDice } from '../src/features/farming';
 import { Game, MAX_ENTITIES, type GamePlayer } from '../src/game';
 import { addItem, bagOf, countItems } from '../src/inventory';
 import { launch } from '../src/projectiles';
@@ -287,6 +288,8 @@ describe('items on the ground', () => {
   });
 
   it('take what survival has no room for: digging, and doors and ladders that fall', () => {
+    // Dirt sometimes turns up seeds: not here.
+    vi.spyOn(farmDice, 'roll').mockReturnValue(1);
     const a = world();
     a.bag().fill({ item: 'brick', count: 64 });
     const at: Vec3 = [2, FLOOR + 1, 0];

@@ -318,8 +318,9 @@ const campfire: Gen = (c) => {
   c.prepare(3, 3, 4, B.dirt);
   for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) c.set(u, 1, w, B.cobble);
   c.set(0, 0, 0, B.cobble);
-  c.set(0, 1, 0, B.lamp);
-  if (c.args.size >= 2) c.set(0, 2, 0, B.wool_red);
+  // The glow goes on top of its red base, where the stones round it don't shut the light in.
+  if (c.args.size >= 2) c.set(0, 1, 0, B.wool_red);
+  c.set(0, c.args.size >= 2 ? 2 : 1, 0, B.lamp);
   c.fill(-3, 1, -1, -3, 1, 1, B.log);
   c.fill(3, 1, -1, 3, 1, 1, B.log);
   c.fill(-1, 1, 3, 1, 1, 3, B.log);
