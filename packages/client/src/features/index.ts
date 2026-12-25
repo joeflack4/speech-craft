@@ -24,6 +24,7 @@ import './preview';
 import './weather';
 import './pip';
 import './pip-gear';
+import './pip-voice';
 import './pip-state';
 import './lantern';
 import './particles';

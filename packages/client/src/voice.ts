@@ -1,4 +1,5 @@
-/** Push-to-talk (recorded for whisper on this computer, or the browser's speech service after a yes) and spoken replies. */
+/** Push-to-talk (recorded for whisper on this computer, or the browser's speech service after a yes). Spoken replies are in say.ts. */
+import { micOpen } from './say';
 import { encodeWav, RATE } from './wav';
 
 export type VoiceMode = 'auto' | 'browser' | 'local';
@@ -22,9 +23,13 @@ export class VoiceInput {
   private recorder: MediaRecorder | null = null;
   private session = 0;
   active = false;
+  private events: VoiceEvents;
 
   /** `pick` says how to listen, or null if we may not or can't. It tells the player why. */
-  constructor(private events: VoiceEvents, private pick: () => 'local' | 'browser' | null) {}
+  constructor(events: VoiceEvents, private pick: () => 'local' | 'browser' | null) {
+    // Pip stops as soon as the player starts to talk.
+    this.events = { ...events, listening: (active, how) => { micOpen(active); events.listening(active, how); } };
+  }
 
   start(): void {
     if (this.active || this.recognition) return;
@@ -130,28 +135,4 @@ export function noMicrophone(error: string): string {
   if (error === 'NotFoundError') return "I can't find a microphone. Ask a grown-up to plug one in. You can type to me instead!";
   if (error === 'NotAllowedError') return "I'm not allowed to use the microphone. A grown-up can allow it in the computer's privacy settings. You can type to me instead!";
   return "I can't use the microphone right now. Another program may be using it. You can type to me instead!";
-}
-
-const voices = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []);
-voices(); // They load after the first time of asking.
-
-let waiting = 0;
-/**
- * Only with a voice of this computer: the others send the text to the browser's maker.
- * `volume` is 0 to 1; `after` is milliseconds to wait, for a chirp to finish first.
- */
-export function speak(text: string, volume = 1, after = 0): void {
-  const own = voices().filter((v) => v.localService);
-  const language = navigator.language.slice(0, 2);
-  const voice = own.find((v) => v.default) ?? own.find((v) => v.lang.startsWith(language)) ?? own[0];
-  if (!voice) return;
-  speechSynthesis.cancel();
-  clearTimeout(waiting);
-  const u = new SpeechSynthesisUtterance(text);
-  u.voice = voice;
-  u.pitch = 1.35;
-  u.rate = 1.05;
-  u.volume = volume;
-  if (after) waiting = window.setTimeout(() => speechSynthesis.speak(u), after);
-  else speechSynthesis.speak(u);
 }

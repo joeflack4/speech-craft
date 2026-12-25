@@ -34,7 +34,8 @@ import { Title } from './title';
 import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
 import { VitalsHud } from './vitals';
-import { VoiceInput, speak } from './voice';
+import { VoiceInput } from './voice';
+import { chirpMs, hush, speak } from './say';
 import './style.css';
 
 const HELPER = 'Pip';
@@ -183,6 +184,7 @@ async function submit(text: string): Promise<void> {
     else addLog('system', '', 'Type to talk to Pip, or "/say hello" to talk to other players. Press Esc for help.');
     return;
   }
+  hush();
   asked = { text: clean.slice(0, 300), at: performance.now() };
   const request = { type: 'agent_request' as const, text: asked.text, view: currentView() };
   send({ ...request, online: await parents.mayGoOnline() });
@@ -535,7 +537,7 @@ function bindMenu(): void {
   look.onchange = () => { settings.pipLook = look.value as typeof settings.pipLook; setPipOptions(settings, avatar); saveSettings(settings); };
   fights.onchange = () => { settings.pipFights = fights.checked; setPipOptions(settings, avatar); saveSettings(settings); };
   setPipOptions(settings, avatar);
-  voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) speechSynthesis?.cancel(); saveSettings(settings); };
+  voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) hush(); saveSettings(settings); };
   mode.onchange = () => { settings.voiceMode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
   name.onchange = () => { settings.name = name.value.trim(); saveSettings(settings); };
   $<HTMLInputElement>('showtrace').checked = settings.showTrace;
@@ -723,7 +725,7 @@ const handlers: Handlers = {
     avatar.lookAtThing(msg.results.length ? (msg.focusPosition ?? null) : null, 4);
     showBubble(msg.reply);
     // A moment later than Pip's chirp, so they don't talk over each other.
-    if (settings.helperVoice) speak(msg.reply, settings.voiceVolume, msg.emote === 'neutral' ? 0 : 350);
+    if (settings.helperVoice) speak(msg.reply, settings.voiceVolume, chirpMs(msg.emote, settings));
     renderTrace($('trace'), { text: asked.text, reply: msg.reply, results: msg.results, trace: msg.trace, ms: performance.now() - asked.at });
   },
 };
