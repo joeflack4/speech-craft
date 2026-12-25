@@ -1,6 +1,6 @@
 /** Slow and broken networks. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { B } from '@speech-craft/shared';
+import { B, RESUME_MS } from '@speech-craft/shared';
 import { differences, settle } from '../../bot/src/bot';
 import { startProxy } from '../../bot/src/proxy';
 import { random, scribble } from '../../bot/src/random';
@@ -90,9 +90,21 @@ describe.skip('coming back after a cut (waiting for issue 73)', () => {
     const back = await ana.comeBack(port);
     ends.push(() => back.ws.terminate());
     expect(back.id).toBe(ana.id);
-    expect((back.welcome as { resumed?: boolean }).resumed).toBe(true);
+    expect(back.welcome.resumed).toBe(true);
     await settle([back, bo]);
     expect(bo.messages.filter((m) => m.type === 'player_leave')).toEqual([]);
   });
-  // Still to write: after 30 s it is a new player, and the others saw the old one leave.
+
+  it('after 30 s is a new player, and the others saw the old one leave', async () => {
+    const { port } = await start();
+    const ana = await join_(port, { name: 'Ana' });
+    const bo = await join_(port, { name: 'Bo' });
+    ana.ws.terminate();
+    await new Promise((r) => setTimeout(r, RESUME_MS + 1000));
+    await bo.next('player_leave', (m) => m.id === ana.id);
+    const back = await ana.comeBack(port);
+    ends.push(() => back.ws.terminate());
+    expect(back.id).not.toBe(ana.id);
+    expect(back.welcome.resumed).toBeFalsy();
+  }, RESUME_MS + 15_000);
 });
