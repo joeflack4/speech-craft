@@ -2,7 +2,33 @@ import { CROPS } from './crop-table';
 import type { ActionCall, ActionGroup, ActionSpec, Candidate, ChoiceOption, ParamSpec } from './agent-contract';
 
 const opts = (ids: readonly string[], hints: Record<string, string> = {}): ChoiceOption[] =>
-  ids.map((id) => ({ id, label: id.replace(/_/g, ' '), ...(hints[id] ? { hint: hints[id] } : {}) }));
+  ids.map((id) => ({ id, label: id.replace(/_/g, ' '), ...(hints[id] ? { hint: hints[id] } : {}), ...(CLUES[id] ? { clues: CLUES[id] } : {}) }));
+
+/**
+ * What things are for, what they have, and what is said when one is wanted. Only the offline reader uses these: see
+ * `ActionSpec.clues` for how a phrase counts.
+ */
+const CLUES: Record<string, string> = {
+  noon: 'lunch time, dinner time, middle of day',
+  house: 'somewhere to live, place to live, need home, needs home, somewhere to sleep, family live, stay dry', cabin: 'wooden home, home in woods',
+  tower: 'see far, see really far, look out, up high see, see over everything', castle_wall: 'long wall', fence_pen: 'run away, running off, keep running, keep in, keep safe in, get out escape, sheep, pigs, rabbits fence, animals escape, fence round',
+  bridge: 'get across, way across, way over, other side, over the river, over the water, cross the water', fountain: 'water squirting, water squirts, water shooting up, get a drink',
+  well: 'bucket water, fetch water, get a drink, wishes coin', staircase: 'climb up, get up higher, walk up, get higher',
+  pyramid: 'egypt, pharaoh, mummy, triangle', igloo: 'ice house, snow house, eskimo, house of ice', treehouse: 'house in tree, home in leaves, high in leaves, up in branches, house up branches',
+  path: 'walk along, walking on grass', garden: 'plant pretty, grow flowers vegetables', campfire: 'somewhere sit around, fire to sit, cold, freezing, chilly, keep warm, get warm, stay warm, toast marshmallows, sit round fire',
+  lighthouse: 'sailors, boats crashing, ships crashing, light by sea, lights way', pirate_ship: 'skull flag, pirates boat, big boat flag', rocket: 'go to space, travel to space, go to moon, fly to moon, fly to stars, blast off',
+  treasure_cave: 'hide treasure, secret treasure, hiding place gold, secret hiding place, secret den', playground: 'nowhere to play, somewhere to play, swings, slide, seesaw, roundabout, climbing frame, children fun',
+  windmill: 'goes round wind, spins wind, round and round wind, grinds flour, big sails', market_stall: 'somewhere to buy, place to buy, buy apples, sell things, buy things', dinosaur: 'trex, stomp roar',
+  dragon: 'breathes fire, lizard wings', maze: 'get lost, find way out, puzzle walls', snowman: 'carrot nose, frozen guy carrot, snow guy',
+  castle: 'king lives, place king lives, place queen lives, queen lives, knights, drawbridge, moat, princess lives, king needs', village: 'lots of houses, people live together, many houses', farm: 'cows, chickens, barn, tractor',
+  harbour: 'ships park, boats park, boats come, ships come, dock boats', camp: 'tents, scouts, camping, sleep outside', fortress: 'keep baddies out, keep enemies out, strong walls, thick walls',
+  waterfall: 'water falling, water falls down, water pouring down', pond: 'swim, swimming, splash in, ducks, fish water, frogs, water to play', river_segment: 'water flowing, fish water',
+  hill: 'bump climb, high ground, roll down', pit: 'dig whole, deep hole', tree: 'branches leaves, shade', big_tree: 'shade, huge tree', flowers: 'bring on flowers, something pretty, smells nice, plant pretty, bees',
+  forest_patch: 'more trees, lots trees, many trees', lamp_post: 'too dark, so dark, very dark, gloomy, see at night, see in dark, way home dark', rainbow: 'colourful sky, after it rains colourful, colourful arch, all the colours, colours in sky',
+  morning: 'sunshine, turn the sun on, sun come up, sun up, switch sun on, turn sun on, switch the sun back on, sun back, wake up sun', sunset: 'sun going down, pink sky, orange sky, sky orange', night: 'stars, moon come out, turn off sun, sun go down, sun off, too bright, sky sleep, sky go to sleep, bedtime',
+  clear: "rain go away, no more rain, don't like rain, hate rain, rain boring, stop raining, stop snowing, wish sunny, want sunny, miss sunshine, too wet, don't like storm, thunder scary", rain: 'puddles, pouring down',
+  storm: 'thunder, lightning, boom boom, clouds boom',
+};
 
 export const STRUCTURES = [
   'house', 'cabin', 'tower', 'castle_wall', 'bridge', 'fountain', 'well', 'statue', 'staircase', 'pyramid', 'igloo',
@@ -104,27 +130,27 @@ export const CATALOGUE: ActionSpec[] = [
     params: { feature: { kind: 'choice', label: 'Feature', options: opts(FEATURES, WORDS) }, size, at },
   },
   {
-    id: 'plant_field', groups: ['nature', 'build'], title: 'Plant a field', done: 'I planted a field', minProbability: 0.55,
+    id: 'plant_field', groups: ['nature', 'build'], clues: 'food growing, grow food, grow to eat, hungry food, grow carrots, plant carrots, grow vegetables, carrots grow', title: 'Plant a field', done: 'I planted a field', minProbability: 0.55,
     description: `Till the ground and sow a field of crops to eat, such as ${CROPS.map((c) => c.id).join(', ')}. Not flowers, trees or a flower garden.`,
     examples: ['plant a field here', 'sow a farm of crops'],
     params: { crop: { kind: 'choice', label: 'Crop', options: opts(['mixed', ...CROPS.map((c) => c.id)], { mixed: 'No crop was named' }), default: 'mixed' }, at },
   },
   {
-    id: 'move_object', groups: ['change'], changes: { param: 'at', by: 'to' }, title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
+    id: 'move_object', groups: ['change'], changes: { param: 'at', by: 'to' }, clues: 'scoot, shove, push over, be over there, better by, nicer by, better over there, nicer over there, live next to, belongs over, should be by', title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
     examples: ['move this tree', 'move the house over there'], params: { target, to: destination },
     done: 'I moved it',
   },
   {
-    id: 'turn_object', groups: ['change'], title: 'Turn something round', done: 'I turned it', description: 'Rotate a tree or build that stands: left, right, the other way round, or so that it faces the player. Not changing what it is made of.',
+    id: 'turn_object', groups: ['change'], clues: 'other way round, swing round, wrong way, face me, facing wrong, looking wrong way', title: 'Turn something round', done: 'I turned it', description: 'Rotate a tree or build that stands: left, right, the other way round, or so that it faces the player. Not changing what it is made of.',
     examples: ['turn the house around', 'turn it left', 'turn it right', 'turn it', 'turn the house', 'make it face me', 'rotate the boat'],
     params: { target, direction: { kind: 'choice', label: 'Which way', options: opts(TURN_WAYS, TURN_WORDS), default: 'right' } },
   },
   {
-    id: 'remove_object', groups: ['change'], title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
+    id: 'remove_object', groups: ['change'], clues: "gone, go away, disappear, vanish, kaboom, bye bye, don't want anymore, don't need anymore, knock down, knock over, chop down, pull down, take away, throw away", title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
     examples: ['remove that', 'delete the tower'], params: { target },
   },
   {
-    id: 'copy_object', groups: ['change', 'build'], title: 'Copy something', description: 'Make another copy of a tree or build somewhere else.',
+    id: 'copy_object', groups: ['change', 'build'], clues: 'two of, twin, another one like', title: 'Copy something', description: 'Make another copy of a tree or build somewhere else.',
     examples: ['copy this house over there'], params: { target, to: destination },
     done: 'I made a copy',
   },
@@ -135,19 +161,21 @@ export const CATALOGUE: ActionSpec[] = [
   },
   {
     id: 'resize_object', groups: ['change'], changes: { param: 'size', by: 'change' }, title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
-    examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']) } },
+    examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']).map((o) => ({ ...o, clues: o.id === 'bigger'
+      ? 'too small, too little, too short, too tiny, not big enough, not tall enough, bigger, taller, grow, more big, more tall, so short, so small'
+      : 'too big, too tall, too huge, too large, smaller, shorter, shrink, more little, more small, lower' })) } },
   },
   {
-    id: 'add_door', groups: ['change', 'build'], title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
+    id: 'add_door', groups: ['change', 'build'], clues: "get into, get in, needs door, no door, hasn't got door", title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
     examples: ['add a door to the house', 'give that cabin a door', 'put a door on it'], params: { target: { ...target, onto: 'door' } as ParamSpec },
   },
   {
-    id: 'fill_area', groups: ['build', 'nature'], title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
+    id: 'fill_area', clues: 'floor, ground all', groups: ['build', 'nature'], title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
     examples: ['make a stone floor here'],
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, material, size, at },
   },
   {
-    id: 'clear_area', groups: ['nature'], title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
+    id: 'clear_area', groups: ['nature'], clues: 'wish flat, be flat, make flat, nice and flat, bumpy', title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
     examples: ['clear this area', 'flatten the ground here'],
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, size, at },
   },
@@ -160,7 +188,7 @@ export const CATALOGUE: ActionSpec[] = [
     examples: ['make it rain', 'stop the rain', 'stop the storm', 'make it snow'], params: { weather: { kind: 'choice', label: 'Weather', options: opts(WEATHERS, WEATHER_WORDS).map((o) => (o.id === 'clear' ? { ...o, label: 'clear or stop' } : o)) } },
   },
   {
-    id: 'teleport_player', groups: ['me'], title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',
+    id: 'teleport_player', groups: ['me'], clues: 'zap me, beam me, zoom me, go home, fly me, want be at', title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',
     examples: ['take me to the tower'], params: { to: { ...at, label: 'Destination' } as ParamSpec },
   },
   {
@@ -169,7 +197,7 @@ export const CATALOGUE: ActionSpec[] = [
     // A door is quiet, so that "put a door on the house" isn't taken for wanting one in the hand.
     params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS, WORDS).map((o) => (o.id === 'door' ? { ...o, quiet: true } : o)) } },
   },
-  { id: 'undo_last', groups: ['undo'], title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
+  { id: 'undo_last', groups: ['undo'], clues: "put it back, rewind, changed my mind, didn't mean it, that's wrong, oops, oopsie, liked better before", title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
   { id: 'redo_last', groups: ['undo'], title: 'Redo', done: 'I brought it back', description: 'Redo what was just undone.', examples: ['redo'], params: {} },
 ];
 

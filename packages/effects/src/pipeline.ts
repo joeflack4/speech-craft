@@ -10,8 +10,10 @@ import { reasonsFor, sayLimit } from './limits.js';
 import { findNear, isPlace, isWhere, mentions, type Mentioned } from './refs.js';
 import { aliasesOf, mainChoice, namedElsewhere } from './names.js';
 import { joinNames, segment } from './segment.js';
+import { takenUp, understand, type Offered } from './offline.js';
+import { tidy } from './spelling.js';
 import { clean, core, isRequest, REMARK, timesSaid, YES } from './words.js';
-import type { StepResult } from './steps.js';
+import type { StepInput, StepResult } from './steps.js';
 import { HOPS, styleOf } from './styles/index.js';
 import type { ActionCall, ActionGroup, ActionSpec, Decision, ExecResult, Limited, OnProgress, Reply, Thinking, TraceEntry, TurnEngine, TurnInput } from './types.js';
 import { checkCall } from './validate.js';
@@ -158,16 +160,21 @@ export class LocalEngine implements TurnEngine {
     const chain = names ? this.chain.only(names) : this.chain;
     const start = performance.now();
     const trace: TraceEntry[] = [];
-    const { steps, cut } = await segment(joinNames(input.text, actions), actions, maxSteps, style.splitsItself || (names && !names.includes('llm')) ? null : client, trace);
+    // Where no model reads it, spelling and the like are put right first.
+    const offline = !chain.hasModel;
+    const heard = offline ? tidy(input.text, actions) : input.text;
+    const { steps, cut } = await segment(joinNames(heard, actions), actions, maxSteps, style.splitsItself || (names && !names.includes('llm')) ? null : client, trace);
     onProgress({ stage: 'understanding' });
     const offered = memory.takeOffer(sessionOf(input));
-    if (offered && YES.test(clean(input.text))) {
-      const checked = checkCall(offered, actions, candidates);
-      const why = Object.entries(offered.params).map(([name, v]) => reasonsFor(input.limits, offered.action, name)[String(v)]).find(Boolean);
+    const taken = offered && takenUp(heard, offered, YES)?.call;
+    if (taken) {
+      const checked = checkCall(taken, actions, candidates);
+      const why = Object.entries(taken.params).map(([name, v]) => reasonsFor(input.limits, taken.action, name)[String(v)]).find(Boolean);
       if (why) return { kind: 'clarify', calls: [], question: sayLimit(why), trace };
       if ('call' in checked) return { kind: 'act', calls: [checked.call], trace: [...trace, { stage: 'path', decider: 'code', answer: ['yes', ...pathOf({ kind: 'call', call: checked.call }, actions)], note: 'what was offered just before' }] };
     }
 
+    const choices: Offered[] = [];
     const calls: ActionCall[] = [];
     const questions: string[] = [];
     const limited: Limited[] = [];
@@ -186,13 +193,19 @@ export class LocalEngine implements TurnEngine {
       const remark = steps.length > 1 && REMARK.test(clean(text)) && !core(text, persona.name).asked;
       const changeable = last && actions.find((a) => a.id === last.call.action && !a.changes && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
       const earlier = (refType: string) => earlierIn(told, refType, actions, candidates);
-      const found = await style.decide(chain, {
+      const about: StepInput = {
         text, step, actions, groups, candidates, context: withIt(context, text, told, actions, candidates), earlier, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), ...(input.fixes ? { fixes: input.fixes } : {}), sure: minProbability, helper: persona.name,
         previous: (refType) => memory.previous(sessionOf(input), refType, candidates, input.history),
         ...(changeable ? { last } : {}),
         ...(recent && index < 0 ? { recent } : {}),
         ...(index >= 0 ? { earlierCall: index } : {}),
-      }, trace);
+      };
+      let found: StepResult[];
+      if (offline) {
+        const understood = await understand(chain, style, about, trace);
+        found = understood.results;
+        choices.push(...(understood.offered ?? []));
+      } else found = await style.decide(chain, about, trace);
       const own: ActionCall[] = [];
       told.push({ text, calls: own });
       /** A part that isn't done is named, so that nothing is left out without a word. */
@@ -201,7 +214,7 @@ export class LocalEngine implements TurnEngine {
         else if (remark) remarks.push(question);
         else questions.push(`I didn't do "${text.replace(/[\s.!?,]+$/, '')}" yet. ${question}`);
       };
-      if (remark && !found.some((r) => r.kind === 'call')) remarked = findNear(text, candidates, undefined, undefined, aliasesOf(actions)) ?? remarked;
+      if (remark) remarked = findNear(text, candidates, undefined, undefined, aliasesOf(actions)) ?? remarked;
       for (const result of found) {
         trace.push({ stage: 'path', step, decider: 'code', answer: pathOf(result, actions) });
         if (result.kind === 'clarify') {
@@ -257,11 +270,12 @@ export class LocalEngine implements TurnEngine {
     const [only] = limited;
     const fix = limited.length === 1 ? input.fixes?.[`${only!.action}.${only!.param}`]?.[only!.option] : undefined;
     if (fix && !calls.some((c) => c.action === fix.call.action)) {
-      memory.offer(sessionOf(input), { action: fix.call.action, params: { ...fix.call.params } });
+      memory.offer(sessionOf(input), { name: '', call: { action: fix.call.action, params: { ...fix.call.params } } });
       const at = questions.findIndex((q) => q.includes(only!.reason.replace(/[.!\s]+$/, '')));
       questions[at] = `${questions[at]} I can ${fix.offer}. Shall I?`;
     }
 
+    else if (choices.length && !calls.length && questions.length === 1) memory.offer(sessionOf(input), ...choices);
     if (!calls.length && !questions.length) questions.push(...remarks);
     const focus = this.focusOf(calls, input);
     // What can't be done is said before anything is asked.

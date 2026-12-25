@@ -9,7 +9,7 @@ export const FIND = {
 
 export const FIND_ACTIONS: ActionSpec[] = [
   {
-    id: 'find_place', groups: ['me'], title: 'Places to explore', done: 'I had a look', minProbability: 0.55,
+    id: 'find_place', groups: ['me'], clues: 'anything cool, exploring, anything to find, village near, ruins about', title: 'Places to explore', done: 'I had a look', minProbability: 0.55,
     description: 'Say whether there is anything to find nearby, such as a village, old ruins, a camp, a mine or a hidden room, and which way it is. Not for building one, and not for animals.',
     // None starts with "where" or "find", which the offline rules would then weigh against finding an animal.
     examples: ['is there anything to find here', 'are there any ruins near here', 'is there treasure around', 'what can I explore', 'is there a village nearby'],

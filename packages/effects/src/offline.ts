@@ -1,0 +1,287 @@
+/**
+ * What more there is to understanding a sentence where no model can be asked: talk is told from requests, a thing is
+ * known by what it is for, a complaint about something that stands asks for a change, and two close readings are asked
+ * about. The words it goes by are the catalogue's `clues`. It only picks from the catalogue, and `fill` does the rest.
+ */
+import type { DeciderChain } from './decider.js';
+import { ideas } from './describe.js';
+import { CHANGE_LAST, UNCLEAR } from './intents.js';
+import { isBlocked } from './limits.js';
+import { about, mainChoice, namedOptions, places } from './names.js';
+import { isPlace } from './refs.js';
+import { accept, fill, type StepInput, type StepResult } from './steps.js';
+import type { Style } from './styles/index.js';
+import type { ActionCall, ActionSpec, ParamSpec, TraceEntry } from './types.js';
+import { alike, BIGGER, clean, content, core, same, SMALLER, words } from './words.js';
+
+/** An answer that a "yes", "the first one" or its name takes up. */
+export interface Offered { name: string; call: ActionCall }
+export interface Understood { results: StepResult[]; offered?: Offered[] }
+
+type Choice = ParamSpec & { kind: 'choice' };
+/** One thing the message may ask for. `told`: the words that say so. */
+interface Reading { spec: ActionSpec; param?: string; option?: string; points: number; told: string[] }
+
+/** Unlike `same`, "bigger" stays apart from "big": "a small house" asks for nothing to get smaller. */
+const stem = (word: string) => {
+  const w = word.length > 4 && word.endsWith('ies') ? `${word.slice(0, -3)}y` : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word;
+  const cut = w.length > 4 ? w.replace(/(?:ing|ed)$/, '').replace(/([b-df-hj-np-tv-z])\1$/, '$1') : w;
+  return cut.length > 3 ? cut.replace(/e$/, '') : cut;
+};
+const stems = (text: string) => words(text).filter((w) => !/^(a|an|the|to|of|my|your|our)$/.test(w)).map(stem);
+
+const read = new Map<string, string[][]>();
+function phrasesOf(clues: string): string[][] {
+  let found = read.get(clues);
+  if (!found) read.set(clues, (found = clues.split(',').map(stems).filter((w) => w.length > 0)));
+  return found;
+}
+
+/** Which of the phrases are in what was said: all the words of one, with few others between them. */
+function heard(said: string[], clues: string | undefined): string[] {
+  const found = new Set<string>();
+  for (const wanted of phrasesOf(clues ?? '')) {
+    const at = wanted.map((w) => said.indexOf(w));
+    const near = said.some((_, from) => wanted.every((w) => said.slice(from, from + wanted.length + 3).includes(w)));
+    if (at.every((i) => i >= 0) && near) wanted.forEach((w) => found.add(w));
+  }
+  return [...found];
+}
+
+/** The start of a question that asks for nothing. "Can you" and "can there be" ask for something. */
+const QUESTION = /^(what(?! about)|why|how(?! about)|who|when|where|which|is|are(?! you able)|was|were|do(?! (a|an|some|another|that|it|this|the)\b)|does|did|has|have you|would you rather|can(?! (you|u|we|i|there|the|that|my|it)\b)|will(?! you\b))\b/;
+/** Somebody telling about themselves or what they think. */
+const TELLING = new RegExp(`^(${[
+  "i (like|love|think|know|saw|had|went|was|used to|have been|nearly|almost|dreamt?|remember|can't believe|don't like (maths|school)|am (\\d|six|seven|eight|nine))",
+  "i'm (so |very )?(happy|sad|\\d|six|seven|scared of)", '(my|our) (\\w+ )?\\w+ (says|said|is|are|has|was|likes|have)', 'we (built|went|saw|had|have a)', "(you|that's|that is|that was|it was|there was)",
+  'once upon', 'knock knock', '(tell|sing|read) (me|us)', '\\w+ are (not )?real', '(good ?night|good ?bye|bye bye now|see you)',
+].join('|')})\\b`);
+const REFUSAL = /^(please )?(don't|do not|never|no don't)\b|^i (don't|do not) want (a|an|any|to)\b/;
+const STARTS = /\b(can|could) (you|we|i)\b|\bi (want|need)\b|\b(make|build)\b/g;
+const BEFORE_STARTS = /\b(do i|to|i|you|we|can|could|and|or)$/;
+/** Words that show something is wanted. */
+const ASKS = /\b(can|could) (you|we|i|there)\b|\bi (want|wanna|need|wish|would like)\b|\bi'd (like|love)\b|\bwe (want|need)\b|\bcould we\b|\b(make|build|give) (me|us|a|an|some|one|two)\b|\bwould be (so |really |very )?(cool|nice|fun|lovely|good|great)\b|\b(somebody|someone) (should|needs)\b|\bhow about\b|^(a|an|some) \w|^do \w+ (stuff|things?)\b|^(hang|put|stick|pop|hand|pass|give|dig|plant|grow|fetch|bring|light|magic) /;
+
+/** "I like your hat, can you make a bridge": only what comes after the remark is asked. */
+function asked(text: string): string {
+  for (const found of text.matchAll(STARTS)) {
+    const [head, tail] = [text.slice(0, found.index).trim(), text.slice(found.index)];
+    if (head && !BEFORE_STARTS.test(head) && (TELLING.test(head) || /^(look|oh|ok(ay)?|so|guess what|that was|i'm bored|wow|cool)\b/.test(head))) return tail;
+  }
+  return text;
+}
+
+const refs = (spec: ActionSpec) => Object.values(spec.params).filter((p) => p.kind === 'ref');
+/** It changes a thing that stands. */
+const onThings = (spec: ActionSpec) => !places(spec) && refs(spec).some((p) => p.kind === 'ref' && p.refType === 'object' && !p.optional);
+const mainOf = (spec: ActionSpec) => mainChoice(spec) ?? undefined;
+
+/** The things that stand which are spoken of, by the last word of their names. "A house" is a new one, "the house" isn't. */
+function standing(said: string, input: StepInput): string[] {
+  const heads = new Set(input.candidates.filter((c) => c.refType === 'object').map((c) => content(c.label.split(/,| (?:you|i) /)[0]!).at(-1)!));
+  const all = words(said);
+  return [...heads].filter((head) => all.some((w, at) => (alike(same(w), head) > 0 || (head === 'house' && w === 'home'))
+    && !/^(a|an|some|another)$/.test(all[at - 1] ?? '') && !/^(a|an|some|another)$/.test(all[at - 2] ?? '')));
+}
+
+/** The changes to a thing that stands which the message may ask for. */
+function changes(said: string, text: string, input: StepInput): Reading[] {
+  const stemmed = stems(text);
+  // "Put this tree next to the tower": what stands is put somewhere else, and no new one is made.
+  const moved = /^(put|place|stick) (this|that|the) (\w+ )?(house|tower|tree)\b.*\b(next to|near|by|beside|behind|over there|here)\b/.test(text);
+  return input.actions.filter(onThings).flatMap((spec): Reading[] => {
+    const own = heard(stemmed, spec.clues);
+    if (moved && spec.changes?.param === 'at') return [{ spec, points: 3, told: [] }];
+    const main = mainOf(spec);
+    if (!main) return own.length ? [{ spec, points: own.length, told: own }] : [];
+    const [param, p] = main;
+    const options = p.options.map((o) => ({ option: o.id, told: heard(stemmed, o.clues) })).filter((o) => o.told.length).sort((a, b) => b.told.length - a.told.length);
+    // "The house would look nicer in red": a material, and a wish about how it is.
+    const material = spec.changes && spec.changes.param === spec.changes.by && /\b(be|look|looks|want|wants|need|needs|should|would|make|paint|lick|nicer|prefer|turn)\b/.test(text)
+      ? namedOptions(about(said), p) : [];
+    if (material.length === 1 && standing(said, input).length) return [{ spec, param, option: material[0]!.option, points: 3, told: [] }];
+    const [best] = options;
+    if (best) return [{ spec, param, option: best.option, points: own.length + best.told.length, told: [...own, ...best.told] }];
+    return own.length ? [{ spec, points: own.length, told: own }] : [];
+  }).sort((a, b) => b.points - a.points);
+}
+
+/** The new things, and whatever else is no change to a thing that stands, which the message may ask for. */
+function wishes(said: string, text: string, input: StepInput, spoken: readonly string[]): { clued: Reading[]; named: Reading[] } {
+  const stemmed = stems(text);
+  const names = about(said).map((w) => (spoken.includes(w) || (w === 'home' && spoken.includes('house')) ? '-' : w));
+  const handed = /\b(give|hand|can i (have|get))\b/.test(text);
+  const crafted = /\bcraft\b/.test(text);
+  const clued: Reading[] = [];
+  const named: Reading[] = [];
+  for (const spec of input.actions.filter((a) => !onThings(a) && !a.changes)) {
+    const own = heard(stemmed, spec.clues);
+    const main = mainOf(spec);
+    if (own.length) clued.push({ spec, points: own.length, told: own });
+    if (!main) continue;
+    const [param, p] = main;
+    for (const o of p.options) {
+      const told = heard(stemmed, o.clues);
+      if (told.length) clued.push({ spec, param, option: o.id, points: told.length, told });
+    }
+    if (spec.id === 'give_block' && !handed) continue;
+    for (const n of namedOptions(names, p)) {
+      if (n.quiet && !(spec.id === 'give_block' && handed) && !(spec.id === 'craft_item' && crafted)) continue;
+      named.push({ spec, param, option: n.option, points: (n.exact ? 3 : 2.5) + (n.to - n.from - 1), told: names.slice(n.from, n.to) });
+    }
+  }
+  const best = (list: Reading[]) => list.sort((a, b) => b.points - a.points);
+  return { clued: best(clued), named: best(named) };
+}
+
+const label = (r: Reading) => (mainOf(r.spec)?.[1] as Choice | undefined)?.options.find((o) => o.id === r.option)?.label.toLowerCase();
+function nameOf(r: Reading): string {
+  const thing = label(r);
+  if (thing && (places(r.spec) || r.spec.id === 'craft_item' || r.spec.id === 'give_block')) return /s$/.test(thing) ? thing : `${/^[aeiou]/.test(thing) ? 'an' : 'a'} ${thing}`;
+  return thing && !onThings(r.spec) ? thing : r.spec.title.toLowerCase().replace('something', 'it');
+}
+
+/** The call for a reading, with everything filled in from the message. */
+async function callFor(chain: DeciderChain, input: StepInput, r: Reading, trace: TraceEntry[]): Promise<StepResult> {
+  const known = r.param && r.option !== undefined ? { [r.param]: { value: r.option, probability: 1 } } : {};
+  return fill(chain, input, r.spec, trace, { known }, true);
+}
+
+/** "Do you want a slide, or a playground?", with what each answer would do. */
+async function either(chain: DeciderChain, input: StepInput, readings: Reading[], before: string, trace: TraceEntry[]): Promise<Understood | null> {
+  const offered: Offered[] = [];
+  for (const r of readings) {
+    if (offered.length === 2 || (r.option !== undefined && isBlocked(input.limits, r.spec))) continue;
+    const found = await callFor(chain, input, r, []);
+    if (found.kind === 'call' && !offered.some((o) => o.name === nameOf(r))) offered.push({ name: nameOf(r), call: found.call });
+  }
+  if (!offered.length) return null;
+  const [one, two] = offered;
+  const about = two ? `${one!.name}, or ${two.name}` : one!.name;
+  const question = before ? `${before} I can do ${about}. ${two ? 'Which one?' : 'Shall I?'}` : readings[0] && onThings(readings[0].spec) ? `Should I ${about}?` : `Do you want ${about}?`;
+  trace.push({ stage: 'intent', step: input.step, decider: 'code', answer: UNCLEAR, note: `asks: ${offered.map((o) => o.name).join(' or ')}` });
+  return { results: [{ kind: 'clarify', question }], offered };
+}
+
+/** Something was asked for and nothing fits: says what was taken from it, and two things that can be done. */
+async function instead(chain: DeciderChain, input: StepInput, said: string, trace: TraceEntry[]): Promise<Understood | null> {
+  const wanted = /\b(?:a|an|some) ((?:\w+ ){0,2}\w+)$/.exec(said.replace(/\b(please|for me|for us|here|there|now)\b.*$/, '').trim())?.[1];
+  const stemmed = new Set(stems(said).filter((w) => w.length > 3));
+  const near: Reading[] = [];
+  const spare: Reading[] = [];
+  for (const spec of input.actions.filter(places)) {
+    const [param, p] = mainOf(spec)!;
+    for (const o of p.options) {
+      const shared = stems(`${o.label} ${o.hint ?? ''} ${o.clues ?? ''}`).filter((w) => stemmed.has(w)).length;
+      (shared ? near : spare).push({ spec, param, option: o.id, points: shared, told: [] });
+    }
+  }
+  // Two from the code's own list, where nothing is near.
+  const usual = ideas(input.actions.filter(places), input.limits).flatMap((e) => spare.filter((r) => e.includes(label(r)!)));
+  return either(chain, input, [...near.sort((a, b) => b.points - a.points), ...usual, ...spare], wanted ? `I think you'd like ${/^[aeiou]/.test(wanted) ? 'an' : 'a'} ${wanted}, but I don't know how to make that.` : "I'm not sure how to do that one.", trace);
+}
+
+/** The offer that the message takes up: "yes", "the second one" or its name. */
+export function takenUp(text: string, offered: readonly Offered[], yes: RegExp): Offered | undefined {
+  const said = clean(text);
+  if (words(said).length > 6) return undefined;
+  if (yes.test(said) || /^((yes|yeah|ok) )?((the )?(first|1st)( one)?|that one)( please)?$/.test(said)) return offered[0];
+  if (/^((yes|yeah|ok) )?(the )?(second|2nd|other|last)( one)?( please)?$/.test(said)) return offered[1];
+  const found = offered.filter((o) => o.name && content(o.name).filter((w) => !['large', 'small', 'build', 'it'].includes(w)).some((w) => content(said).some((s) => alike(s, w) > 0)));
+  return found.length === 1 && content(said).length <= content(found[0]!.name).length + 1 ? found[0] : undefined;
+}
+
+/** One sentence, understood without a model. What the chosen style makes of it counts where nothing here says better. */
+export async function understand(chain: DeciderChain, style: Style, given: StepInput, trace: TraceEntry[]): Promise<Understood> {
+  const full = clean(given.text);
+  const text = asked(full);
+  const input = text === full ? given : { ...given, text };
+  const said = core(text, input.helper).text;
+  const talk = (): Understood => {
+    trace.push({ stage: 'intent', step: input.step, decider: 'code', answer: 'chat', note: 'talk' });
+    return { results: [{ kind: 'chat' }] };
+  };
+  const usual = async () => ({ results: await style.decide(chain, input, trace) });
+  if (!said) return usual();
+
+  const spoken = standing(said, input);
+  const stemmed = stems(text);
+  if (REFUSAL.test(text) && !changes(said, text, input).some((r) => r.told.includes('anymor'))) return usual();
+  if (QUESTION.test(text) || (!core(text, input.helper).asked && QUESTION.test(said))) {
+    // Only an action that is asked about in a question is done for one.
+    const answers = input.actions.filter((a) => a.examples.some((e) => QUESTION.test(clean(e))) && heard(stemmed, a.clues).length);
+    if (answers.length === 1) return { results: [await fill(chain, input, answers[0]!, trace)] };
+    const found = await usual();
+    const does = found.results.every((r) => r.kind === 'call' && input.actions.find((a) => a.id === r.call.action)!.examples.some((e) => QUESTION.test(clean(e))));
+    return does ? found : talk();
+  }
+
+  // "Make it huge", "too tiny", "i wanted it red": about what was just made.
+  const own = changes(said, text, input);
+  const [change, rival] = own;
+  if (input.last && !spoken.length && (/\b(it|that|that's|thats)\b/.test(said) || words(said).length <= 3)) {
+    const meant = change?.option === 'bigger' || change?.option === 'smaller' ? `make it ${change.option}` : undefined;
+    const material = /\b(wanted|meant|paint)\b/.test(said) || /\bit (to be )?(pink or )?\w+$/.test(said);
+    // "Make it snow" is something of its own, whatever was made before.
+    const itsOwn = input.actions.some((a) => a.examples.some((e) => core(e).text === said && !/bigger|smaller/.test(e)));
+    if (!itsOwn && (meant || material || /\b(huge|tiny)\b/.test(said))) {
+      const about = { ...input, text: meant && !BIGGER.test(said) && !SMALLER.test(said) ? meant : text };
+      const found = await accept(chain, about, { value: CHANGE_LAST, probability: 1 }, trace);
+      if (found.kind === 'call') return { results: [found] };
+    }
+  }
+  if (change && (spoken.length || (!input.last && input.step === 0 && words(said).length <= 6 && /\b(it|its)\b/.test(said)))) {
+    if (rival && rival.points === change.points && rival.spec !== change.spec) return (await either(chain, input, [change, rival], '', trace)) ?? usual();
+    return { results: [await callFor(chain, input, change, trace)] };
+  }
+  // "That tree is in the way" may be gone or moved: both are asked, and neither is done.
+  if (spoken.length && /\bin (the|my|our) way\b/.test(said)) {
+    const both = ['remove_object', 'move_object'].flatMap((id) => input.actions.filter((a) => a.id === id).map((spec) => ({ spec, points: 1, told: [] })));
+    const found = await either(chain, input, both, '', trace);
+    if (found) return found;
+  }
+  if (TELLING.test(text)) return talk();
+
+  const found = await usual();
+  // What can't be had is said, and a question about something particular stands. Neither is turned into something else.
+  if (found.results.some((r) => r.kind === 'clarify' && (r.limited || (!/\b(a|an|some|another) /.test(said) && !/^(I'm not sure|Did you want me to|Can you say|I didn't)/.test(r.question))))) return found;
+  // Something to do to a thing is no wish for a new one: "remove the dragon" must not build a dragon. Nor where it was already asked which.
+  const doing = /^(remove|delete|destroy|move|rotate|copy|undo|take|get rid|swing|knock|chop)\b/.test(said);
+  const all = wishes(said, text, input, spoken);
+  const makes = (r: Reading) => places(r.spec);
+  const [clued, named] = doing ? [all.clued.filter((r) => !makes(r)), all.named.filter((r) => !makes(r))] : [all.clued, all.named];
+  const call = found.results.find((r) => r.kind === 'call')?.call;
+  const spec = call && input.actions.find((a) => a.id === call.action);
+  const picked = call && spec ? call.params[mainOf(spec)?.[0] ?? ''] : undefined;
+  const [best, next] = clued;
+  if (best) {
+    const agrees = call && best.spec.id === call.action && (best.option === undefined || best.option === picked);
+    if (agrees) return found;
+    // A name that was said outright stays, unless it's part of what says otherwise: "all this rain is boring".
+    const byName = named.some((n) => n.spec.id === call?.action && n.option === picked && !n.told.every((w) => best.told.includes(stem(w))));
+    if (byName) return found;
+    const close = next && next.points === best.points && (next.spec !== best.spec || next.option !== best.option);
+    const asSaid = named.find((n) => clued.some((c) => c.points === best.points && c.spec === n.spec && c.option === n.option));
+    if (asSaid) return { results: [await callFor(chain, input, asSaid, trace)] };
+    if (!call || best.points > 1) {
+      // Time and weather are one change to the whole world, and the first fits as well as any.
+      if (close && !call && !(best.spec === next.spec && !places(best.spec))) return (await either(chain, input, clued, '', trace)) ?? found;
+      if (close && call) return found;
+      return { results: [await callFor(chain, input, best, trace)] };
+    }
+    return found;
+  }
+  const [first, second] = named;
+  // What was chosen takes nothing that's in the message: "bring on the flowers" names no animal.
+  const meant = input.candidates.filter((c) => Object.values(call?.params ?? {}).includes(c.id)).flatMap((c) => content(c.label));
+  const nothingNamed = !call || !spec || (!mainOf(spec) && !/\b(it|him|her|them)\b/.test(said) && !content(said).some((w) => meant.some((m) => alike(w, m) > 0)));
+  if (first && nothingNamed && (ASKS.test(text) || words(said).length <= 5)) {
+    if (second && second.points === first.points && second.spec !== first.spec) return (await either(chain, input, named, '', trace)) ?? found;
+    return { results: [await callFor(chain, input, first, trace)] };
+  }
+  // Never only chat where something was asked for.
+  if (!call && !spoken.length && ASKS.test(text) && found.results.every((r) => r.kind === 'chat' || (r.kind === 'clarify' && !r.limited && r.question.startsWith("I'm not sure")))) {
+    return (await instead(chain, input, said, trace)) ?? found;
+  }
+  return found;
+}

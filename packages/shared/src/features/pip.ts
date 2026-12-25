@@ -32,20 +32,22 @@ const WORDS: Record<string, string> = {
 
 /** Words that only crafting uses. "Stone", "fence" and "lamp" are also things to build, so they stay quiet. */
 const OWN = new Set([...Object.keys(KINDS), 'arrow', 'bow', 'shears', 'stick', 'workbench', 'chest', 'furnace', 'ladder', 'trapdoor']);
-const option = (id: string, label: string): ChoiceOption => ({ id, label, ...(WORDS[id] ? { hint: WORDS[id] } : {}), ...(OWN.has(id) ? {} : { quiet: true }) });
+/** What a tool is for, for the offline reader. */
+const CLUES: Record<string, string> = { sword: 'fight with, fight them', axe: 'chop with, chop down', shovel: 'dig with', pickaxe: 'mine with, break rocks' };
+const option = (id: string, label: string): ChoiceOption => ({ id, label, ...(WORDS[id] ? { hint: WORDS[id] } : {}), ...(CLUES[id] ? { clues: CLUES[id] } : {}), ...(OWN.has(id) ? {} : { quiet: true }) });
 const items = [...new Set(bookRecipes({ mode: 'survival', peaceful: false, mods: {}, features: {} }).map((r) => r.output.item))];
 /** Everything there is a recipe for, mods included. */
 const allCraftable = [...new Set([...items, ...bookRecipes({ mode: 'survival', peaceful: false, mods: { garden: true }, features: {} }).map((r) => r.output.item)])];
 
 export const PIP_ACTIONS: ActionSpec[] = [
   {
-    id: 'attack', groups: ['fight'], title: 'Attack a creature', done: 'I am helping you fight',
+    id: 'attack', groups: ['fight'], clues: 'biting me, hurting me, chasing me, scaring me, attacking me, monster, monsters, baddies, leave me alone, get the mossling', title: 'Attack a creature', done: 'I am helping you fight',
     description: 'Fight a creature, or protect the player from creatures. Never for hitting builds, trees or people.',
     examples: ['attack that mossling', 'protect me', 'get them off me', 'fight the dustnip'],
     params: { target: { kind: 'ref', label: 'Which creature', refType: 'creature', optional: true } },
   },
   {
-    id: 'stop_fighting', groups: ['fight'], title: 'Stop fighting', done: 'I stopped fighting',
+    id: 'stop_fighting', groups: ['fight'], clues: 'stop hitting, leave poor, stop hurting, poor thing alone', title: 'Stop fighting', done: 'I stopped fighting',
     description: 'Stop attacking creatures and leave them alone until asked again.',
     examples: ['stop fighting', 'leave it alone', 'stop attacking', 'leave them alone'], params: {},
   },

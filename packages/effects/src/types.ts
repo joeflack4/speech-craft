@@ -1,7 +1,7 @@
 /** The public contract: what an app gives, and what it gets back. */
 
 export type ParamSpec =
-  | { kind: 'choice'; label: string; options: { id: string; label: string; hint?: string; /** Its words don't say which action is meant. */ quiet?: boolean }[]; default?: string; /** Options go from least to most, so "bigger" means the next one. */ ordered?: boolean }
+  | { kind: 'choice'; label: string; options: { id: string; label: string; hint?: string; /** Its words don't say which action is meant. */ quiet?: boolean; /** What it is for, what it has, and what is said when it's wanted. See `ActionSpec.clues`. */ clues?: string }[]; default?: string; /** Options go from least to most, so "bigger" means the next one. */ ordered?: boolean }
   | { kind: 'score'; label: string; min: number; max: number; default: number }
   | { kind: 'flag'; label: string; default: boolean }
   /** `onto`: the word for what is added, when the thing meant is named after "on" or "to", as in "put a door on the house". */
@@ -23,6 +23,11 @@ export interface ActionSpec {
   changes?: { param: string; by: string };
   /** It may come with `parts`, a list that the app checks itself. */
   takesParts?: true;
+  /**
+   * For the offline reader only, and never sent to a model: phrases split by commas, such as "too dark, ride swing". A phrase counts when
+   * all its words are in a sentence, close together. On an option they say that it's wanted, on an action that the action is.
+   */
+  clues?: string;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */
   groups?: string[];
 }

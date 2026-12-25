@@ -1,3 +1,4 @@
+import type { Offered } from './offline.js';
 import type { ActionCall, ActionSpec, Candidate, ExecResult, HistoryEntry } from './types.js';
 import { alike, content } from './words.js';
 
@@ -10,7 +11,7 @@ export interface Session {
   refs: Record<string, { id: string; at: number }>;
   history: HistoryEntry[];
   /** What was offered in the last message, for a "yes" in the next one. */
-  offer?: { call: ActionCall; at: number };
+  offer?: { offered: Offered[]; at: number };
 }
 
 /** What is worth keeping over a restart: ids and kinds, never anything that was said. */
@@ -98,16 +99,16 @@ export class SessionMemory {
     if (result?.object) session.refs[result.object.refType] = { id: result.object.id, at: this.now() };
   }
 
-  offer(id: string, call: ActionCall): void {
-    this.get(id).offer = { call, at: this.now() };
+  offer(id: string, ...offered: Offered[]): void {
+    this.get(id).offer = { offered, at: this.now() };
   }
 
   /** Only the very next message can take it up. */
-  takeOffer(id: string): ActionCall | undefined {
+  takeOffer(id: string): Offered[] | undefined {
     const session = this.get(id);
     const { offer } = session;
     delete session.offer;
-    return offer && this.now() - offer.at < 2 * 60_000 ? offer.call : undefined;
+    return offer && this.now() - offer.at < 2 * 60_000 ? offer.offered : undefined;
   }
 
   say(id: string, ...entries: HistoryEntry[]): void {

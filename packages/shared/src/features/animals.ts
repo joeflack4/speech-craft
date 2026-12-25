@@ -89,13 +89,13 @@ registerRecipe({ id: 'animals:fried_egg', name: 'Fried egg', inputs: { egg: 1 },
 
 export const ANIMAL_ACTIONS: ActionSpec[] = [
   {
-    id: 'bring_animal', groups: ['me'], title: 'Bring an animal', done: 'I am bringing it', minProbability: 0.55,
+    id: 'bring_animal', groups: ['me'], clues: 'go get, call pet, call the fluffkin, come to me, come over here, come here', title: 'Bring an animal', done: 'I am bringing it', minProbability: 0.55,
     description: 'Lead a friendly animal or pet over to the player. Not for moving builds or trees.',
     examples: ['bring me my nuzzlet', 'bring the fluffkin here', 'fetch my pet', 'call my pet over'],
     params: { animal: { kind: 'ref', label: 'Which animal', refType: 'animal', optional: true } },
   },
   {
-    id: 'find_animal', groups: ['me'], title: 'Find an animal', done: 'I found it',
+    id: 'find_animal', groups: ['me'], clues: "ran away, lost pet, see pet, where did go, gone missing, can't find animals, can't find pet", title: 'Find an animal', done: 'I found it',
     description: 'Say where a lost pet or a friendly animal is, and point to it.',
     examples: ['where is my nuzzlet', 'find my pet', 'find a butterbun', 'where are the animals'],
     params: { animal: { kind: 'ref', label: 'Which animal', refType: 'animal', optional: true } },

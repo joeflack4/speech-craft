@@ -69,14 +69,14 @@ export function namedPieces(text: string): { piece: Wanted; count?: number; clot
 const quiet = (id: string, label: string, hint?: string): ChoiceOption => ({ id, label, ...(hint ? { hint } : {}), quiet: true });
 
 export const FURNISH: ActionSpec = {
-  id: 'add_furniture', readsAll: true, groups: ['change', 'build'], title: 'Furnish a building', done: 'I put in some furniture', minProbability: 0.55,
+  id: 'add_furniture', readsAll: true, groups: ['change', 'build'], clues: 'empty inside, nothing inside, bare inside, no bed', title: 'Furnish a building', done: 'I put in some furniture', minProbability: 0.55,
   description: 'Put beds, chairs, tables and other furniture inside a house or building that already stands. Not for building a new one, and not for lamp posts or flower beds.',
   examples: ['put a bed in the house', 'put a lamp in the house', 'decorate the house', 'make me a bed'],
   params: {
     piece: {
       kind: 'choice', label: 'Furniture', default: 'furniture',
       options: [
-        { id: 'furniture', label: 'furniture', hint: 'furnish' }, { id: 'bed', label: 'bed' }, { id: 'table', label: 'table', hint: 'desk' }, { id: 'chair', label: 'chair' },
+        { id: 'furniture', label: 'furniture', hint: 'furnish' }, { id: 'bed', label: 'bed', clues: 'no bed, nowhere to lie down' }, { id: 'table', label: 'table', hint: 'desk' }, { id: 'chair', label: 'chair', clues: 'nowhere to sit, somewhere to sit' },
         { id: 'bench', label: 'bench' }, { id: 'wardrobe', label: 'wardrobe', hint: 'closet, cupboard' }, { id: 'shelf', label: 'shelf', hint: 'bookshelf' },
         { id: 'rug', label: 'rug', hint: 'carpet' }, { id: 'curtains', label: 'curtains' }, { id: 'picture', label: 'picture', hint: 'painting' }, { id: 'clock', label: 'clock' },
         quiet('floor_lamp', 'reading lamp'),

@@ -3,7 +3,7 @@
  * The game declares a catalogue of discrete actions; the agent picks from it; the game executes.
  */
 /** `quiet`: its words don't say which action is meant, because other things are called that too. */
-export interface ChoiceOption { id: string; label: string; hint?: string; quiet?: boolean }
+export interface ChoiceOption { id: string; label: string; hint?: string; quiet?: boolean; clues?: string }
 
 export type ParamSpec =
   | { kind: 'choice'; label: string; options: ChoiceOption[]; default?: string }
@@ -28,6 +28,11 @@ export interface ActionSpec {
   changes?: { param: string; by: string };
   /** It may come with `parts`, which the game checks itself. */
   takesParts?: true;
+  /**
+   * For the offline reader only, and never sent to a model: phrases split by commas, such as "too dark, ride swing". A phrase counts when
+   * all its words are in a sentence, close together. On an option they say that it's wanted, on an action that the action is.
+   */
+  clues?: string;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */
   groups?: string[];
 }
