@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { availableParallelism, homedir, tmpdir } from 'node:os';
+import { availableParallelism, constants, homedir, setPriority, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { peak, soundOf, wavOf } from './wav';
@@ -78,6 +78,9 @@ async function listen(audio: Buffer, cfg: NonNullable<ReturnType<typeof sttConfi
   // No second tries (-nf): on a noisy recording they take many times as long, and did no better here.
   const args = ['-m', basename(cfg.model), '-f', '-', '-of', 'unused', '-l', 'en', '-nt', '-np', '-nf', '-t', String(THREADS), '--prompt', PROMPT, ...(sound.length <= SHORT ? ['-ac', '768'] : [])];
   const running = run(resolve(cfg.bin), args, { cwd: dirname(cfg.model), timeout: 60000, windowsHide: true });
+  // Somebody is waiting for it, and its threads wait for each other: on a busy computer, at normal priority,
+  // a second's work took half a minute here.
+  try { setPriority(running.child.pid!, constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* Not allowed, or it has ended. */ }
   // If it stops early, the error from the run says why.
   running.child.stdin?.on('error', () => {}).end(wavOf(sound));
   const words = (await running).stdout.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
