@@ -25,7 +25,7 @@ import { OFF, Parents, parentRoutes } from './parents';
 import { answerByWord, askFirst, dropPreview } from './preview';
 import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
-import { sttConfig, transcribe } from './stt';
+import { sttConfig, sweepRecordings, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
 
 export interface ServerOptions {
@@ -152,6 +152,7 @@ export async function startServer(options: ServerOptions = {}) {
     return room;
   }
 
+  void sweepRecordings();
   const app = express();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -216,7 +217,7 @@ export async function startServer(options: ServerOptions = {}) {
     if (sttRunning >= 2) { res.status(429).json({ error: 'busy', message: 'Still listening to someone else. Try again.' }); return; }
     sttRunning++;
     try {
-      res.json({ text: (await transcribe(req.body, cfg)).slice(0, MAX_TEXT) });
+      res.json({ text: (await transcribe(req.body, cfg, req.socket.remoteAddress)).slice(0, MAX_TEXT) });
     } catch (err) {
       console.error('stt failed:', (err as Error).message);
       res.status(500).json({ error: 'stt_failed', message: "I couldn't understand that recording." });
