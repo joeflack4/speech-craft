@@ -1,9 +1,10 @@
 // Electron wrapper: runs the game server in-process on a localhost port and shows it.
-const { app, BrowserWindow, session, shell, Menu, dialog } = require('electron');
+const { app, BrowserWindow, session, shell, Menu, dialog, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startServer } = require('./build/server.cjs');
 const { pickPort } = require('./port.cjs');
+const { keepScreen } = require('./screen.cjs');
 
 let server;
 let win;
@@ -41,13 +42,20 @@ async function main() {
 
   Menu.setApplicationMenu(null);
   win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    show: false, // keepScreen shows it, in the place and size of last time
     title: 'Speech Craft',
     icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#87b9e8',
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
+  const primary = screen.getPrimaryDisplay();
+  const fullscreen = keepScreen(win, {
+    file: path.join(app.getPath('userData'), 'window.json'),
+    areas: [primary, ...screen.getAllDisplays().filter((d) => d.id !== primary.id)].map((d) => d.workArea),
+    changed: (on) => { if (!win.isDestroyed()) win.webContents.send('fullscreen:changed', on); },
+  });
+  ipcMain.handle('fullscreen:get', (event) => event.sender === win.webContents && fullscreen.get());
+  ipcMain.on('fullscreen:set', (event, on) => { if (event.sender === win.webContents) fullscreen.set(on === true); });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };

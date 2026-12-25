@@ -92,7 +92,7 @@ registerServerMessage('survival:bag', (game, data) => {
   // Not on arriving, when everything already known would count as new.
   const found = before ? bookRecipes(game.settings).filter((r) => knowsRecipe(r, now) && !knowsRecipe(r, before)) : [];
   for (const r of found) fresh.add(r.id);
-  if (found.length) game.hint('⭐ New in your recipe book! Press E.', 5);
+  if (found.length) game.hint('⭐ New in your recipe book! Press Tab.', 5);
   game.redrawHotbar();
   drawBag(game);
 });

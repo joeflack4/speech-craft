@@ -100,6 +100,17 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 .sections details { margin: 8px 0; }
 .sections summary { cursor: pointer; font-weight: 700; }
 .note { margin: 4px 0 10px; font-size: 15px; }
+.withinfo { display: flex; align-items: center; gap: 10px; }
+.withinfo .info { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: none; border: 2px solid #ffd76a; color: #ffd76a; font: italic 700 14px/1 Georgia, serif; cursor: help; }
+.withinfo .info:hover, .withinfo .info[aria-expanded=true] { background: #ffd76a; color: #222b45; }
+.infobox { position: fixed; z-index: 30; width: min(440px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; box-sizing: border-box; background: #18213c; color: #fff; border: 2px solid #ffd76a; border-radius: 14px; padding: 6px 16px 10px; font-size: 15px; line-height: 1.45; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+.infobox p { margin: 8px 0; }
+.infobox b { color: #ffd76a; }
+.infobox .plantlist { display: grid; grid-template-columns: 32px 1fr; gap: 8px 10px; align-items: center; }
+.infobox .plantlist canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+.infobox figure { margin: 10px 0; }
+.infobox img { display: block; width: 100%; border-radius: 8px; }
+.infobox figcaption { font-size: 13.5px; margin-top: 4px; }
 .controlrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 #tutorialstart { margin-top: 8px; font-size: 18px; padding: 9px 30px; }
 #tutorial { top: 12px; left: 12px; width: min(330px, 40vw); background: rgba(20, 28, 50, 0.85); padding: 10px 14px; border-radius: 12px; pointer-events: none; display: grid; gap: 5px; }

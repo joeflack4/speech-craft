@@ -3,9 +3,10 @@
  * to sleep while the mod is off.
  */
 import * as THREE from 'three';
-import { DEW, GARDEN, PLANTS, PUFF, isPlant, plant, type EntityView } from '@speech-craft/shared';
+import { DEW, GARDEN, LEAVES_PER_DEW, PLANTS, PUFF, isPlant, plant, type EntityView } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, type EntityModel } from '../hooks';
-import { registerItemIcon } from '../item-icons';
+import { itemIcon, registerItemIcon } from '../item-icons';
+import { para, registerModGuide } from '../menu';
 import { usableBlocks } from './survival';
 
 type At = [number, number, number];
@@ -220,3 +221,41 @@ registerClientFeature({
     return true;
   },
 });
+
+// ---------- how to use them, in the menu ----------
+
+function picture(file: string, caption: string): HTMLElement {
+  const figure = document.createElement('figure');
+  const img = document.createElement('img');
+  img.src = `help/${file}`;
+  img.alt = caption;
+  const words = document.createElement('figcaption');
+  words.textContent = caption;
+  figure.append(img, words);
+  return figure;
+}
+
+function plantList(): HTMLElement {
+  const list = document.createElement('div');
+  list.className = 'plantlist';
+  for (const p of PLANTS) {
+    const words = document.createElement('span');
+    const name = document.createElement('b');
+    name.textContent = p.name;
+    words.append(name, ` ${p.help}`);
+    list.append(itemIcon(p.item), words);
+  }
+  return list;
+}
+
+registerModGuide(GARDEN, () => [
+  para('**Defense plants guard your home.** Plant them around your house, and they fight creatures and raiders by themselves.'),
+  picture('plants.webp', 'From left to right: Dewcup, Breezebell, Rootknot, Syrupmoss and Pinchfern.'),
+  para('**In creative:** tick the box, close the menu and press **Tab**. The plants are near the end of the list. Click one, then right click on grass, dirt, sand or snow. Now start an enemy raid and watch!'),
+  para(`**In survival:** plants cost **glimmerdew**. Dig up leaves, press **Tab** and turn ${LEAVES_PER_DEW} leaves into one drop. Make a **Dewcup** first, because it gathers more dew for you. Walk up to it to collect.`),
+  picture('plants-recipes.webp', 'The plants in your recipe book.'),
+  plantList(),
+  para('**A good start:** put Rootknots and Syrupmoss in front, where creatures come from, a Pinchfern beside them, and Breezebells behind. A new plant needs a few seconds to grow.'),
+  picture('plants-fight.webp', 'Breezebells blow at creatures that are held up by a Rootknot.'),
+  para('**Hurt plants:** right click with glimmerdew in your hand to mend them. In creative, right click is enough. If you turn this off, the plants sleep and nothing is lost.'),
+]);

@@ -116,16 +116,23 @@ export class VoiceInput {
 const voices = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []);
 voices(); // They load after the first time of asking.
 
-/** Only with a voice of this computer: the others send the text to the browser's maker. */
-export function speak(text: string): void {
+let waiting = 0;
+/**
+ * Only with a voice of this computer: the others send the text to the browser's maker.
+ * `volume` is 0 to 1; `after` is milliseconds to wait, for a chirp to finish first.
+ */
+export function speak(text: string, volume = 1, after = 0): void {
   const own = voices().filter((v) => v.localService);
   const language = navigator.language.slice(0, 2);
   const voice = own.find((v) => v.default) ?? own.find((v) => v.lang.startsWith(language)) ?? own[0];
   if (!voice) return;
   speechSynthesis.cancel();
+  clearTimeout(waiting);
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.pitch = 1.35;
   u.rate = 1.05;
-  speechSynthesis.speak(u);
+  u.volume = volume;
+  if (after) waiting = window.setTimeout(() => speechSynthesis.speak(u), after);
+  else speechSynthesis.speak(u);
 }

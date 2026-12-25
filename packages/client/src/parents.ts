@@ -2,7 +2,7 @@
 import type { ParentsInfo, Safety, Switches } from '@speech-craft/shared';
 import { listOf, onlineHelper, pickVoice, readAgreed, type Agreed } from './consent';
 import { registerMenuSection } from './hooks';
-import { buttonControl, note, rowOf, toggleControl } from './menu';
+import { buttonControl, note, para, rowOf, toggleControl, withInfo } from './menu';
 import './parents.css';
 import { hasBrowserSpeech, type VoiceMode } from './voice';
 
@@ -10,10 +10,10 @@ const KEY = 'speech-craft-agreed';
 const HELP_PAGE = 'https://github.com/joeflack4/speech-craft#voice';
 
 const LABELS: [keyof Switches, string, string][] = [
-  ['helper', "Pip's online helper", 'Off: Pip uses simple rules on this computer, and nothing you say to Pip is sent to a company.'],
-  ['voice', 'Voice input', 'Off: the game never listens. It only ever listens while V or the Talk button is held.'],
-  ['chat', 'Chat between players', "Off: players can't read what other players type. That includes what they ask Pip."],
-  ['friends', 'Playing with friends', "Off: nobody can join from another computer, and nobody here can join a friend's world."],
+  ['helper', "Pip's online helper", '**Off:** Pip uses simple rules on this computer, and nothing you say to Pip is sent to a company. **On:** it can go to the companies in the notice, once a grown-up has agreed.'],
+  ['voice', 'Voice input', '**Off:** the game never listens. It only ever listens while V or the Talk button is held.'],
+  ['chat', 'Chat between players', "**Off:** players can't read what other players type. That includes what they ask Pip."],
+  ['friends', 'Playing with friends', "**Off:** nobody can join from another computer, and nobody here can join a friend's world."],
 ];
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLElementTagNameMap[K] => {
@@ -175,7 +175,8 @@ export class ForParents {
       box.id = `switch-${key}`;
       box.disabled = !info.canChange;
       const extra = key === 'helper' ? this.helperExtra() : key === 'voice' ? this.voiceExtra(info) : [];
-      return [row, ...[note(about), ...extra].map((e) => { e.classList.add('under'); return e; })];
+      for (const e of extra) e.classList.add('under');
+      return [withInfo(row, label, () => [para(about)]), ...extra];
     });
     const details = el('details');
     details.append(el('summary', 'What is sent, and to whom'), ...this.notices());

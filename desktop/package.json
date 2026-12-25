@@ -1,7 +1,7 @@
 {
   "name": "speech-craft-desktop",
   "productName": "Speech Craft",
-  "version": "0.4.1",
+  "version": "0.4.3",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "Speech Craft desktop app",
@@ -25,6 +25,8 @@
     "files": [
       "main.cjs",
       "port.cjs",
+      "preload.cjs",
+      "screen.cjs",
       "package.json",
       "icon.ico",
       "build/**"

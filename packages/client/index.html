@@ -96,8 +96,11 @@
       </fieldset>
       <label>How far you can see <input type="range" id="distance" min="3" max="10" step="1" /> <output id="distanceout"></output></label>
       <label>Mouse speed <input type="range" id="sensitivity" min="0.3" max="3" step="0.1" /></label>
+      <label><input type="checkbox" id="fullscreen" /> Full screen (F11)</label>
       <label><input type="checkbox" id="avatar" /> Show Pip in the world (H)</label>
+      <label><input type="checkbox" id="lantern" /> Pip's lantern flickers near rare finds</label>
       <label><input type="checkbox" id="helpervoice" /> Pip talks out loud</label>
+      <label>Pip's voice volume <input type="range" id="voicevolume" min="0" max="100" step="5" /> <output id="voicevolumeout"></output></label>
       <label><input type="checkbox" id="showtrace" /> Show how Pip decided (F4)</label>
       <label id="voicerow">Voice input
         <select id="voicemode">
@@ -119,6 +122,11 @@
         </label>
         <p id="musicnow" aria-live="polite"></p>
         <div id="musictracks"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Sounds</legend>
+        <label><input type="checkbox" id="sounds" /> Play sounds</label>
+        <label>Volume <input type="range" id="soundvolume" min="0" max="100" step="5" /> <output id="soundvolumeout"></output></label>
       </fieldset>
       <div id="menusections" class="sections"></div>
       <label>Your name <input id="name" maxlength="20" /> <small>used next time you join</small></label>
