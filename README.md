@@ -11,6 +11,8 @@ More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/sc
 
 **Just want to play? [Download for Windows](https://github.com/joeflack4/speech-craft/releases/latest/download/SpeechCraft-Setup.exe)** and run it. No Node.js or admin rights needed. It is not code-signed, so if Windows SmartScreen warns, choose **More info**, then **Run anyway**.
 
+**Talking works straight away:** hold **V** and speak. The speech program and its model come inside the installer, which is why it is about 190 MB, and the sound never leaves your computer. It understands English.
+
 To run the latest code instead:
 
 1. Install [Node.js](https://nodejs.org) 22 or newer (the LTS download is fine).
@@ -40,8 +42,8 @@ The **Developer** section of the menu is only for the player on the computer tha
 ### Optional extras
 
 - **Smarter Pip:** in the app, open **For parents**, then **Keys for Pip's helper**, and paste a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token ([more](#keys-limits-and-where-they-are-read)). Without them Pip uses simple offline rules.
-- **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead, once a grown-up agrees ([Voice](#voice)).
-- **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
+- **Talking to Pip in the game from the latest code:** run `npm run voice` once in the folder. It fetches the same speech program and model as the installed game has (about 68 MB; needs Visual Studio or its Build Tools for some of Microsoft's files). A copy of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) that you set up yourself is used first ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead, once a grown-up agrees ([Voice](#voice)).
+- **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. The first time, it fetches the speech program and model from whisper.cpp's GitHub releases and Hugging Face, and checks their SHA-256 sums; it needs Visual Studio or its Build Tools for Microsoft's Visual C++ files. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
 ## Play in a browser, or with other players
 
@@ -380,7 +382,8 @@ The Hugging Face token is also picked up from `hf auth login`. Daily limits keep
 
 The game listens only while you hold **V** or the Talk button, with a red sign on the screen that says where the sound goes.
 
-- **Whisper on this computer comes first,** if it is set up: whisper.cpp, a speech model and ffmpeg ([where it looks](#settings-environment-variables-or-a-env-file)). The recording is deleted as soon as it has become words.
+- **Whisper on this computer comes first.** The installed game brings it along: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.2 and the small English model `base.en` (quantized), on the processor, without a graphics card ([licenses](THIRD_PARTY)). Run from the code, it is what you set up or what `npm run voice` fetched ([where it looks](#settings-environment-variables-or-a-env-file)). The page sends the recording as a WAV file, so ffmpeg is only needed by a browser that can't make one. The recording is deleted as soon as it has become words.
+- It takes a second or a few from letting go of **V** to the words, longer on an old or busy computer. A recording stops by itself after 20 seconds.
 - **The browser's speech recognition** is used only where whisper isn't set up (or if you pick it in the menu), and only after a grown-up has read the notice and said yes. In Chrome and Edge it **sends the sound to the browser maker's online service**. The desktop app doesn't have it.
 - With neither, Pip says so, and you can type.
 - Spoken replies only use voices that are on the computer, because the others send the text away.
@@ -412,9 +415,9 @@ Saves are written to a new file first and then put in place. The save before is 
 | `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
 | `LLM_MAX_CALLS_PER_DAY`, `JEV_MAX_CALLS_PER_DAY` (and `..._TOKENS_...`) | `500`, `3000` | Daily limits |
 | `EFFECTS_DECIDERS`, `EFFECTS_REPLIES`, `AGENT` | `jev,llm,rules`, `llm` | Who decides; `templates` replies; `AGENT=stub` |
-| `WHISPER_CPP_BIN` | `~/tools/whisper.cpp/Release/whisper-cli.exe` | whisper.cpp program |
-| `WHISPER_MODEL` | first `ggml-base.en.bin` or `ggml-small.en.bin` in `~/.cache/whisper.cpp` | Speech model |
-| `FFMPEG_BIN` | `ffmpeg` | Audio converter |
+| `WHISPER_CPP_BIN` | the installed game's own, else `~/tools/whisper.cpp/Release/whisper-cli.exe`, else `desktop/voice` | whisper.cpp program |
+| `WHISPER_MODEL` | the installed game's own, else `ggml-base.en.bin` or `ggml-small.en.bin` in `~/.cache/whisper.cpp`, else `desktop/voice` | Speech model |
+| `FFMPEG_BIN` | `ffmpeg` | Audio converter, only for a page that couldn't send a WAV |
 
 ## Layout
 
@@ -457,3 +460,5 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the sound effects, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, and the sounds from the table in `packages/client/src/sound-recipes.ts`, both with no samples.
+
+The installed game also brings other people's work for voice: whisper.cpp, OpenAI's Whisper model and Microsoft's Visual C++ runtime. Their licenses are in [THIRD_PARTY](THIRD_PARTY), and next to the program in the installed app.

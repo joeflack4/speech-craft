@@ -23,7 +23,7 @@ How to read it:
 | --- | --- | --- |
 | What is said to Pip, the last 12 messages with Pip, a description of the scene | With keys and a yes: TypeSafe, and Hugging Face, which passes it on to a provider (Fireworks AI for the default model). Otherwise the computer that runs the game | Here: the last 30 messages, in memory. There: up to them ([below](#the-services)) |
 | The internet address of the computer that runs the game | The same services see it, as with any connection | Up to them |
-| Sound of a voice, with whisper | The computer that runs the game | Deleted as soon as it is text |
+| Sound of a voice, with whisper (it comes with the installed game) | The computer that runs the game. The speech program and model are in the installer, so nothing is fetched to use them | A temporary file, deleted as soon as it is text. One left by a crash is deleted at a later start |
 | Sound of a voice, with the browser's speech service | The browser's maker, after a yes. That it leaves the computer is how these browsers are known to work; it can't be seen in our code | Up to them |
 | Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted (a deleted world is kept until somebody removes it for good). Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
