@@ -307,7 +307,7 @@ function tent(pad: Pad, x: number, z: number, cloth: number, torn: (i: number) =
 function camp(pad: Pad, seed: number, p: Place): void {
   yard(pad, seed, p);
   const roll = (i: number) => hash(seed + 510, p.x + i, p.z);
-  const cloth = [B.wool_red, B.wool_blue, B.wool_yellow, B.wool_green];
+  const cloth = [B.wool_red, B.wool_blue, B.wool_yellow, B.wool_purple];
   const pick = Math.floor(roll(0) * 4);
   // The fire: a ring of stones round a glow.
   pad.set(0, 1, 1, B.lamp);

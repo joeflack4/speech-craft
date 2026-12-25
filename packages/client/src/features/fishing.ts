@@ -34,7 +34,7 @@ function add(game: ClientGame, id: string, at: Vec3): void {
   half(0xfff6dd, 0);
   half(0x3c4a6b, 0.19);
   cork.children[2].scale.set(0.3, 1, 0.3);
-  const sign = textSprite('!', 0.55);
+  const sign = textSprite('!', 0.34, '#3c2a10', '#ffd76a');
   sign.position.y = 0.8;
   sign.visible = false;
   group.add(cork, sign);
@@ -53,13 +53,13 @@ function frame(game: ClientGame, dt: number): void {
     float.age += dt;
     cork.position.y = float.bite ? -0.09 + Math.sin(float.age * 22) * 0.05 : Math.sin(float.age * 2.4) * 0.025;
     sign.visible = float.bite;
-    sign.position.y = 0.75 + Math.abs(Math.sin(float.age * 7)) * 0.12;
+    sign.position.y = 0.6 + Math.abs(Math.sin(float.age * 7)) * 0.1;
     // From the rod: ahead and to the right of one's own eyes, or from another player's hand.
     let from: THREE.Vector3 | undefined;
     if (id === game.me.id) {
-      const [x, y, z] = game.player.eye;
-      const [sin, cos] = [Math.sin(game.player.yaw), Math.cos(game.player.yaw)];
-      from = new THREE.Vector3(x - sin * 0.8 + cos * 0.35, y - 0.15 + Math.sin(game.player.pitch) * 0.6, z - cos * 0.8 - sin * 0.35);
+      // Where the tip of the rod shows on screen.
+      const turn = new THREE.Euler(game.player.pitch, game.player.yaw, 0, 'YXZ');
+      from = new THREE.Vector3(0.34, -0.21, -0.8).applyEuler(turn).add(new THREE.Vector3(...game.player.eye));
     } else from = hands.get(id)?.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.6, 0));
     line.visible = !!from;
     if (from) line.geometry.setFromPoints([from, group.position.clone().add(new THREE.Vector3(0, cork.position.y + 0.18, 0))]);
@@ -87,9 +87,9 @@ const paint = (ctx: CanvasRenderingContext2D, colour: string, list: number[][]) 
   for (const [x, y, w = 1, h = 1] of list) ctx.fillRect(x, y, w, h);
 };
 registerItemIcon(ROD, (ctx) => {
-  paint(ctx, '#8a6236', Array.from({ length: 11 }, (_, i) => [2 + i, 13 - i, 2, 2]));
-  paint(ctx, '#e8ecf8', [[13, 3, 1, 8]]);
-  paint(ctx, '#ff4f5e', [[12, 11, 3, 3]]);
+  paint(ctx, '#8a6236', Array.from({ length: 12 }, (_, i) => [2 + i, 13 - i, 2, 2]));
+  paint(ctx, '#3fb8a8', [[1, 13, 3, 3], [6, 11, 3, 3]]);
+  paint(ctx, '#ff4f5e', [[13, 1, 2, 2]]);
 });
 for (const fish of FISH) {
   const body = `#${fish.colour.toString(16).padStart(6, '0')}`;
