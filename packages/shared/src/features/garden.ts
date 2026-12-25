@@ -3,7 +3,7 @@
  * gathers glimmerdew, a bellflower that blows puffs of wind, a knot of roots that stands in the way, a sticky moss,
  * and a fern that pinches with its two fronds.
  */
-import { B } from '../blocks';
+import { B, isEarth } from '../blocks';
 import { registerRecipe } from '../crafting';
 import { registerEntityKind } from '../entities';
 import { itemDef, registerItem } from '../items';
@@ -64,7 +64,7 @@ export const LEAVES_PER_DEW = 8;
 /** The share of a plant's health that one drop of dew mends in survival. In creative mending is free and whole. */
 export const MEND = 0.5;
 /** Plants grow in these. */
-export const isSoil = (block: number): boolean => block === B.grass || block === B.dirt || block === B.sand || block === B.snow;
+export const isSoil = (block: number): boolean => isEarth(block) || block === B.sand || block === B.snow;
 
 registerMod({ id: GARDEN, name: 'Defense plants', description: 'Grow plants that guard your home from creatures.' });
 registerItem({ id: DEW, name: 'Glimmerdew', colour: 0x8ef6e4, mod: GARDEN });

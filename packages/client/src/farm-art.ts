@@ -3,7 +3,7 @@ import { B, BLOCKS, CROPS, SAPLING_IDS, hash } from '@speech-craft/shared';
 
 /** A colour for a pixel of a 16 by 16 tile, or nothing. y is 0 at the top. */
 type Paint = (x: number, y: number) => string | null;
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
 const GREEN = '#52b55a';
 const DARK = '#2f9a62';
@@ -11,7 +11,7 @@ const LIGHT = '#7fd36c';
 const STICK = '#8a6236';
 
 /** Draws with rectangles, circles and lines, and hands back the tile as a painter. */
-function drawn(draw: (ctx: Ctx) => void): Paint {
+export function drawn(draw: (ctx: Ctx) => void): Paint {
   let data: Uint8ClampedArray | undefined;
   return (x, y) => {
     if (!data) {
@@ -25,8 +25,8 @@ function drawn(draw: (ctx: Ctx) => void): Paint {
     return data[i + 3] > 127 ? `rgb(${data[i]},${data[i + 1]},${data[i + 2]})` : null;
   };
 }
-const rect = (ctx: Ctx, colour: string, x: number, y: number, w = 1, h = 1) => { ctx.fillStyle = colour; ctx.fillRect(x, y, w, h); };
-function disc(ctx: Ctx, colour: string, x: number, y: number, rx: number, ry = rx): void {
+export const rect = (ctx: Ctx, colour: string, x: number, y: number, w = 1, h = 1) => { ctx.fillStyle = colour; ctx.fillRect(x, y, w, h); };
+export function disc(ctx: Ctx, colour: string, x: number, y: number, rx: number, ry = rx): void {
   for (let py = Math.floor(y - ry); py <= y + ry; py++) {
     for (let px = Math.floor(x - rx); px <= x + rx; px++) if (((px + 0.5 - x) / rx) ** 2 + ((py + 0.5 - y) / ry) ** 2 <= 1) rect(ctx, colour, px, py);
   }

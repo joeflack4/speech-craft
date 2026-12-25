@@ -4,7 +4,7 @@
  */
 import {
   B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, slabJoined, toolDrops,
-  type Edit, type ItemDef, type Stack, type Vec3, isLeaves
+  type Edit, type ItemDef, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { dropBag, dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
@@ -105,7 +105,7 @@ export function wear(game: Game, player: GamePlayer): void {
 }
 
 const nearTrunk = (game: Game, [x, y, z]: Vec3) => {
-  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) if (game.getBlock(x + dx, y + dy, z + dz) === B.log) return true;
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) if (isLog(game.getBlock(x + dx, y + dy, z + dz))) return true;
   return false;
 };
 

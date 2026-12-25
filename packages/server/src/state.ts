@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid, turnBlock,
-  type BuildArgs, type Edit, type Plan, type Vec3, isLeaves
+  WEATHERS, type BuildArgs, type Edit, type Plan, type Vec3, type Weather, isLeaves,
 } from '@speech-craft/shared';
 import { lift, putDown, type Box } from './containers';
 
@@ -38,6 +38,7 @@ export interface Transaction {
   added: WorldObject[];
   removed: WorldObject[];
   time?: [number, number];
+  weather?: [Weather, Weather];
   /** Survival: what it took from the player's bag, negative where it gave. Missing for creative changes. */
   spent?: Record<string, number>;
   /** The changes that put back what was there before. */
@@ -50,7 +51,7 @@ export interface Transaction {
 }
 
 export const newTransaction = (by: string): Transaction => ({ by, changes: [], added: [], removed: [] });
-export const isEmpty = (tx: Transaction) => !tx.changes.length && !tx.added.length && !tx.removed.length && !tx.time;
+export const isEmpty = (tx: Transaction) => !tx.changes.length && !tx.added.length && !tx.removed.length && !tx.time && !tx.weather;
 
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
 const MAX_HISTORY = 30;
@@ -87,6 +88,10 @@ export class GameState {
   /** Settings, feature data and saved entities, as loaded. Game reads it and supplies what to save. */
   extra?: unknown;
   collectExtra: () => unknown = () => this.extra;
+  /** What the sky is doing, and for how many more seconds (features/weather.ts). */
+  weather: { kind: Weather; left?: number } = { kind: 'clear' };
+  /** Whether this world has weather at all, which the menu decides. */
+  weatherOn = true;
   private timeAt = 0.35;
   private timeSet = Date.now();
   /** Cells changed since the last drain, for broadcasting. */
@@ -104,6 +109,12 @@ export class GameState {
   setTime(t: number): void {
     this.timeAt = t;
     this.timeSet = Date.now();
+    this.dirty = true;
+  }
+
+  /** It lasts as long as that kind usually does. */
+  setWeather(kind: Weather): void {
+    this.weather = { kind };
     this.dirty = true;
   }
 
@@ -280,6 +291,7 @@ export class GameState {
     for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
     for (const obj of backwards ? tx.removed : tx.added) this.index(obj);
     if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);
+    if (tx.weather) this.setWeather(tx.weather[backwards ? 0 : 1]);
   }
 
   /** Takes back a change that is not yet in the history. */
@@ -308,7 +320,7 @@ export class GameState {
     mkdirSync(dir, { recursive: true });
     const file = join(dir, 'world.json');
     const data = {
-      version: 1, seed: this.seed, generator: this.gen, time: this.time, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
+      version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: this.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
       lastBy: [...this.lastBy], edits: this.world.serializeEdits(), containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
@@ -330,6 +342,7 @@ export class GameState {
     state.world.apply(data.edits);
     for (const [x, y, z, b] of data.edits) if (isFarm(b)) state.farm.add(key(x, y, z));
     state.setTime(data.time ?? 0.35);
+    if (WEATHERS.includes(data.weather?.kind)) state.weather = data.weather;
     state.nextObject = data.nextObject ?? 1;
     state.lastObjectId = data.lastObjectId;
     state.lastBy = new Map(data.lastBy ?? []);

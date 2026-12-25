@@ -38,8 +38,8 @@ describe('the Developer menu', () => {
     expect(kinds()).toEqual(new Set([MOSSLING]));
   });
   it('keeps the tuning from a guest, and nothing else', () => {
-    expect(guestPatch({ mode: 'survival', mods: { garden: true }, features: { raid: { waves: 5 }, thinking: {}, 'test-creature': {}, tools: { wear: false } } }))
-      .toEqual({ mode: 'survival', mods: { garden: true }, features: { tools: { wear: false } } });
+    expect(guestPatch({ mode: 'survival', mods: { garden: true }, features: { raid: { waves: 5 }, creatures: { on: false }, creative_night: { on: true }, thinking: {}, 'test-creature': {}, tools: { wear: false } } }))
+      .toEqual({ mode: 'survival', mods: { garden: true }, features: { creative_night: { on: true }, tools: { wear: false } } });
     expect(guestPatch('nonsense')).toEqual({ features: {} });
   });
 });

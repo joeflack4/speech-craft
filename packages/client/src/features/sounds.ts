@@ -242,7 +242,7 @@ function dig(game: ClientGame): void {
   block(game, 'dig', id, { at: middle(hit.block) });
 }
 
-const ROCK = new Set([B.stone, B.cobble, B.dirt, B.grass, B.sand, B.coal_ore, B.iron_ore, B.diamond_ore, B.lanternstone_ore, B.breezestone_ore]);
+const ROCK = new Set([B.stone, B.cobble, B.dirt, B.grass, B.sand, B.mud, B.moss_grass, B.litter, B.coal_ore, B.iron_ore, B.diamond_ore, B.lanternstone_ore, B.breezestone_ore]);
 /** Three or more of the land's blocks overhead. */
 function inCave(game: ClientGame): boolean {
   let above = 0;

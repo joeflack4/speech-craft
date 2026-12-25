@@ -216,7 +216,9 @@ In survival, creatures come out at night, and at any time in dark places under g
 - The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
 - They never appear close by, in plain sight, near where you start, where a torch, lamp or other light is shining (a torch keeps them 9 steps away), or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
 - Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
-- **Peaceful** in the menu sends them all away. Creative worlds have none.
+- **Peaceful** in the menu sends them all away.
+- Creative worlds have none unless you switch on **Night creatures in creative** (menu, off by default). Those only wander about: they can't hurt you and break nothing. Peaceful wins over it, and a new creative world is peaceful.
+- **Developer > Creatures** turns them on or off, and sets how often they come, the most at once and how much damage they do.
 
 ## Enemy raid
 
@@ -229,7 +231,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 - **Repair everything** (in the menu and on the result) puts back what raiders broke, free, wherever nothing new has been built. It is saved with the world until you use it. Pip mends a damaged build before moving, changing, removing or undoing it.
 - Raiders leave nothing behind. Winning in survival gives each player a **Brave Badge**, which makes nothing, so raids are no way to farm things.
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
-- **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
+- **Developer > Raid** sets the number of raiders and waves, the length, the raiders' health and damage, how close before they turn on you, how tough blocks are, how many come at once, and whether buildings and players are targets.
 
 ## Pip as a helper
 

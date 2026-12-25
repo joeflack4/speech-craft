@@ -1,4 +1,5 @@
-import { B } from './blocks';
+import { biome3, canSettle, ground3, height3, plant3, shape3, tree3, TREE_CELL as CELL3 } from './biomes';
+import { B, isFlower, isLeaves, isLog } from './blocks';
 import { CAVE_PAD, carveCaves, isCave } from './caves';
 import { fbm2, hash, noise2 } from './noise';
 import { placeOres } from './ores';
@@ -7,18 +8,20 @@ export const CHUNK_SIZE = 16;
 export const HEIGHT = 64;
 /**
  * Which generator made a world. A saved world keeps its own, so its ground never changes under what was built.
- * 1: the first one. 2: the same landscape raised, with caves and ores underneath.
+ * 1: the first one. 2: the same landscape raised, with caves and ores underneath. 3: more kinds of land, and rivers.
  */
-export const GENERATOR = 2;
+export const GENERATOR = 3;
 /** How much higher than in generator 1 the land and sea are, to leave room underground. */
 const lift = (gen: number): number => (gen >= 2 ? 12 : 0);
 export const seaLevel = (gen = GENERATOR): number => 20 + lift(gen);
 
-export type Biome = 'meadow' | 'forest' | 'desert' | 'snowfield' | 'lake';
+/** Those after 'lake' are only found from generator 3 on. */
+export type Biome = 'meadow' | 'forest' | 'desert' | 'snowfield' | 'lake' | 'coast' | 'swamp' | 'jungle' | 'mountains' | 'autumn' | 'valley';
 
 export const chunkIndex = (lx: number, y: number, lz: number): number => (y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx;
 
 export function heightAt(seed: number, x: number, z: number, gen = GENERATOR): number {
+  if (gen >= 3) return height3(seed, x, z);
   const base = fbm2(seed, x / 90, z / 90, 4);
   const hills = fbm2(seed + 7, x / 40, z / 40, 3);
   const h = 8 + base * 28 + Math.max(0, hills - 0.55) * 30;
@@ -26,7 +29,8 @@ export function heightAt(seed: number, x: number, z: number, gen = GENERATOR): n
 }
 
 export function biomeAt(seed: number, x: number, z: number, gen = GENERATOR): Biome {
-  return biomeFor(seed, x, z, heightAt(seed, x, z, gen), seaLevel(gen));
+  const h = heightAt(seed, x, z, gen);
+  return gen >= 3 ? biome3(seed, x, z, h) : biomeFor(seed, x, z, h, seaLevel(gen));
 }
 
 function biomeFor(seed: number, x: number, z: number, h: number, sea: number): Biome {
@@ -85,6 +89,14 @@ export function generateChunk(seed: number, cx: number, cz: number, gen = GENERA
       const x = x0 + lx;
       const z = z0 + lz;
       const h = height(lx, lz);
+      if (gen >= 3) {
+        const biome = biome3(seed, x, z, h);
+        const [top, under] = ground3(seed, x, z, h, biome);
+        for (let y = 0; y <= Math.max(h, sea); y++) data[chunkIndex(lx, y, lz)] = y > h ? B.water : y < h - 3 ? B.stone : y < h ? under : top;
+        const plant = plant3(seed, x, z, h, biome, top);
+        if (plant !== B.air) data[chunkIndex(lx, h + 1, lz)] = plant;
+        continue;
+      }
       const biome = biomeFor(seed, x, z, h, sea);
       const beach = h <= sea;
       const snowLine = sea + 16;
@@ -117,18 +129,20 @@ export function generateChunk(seed: number, cx: number, cz: number, gen = GENERA
 
   // Trees may spill over chunk borders, so consider every tree cell near this chunk.
   const reach = 3;
-  for (let tx = Math.floor((x0 - reach) / TREE_CELL); tx <= Math.floor((x0 + CHUNK_SIZE + reach) / TREE_CELL); tx++) {
-    for (let tz = Math.floor((z0 - reach) / TREE_CELL); tz <= Math.floor((z0 + CHUNK_SIZE + reach) / TREE_CELL); tz++) {
-      const tree = cellTree(seed, tx, tz, gen);
+  const size = gen >= 3 ? CELL3 : TREE_CELL;
+  for (let tx = Math.floor((x0 - reach) / size); tx <= Math.floor((x0 + CHUNK_SIZE + reach) / size); tx++) {
+    for (let tz = Math.floor((z0 - reach) / size); tz <= Math.floor((z0 + CHUNK_SIZE + reach) / size); tz++) {
+      const newer = gen >= 3 ? tree3(seed, tx, tz) : null;
+      const tree = gen >= 3 ? newer : cellTree(seed, tx, tz, gen);
       if (!tree) continue;
       const ground = heightAt(seed, tree.x, tree.z, gen);
       if (gen >= 2 && isCave(seed, tree.x, ground, tree.z, (x, z) => heightAt(seed, x, z, gen), sea)) continue;
-      for (const t of treeShape(tree.x, ground, tree.z, tree.trunk, 2)) {
+      for (const t of newer ? shape3(newer, ground) : treeShape(tree.x, ground, tree.z, tree.trunk, 2)) {
         const lx = t.x - x0;
         const lz = t.z - z0;
         if (lx < 0 || lz < 0 || lx >= CHUNK_SIZE || lz >= CHUNK_SIZE || t.y >= HEIGHT) continue;
         const i = chunkIndex(lx, t.y, lz);
-        if (t.b === B.log || data[i] === B.air || data[i] === B.flower) data[i] = t.b;
+        if (isLog(t.b) || data[i] === B.air || isFlower(data[i])) data[i] = t.b;
       }
     }
   }
@@ -146,7 +160,7 @@ function isOpen(seed: number, x: number, z: number, h: number, gen: number): boo
       if (!data) chunks.set(`${cx},${cz}`, (data = generateChunk(seed, cx, cz, gen)));
       for (let y = h + 1; y < h + 8; y++) {
         const b = data[chunkIndex(x + dx - cx * CHUNK_SIZE, y, z + dz - cz * CHUNK_SIZE)];
-        if (b === B.log || b === B.leaves) return false;
+        if (isLog(b) || isLeaves(b)) return false;
       }
       const near = heightAt(seed, x + dx, z + dz, gen);
       if (Math.abs(near - h) > 3) return false;
@@ -162,12 +176,12 @@ function isOpen(seed: number, x: number, z: number, h: number, gen: number): boo
 /** A dry, open, fairly flat spot near the origin, with room in front (north). Deterministic. */
 export function findSpawn(seed: number, gen = GENERATOR): [number, number, number] {
   const sea = seaLevel(gen);
-  for (let r = 0; r < 600; r += 6) {
+  for (let r = 0; r < (gen >= 3 ? 1500 : 600); r += 6) {
     for (let a = 0; a < 16; a++) {
       const x = Math.round(Math.cos((a / 16) * Math.PI * 2) * r);
       const z = Math.round(Math.sin((a / 16) * Math.PI * 2) * r);
       const h = heightAt(seed, x, z, gen);
-      if (h > sea + 1 && h < sea + 14 && biomeAt(seed, x, z, gen) === 'meadow' && isOpen(seed, x, z, h, gen)) return [x + 0.5, h + 1, z + 0.5];
+      if (h > sea + 1 && h < sea + 14 && biomeAt(seed, x, z, gen) === 'meadow' && isOpen(seed, x, z, h, gen) && (gen < 3 || canSettle(seed, x, z))) return [x + 0.5, h + 1, z + 0.5];
     }
   }
   return [0.5, heightAt(seed, 0, 0, gen) + 1, 0.5];

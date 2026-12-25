@@ -1,5 +1,5 @@
 /** What furniture looks like, bumps into and needs round it. All our own designs. */
-import { B, BLOCKS, isSolid } from './blocks';
+import { B, BLOCKS, isSolid, isFlower } from './blocks';
 import { BED_HEAD, CLOTHS, WARDROBE_TOP, type Furniture, type Piece } from './furniture-table';
 import type { Box, GetBlock } from './shapes';
 import { HEIGHT } from './terrain';
@@ -150,7 +150,7 @@ export function furnitureBoxes(id: number, around: number, bump: boolean): Box[]
 
 // ---------- placing ----------
 
-const free = (id: number) => id === B.air || id === B.water || id === B.flower;
+const free = (id: number) => id === B.air || id === B.water || isFlower(id);
 const holds = (id: number) => { const s = BLOCKS[id]?.shape; return isSolid(id) || (!!s && s.half === 1 && /_(slab|stairs)$/.test(s.family)); };
 
 /** Why a piece can't go in this cell, in words for the player, or null if it can. */

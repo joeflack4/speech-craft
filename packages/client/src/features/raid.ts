@@ -1,6 +1,6 @@
 /** The enemy raid on screen: a red tint, its own music, the countdown, cracks and dust, and the menu. */
 import * as THREE from 'three';
-import { BLOCKS, RAID_BADGE, RAID_WARNING, blockBoxes, type Vec3 } from '@speech-craft/shared';
+import { BLOCKS, RAID_BADGE, RAID_WARNING, blockBoxes, settingFields, type RaidOptions, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerDeveloperSection, registerMenuSection, registerServerMessage, registerWorldEvent, type ClientGame } from '../hooks';
 import { registerItemIcon } from '../item-icons';
 import { buttonControl, note, para, rowOf, settingControls, toggleControl, withInfo } from '../menu';
@@ -88,7 +88,12 @@ registerMenuSection({
 
 registerDeveloperSection({
   id: 'raid', title: 'Raid', order: 80,
-  render(root, game) { root.append(...settingControls(game, 'raid')); },
+  render(root, game) {
+    // How close only matters while they go after players.
+    const { hunt } = game.options<RaidOptions>('raid');
+    const fields = settingFields('raid');
+    root.append(...settingControls(game, 'raid').filter((_, i) => hunt || fields[i].key !== 'near'));
+  },
 });
 
 // ---------- the server's news ----------

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  B, BLOCKS, BLOCK_LIST, Canvas, MOSSLING, PLAN_IDS, STRUCTURES, blockDrops, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, isLeaves, itemDef, placement, shapeId,
+  B, BLOCKS, BLOCK_LIST, Canvas, MOSSLING, PLAN_IDS, STRUCTURES, blockDrops, freeLeaf, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, isLeaves, itemDef, placement, shapeId,
   type ActionCall, type Edit, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { boxAt, boxKind, containersIn } from '../src/containers';
@@ -330,6 +330,14 @@ describe('a hurt plant', () => {
 });
 
 describe('leaves Pip builds for free', () => {
+  it('have a kind that gives none back for each tree of the newer lands', () => {
+    for (const key of ['leaves', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles'] as const) {
+      const free = freeLeaf(B[key]);
+      expect([free === B[key], isLeaves(free), BLOCKS[free].name, blockDrops(free, itemDef('shears'))]).toEqual([false, true, BLOCKS[B[key]].name, []]);
+      expect(freeLeaf(free)).toBe(free);
+    }
+    expect(freeLeaf(B.stone)).toBe(B.stone);
+  });
   const view = { pos: [0.5, 41, 11.5] as Vec3, yaw: 0, pitch: 0, hit: { block: [0, 40, 0] as Vec3, adjacent: [0, 41, 0] as Vec3 } };
   function pip() {
     const a = arena('survival');

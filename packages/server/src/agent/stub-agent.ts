@@ -36,6 +36,7 @@ const BLOCK_WORDS: [RegExp, string][] = [
   [/\btorch(es)?\b/, 'torch'],
   [/\bgrass\b/, 'grass'], [/\bdirt\b/, 'dirt'], [/\bcobble/, 'cobble'], [/\bstone\b/, 'stone'], [/\bsand\b/, 'sand'], [/\b(log|wood)\b/, 'log'],
   [/\bplanks?\b/, 'planks'], [/\bleaves\b/, 'leaves'], [/\bglass\b/, 'glass'], [/\bwater\b/, 'water'], [/\bbricks?\b/, 'brick'], [/\bsnow\b/, 'snow'],
+  [/\bjungle (wood|log)\b/, 'jungle_log'], [/\bamber (wood|log)\b/, 'amber_log'],
   [/\b(lamp|light|glow)\b/, 'lamp'], [/\bred\b/, 'wool_red'], [/\byellow\b/, 'wool_yellow'], [/\bgreen\b/, 'wool_green'], [/\bblue\b/, 'wool_blue'],
   [/\bpurple\b/, 'wool_purple'], [/\b(white|wool)\b/, 'wool_white'], [/\bflowers?\b/, 'flower'],
 ];
@@ -96,10 +97,16 @@ export class StubAgent implements Agent {
     }
     if (/\b(thank you|thanks|good job|nice work|awesome)\b/.test(t)) return done('Aww, thanks! That was fun. What next?');
     if (/\b(what can you do|help)\b/.test(t)) {
-      return done('I can build houses, towers and bridges, add waterfalls, ponds and rainbows, move or remove trees, change the time of day, and undo.');
+      return done('I can build houses, towers and bridges, add waterfalls, ponds and rainbows, move or remove trees, change the time of day or the weather, and undo.');
     }
     if (/\b(who are you|your name)\b/.test(t)) return done(`I'm ${this.persona.name}, your building helper!`);
     if (/\bhow are you\b/.test(t)) return done("I'm glowing, thanks for asking! Ready to build.");
+
+    const weather = /\b(stop|no more|end)\b.*\b(rain\w*|snow\w*|storm\w*|thunder)\b|\b(clear the sky|clear skies|clear weather)\b/.test(t) ? 'clear'
+      : /\b(storm\w*|thunder\w*)\b/.test(t) ? 'storm' : /\b(rain|rainy|raining|snow|snowing)\b(?!bow)/.test(t) ? 'rain' : undefined;
+    if (weather && (/\b(make|set|turn|change|switch|stop|start|let|end|clear)\b/.test(t) || t.split(' ').length <= 2)) {
+      return act('set_weather', { weather }, weather === 'clear' ? 'Okay, blue skies.' : `Okay, ${weather === 'storm' ? 'a little storm' : 'here comes the rain'}.`, undefined, 'happy');
+    }
 
     const time = /\b(night|midnight|dark)\b/.test(t) ? 'night' : /\b(sunset|evening|dusk)\b/.test(t) ? 'sunset'
       : /\b(noon|midday|daytime|day time|day|sunny)\b/.test(t) ? 'noon' : /\b(morning|sunrise|dawn)\b/.test(t) ? 'morning' : undefined;

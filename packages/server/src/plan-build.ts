@@ -5,7 +5,7 @@
  * ground, deep water or too much height are left out.
  */
 import {
-  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isLeaves, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
+  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isFlower, isLeaves, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
   type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3,
 } from '@speech-craft/shared';
 import { boxKind } from './containers';
@@ -70,7 +70,7 @@ function taken(state: GameState, x: number, z: number, level: number, byHand: bo
     if (isPlant(b) || isCrop(b) || (byHand && (boxKind(b) || isTilled(b)))) return true;
     const owner = state.ownerOf(x, y, z);
     if (owner) { if (!['flowers', 'path', 'fill'].includes(owner.kind)) return true; }
-    else if (byHand && y > level && b !== B.water && b !== B.flower && !isLeaves(b) && state.world.placed(x, y, z)) return true;
+    else if (byHand && y > level && b !== B.water && !isFlower(b) && !isLeaves(b) && state.world.placed(x, y, z)) return true;
   }
   return false;
 }

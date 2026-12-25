@@ -4,6 +4,10 @@ import { hash } from '@speech-craft/shared';
 const NIGHT = new THREE.Color(0x0b1030);
 const DAY = new THREE.Color(0x8cc4ff);
 const DUSK = new THREE.Color(0xf0946a);
+const OVERCAST = new THREE.Color(0x8b96ac);
+const FLASH = new THREE.Color(0xd9dcff);
+/** Set by the weather: how grey the sky is, and a soft brightening, each 0 to 1. */
+export const skyWeather = { gloom: 0, flash: 0 };
 
 function makeStars(): THREE.Points {
   const positions: number[] = [];
@@ -29,6 +33,8 @@ export class Sky {
   private stars = makeStars();
   private colour = new THREE.Color();
   private fog = new THREE.Fog(0x8cc4ff, 40, 100);
+  private clear = { near: 40, far: 100 };
+  private overcast = new THREE.Color();
 
   constructor(scene: THREE.Scene) {
     scene.add(this.sun, this.sun.target, this.hemi, this.sunDisc, this.moonDisc, this.stars);
@@ -39,8 +45,7 @@ export class Sky {
   }
 
   setDistance(chunks: number): void {
-    this.fog.near = chunks * 16 * 0.55;
-    this.fog.far = chunks * 16 * 0.98;
+    this.clear = { near: chunks * 16 * 0.55, far: chunks * 16 * 0.98 };
   }
 
   /** t: 0 midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset. */
@@ -49,17 +54,22 @@ export class Sky {
     const height = Math.sin(angle);
     const day = THREE.MathUtils.clamp(height * 3 + 0.4, 0, 1);
     this.colour.copy(NIGHT).lerp(DAY, day).lerp(DUSK, Math.max(0, 1 - Math.abs(height) * 4) * 0.75);
+    const { gloom, flash } = skyWeather;
+    this.colour.lerp(this.overcast.copy(OVERCAST).multiplyScalar(0.12 + 0.88 * day), gloom * 0.8).lerp(FLASH, flash * 0.3);
     this.fog.color.copy(this.colour);
-    this.sun.intensity = 1.5 * day;
-    this.hemi.intensity = 0.8 + 0.9 * day; // nights stay readable for young players
+    this.fog.near = this.clear.near * (1 - 0.45 * gloom);
+    this.fog.far = this.clear.far * (1 - 0.1 * gloom);
+    this.sun.intensity = 1.5 * day * (1 - 0.6 * gloom);
+    this.hemi.intensity = (0.8 + 0.9 * day) * (1 - 0.1 * gloom) + 0.4 * flash; // nights stay readable for young players
+    this.sunDisc.visible = this.moonDisc.visible = gloom < 0.35;
     const dir = new THREE.Vector3(Math.cos(angle), height, 0.35).normalize();
     this.sun.position.copy(around).addScaledVector(dir, 80);
     this.sun.target.position.copy(around);
     this.sunDisc.position.copy(around).addScaledVector(dir, 300);
     this.moonDisc.position.copy(around).addScaledVector(dir, -300);
     this.stars.position.copy(around);
-    (this.stars.material as THREE.PointsMaterial).opacity = 1 - day;
-    this.stars.visible = day < 0.95;
+    (this.stars.material as THREE.PointsMaterial).opacity = (1 - day) * (1 - gloom);
+    this.stars.visible = day < 0.95 && gloom < 0.9;
     this.sunDisc.lookAt(around);
     this.moonDisc.lookAt(around);
   }
