@@ -2,7 +2,7 @@
  * "How do I make a pickaxe?", answered from the recipe list without a model. Every word of the answer comes from the
  * game's own names; none of the player's words are repeated.
  */
-import { BLOCK_LIST, blockItem, bookRecipes, canCraft, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
+import { BLOCK_LIST, blockItem, bookRecipes, canCraft, farmSource, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
 
 const QUESTION = /^(?:(?:hey|hi|ok|okay|so|and)[, ]+)?(?:pip[,:]? +)?(?:how +(?:(?:do|can|would|should) +(?:i|you|we)|to) +(?:make|craft|get|build)|(?:what(?: +do +i +need|'?s +the +recipe| +is +the +recipe) +|recipe +)(?:to +make|for)) +(?:(?:a|an|some|the|more|my) +)?([a-z ]{2,30}?)(?: +please)?(?: +pip)?[ ?.!]*$/;
 /** Other words children use. */
@@ -26,15 +26,17 @@ function find(said: string, settings: WorldSettings, makeable: (item: string) =>
 }
 
 /** Names that take an "s" when there are several. */
-const COUNTED = new Set(['stick', 'log', 'flower', 'diamond', 'apple', 'arrow']);
-const name = (item: string, n = 1) => `${itemDef(item)!.name.toLowerCase()}${n > 1 && COUNTED.has(item) ? 's' : ''}`;
-const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+const COUNTED = new Set(['stick', 'log', 'flower', 'diamond', 'apple', 'arrow', 'moonroot', 'puffgourd', 'sapling']);
+export const name = (item: string, n = 1) => `${itemDef(item)!.name.toLowerCase()}${n > 1 && COUNTED.has(item) ? 's' : ''}`;
+export const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]) => `${n} ${name(item, n)}`));
 
 /** Where an item comes from, in one sentence. Storage blocks are not counted as a way to get what is in them. */
-function source(item: string, recipes: CraftRecipe[]): string | undefined {
+export function source(item: string, recipes: CraftRecipe[]): string | undefined {
   const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
   const title = itemDef(item)!.name;
+  const grown = farmSource(item);
+  if (grown) return grown;
   if (made?.place === 'furnace') return `${title}: put ${name(Object.keys(made.inputs)[0])} in a furnace, with coal or wood to burn.`;
   if (made) return `${title}: you need ${needs(made)}${made.place ? `, at a ${made.place}` : ''}.`;
   if (item === 'berries' || item === 'apple') return `${title}: dig leaves, and sometimes you find some.`;
@@ -52,7 +54,10 @@ export function recipeAnswer(text: string, settings: WorldSettings, have: Readon
   const first = source(item, recipes);
   if (!first) return null;
   const made = recipes.find((r) => r.output.item === item && !r.id.endsWith('_from_block'));
-  const more = Object.keys(made?.inputs ?? {}).map((input) => source(input, recipes)).filter(Boolean);
-  const open = made && !made.place ? ' Press E to make it.' : '';
+  const inputs = Object.keys(made?.inputs ?? {});
+  // And where to grow what goes into those, such as the goldtuft for dough.
+  const crops = inputs.flatMap((input) => Object.keys(recipes.find((r) => r.output.item === input)?.inputs ?? {})).filter(farmSource);
+  const more = [...new Set([...inputs, ...crops])].map((input) => source(input, recipes)).filter(Boolean);
+  const open = made && !made.place ? ' Press Tab to make it.' : '';
   return `${settings.mode === 'creative' ? 'In survival: ' : ''}${first}${open}${more.length ? ` ${more.join(' ')}` : ''}`;
 }

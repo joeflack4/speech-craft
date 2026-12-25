@@ -7,6 +7,8 @@ import { Avatar } from './avatar';
 import { Chunks } from './chunks';
 import { Entities } from './entities';
 import './features';
+import { bindFullscreen } from './fullscreen';
+import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
@@ -17,6 +19,7 @@ import { Player } from './player';
 import { Remotes } from './remote';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
+import { initSounds, setListening } from './sounds';
 import { Title } from './title';
 import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
@@ -28,8 +31,8 @@ const HELPER = 'Pip';
 const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
-  ['E', 'Bag, or all blocks'],
-  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['Esc or P', 'Menu'],
+  ['Tab or E', 'Bag, or all blocks'],
+  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
 ];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -162,6 +165,7 @@ function submit(text: string): void {
 }
 
 const music = new Music(settings);
+initSounds(settings);
 const vitals = new VitalsHud(() => send({ type: 'respawn' }));
 const title = new Title(settings, (code) => enter(code));
 const friends = new Friends();
@@ -170,6 +174,7 @@ const others = new Map<string, string>();
 const voice = new VoiceInput({
   listening(active) {
     music.setListening(active);
+    setListening(active);
     $('mic').classList.toggle('on', active);
     if (active) { avatar.setMood('listening'); flashHint('Listening… let go when you finish', 30); }
     else { avatar.setMood('idle'); hintUntil = 0; }
@@ -262,6 +267,11 @@ const clientGame: ClientGame = {
   edit: (edit) => localEdit(...edit),
   hint: flashHint,
   log: (text) => addLog('system', '', text),
+  lantern(strength) {
+    const shown = settings.lantern && settings.avatar;
+    avatar.flicker = shown ? strength : 0;
+    return shown;
+  },
   tint: (id, colour, pulse) => vitals.tint(id, colour, pulse),
   music: (id, track) => music.setOverride(id, track),
   openPanel(content, onClose) {
@@ -312,6 +322,7 @@ function toggleAvatar(): void {
   settings.avatar = !settings.avatar;
   avatar.visible = settings.avatar;
   $<HTMLInputElement>('avatar').checked = settings.avatar;
+  setPipOptions(settings, avatar);
   saveSettings(settings);
   flashHint(settings.avatar ? 'Pip is here' : 'Pip is hiding (still listening to chat)');
 }
@@ -322,9 +333,12 @@ function toggleFly(): void {
   flashHint(player.flying ? 'Flying: Space up, Shift down' : 'Walking');
 }
 
+/** Tab opens and closes the bag or the blocks, as E does. */
+const codeOf = (e: KeyboardEvent): string => (e.code === 'Tab' ? 'KeyE' : e.code);
+
 addEventListener('keydown', (e) => {
   if (!joined || !$('start').hidden || dead()) return;
-  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(); } else if (!e.repeat) each((f) => f.key?.(clientGame, e.code, true)); return; }
+  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true))) e.preventDefault(); return; }
   if (chatOpen()) { if (e.key === 'Escape') closeChat(false); return; }
   if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -333,7 +347,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { setMenu(true); return; }
   if (e.code === 'F4' || e.code === 'F3') { e.preventDefault(); toggleTrace(); return; }
   if (e.repeat) return;
-  if (each((f) => f.key?.(clientGame, e.code, true))) { e.preventDefault(); return; }
+  if (each((f) => f.key?.(clientGame, codeOf(e), true))) { e.preventDefault(); return; }
   if (e.code === 'KeyV') voice.start();
   if (e.code === 'KeyH') toggleAvatar();
   if (e.code === 'KeyF') toggleFly();
@@ -349,7 +363,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
   if (e.code === 'KeyV') voice.stop();
-  if (playing()) each((f) => f.key?.(clientGame, e.code, false));
+  if (playing()) each((f) => f.key?.(clientGame, codeOf(e), false));
 });
 addEventListener('blur', () => { keys.clear(); voice.stop(); });
 
@@ -361,6 +375,7 @@ addEventListener('mousemove', (e) => {
 });
 
 function localEdit(x: number, y: number, z: number, block: number): void {
+  each((f) => f.editing?.(clientGame, [x, y, z, block]));
   chunks.apply([[x, y, z, block]]);
   send({ type: 'edit', x, y, z, block });
   each((f) => f.edited?.(clientGame, [x, y, z, block]));
@@ -415,6 +430,14 @@ function bindMenu(): void {
   sensitivity.value = String(settings.sensitivity);
   avatarBox.checked = avatar.visible = settings.avatar;
   voiceBox.checked = settings.helperVoice;
+  const lanternBox = $<HTMLInputElement>('lantern');
+  lanternBox.checked = settings.lantern;
+  lanternBox.onchange = () => { settings.lantern = lanternBox.checked; saveSettings(settings); };
+  const voiceVolume = $<HTMLInputElement>('voicevolume');
+  const showVoiceVolume = () => { $('voicevolumeout').textContent = `${voiceVolume.value}%`; };
+  voiceVolume.value = String(Math.round(settings.voiceVolume * 100));
+  showVoiceVolume();
+  voiceVolume.oninput = () => { settings.voiceVolume = Number(voiceVolume.value) / 100; showVoiceVolume(); saveSettings(settings); };
   mode.value = settings.voiceMode;
   name.value = $<HTMLInputElement>('startname').value = settings.name;
   distance.oninput = () => {
@@ -425,6 +448,13 @@ function bindMenu(): void {
   };
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
+  const look = $<HTMLSelectElement>('piplook');
+  const fights = $<HTMLInputElement>('pipfights');
+  look.value = settings.pipLook;
+  fights.checked = settings.pipFights;
+  look.onchange = () => { settings.pipLook = look.value as typeof settings.pipLook; setPipOptions(settings, avatar); saveSettings(settings); };
+  fights.onchange = () => { settings.pipFights = fights.checked; setPipOptions(settings, avatar); saveSettings(settings); };
+  setPipOptions(settings, avatar);
   voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) speechSynthesis?.cancel(); saveSettings(settings); };
   mode.onchange = () => { settings.voiceMode = voice.mode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
   name.onchange = () => { settings.name = name.value.trim(); saveSettings(settings); };
@@ -432,6 +462,7 @@ function bindMenu(): void {
   $('trace').hidden = !settings.showTrace;
   $('trace').replaceChildren('Ask Pip something to see how it decides.');
   $('showtrace').onchange = () => toggleTrace();
+  bindFullscreen($<HTMLInputElement>('fullscreen'));
   $('resume').onclick = () => setMenu(false);
   // The server saves the world when its last player leaves.
   $('home').onclick = () => location.reload();
@@ -461,6 +492,7 @@ function queueEdits(edits: Edit[], animate: boolean): void {
 }
 
 function onMessage(msg: ServerMessage): void {
+  if (joined) each((f) => f.message?.(clientGame, msg));
   switch (msg.type) {
     case 'welcome': {
       myId = msg.id;
@@ -565,7 +597,8 @@ function onMessage(msg: ServerMessage): void {
       // Fly over only when something changed; for plain chat, stay by the player and face them.
       avatar.lookAtThing(msg.results.length ? (msg.focusPosition ?? null) : null, 4);
       showBubble(msg.reply);
-      if (settings.helperVoice) speak(msg.reply);
+      // A moment later than Pip's chirp, so they don't talk over each other.
+      if (settings.helperVoice) speak(msg.reply, settings.voiceVolume, msg.emote === 'neutral' ? 0 : 350);
       renderTrace($('trace'), { text: asked.text, reply: msg.reply, results: msg.results, trace: msg.trace, ms: performance.now() - asked.at });
       break;
     }
@@ -677,7 +710,7 @@ function frame(now: number): void {
   entities.update(dt);
   vitals.update(worldSettings.mode);
   each((f) => f.frame?.(clientGame, dt));
-  avatar.update(dt, camera.position, player.yaw);
+  avatar.update(dt, camera.position, player.yaw, world, player.pos);
 
   const hit = raycast(world, player.eye, player.direction, 6, false);
   highlight.show(world, hit?.block);
@@ -688,7 +721,7 @@ function frame(now: number): void {
     send({ type: 'state', pos: player.pos as Vec3, yaw: player.yaw, pitch: player.pitch });
   }
 
-  if (now > hintUntil) $('hint').textContent = document.pointerLockElement === canvas ? 'T: ask Pip   V: talk   Esc: menu' : 'Click the world to look around';
+  if (now > hintUntil) $('hint').textContent = document.pointerLockElement === canvas ? `Tab: ${worldSettings.mode === 'survival' ? 'bag' : 'blocks'}   T: ask Pip   V: talk   Esc: menu` : 'Click the world to look around';
 
   const bubble = $('bubble');
   bubble.hidden = now > bubbleUntil || !settings.avatar;

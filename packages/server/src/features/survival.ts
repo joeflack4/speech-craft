@@ -31,6 +31,8 @@ const STARVE_SECONDS = 4;
 const STARVE_FLOOR = 2;
 /** Blocks fallen without harm; each one more costs half a heart. */
 const SAFE_FALL = 3;
+/** Breezestone is full of air: landing on it does a third of the harm. */
+const SOFT: readonly number[] = [B.breezestone_ore, B.breezestone_block];
 export const BREATH_SECONDS = 12;
 const DROWN_SECONDS = 1.5;
 /** After a teleport, old positions may still arrive. */
@@ -224,6 +226,10 @@ const standing = (game: Game, [x, y, z]: Vec3): boolean => !!bodyBumps(game.stat
   || [0.01, 1].some((up) => BLOCKS[game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z))]?.shape?.family === 'ladder');
 const water = (game: Game, [x, y, z]: Vec3, up: number): boolean => game.getBlock(Math.floor(x), Math.floor(y + up), Math.floor(z)) === B.water;
 
+/** Whether any block under the feet is soft. Half on the edge of one counts. */
+const softUnder = (game: Game, [x, y, z]: Vec3): boolean => [x - 0.299, x + 0.299].some((ex) =>
+  [z - 0.299, z + 0.299].some((ez) => SOFT.includes(game.getBlock(Math.floor(ex), Math.floor(y - 0.05), Math.floor(ez)))));
+
 /** Falls are worked out from the positions the player's own game reports. */
 function falls(game: Game, player: GamePlayer, run: Run, dt: number): void {
   run.settling = Math.max(0, run.settling - dt);
@@ -238,7 +244,11 @@ function falls(game: Game, player: GamePlayer, run: Run, dt: number): void {
   if (!standing(game, pos)) { if (run.peak !== null) run.peak = Math.max(run.peak, pos[1]); return; }
   const fallen = run.peak === null ? 0 : run.peak - pos[1];
   run.peak = pos[1];
-  if (fallen > SAFE_FALL + 0.5) game.damagePlayer(player, Math.floor(fallen - SAFE_FALL), 'a long fall');
+  if (fallen <= SAFE_FALL + 0.5) return;
+  const harm = Math.floor(fallen - SAFE_FALL);
+  const soft = harm > 0 && softUnder(game, pos);
+  if (soft) hint(game, player, 'Puff! The breezestone softened your landing.');
+  game.damagePlayer(player, soft ? Math.floor(harm / 3) : harm, 'a long fall');
 }
 
 function breathe(game: Game, player: GamePlayer, run: Run, dt: number): void {

@@ -1,11 +1,14 @@
 /** The server part of each feature. One line each. */
 import './test-creature';
 import './survival';
+import './farming';
 import './tools';
+import './armor';
 import './shaped-blocks';
 import './containers';
 import './creatures';
 import './garden';
 import './raid';
+import './pip';
 // What Pip can't build with what is in the bag.
 import '../build-limits';

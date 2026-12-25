@@ -3,6 +3,7 @@ import {
   B, biomeAt, blockName, forwardFromYaw, raycast,
   type Candidate, type PlayerView, type Vec3,
 } from '@speech-craft/shared';
+import type { PipTurn } from './features/pip';
 import type { GameState, WorldObject } from './state';
 
 export interface TurnContext {
@@ -11,6 +12,8 @@ export interface TurnContext {
   view: PlayerView;
   places: Map<string, Vec3>;
   objects: Map<string, WorldObject>;
+  /** Fighting and crafting, set by features/pip.ts. */
+  pip?: PipTurn;
 }
 
 const REACH = 64;

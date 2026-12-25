@@ -1,6 +1,6 @@
 /**
  * Survival's rule for Pip: blocks come out of the bag, and go back only when something paid for is taken down, so none
- * are ever made from nothing. Water, leaves and flowers are free.
+ * are ever made from nothing. Water, leaves, flowers and tilling are free.
  */
 import { BLOCKS, blockItem, closedForm, itemDef } from '@speech-craft/shared';
 import { addItem, copySlots, countItems, takeItems, type Slots } from './inventory';
@@ -8,7 +8,7 @@ import type { Change, Transaction } from './state';
 
 export type Counts = Record<string, number>;
 
-const FREE = new Set(['air', 'water', 'leaves', 'flower']);
+const FREE = new Set(['air', 'water', 'leaves', 'flower', 'soil']);
 /** Things that can't be collected as they are may be paid for with what you do get. */
 const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt' };
 

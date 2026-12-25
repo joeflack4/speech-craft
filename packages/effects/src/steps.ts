@@ -39,7 +39,7 @@ export type StepResult = { path?: string[] } & (
 const listed = (options: string[]) => (options.length < 2 ? options.join('') : `${options.slice(0, -1).join(', ')} or ${options.at(-1)}`);
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-const vocabulary = (a: ActionSpec) => Object.values(a.params).flatMap((p) => (p.kind === 'choice' ? p.options.map((o) => `${o.label} ${o.id.replace(/[_-]/g, ' ')} ${o.hint ?? ''}`) : []));
+const vocabulary = (a: ActionSpec) => Object.values(a.params).flatMap((p) => (p.kind === 'choice' ? p.options.filter((o) => !o.quiet).map((o) => `${o.label} ${o.id.replace(/[_-]/g, ' ')} ${o.hint ?? ''}`) : []));
 export const actionOption = (a: ActionSpec): Option => ({ id: a.id, label: a.title, hint: a.description, examples: a.examples.slice(0, 4), vocabulary: vocabulary(a) });
 export const groupOption = (g: ActionGroup, actions: readonly ActionSpec[]): Option => ({
   id: g.id, label: g.label, hint: g.hint, examples: g.examples.slice(0, 4), vocabulary: actions.flatMap(vocabulary), phrases: actions.flatMap((a) => [a.title, ...a.examples]),

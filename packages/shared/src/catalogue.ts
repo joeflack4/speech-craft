@@ -1,3 +1,4 @@
+import { CROPS } from './crop-table';
 import type { ActionCall, ActionGroup, ActionSpec, Candidate, ChoiceOption, ParamSpec } from './agent-contract';
 
 const opts = (ids: readonly string[], hints: Record<string, string> = {}): ChoiceOption[] =>
@@ -68,6 +69,12 @@ export const CATALOGUE: ActionSpec[] = [
     id: 'add_feature', groups: ['build', 'nature'], title: 'Add a landscape feature', done: 'I added a {feature}', description: 'Add nature or scenery: water, hills, holes, plants, lamp posts and street lights, rainbow.',
     examples: ['add a waterfall here', 'put a lamp post by the house', 'plant a big tree', 'make a pond'],
     params: { feature: { kind: 'choice', label: 'Feature', options: opts(FEATURES, WORDS) }, size, at },
+  },
+  {
+    id: 'plant_field', groups: ['nature', 'build'], title: 'Plant a field', done: 'I planted a field', minProbability: 0.55,
+    description: 'Till the ground and sow a field of crops to eat. Not flowers, trees or a flower garden.',
+    examples: ['plant a field here', 'sow a farm of crops'],
+    params: { crop: { kind: 'choice', label: 'Crop', options: opts(['mixed', ...CROPS.map((c) => c.id)], { mixed: 'No crop was named' }), default: 'mixed' }, at },
   },
   {
     id: 'move_object', groups: ['change'], title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',

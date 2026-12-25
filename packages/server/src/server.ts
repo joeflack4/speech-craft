@@ -12,6 +12,7 @@ import {
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
+import { pipTurn } from './features/pip';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
@@ -94,7 +95,6 @@ export async function startServer(options: ServerOptions = {}) {
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
   const helper: Helper = options.agent ? { agent: options.agent, kind: 'custom', deciders: [] } : await makeHelper(dataDir);
-  const agent = helper.agent;
   const moderate = await loadModeration();
   let nextPlayer = 1;
   let sttRunning = 0;
@@ -286,7 +286,9 @@ export async function startServer(options: ServerOptions = {}) {
         broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: known, emote: 'happy', results: [], trace: [] });
         return;
       }
-      const ctx = buildContext(state, view, player.name);
+      const ctx = pipTurn(room.game, player, buildContext(state, view, player.name), text);
+      // Nothing of a mod that is off here is offered.
+      const agent = helper.for?.(room.game.settings) ?? helper.agent;
       const input: TurnInput = {
         text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: history.slice(-12),
         context: { summary: ctx.summary, candidates: ctx.candidates },

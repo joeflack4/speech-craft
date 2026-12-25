@@ -2,7 +2,8 @@
  * Contract between the game and the agent library (to be provided by @speech-craft/effects).
  * The game declares a catalogue of discrete actions; the agent picks from it; the game executes.
  */
-export interface ChoiceOption { id: string; label: string; hint?: string }
+/** `quiet`: its words don't say which action is meant, because other things are called that too. */
+export interface ChoiceOption { id: string; label: string; hint?: string; quiet?: boolean }
 
 export type ParamSpec =
   | { kind: 'choice'; label: string; options: ChoiceOption[]; default?: string }

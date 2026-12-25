@@ -1,6 +1,6 @@
 # Speech Craft
 
-A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper.
+A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper who can also walk beside you as a friend.
 Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". Kid friendly, multiplayer, runs on your own computer.
 
 ![Two players by a house and waterfall built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
@@ -77,12 +77,14 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
 | Hold right click with a bow | Draw; let go to shoot (survival) |
-| E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
+| Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
+| Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
-| H | Show or hide Pip |
+| H | Show or hide Pip (hidden, Pip does not fight) |
 | F4 | Show how Pip decided (also in the menu) |
+| F11 | Full screen on/off (also in the menu). The app starts in full screen and remembers your choice; Alt+Tab works as usual, and Esc never leaves it. In a browser, F11 and Esc are the browser's own |
 | Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
 
 ## Caves and ores
@@ -97,6 +99,8 @@ Under new worlds there are winding tunnels and large caverns. Some open on hills
 | Lanternstone | Glowing crystals on cave walls | Stone |
 | Breezestone | Pale stone inside high hills | Wood |
 
+When diamond lies within about 8 blocks, even behind rock, Pip's lantern flickers slowly and softly, more strongly the closer you are. It says nothing about which way, and ore that somebody placed doesn't count. Switch it off in the menu (Esc) with **Pip's lantern flickers near rare finds**; it also needs Pip to be showing.
+
 Each has a storage block, and you can ask Pip for any of them or to build with the blocks.
 Worlds saved before caves were added keep their ground exactly as it was. Make a new world to get caves.
 
@@ -107,6 +111,17 @@ Worlds saved before caves were added keep their ground exactly as it was. Make a
 - **Menu (Esc):** on/off, volume, how often, and a list of the six in-game tunes to play or stop at any time.
 - An [enemy raid](#enemy-raid) has a tune of its own while it lasts.
 - Music drops while you hold V and while Pip speaks.
+
+## Sound
+
+- Digging, breaking, placing and footsteps sound like what the block is made of. Doors, chests, water, ladders, your bag, tools, eating, the garden and Pip have sounds of their own.
+- Fighting: a swing, hits that sound heavier the harder they land, the bow and its arrows, being hurt, and each creature's warning, attack, hurt and going.
+- In a raid, blocks crack with each blow and break with the sound of their kind, doors and fences most of all.
+- Sounds in the world come from where they are and fade with distance. Caves echo, and now and then there is wind on hills, water, crickets at night and drips underground.
+- Menu (**Esc**): sounds on or off and their volume, next to the music's, and a separate volume for Pip's voice. Sounds get quieter while Pip speaks or the microphone is on, and rest while the window is hidden.
+- Nothing is told by sound alone: a creature winding up shows a **!** and a block being broken shows cracks, and both are pointed to at the edge of the screen when out of view.
+
+All of them are made in code as the game runs (`packages/client/src/sound-recipes.ts`), with no samples.
 
 ## Survival
 
@@ -120,7 +135,7 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 - **Chest** (8 planks, at a workbench): 27 slots, or 54 with two side by side (to place the second, point at the ground beside the first). A little picture above shows what there is most of. Breaking it puts everything in your bag, and it stays if that won't fit. Chests and furnaces work in creative too.
 - **Ask Pip** "how do I make a pickaxe?" and the answer comes from the recipe list, without any model.
 - **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
-- **Danger:** long falls and staying under water hurt, and there is no flying. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
+- **Danger:** long falls and staying under water hurt, and there is no flying. Landing on breezestone (the ore or the block) does a third of the harm, so a fall of up to 5 blocks onto it doesn't hurt at all. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
 - **Things on the ground:** what you dig with a full bag, and doors and ladders that fall, lie there to be picked up by walking close. They vanish after 5 minutes, except a fallen bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
 - **Pip and chests:** moving a build takes the chests and furnaces in it along, contents and all. Pip won't remove, resize, recolour, undo or build over one with things in it.
@@ -143,6 +158,25 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 - **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
 - **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
 - **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
+
+### Armor and shield
+
+Four pieces (helmet or cap, chest, legs, boots), made at a workbench from the table in `packages/shared/src/features/armor.ts`. In the bag, click an empty armor box to put on the best piece you have, or Shift click a piece. Shift click a worn one to take it off. A row of shields above your hearts shows how much it helps, and friends see what you wear.
+
+| Set | Made from | A full set takes off | Blows each piece lasts | Its own power |
+| --- | --- | --- | --- | --- |
+| Cloth | White wool | 24% | 40 | |
+| Iron | Iron | 50% | 150 | |
+| Diamond | Diamonds | 70% | 400 | |
+| Breezestone | Breezestone | 36% | 100 | Each piece takes an eighth off a fall (half with all four) |
+| Lanternstone | Lanternstone | 40% | 150 | Each piece makes creatures notice you from 10% nearer (40% with all four) |
+
+- **Pieces:** the helmet gives 20% of its set's share, the chest 40%, legs 25% and boots 15%. They take 4, 7, 5 and 3 of the material, and can be mixed.
+- **Limits:** no mix takes off more than 70%, and at least half a heart point (one of your 20) always gets through. Falls, drowning and hunger are not reduced by ordinary armor.
+- **Why these numbers:** a mossling's 3 points become about 2.3 in cloth, 1.5 in iron and 1 in diamond, so each step is felt while creatures still matter. Cloth is cheap and helps on the first night. The two ore sets protect less than iron and give a reason to choose them instead.
+- **Shield** (5 planks and 1 iron): hold it and hold the right button. It stops three quarters of what comes from in front (70 degrees to each side), before your armor takes its share. Raised within 0.4 seconds before a creature's blow, it pushes the creature back. It lasts 150 blocked blows. Doors and chests still open when you point at them.
+- **Wear** follows **Tools wear out**, with a warning before a piece breaks. Worn armor is kept or dropped by the same rule as your bag.
+- **Creative** has no armor: nothing is shown or worn, and what you wore is there again in survival.
 
 ## Creatures
 
@@ -173,11 +207,27 @@ In survival, creatures come out at night, and at any time in dark places under g
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
 - **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
 
+## Pip as a helper
+
+**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice and changes nothing for others.
+
+**Fighting.** Pip joins in when you hit a creature or a creature hurts you, or when you ask: "attack that mossling", "protect me", "get them off me". "Stop fighting" or "leave it alone" stops it until you ask again.
+
+- A hit is a quarter of what yours would be with what you hold (the lanternstone bonus at night too), never less than a quarter of a heart, about every 1.2 seconds.
+- Only hostile creatures within 10 blocks of you that you could see, and Pip stays within 8. Never players, plants or builds.
+- Creatures never go for Pip and nothing can hurt it. Its hits don't turn a creature round or stop its blow, so it is no shield.
+- What Pip finishes counts as yours, drops and all. Your tool is not worn by Pip.
+- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you. Others see your Pip as a lantern while it helps.
+
+**Crafting.** "Craft me a pickaxe", "make me some arrows". In survival Pip uses your bag and the rules of the crafting screen: a workbench or furnace must be within 6 blocks (a furnace also needs something to burn, and Pip does the baking at once). It makes the simple steps on the way, such as planks and sticks, all or nothing, and says what is missing. "A pickaxe" means the best one it can make, saving diamonds and other rare things until nothing else will do. In creative everything is free, so Pip just hands you the block.
+
+"Undo" never takes back crafting or fighting. Pip says so, and asking again takes back the building before that.
+
 ## Mods
 
 The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.
 
-### Glimmer Garden
+### Defense plants
 
 Plants that guard your home from creatures. Plant them on grass, dirt, sand or snow, one to a square, like placing a block. In creative they are free, on **E**. In survival you make them by hand in the bag screen, and **Pip** can tell you how.
 
@@ -202,7 +252,7 @@ Plants that guard your home from creatures. Plant them on grass, dirt, sand or s
 2. The server turns that into a short summary and a list of **candidates**: places ("where you are pointing", "by the water") and objects ("the stone house you built", "a tree 6 blocks away").
 3. The agent library ([packages/effects](packages/effects/README.md)) breaks the request into steps and answers small closed questions: which action from the **catalogue** (`packages/shared/src/catalogue.ts`), which size, which object. It can only choose; it never writes code or coordinates.
 4. Who answers, in order: **Jev** (TypeSafe's decision model, about 0.1-0.2 s), then a **Hugging Face chat model**, then **offline rules**. Fixed safety checks run first, then a model check.
-5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change can be undone.
+5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change to the world can be undone.
 6. The chat model writes Pip's reply from what really happened. Refusals and bad news use fixed words.
 
 A typical request takes 1-2 seconds. Press **F4** to see every question, who answered it, how sure it was and how long it took.
@@ -269,7 +319,8 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
 - Tools: there is no hoe until farming comes, and no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow. There are no animals, and no sound effects (there is [music](#music)).
+- Water does not flow. There are no animals.
+- Sounds: you don't hear other players' footsteps, digging or swings. A browser plays nothing until your first click or key press.
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
 - Dark is worked out roughly (night, or three blocks overhead, and no lamp within 7), not from real light.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
@@ -288,4 +339,4 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, with no samples.
+GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the sound effects, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, and the sounds from the table in `packages/client/src/sound-recipes.ts`, both with no samples.

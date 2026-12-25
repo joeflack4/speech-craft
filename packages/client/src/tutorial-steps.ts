@@ -54,8 +54,8 @@ export const PARTS: Part[] = [
     { id: 'survival', title: 'Try survival', text: 'Press Esc and switch Creative mode off. Your hearts appear above the blocks.', see: (now) => now.survival },
     { id: 'dig', mode: 'survival', title: 'Dig', text: 'In survival, hold the left button on a block until it breaks.', hear: (what) => 'edit' in what && what.edit[3] === 0 },
     { id: 'collect', mode: 'survival', title: 'Collect wood', text: 'Find a tree and dig its trunk, so a Wood Log goes into your bag.', see: (now) => now.logs > 0 },
-    { id: 'bag', mode: 'survival', title: 'Open your bag', text: 'Press E to see what you have collected.', see: (now) => now.bagOpen },
-    { id: 'planks', mode: 'survival', title: 'Craft planks', text: 'Open your bag with E and click Planks. Then close it.', see: (now) => now.planks > 0 },
+    { id: 'bag', mode: 'survival', title: 'Open your bag', text: 'Press Tab to see what you have collected.', see: (now) => now.bagOpen },
+    { id: 'planks', mode: 'survival', title: 'Craft planks', text: 'Open your bag with Tab and click Planks. Then close it.', see: (now) => now.planks > 0 },
     { id: 'creative', title: 'Back to creative', text: 'Press Esc and switch Creative mode on again. You can do this whenever you like.', see: (now) => !now.survival },
   ] },
 ];

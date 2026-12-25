@@ -40,7 +40,7 @@ Never change what a released version makes, or the ground moves under people's b
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
-- `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` and `playerAttacks` can return a different amount; `allowEdit` can return false.
+- `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` (which is told where a blow came from) and `playerAttacks` can return a different amount; `allowEdit` can return false.
 - `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it.
 
 The `game` object (one for each open world):
@@ -73,6 +73,12 @@ For anything that flies: arrows now, and thrown or shot things for other feature
 
 `TOOL_MATERIALS` and `KINDS` in the shared file make every tool. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
 
+## Armor and shield (`features/armor.ts`)
+
+`ARMOR_MATERIALS` and `ARMOR_PIECES` in the shared file make every piece; `item.armor` has its slot and share, and `usesOf(item)` how long anything lasts. The server keeps the four worn slots in the player's survival record (`wornOf`), and its `playerHurt` hook takes off `softened(amount, shield, armor)`. Causes in `UNARMORED` go past it, so give a new harm of that sort a name listed there. Only harm with a `from` can be blocked.
+
+On the client, `dress(figure, itemIds)` in `armor-art.ts` puts pieces on any `Figure` (`{ body, head }`, as `explorer` in `remote.ts` makes) and returns how to take them off. `heldThings` in `features/tools.ts` gives an item a shape and pose of its own, and `bagAddon` in `features/survival.ts` adds to the bag window.
+
 ## Hostile creatures (`features/creatures.ts`)
 
 Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids), `NIGHTS` and `WORLD_LIMIT`. The server file has:
@@ -90,7 +96,7 @@ A projectile's `spares` is a faction it passes through. A client model may have 
 
 ## Writing a mod
 
-A mod is a feature with a switch. Glimmer Garden is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
+A mod is a feature with a switch. Defense plants is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
 
 1. **Switch.** `registerMod({ id: 'garden', name, description })` in the shared file. It shows up in the Mods section, off.
 2. **Hide everything while off.**
@@ -116,23 +122,46 @@ A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop`
 - `raid-damage.ts` holds `state.broken` (saved in `world.json`): `breakBlock` moves a block from the world to the list and `mend` moves it back. Raids give no items. Code that changes what Pip built should call `mendObject` first, as the executor does.
 - `startRaid`, `stopRaid`, `repair` and `raiding` are exported for other features.
 
+## Pip (`features/pip.ts`)
+
+- Shared: `PIP_FIGHT` holds every number; `PIP_ACTIONS` (`attack`, `stop_fighting`, `craft_item`) are added to `CATALOGUE`. `catalogueFor(settings)` is the catalogue for one world, without the items of mods that are off; pass it to `validateCall`. A choice option marked `quiet` is not a sign of which action is meant.
+- Server: `pipTurn(game, player, context, text)` adds creature candidates (`refType: 'creature'`) and gives the executor Pip's actions. Fighting is a system: the server picks the target and deals the hits, with `{ player, pip: true }` as who did it. Behaviour that reacts to a player's hit should ignore those. `pip-craft.ts` plans crafting on a copy of the bag. Hearts and equipment for Pip (issue 63) would go on `Fighter` and `strength`.
+- Client: `pip:options` tells the server the player's switches; `pip:aim` and `pip:strike` say what each player's Pip is doing. Where Pip is on screen is the client's business: `avatar.ts` (both looks) and `pip-friend.ts` (walking).
+
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
-- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, edited, pipDid, key, mouse })`: `key` and `mouse` can return true to replace the usual action, such as breaking a block.
+- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, message, editing, edited, pipDid, key, mouse })`: `message` sees each server message and `editing` your own edit before the world changes. `key` and `mouse` can return true to replace the usual action, such as breaking a block.
 - `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
 - `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. An `order` below 0 puts a section at the top of the menu. They are drawn again when settings change.
 - Controls from `menu.ts`: `numberControl`, `toggleControl`, `choiceControl`, `buttonControl`, `rowOf`, `note`, and `settingControls(game, feature)`, which makes controls for everything in `registerFeatureSettings`.
 
 The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
 
+- `lantern(strength)` makes Pip's lantern flicker, 0 to 1, and says false if Pip is hidden or the menu switch is off. `features/lantern.ts` uses it for natural rare ore (`RARE` in `src/lantern.ts`, searched by the client itself; `world.placed` tells placed blocks apart).
+
 - `tint(id, colour | null, pulse?)` colours the screen.
 - `music(id, track | null)` loops `packages/client/public/music/<track>.ogg` instead of the usual music. It follows the player's volume and mute.
 - `openPanel(element, onClose?)` and `closePanel()` show a window, such as an inventory, and free the mouse.
 
+## Sounds (`packages/client/src/sounds.ts`)
+
+`play(name, { at?, volume? })` plays a sound. With `at` it comes from that side and fades with distance. The table is `RECIPES` in `sound-recipes.ts`; a feature adds its own with `registerSound(name, recipe)`, in layers of soft tones and filtered noise:
+
+```ts
+registerSound('mymod_ping', { layers: [{ wave: 'sine', freq: 880, length: 0.2, gain: 0.2 }], far: 20 });
+play('mymod_ping', { at: pos });
+```
+
+- `gap` is the least seconds between two of the same name, `far` how many blocks it carries, `important` marks a warning (kept over a crowd and less quietened by speech), `vary` how much the pitch changes. There is room for 14 sounds at once, 20 with warnings, and a limiter at the end.
+- When each plays is in `features/sounds.ts`, mostly worked out from the server's messages (the `message` hook), so a feature's server part needs nothing extra.
+- A block gets its digging, breaking, placing and step sounds from `materialOf`, by its key (stone if nothing else matches). A creature needs `_idle`, `_warn`, `_attack`, `_hurt` and `_gone`; give it a voice and an attack in `VOICES` and `ATTACKS`.
+- What a sound tells must also be seen.
+- `await window.sounds.render(name)` in the console renders one without playing it, for checking its length and peak.
+
 ## Health
 
-20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Damage has half a second of safety after each hit, and three seconds after a respawn.
+20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Landing with breezestone ore or a breezestone block under any part of the feet (`SOFT`) does a third of the fall harm, rounded down. Damage has half a second of safety after each hit, and three seconds after a respawn.
 
 ## Items on the ground (`packages/server/src/dropped-items.ts`)
 
@@ -167,6 +196,10 @@ Chests and furnaces keep their slots in `state.containers`, by kind and position
 - A block and its contents only move together: `lift` and `putDown`. A moved build's containers are listed in the transaction's `carried`, so undo and redo bring them back.
 - Anything that changes blocks for Pip must not remove a container with things in it: the executor checks with `fullInside` and `overwritten`, and undo with `replayProblem`.
 - `game.setBlock` from a new feature does not check. Leave container blocks alone there, or use `contentsAt` first.
+
+## Farming (`features/farming.ts`)
+
+Blocks 80-99 are in `shared/src/crop-table.ts`: tilled soil (dry and wet), four stages for each of the `CROPS`, and two sapling stages. A block of kind `crop` is drawn like a flower, walked through and seen through, and Pip and raiders leave it alone. The stage is the block, so nothing else is saved; `state.farm` holds where they are. The server grows them once a second while anyone is in the world, twice as fast with water within `WATER_REACH`, and turns unused soil back to dirt. Random choices come from `farmDice`. Cooked food is ordinary furnace and workbench recipes. Pip's `plant_field` is in `server/src/field.ts`.
 
 ## Creative, survival and the tutorial
 
