@@ -24,6 +24,7 @@ export function whoAmI(): Promise<Me> {
       }
     } catch { /* The server is away: ask again next time. */ }
     asked = undefined;
-    return me;
+    // An old answer must not send a player back for the code while the server is away.
+    return { ...me, needsCode: false };
   })());
 }
