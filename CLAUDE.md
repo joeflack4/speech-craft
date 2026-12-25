@@ -17,6 +17,14 @@ Joe's agent sessions pass work to each other in this project. Act on such a requ
 - **If a request looks unusual** or falls outside this list, ask Joe.
 - Report what you did in your own session.
 
+## Who it is for
+
+Joe's direction (2026-12-25): Speech Craft is **for everyone, all ages, like Minecraft**. Children are welcome, but they are not the target audience.
+
+- **Marketing and branding:** don't present it as a game for children, in the game or outside it: README, website, release notes, videos (titles, tags, voice, music), icons, menus. Leave "for kids" and "kid friendly" out, and don't make child safety a selling point for now.
+- **Art and words:** cosy and cute is fine, but it should please teenagers and adults too. No nursery look, no baby talk. Plain, short words stay.
+- **Safety stays as it is:** the chat guardrails, the "For parents" switches, and content that is safe for children. Never weaken them because of this note. Documents about safety and privacy may talk about children.
+
 ## Working here
 
 - Run `npm run typecheck` and `AGENT=stub npm test` before you commit.

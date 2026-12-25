@@ -1,7 +1,7 @@
 # Speech Craft
 
 A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper who can also walk beside you as a friend.
-Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". Kid friendly, multiplayer, runs on your own computer.
+Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". For all ages, multiplayer, runs on your own computer.
 
 ![Two players by a house and waterfall built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
 
