@@ -394,19 +394,19 @@ const marketStall: Gen = (c) => {
   const a = pick(c.args.size, [1, 2, 2, 3, 3]);
   const step = 2 * a + 3;
   const hu = Math.floor((n * step) / 2);
-  c.prepare(hu, 3, 7, B.cobble);
+  c.prepare(hu, 3, 8, B.cobble);
   const stripes = c.args.material === 'auto' ? [B.wool_red, B.wool_blue, B.wool_green]
     : [p.roof, B.wool_blue, B.wool_yellow];
   const goods = [B.wool_red, B.wool_yellow, B.wool_green, B.flower, B.wool_purple, B.lamp];
   for (let i = 0; i < n; i++) {
     const m = Math.round((i - (n - 1) / 2) * step);
     for (let u = -a; u <= a; u++) for (let w = -1; w <= 1; w++) c.set(m + u, 0, w, p.floor);
-    for (const u of [-a, a]) for (const w of [-1, 1]) for (let v = 1; v <= (w < 0 ? 3 : 4); v++) c.set(m + u, v, w, p.trim);
+    for (const u of [-a, a]) for (const w of [-1, 1]) for (let v = 1; v <= (w < 0 ? 4 : 5); v++) c.set(m + u, v, w, p.trim);
     for (let u = -a; u <= a; u++) {
       const stripe = (u + a) % 2 ? B.wool_white : stripes[i % stripes.length];
-      for (let w = -2; w <= 1; w++) c.set(m + u, w < 0 ? 4 : 5, w, stripe);
+      for (let w = -2; w <= 1; w++) c.set(m + u, w < 0 ? 5 : 6, w, stripe);
       // A scalloped edge in front.
-      if ((u + a) % 2 === 0) c.set(m + u, 3, -2, stripe);
+      if ((u + a) % 2 === 0) c.set(m + u, 4, -2, stripe);
     }
     // The counter with things to sell, and shelves behind.
     for (let u = -a + 1; u <= a - 1; u++) {
