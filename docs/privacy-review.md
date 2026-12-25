@@ -25,6 +25,7 @@ How to read it:
 | The internet address of the computer that runs the game | The same services see it, as with any connection | Up to them |
 | Sound of a voice, with whisper (it comes with the installed game) | The computer that runs the game. The speech program and model are in the installer, so nothing is fetched to use them | Only in memory, until it is text. A page that can't make a WAV has it converted by ffmpeg in a temporary file, deleted at once; one left by a crash is deleted at a later start |
 | Sound of a voice, with the browser's speech service | The browser's maker, after a yes. That it leaves the computer is how these browsers are known to work; it can't be seen in our code | Up to them |
+| What Pip says, with an (online) voice picked in the menu. It can hold the player's name | The voice's maker, such as Microsoft or Google. Without that pick, only voices on the computer are used | Up to them |
 | Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted (a deleted world is kept until somebody removes it for good). Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
 | Position and builds | Other players; builds are in the save file | Builds until the world is deleted |

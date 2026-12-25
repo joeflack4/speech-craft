@@ -402,7 +402,8 @@ The game listens only while you hold **V** or the Talk button, with a red sign o
 - It takes a second or a few from letting go of **V** to the words, longer on an old or busy computer. A recording stops by itself after 20 seconds.
 - **The browser's speech recognition** is used only where whisper isn't set up (or if you pick it in the menu), and only after a grown-up has read the notice and said yes. In Chrome and Edge it **sends the sound to the browser maker's online service**. The desktop app doesn't have it.
 - With neither, Pip says so, and you can type.
-- Spoken replies only use voices that are on the computer, because the others send the text away.
+- Spoken replies use the best English voice on the computer. The menu (**Esc**, "Pip's voice") lists others, with speed, pitch and **Try it**. Some browsers list **(online)** voices, which send Pip's words to their maker: those are only used if you pick one. [What an even better voice would take](docs/voices.md).
+- Pip stops talking when you hold **V** or ask something new. If an answer takes long, Pip says something like "Let me think" first.
 
 ## How large a world can grow
 
