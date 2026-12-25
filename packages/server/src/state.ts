@@ -5,6 +5,7 @@ import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid,
   WEATHERS, type BuildArgs, type Edit, type Plan, type Vec3, type Weather, isLeaves,
 } from '@speech-craft/shared';
+import { Hands, guessHands, type Mark } from './by-hand';
 import { lift, putDown, type Box } from './containers';
 
 export interface Recipe { type: 'structure' | 'feature' | 'area' | 'plan'; kind: string; args: BuildArgs; shape?: string; plan?: Plan }
@@ -45,6 +46,11 @@ export interface Transaction {
   restored?: Change[];
   /** Chests and furnaces that went along with a move, from and to. Their blocks aren't in `changes`. */
   carried?: [Vec3, Vec3][];
+  /** How many blocks had been placed by hand when it was made: undo and redo leave those placed later. */
+  seq?: number;
+  /** Marks of hand-placed blocks that it built over, and blocks of theirs that it carried somewhere. */
+  unmarked?: [string, Mark][];
+  handMoved?: Edit[];
 }
 
 export const newTransaction = (by: string): Transaction => ({ by, changes: [], added: [], removed: [] });
@@ -69,6 +75,10 @@ export class GameState {
   world: World;
   objects = new Map<string, WorldObject>();
   private cellIndex = new Map<string, string>();
+  /** What people placed by hand (by-hand.ts). */
+  hands = new Hands();
+  /** Set while a player's own action is changing blocks. */
+  byPlayer = false;
   undoStack: Transaction[] = [];
   redoStack: Transaction[] = [];
   /** What is in each chest and furnace, by kind and position. */
@@ -122,10 +132,38 @@ export class GameState {
     const prev = this.get(x, y, z);
     if (prev === b || !this.world.setBlock(x, y, z, b)) return false;
     tx?.changes.push([x, y, z, prev, b]);
+    if (this.byPlayer) this.hands.note(x, y, z, prev, b);
     this.pending.set(key(x, y, z), [x, y, z, b]);
     if (isFarm(b)) this.farm.add(key(x, y, z)); else this.farm.delete(key(x, y, z));
     this.dirty = true;
     return true;
+  }
+
+  byHand = (x: number, y: number, z: number): boolean => this.hands.is(x, y, z, this.get(x, y, z));
+
+  /** A copy to try things out on: nothing done to it touches this one. */
+  scratch(): GameState {
+    const copy = new GameState(this.seed, this.gen);
+    const real = this.world;
+    const mine = new Map<string, number>();
+    const world: World = Object.create(real);
+    world.getBlock = (x, y, z) => mine.get(key(x, y, z)) ?? real.getBlock(x, y, z);
+    world.setBlock = (x, y, z, b) => (y < 1 || y >= HEIGHT ? false : (mine.set(key(x, y, z), b), true));
+    world.placed = (x, y, z) => { const b = mine.get(key(x, y, z)); return b === undefined ? real.placed(x, y, z) : b !== B.air; };
+    copy.world = world;
+    copy.objects = new Map(this.objects);
+    copy.cellIndex = new Map(this.cellIndex);
+    copy.hands = this.hands.copy();
+    copy.containers = { ...this.containers };
+    copy.broken = new Map(this.broken);
+    for (const at of this.farm) copy.farm.add(at);
+    copy.nextObject = this.nextObject;
+    copy.lastObjectId = this.lastObjectId;
+    copy.lastBy = new Map(this.lastBy);
+    copy.setTime(this.time);
+    copy.weather = this.weather;
+    copy.weatherOn = this.weatherOn;
+    return copy;
   }
 
   /** The cells changed since the last drain. */
@@ -268,29 +306,41 @@ export class GameState {
 
   commit(tx: Transaction): void {
     if (isEmpty(tx)) return;
+    for (const [x, y, z, , next] of tx.changes) {
+      const mark = next !== B.air && this.hands.take(x, y, z);
+      if (mark) (tx.unmarked ??= []).push(mark);
+    }
+    for (const cell of tx.handMoved ?? []) this.hands.carried(cell);
+    tx.seq = this.hands.seq;
     this.undoStack.push(tx);
     if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
     this.redoStack = this.redoStack.filter((t) => t.by !== tx.by);
     this.dirty = true;
   }
 
-  private replay(tx: Transaction, backwards: boolean): void {
+  /** `keep`: leave what has been placed by hand since. */
+  private replay(tx: Transaction, backwards: boolean, keep: boolean): void {
     const changes = backwards ? [...tx.changes].reverse() : tx.changes;
-    const carried = tx.carried ?? [];
+    const since = (x: number, y: number, z: number) => keep && this.hands.since(x, y, z, this.get(x, y, z), tx.seq ?? 0);
+    const carried = (tx.carried ?? []).filter((pair) => !since(...pair[backwards ? 1 : 0]));
     const lifted = lift(this, carried.map((pair) => pair[backwards ? 1 : 0]));
     for (const [x, y, z, prev, next] of changes) {
       const [from, to] = backwards ? [next, prev] : [prev, next];
-      if (same(from, this.get(x, y, z))) this.set(x, y, z, to);
+      if (same(from, this.get(x, y, z)) && !since(x, y, z)) this.set(x, y, z, to);
     }
     putDown(this, lifted, (at) => carried.find((pair) => String(pair[backwards ? 1 : 0]) === String(at))![backwards ? 0 : 1]);
     for (const obj of backwards ? tx.added : tx.removed) this.unindex(obj.id);
     for (const obj of backwards ? tx.removed : tx.added) this.index(obj);
+    if (keep) {
+      for (const [at, mark] of tx.unmarked ?? []) if (backwards) this.hands.give(at, mark); else this.hands.drop(at);
+      if (!backwards) for (const cell of tx.handMoved ?? []) this.hands.carried(cell);
+    }
     if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);
     if (tx.weather) this.setWeather(tx.weather[backwards ? 0 : 1]);
   }
 
   /** Takes back a change that is not yet in the history. */
-  revert(tx: Transaction): void { this.replay(tx, true); }
+  revert(tx: Transaction): void { this.replay(tx, true, false); }
 
   /** The change step() would undo or redo. */
   peek(by: string, redo: boolean): Transaction | undefined {
@@ -303,7 +353,7 @@ export class GameState {
     const i = from.map((t) => t.by).lastIndexOf(by);
     if (i < 0) return undefined;
     const [tx] = from.splice(i, 1);
-    this.replay(tx, !redo);
+    this.replay(tx, !redo, true);
     (redo ? this.undoStack : this.redoStack).push(tx);
     this.dirty = true;
     return tx;
@@ -316,7 +366,7 @@ export class GameState {
     const file = join(dir, 'world.json');
     const data = {
       version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: this.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
-      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
+      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), hands: this.hands.save(), handSeq: this.hands.seq, containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data));
     renameSync(`${file}.tmp`, file);
@@ -342,6 +392,7 @@ export class GameState {
     state.lastObjectId = data.lastObjectId;
     state.lastBy = new Map(data.lastBy ?? []);
     for (const obj of data.objects ?? []) state.index(obj);
+    state.hands = data.hands ? new Hands(data.hands, data.handSeq) : guessHands(state.seed, state.gen, data.edits, (x, y, z, b) => !!state.ownerOf(x, y, z)?.cells.some((c) => c[0] === x && c[1] === y && c[2] === z && same(c[3], b)));
     state.undoStack = data.undo ?? [];
     state.redoStack = data.redo ?? [];
     state.containers = data.containers ?? {};

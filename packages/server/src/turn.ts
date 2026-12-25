@@ -36,6 +36,8 @@ const key = ([x, y, z]: readonly number[]) => `${x},${y},${z}`;
 export interface Turned {
   obj: WorldObject;
   stages: Vec3[][];
+  /** What was placed by hand and has been carried round with it: where each is now, and where it was. */
+  carried: { from: Vec3; to: Edit }[];
   /** Where a block that was at `at` is now. */
   shift: (at: Vec3) => Vec3;
 }
@@ -112,6 +114,7 @@ export function turnObject(
   for (const [x, y, z] of extras) own.add(key([x, y, z]));
   const moved = cells.map(turned);
   const hand = extras.map(turned);
+  const carried = extras.flatMap(([x, y, z, b]) => (state.byHand(x, y, z) ? [{ from: [x, y, z] as Vec3, to: turned([x, y, z, b]) }] : []));
   const drawnAgain = !!recipe && recipe.type !== 'plan' && (recipe.type === 'area' || FOLLOWS_LAND.has(recipe.kind));
   if (!drawnAgain) {
     const problem = noRoom(state, obj, [...moved, ...hand], own, body);
@@ -133,7 +136,8 @@ export function turnObject(
       const problem = noRoom(state, obj, [...blocks, ...hand], own, body);
       if (problem) return problem;
     }
-    const all = new Map(blocks.filter(([x, y, z, b]) => b !== B.air || !state.ownerOf(x, y, z)).map((c) => [key(c), c]));
+    // Air that was dug out never takes away what was placed by hand.
+    const all = new Map(blocks.filter(([x, y, z, b]) => b !== B.air || (!state.ownerOf(x, y, z) && !state.byHand(x, y, z))).map((c) => [key(c), c]));
     // What stood on the ground still does, unless it is over water now.
     if (!drawnAgain && !obj.natural) {
       for (const at of lowest.values()) {
@@ -141,7 +145,7 @@ export function turnObject(
         const [x, y, z] = shift([at[0], at[1], at[2]]);
         const ground = state.ground(x, z);
         if (state.get(x, ground + 1, z) === B.water) continue;
-        for (let v = ground + 1; v < y; v++) if (!isSolid(state.get(x, v, z))) all.set(key([x, v, z]), [x, v, z, B.dirt]);
+        for (let v = ground + 1; v < y; v++) if (!isSolid(state.get(x, v, z)) && !state.byHand(x, v, z)) all.set(key([x, v, z]), [x, v, z, B.dirt]);
       }
     }
     const next = state.stamp([...all.values()].sort((a, b) => a[1] - b[1]), {
@@ -150,5 +154,5 @@ export function turnObject(
     made = { obj: next, stages: [] };
   }
   for (const [x, y, z, b] of hand) state.set(x, y, z, b, tx);
-  return { ...made, shift };
+  return { ...made, carried, shift };
 }

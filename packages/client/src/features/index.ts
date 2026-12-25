@@ -15,6 +15,8 @@ import './block-picker';
 import './containers';
 import './animals';
 import './thinking';
+// Before furniture, so that Y answers a build that is waiting.
+import './preview';
 import './furniture';
 import './weather';
 import './pip';

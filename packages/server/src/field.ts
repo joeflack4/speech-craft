@@ -25,6 +25,8 @@ export function plantField(state: GameState, [cx, cy, cz]: Vec3, wanted: string,
       const above = state.get(x, y + 1, z);
       if (!crop || state.farm.size >= FARM_LIMIT - 1 || Math.abs(y + 1 - cy) > 3 || state.ownerOf(x, y, z)) continue;
       if (!tillable(state.get(x, y, z)) || (above !== B.air && !isFlower(above))) continue;
+      // Ground and flowers that somebody placed stay as they are.
+      if ((state.byHand(x, y, z) && !isTilled(state.get(x, y, z))) || state.byHand(x, y + 1, z)) continue;
       state.set(x, y, z, wetAt(state.get, x, y, z) ? B.wet_soil : B.soil, step);
       state.set(x, y + 1, z, crop.stages[0], step);
       left.set(crop, left.get(crop)! - 1);
