@@ -4,6 +4,7 @@ import { CHUNK_SIZE, HEIGHT, MAX_LIGHT, chunkKey, lightCost, lightFrom, lightInd
 import { litByCells, setLightSampler } from './light';
 import type { FromWorker, ToWorker } from './mesh.worker';
 import type { Layer, MeshData } from './mesher';
+import { surface } from './surface';
 import { tiled } from './tiled';
 
 const MAX_IN_FLIGHT = 4;
@@ -31,6 +32,7 @@ export class Chunks {
       glass: tiled(litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false }))),
       glow: tiled(new THREE.MeshBasicMaterial(lit)),
     };
+    Object.values(this.materials).forEach(surface);
     this.post({ type: 'init', seed, gen: world.gen, edits });
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.install(e.data);
     setLightSampler((x, y, z) => this.lightAt(x, y, z));
