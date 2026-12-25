@@ -445,7 +445,8 @@ export function animalCandidates(game: Game, player: GamePlayer, text: string): 
   return list.filter((e) => ownedBy(e, player) || (!e.state.owner && !kinds.has(e.kind) && !!kinds.add(e.kind))).map((e) => {
     const kind = animalTitle(e.kind).toLowerCase();
     const d = Math.round(apart(player.pos, e.pos));
-    const who = e.state.name ? `${String(e.state.name)} the ${kind}` : ownedBy(e, player) ? `your pet ${kind}` : `a ${kind}`;
+    // This can go to a model, so a name is only in it if the message has it already.
+    const who = e.state.name && said.includes(String(e.state.name).toLowerCase()) ? `${String(e.state.name)} the ${kind}` : ownedBy(e, player) ? `your pet ${kind}` : `a ${kind}`;
     return { id: e.id, refType: 'animal', label: `${who}, ${d} blocks away`, distance: d };
   });
 }
