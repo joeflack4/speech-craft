@@ -108,7 +108,7 @@ export function recordOf(game: Game, player: GamePlayer): SurvivalRecord {
   if (all.length >= CAPS.names) {
     // Only a name with nothing to its name makes way.
     const here = new Set(game.players.map((p) => `@${p.name.toLowerCase()}`));
-    const bare = all.find((k) => !here.has(k) && [...players[k].bag, ...(players[k].worn ?? [])].every((s) => !s));
+    const bare = all.find((k) => !here.has(k) && [...players[k].bag, ...(players[k].worn ?? []), ...(players[k].pip?.slots ?? [])].every((s) => !s));
     if (!bare) return game.scratch(`bag:${key}`, () => ({ bag: newSlots(BAG_SLOTS) }));
     delete players[bare];
   }
