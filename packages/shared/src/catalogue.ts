@@ -139,8 +139,8 @@ export const CATALOGUE: ActionSpec[] = [
     examples: ['make it night'], params: { time: { kind: 'choice', label: 'Time', options: opts(TIMES) } },
   },
   {
-    id: 'set_weather', groups: ['world'], title: 'Change the weather', done: 'I changed the weather to {weather}', description: 'Rain (snow where it is cold), a storm with soft thunder, or clear skies.',
-    examples: ['make it rain', 'stop the rain', 'stop the storm'], params: { weather: { kind: 'choice', label: 'Weather', options: opts(WEATHERS, WEATHER_WORDS) } },
+    id: 'set_weather', groups: ['world'], title: 'Change the weather', done: 'I changed the weather', description: 'Rain (snow where it is cold), a storm with soft thunder, or clear skies.',
+    examples: ['make it rain', 'stop the rain', 'stop the storm', 'make it snow'], params: { weather: { kind: 'choice', label: 'Weather', options: opts(WEATHERS, WEATHER_WORDS).map((o) => (o.id === 'clear' ? { ...o, label: 'clear or stop' } : o)) } },
   },
   {
     id: 'teleport_player', groups: ['me'], title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',
