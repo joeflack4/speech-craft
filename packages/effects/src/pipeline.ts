@@ -8,7 +8,7 @@ import type { Persona } from './persona.js';
 import { writeReply } from './reply.js';
 import { reasonsFor, sayLimit } from './limits.js';
 import { findNear, isPlace, isWhere, mentions, type Mentioned } from './refs.js';
-import { aliasesOf, namedElsewhere } from './names.js';
+import { aliasesOf, mainChoice, namedElsewhere } from './names.js';
 import { joinNames, segment } from './segment.js';
 import { clean, core, isRequest, REMARK, timesSaid, YES } from './words.js';
 import type { StepResult } from './steps.js';
@@ -174,6 +174,8 @@ export class LocalEngine implements TurnEngine {
     /** Each sentence and what came of it, for "it" in the ones after. */
     const told: { text: string; calls: ActionCall[] }[] = [];
     const knownIds = new Set(Object.values(lastCall?.params ?? {}).filter((v) => typeof v === 'string'));
+    /** What came of sentences that only say how things are. A request for the same thing counts instead. */
+    const fromRemarks = new Set<ActionCall>();
     /** Where a sentence that only says how things are was about: "it's dark by the house". */
     let remarked: ActionCall['near'];
     /** What wasn't clear in sentences that asked for nothing: said only if there is nothing else to say. */
@@ -182,7 +184,7 @@ export class LocalEngine implements TurnEngine {
       const index = calls.length - 1;
       const last = index >= 0 ? { call: calls[index]!, index } : lastCall ? { call: lastCall, ...(session.last?.object ? { object: session.last.object } : {}) } : undefined;
       const remark = steps.length > 1 && REMARK.test(clean(text)) && !core(text, persona.name).asked;
-      const changeable = last && actions.find((a) => a.id === last.call.action && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
+      const changeable = last && actions.find((a) => a.id === last.call.action && !a.changes && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
       const earlier = (refType: string) => earlierIn(told, refType, actions, candidates);
       const found = await style.decide(chain, {
         text, step, actions, groups, candidates, context: withIt(context, text, told, actions, candidates), earlier, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), ...(input.fixes ? { fixes: input.fixes } : {}), sure: minProbability, helper: persona.name,
@@ -223,6 +225,16 @@ export class LocalEngine implements TurnEngine {
           continue;
         }
         const spec = actions.find((a) => a.id === call.action)!;
+        if (remark) fromRemarks.add(call);
+        // "It's too dark, can we have a light": one light, not one for each sentence.
+        const main = mainChoice(spec)?.[0];
+        const before = remark || !main ? -1 : calls.findIndex((c) => fromRemarks.has(c) && c.action === call.action && (!!spec.changes || c.params[main] === call.params[main]));
+        if (before >= 0) {
+          call.near ??= calls[before]!.near;
+          calls[before] = call;
+          own.push(call);
+          continue;
+        }
         const same = calls.find((c) => sameAgain(c, call, spec, input.text));
         if (same) {
           if (spec.readsAll) for (const name of Object.keys(spec.params)) if (same.defaulted?.includes(name) && !call.defaulted?.includes(name)) takeOver(same, call, name);

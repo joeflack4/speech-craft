@@ -69,7 +69,7 @@ export function template(input: TurnInput, decision: Decision, results: ExecResu
 }
 
 /** A sentence that offers, suggests or promises something. */
-const OFFERS = /\b(i (can|could|will|shall|might)|i'll|i'm going to|i am going to|shall|should (i|we)|(can|could) (i|we)|(do|would) you (want|like)|want me to|want to|how about|what about|let's|let us|we (can|could|might)|you (can|could|might)|why not|maybe|next time)\b/i;
+const OFFERS = /\b(i (can|could|will|shall|might)|i'll|i'm going to|i am going to|shall|should (i|we)|(can|could) (i|we)|(do|would) you (want|like)|want me to|want to|how about|what about|want (a|an|some|another)|i'd love to|i would love to|let's|let us|we (can|could|might)|you (can|could|might)|why not|maybe|next time)\b/i;
 /** Words that such a sentence may have around the thing itself. */
 const AROUND = content('what next now try want like would could can shall should let lets together something anything fun cool new more today help say ask tell me just one i we you make build add do going idea about how why not maybe time play see soon again another if love happy glad sure yes okay ready');
 

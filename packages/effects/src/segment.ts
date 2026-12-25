@@ -146,7 +146,7 @@ function mended(said: string[], text: string, actions: readonly ActionSpec[]): s
     const rest = core(piece).text;
     if (REMARK.test(clean(piece)) && !core(piece).asked) return false;
     if (/^((it|that|this) )?(next to|near|by|beside|behind|in front of|inside|in|on|over|under|at)\b/.test(rest)) return false;
-    return words(rest).some((w) => verbs.has(verbOf(w)) || ours(w));
+    return words(rest).some((w) => (!['do', 'go', 'get'].includes(w) && verbs.has(verbOf(w))) || ours(w));
   };
   const out: string[] = [];
   for (const piece of said) {

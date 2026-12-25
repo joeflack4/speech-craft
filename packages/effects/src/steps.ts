@@ -76,7 +76,9 @@ const notListed: Option = { id: OTHER, label: "Something that isn't in this list
 
 /** The list to show: all of it, or without what can't be done now. `short`: something was left out. */
 export function shown(options: Option[], hidden: ReadonlySet<string> | undefined, input: StepInput, role: 'intent' | 'param'): { options: Option[]; short: boolean } {
-  const left = input.filter && hidden?.size ? options.filter((o) => !hidden.has(o.id)) : options;
+  // "Give me some snow" is about being given it, though that can't be done: it must not turn into snowy weather.
+  const handOver = /^(give|hand|pass)\b/.test(core(input.text, input.helper).text) && options.some((o) => hidden?.has(o.id) && o.examples?.some((e) => /^give\b/.test(e)));
+  const left = input.filter && hidden?.size && !handOver ? options.filter((o) => !hidden.has(o.id)) : options;
   if (left.length === options.length || !left.length) return { options, short: false };
   // Named outright: then show everything at once, which saves asking twice.
   const named = guess({ id: '', ask: '', kind: 'choice', role, options }, input.text, input.context);
@@ -299,7 +301,7 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
     const [name, p] = main;
     const value = stated(values[name]);
     const elsewhere = namedOptions(said, p).some((n) => n.option === value) ? undefined : namedElsewhere(text, input.actions, spec.id);
-    if (elsewhere && (value === undefined || values[name]!.probability < FITS || elsewhere.all)) {
+    if (elsewhere && (value === undefined || elsewhere.all)) {
       note(name, elsewhere.option, `that is for ${elsewhere.spec.id}`);
       return fill(chain, input, elsewhere.spec, trace, { ...more, known: { [elsewhere.param]: { value: elsewhere.option, probability: 1 } } }, true);
     }
