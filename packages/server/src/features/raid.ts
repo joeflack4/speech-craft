@@ -4,7 +4,7 @@
  */
 import {
   B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, partnerOf, entityKind, heightAt, looseTorches, unstick,
-  waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled,
+  waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled, isLeaves,
 } from '@speech-craft/shared';
 import { standAt } from '../creature-path';
 import { boxKind } from '../containers';
@@ -96,7 +96,7 @@ export function breakable(game: Game, at: Vec3): boolean {
   const block = game.getBlock(x, y, z);
   const kind = BLOCKS[block]?.kind;
   // Torches are too small to hit: they come down with what holds them.
-  if ((kind !== 'cube' && kind !== 'shape') || block === B.leaves || isTilled(block) || BLOCKS[block].shape?.family === 'torch' || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
+  if ((kind !== 'cube' && kind !== 'shape') || isLeaves(block) || isTilled(block) || BLOCKS[block].shape?.family === 'torch' || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
   const { state } = game;
   if (y <= 1 || !state.world.placed(x, y, z) || state.broken.has(cellKey(x, y, z)) || y <= lie(state, x, z)) return false;
   if (scenery(state.ownerOf(x, y, z))) return false;
@@ -242,14 +242,11 @@ function entry(game: Game, raid: Raid, kind: string): Vec3 | undefined {
 }
 
 function arrivals(game: Game, raid: Raid): void {
-  const { atOnce } = options(game);
+  const { atOnce, health, attack, near } = options(game);
   while (raid.queue.length && raid.raiders.size < atOnce) {
     const pos = entry(game, raid, raid.queue[0]);
     if (!pos) return;
-    const { health, hits, notice } = options(game);
-    const entity = spawnCreature(game, raid.queue[0], pos, {
-      stays: true, noDrops: true, leavesPlayers: !hunting(game), health: health / 100, damage: hits / 100, notice,
-    });
+    const entity = spawnCreature(game, raid.queue[0], pos, { stays: true, noDrops: true, leavesPlayers: !hunting(game), health: health / 100, attack: attack / 100, notice: near });
     if (!entity) return;
     raid.queue.shift();
     raid.spawned++;
@@ -262,7 +259,7 @@ function arrivals(game: Game, raid: Raid): void {
 function nextWave(game: Game, raid: Raid): void {
   const sizes = waveSizes(options(game), playerCount(game));
   const wave = raid.wave++;
-  const kinds = waveKinds(sizes[wave] ?? 0, wave, sizes.length, options(game).strength);
+  const kinds = waveKinds(sizes[wave] ?? 0, wave, sizes.length);
   // Throwers only throw at people: where people are left alone, others come instead.
   raid.queue.push(...(hunting(game) ? kinds : kinds.map((k) => (creature(k)!.throws ? MOSSLING : k))));
   raid.waveAt = game.clock;

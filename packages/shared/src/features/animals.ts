@@ -37,14 +37,14 @@ export const TUMBLET = 'tumblet';
 export const NUZZLET = 'nuzzlet';
 
 export const ANIMALS: readonly Animal[] = [
-  { kind: FLUFFKIN, name: 'Fluffkin', width: 0.8, height: 0.9, speed: 1.8, foods: ['flower', 'goldtuft'], likes: 'flowers or goldtuft',
-    gives: { item: 'wool_white', count: 2, what: 'some white wool' }, biomes: ['meadow', 'snowfield'], group: 2 },
-  { kind: BUTTERBUN, name: 'Butterbun', width: 0.85, height: 0.85, speed: 1.6, foods: ['leaves', 'moonroot'], likes: 'leaves or moonroot',
-    gives: { item: 'milk', count: 1, what: 'a cup of milk' }, biomes: ['meadow', 'forest'], group: 2 },
+  { kind: FLUFFKIN, name: 'Fluffkin', width: 0.8, height: 0.9, speed: 1.8, foods: ['flower', 'goldtuft', 'tulip', 'bluebell'], likes: 'flowers or goldtuft',
+    gives: { item: 'wool_white', count: 2, what: 'some white wool' }, biomes: ['meadow', 'snowfield', 'valley', 'mountains'], group: 2 },
+  { kind: BUTTERBUN, name: 'Butterbun', width: 0.85, height: 0.85, speed: 1.6, foods: ['leaves', 'moonroot', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles'], likes: 'leaves or moonroot',
+    gives: { item: 'milk', count: 1, what: 'a cup of milk' }, biomes: ['meadow', 'forest', 'valley', 'autumn'], group: 2 },
   { kind: TUMBLET, name: 'Tumblet', width: 0.5, height: 0.65, speed: 2.1, foods: CROPS.map((c) => seedsOf(c.id)), likes: 'any seeds',
-    gives: { item: 'egg', count: 1, what: 'an egg' }, biomes: ['meadow', 'forest', 'desert'], group: 2 },
+    gives: { item: 'egg', count: 1, what: 'an egg' }, biomes: ['meadow', 'forest', 'desert', 'coast', 'jungle', 'swamp'], group: 2 },
   { kind: NUZZLET, name: 'Nuzzlet', width: 0.55, height: 0.65, speed: 3.4, foods: ['berries', 'apple', 'sapling'], likes: 'berries, apples or saplings',
-    gives: { item: 'seeds', count: 2, what: 'a present of seeds' }, tame: 3, biomes: ['forest', 'meadow', 'snowfield'], group: 1 },
+    gives: { item: 'seeds', count: 2, what: 'a present of seeds' }, tame: 3, biomes: ['forest', 'meadow', 'snowfield', 'autumn', 'jungle', 'swamp'], group: 1 },
 ];
 export const animal = (kind: string): Animal | undefined => ANIMALS.find((a) => a.kind === kind);
 

@@ -7,6 +7,9 @@ import {
 } from '@speech-craft/shared';
 
 const STRUCTURE_WORDS: [RegExp, string][] = [
+  [/\b(pirates?|ship|boat)\b/, 'pirate_ship'], [/\b(rocket|space ?ship)\b/, 'rocket'], [/\b(treasure|cave)\b/, 'treasure_cave'],
+  [/\b(playground|slide|swings?|seesaw)\b/, 'playground'], [/\bwind ?mill\b/, 'windmill'], [/\b(market|stall|shop|store)\b/, 'market_stall'],
+  [/\b(dinosaur|dino)\b/, 'dinosaur'], [/\bdragon\b/, 'dragon'], [/\b(maze|labyrinth)\b/, 'maze'], [/\bsnow ?man\b/, 'snowman'],
   [/\btree ?house\b/, 'treehouse'], [/\blight ?house\b/, 'lighthouse'], [/\b(house|home|hut)\b/, 'house'], [/\bcabin\b/, 'cabin'],
   [/\btower\b/, 'tower'], [/\b(castle|wall)\b/, 'castle_wall'], [/\bbridge\b/, 'bridge'], [/\bfountain\b/, 'fountain'],
   [/\bwell\b/, 'well'], [/\b(statue|robot)\b/, 'statue'], [/\b(stair(case|s)?|steps)\b/, 'staircase'], [/\bpyramid\b/, 'pyramid'],
@@ -33,6 +36,7 @@ const BLOCK_WORDS: [RegExp, string][] = [
   [/\btorch(es)?\b/, 'torch'],
   [/\bgrass\b/, 'grass'], [/\bdirt\b/, 'dirt'], [/\bcobble/, 'cobble'], [/\bstone\b/, 'stone'], [/\bsand\b/, 'sand'], [/\b(log|wood)\b/, 'log'],
   [/\bplanks?\b/, 'planks'], [/\bleaves\b/, 'leaves'], [/\bglass\b/, 'glass'], [/\bwater\b/, 'water'], [/\bbricks?\b/, 'brick'], [/\bsnow\b/, 'snow'],
+  [/\bjungle (wood|log)\b/, 'jungle_log'], [/\bamber (wood|log)\b/, 'amber_log'],
   [/\b(lamp|light|glow)\b/, 'lamp'], [/\bred\b/, 'wool_red'], [/\byellow\b/, 'wool_yellow'], [/\bgreen\b/, 'wool_green'], [/\bblue\b/, 'wool_blue'],
   [/\bpurple\b/, 'wool_purple'], [/\b(white|wool)\b/, 'wool_white'], [/\bflowers?\b/, 'flower'],
 ];
@@ -93,10 +97,16 @@ export class StubAgent implements Agent {
     }
     if (/\b(thank you|thanks|good job|nice work|awesome)\b/.test(t)) return done('Aww, thanks! That was fun. What next?');
     if (/\b(what can you do|help)\b/.test(t)) {
-      return done('I can build houses, towers and bridges, add waterfalls, ponds and rainbows, move or remove trees, change the time of day, and undo.');
+      return done('I can build houses, towers and bridges, add waterfalls, ponds and rainbows, move or remove trees, change the time of day or the weather, and undo.');
     }
     if (/\b(who are you|your name)\b/.test(t)) return done(`I'm ${this.persona.name}, your building helper!`);
     if (/\bhow are you\b/.test(t)) return done("I'm glowing, thanks for asking! Ready to build.");
+
+    const weather = /\b(stop|no more|end)\b.*\b(rain\w*|snow\w*|storm\w*|thunder)\b|\b(clear the sky|clear skies|clear weather)\b/.test(t) ? 'clear'
+      : /\b(storm\w*|thunder\w*)\b/.test(t) ? 'storm' : /\b(rain|rainy|raining|snow|snowing)\b(?!bow)/.test(t) ? 'rain' : undefined;
+    if (weather && (/\b(make|set|turn|change|switch|stop|start|let|end|clear)\b/.test(t) || t.split(' ').length <= 2)) {
+      return act('set_weather', { weather }, weather === 'clear' ? 'Okay, blue skies.' : `Okay, ${weather === 'storm' ? 'a little storm' : 'here comes the rain'}.`, undefined, 'happy');
+    }
 
     const time = /\b(night|midnight|dark)\b/.test(t) ? 'night' : /\b(sunset|evening|dusk)\b/.test(t) ? 'sunset'
       : /\b(noon|midday|daytime|day time|day|sunny)\b/.test(t) ? 'noon' : /\b(morning|sunrise|dawn)\b/.test(t) ? 'morning' : undefined;
@@ -138,6 +148,12 @@ export class StubAgent implements Agent {
       if (verb === 'remove_object') return act(verb, { target: obj.id }, `Poof! Removing the ${obj.label}.`, obj.id);
       const { to, note } = this.destination(t, candidates, obj.id);
       return act(verb, { target: obj.id, to }, `${verb === 'move_object' ? 'Moving' : 'Copying'} the ${obj.label}${note}.`, obj.id);
+    }
+    if (/\b(rotate|spin)\b|\bface (me|this way)\b|\bturn\b.*\b(around|round|left|right)\b/.test(t) && !/\b(build|create|add|move)\b/.test(t)) {
+      const obj = this.pickObject(t, candidates);
+      if (!obj) return done('Which one? Point at it for me.', [], 'confused', 'place:crosshair', 'no-target');
+      const direction = /\bface\b/.test(t) ? 'toward_me' : /\b(around|round)\b/.test(t) ? 'around' : /\bleft\b/.test(t) ? 'left' : 'right';
+      return act('turn_object', { target: obj.id, direction }, `Turning the ${obj.label}.`, obj.id);
     }
     if (resize && refersBack && !/\b(build|create|add)\b/.test(t)) {
       const obj = this.pickObject(t, candidates);

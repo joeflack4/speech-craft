@@ -15,6 +15,7 @@ const recipe = (item: string, name: string, count: number, inputs: Record<string
   registerRecipe({ id: `survival:${item}`, name, inputs, output: { item, count }, feature: 'survival' });
 
 recipe('planks', 'Planks', 4, { log: 1 });
+for (const log of ['jungle_log', 'amber_log']) registerRecipe({ id: `survival:planks_${log}`, name: 'Planks', inputs: { [log]: 1 }, output: { item: 'planks', count: 4 }, feature: 'survival' });
 recipe('stick', 'Sticks', 4, { planks: 2 });
 
 /** Every recipe, leaving out those of mods that are off. */

@@ -1,32 +1,18 @@
 import type { Answer, DeciderChain, Option, Question } from '../decider.js';
 import { describeCall } from '../describe.js';
 import { CHAT, DONE, TELL, UNCLEAR } from '../intents.js';
-import { hiddenOptions, isBlocked } from '../limits.js';
 import { accept, choose, groupOption, needed, type Menu, type StepInput, type StepResult } from '../steps.js';
-import type { ActionCall, ActionSpec, TraceEntry } from '../types.js';
-import { alike, content } from '../words.js';
+import type { ActionCall, Limited, TraceEntry } from '../types.js';
 import { inside, levelMenu, only } from './groups.js';
 import type { Style } from './index.js';
 
 export const HOPS = { min: 4, max: 15, default: 12 };
+const FIRST = 'first';
 const BACK = UNCLEAR; // "None of these": back to the start, with this door closed.
 /** Sure enough that the message asks for something more. */
 const MORE = 0.7;
 
 const besides = (planned: string[], ask: string) => (planned.length ? `${ask} Leave out what is in \`already_planned\`.` : ask);
-
-/** Things that could be made to get what is missing: "you need 40 more planks" and an action that has "planks" to choose. */
-function helpers(input: StepInput, blocked: ActionSpec, reason: string): { spec: ActionSpec; param: string; option: { id: string; label: string } }[] {
-  const wanted = content(reason);
-  return input.actions.flatMap((spec) => {
-    if (spec.id === blocked.id || spec.groups?.some((g) => blocked.groups?.includes(g)) || Object.values(spec.params).some((p) => p.kind === 'ref' && !p.optional)) return [];
-    return Object.entries(spec.params).flatMap(([param, p]) => {
-      if (p.kind !== 'choice' || p.default !== undefined) return [];
-      const hidden = hiddenOptions(input.limits, spec.id, param, p);
-      return p.options.filter((o) => !hidden.has(o.id) && content(o.label).every((w) => wanted.some((r) => alike(r, w) === 1))).slice(0, 5).map((option) => ({ spec, param, option }));
-    });
-  });
-}
 
 /**
  * Nodes with links between them; at each one the decider picks the next link.
@@ -70,7 +56,7 @@ export const graph: Style = {
         const result = await accept(chain, input, { value: action.id, probability: sure }, trace, { node, hop: hops, also: { questions: [more], answers } });
         node = DONE;
         if (result.kind === 'clarify' && result.limited) {
-          const first = await missing(chain, input, action, result.limited.reason, trace, hops < limit ? ++hops : undefined);
+          const first = await missing(chain, input, result.limited, trace, hops < limit ? ++hops : undefined);
           if (first) {
             path = [...path, action.id, 'missing', first.action];
             finish({ kind: 'call', call: first });
@@ -141,23 +127,20 @@ function groupMenu(input: StepInput, id: string, closed: ReadonlySet<string>): M
   return { ...menu, ask: besides(input.context.planned ?? [], menu.ask), options: [...menu.options.filter((o) => o.id !== BACK), ...nextTo, ...back] };
 }
 
-/** Something is missing: make it first if that was asked for, or null to only tell. */
-async function missing(chain: DeciderChain, input: StepInput, spec: ActionSpec, reason: string, trace: TraceEntry[], hop: number | undefined): Promise<ActionCall | null> {
-  const ways = hop === undefined ? [] : helpers(input, spec, reason).slice(0, 10);
-  if (!ways.length) {
-    trace.push({ stage: 'intent', step: input.step, decider: 'code', node: 'missing', answer: TELL, note: reason });
+/** Something is missing: do what fixes that first, if the message asks for it. Null: only tell. */
+async function missing(chain: DeciderChain, input: StepInput, limited: Limited, trace: TraceEntry[], hop: number | undefined): Promise<ActionCall | null> {
+  const fix = hop === undefined ? undefined : input.fixes?.[`${limited.action}.${limited.param}`]?.[limited.option];
+  const spec = input.actions.find((a) => a.id === fix?.call.action);
+  if (!fix || !spec) {
+    trace.push({ stage: 'intent', step: input.step, decider: 'code', node: 'missing', answer: TELL, note: limited.reason });
     return null;
   }
   const answers = await chain.ask([{
-    id: 'missing', kind: 'choice', role: 'intent', ask: `The helper can't do it now: ${reason}. What does the \`message\` say to do about that?`,
+    id: 'missing', kind: 'choice', role: 'intent', ask: `The helper can't do it now: ${limited.reason}. What does the \`message\` say to do about that?`,
     options: [
       { id: TELL, label: 'Nothing', hint: "It doesn't say to get or make anything first. Only tell the person what is missing" },
-      ...ways.map((w, i) => ({ id: `first_${i}`, label: `First: ${w.spec.title.toLowerCase()} (${w.option.label})`, hint: 'It asks to make or get what is needed too' })),
+      { id: FIRST, label: fix.offer.charAt(0).toUpperCase() + fix.offer.slice(1), hint: 'It asks to make or get what is needed too' },
     ],
-  }], input.text, input.context, trace, { stage: 'intent', step: input.step, node: 'missing', hop });
-  const way = ways[Number(/^first_(\d+)$/.exec(String(answers.missing?.value))?.[1] ?? NaN)];
-  if (!way || answers.missing!.probability < needed(input, way.spec) || isBlocked(input.limits, way.spec)) return null;
-  const params: ActionCall['params'] = {};
-  for (const [name, p] of Object.entries(way.spec.params)) params[name] = name === way.param ? way.option.id : p.kind === 'ref' ? null : p.kind === 'choice' ? p.default ?? p.options[0]!.id : p.default;
-  return { action: way.spec.id, params, defaulted: Object.keys(params).filter((n) => n !== way.param) };
+  }], input.text, input.context, trace, { stage: 'intent', step: input.step, node: 'missing', hop, modelsOnly: true });
+  return answers.missing?.value === FIRST && answers.missing.probability >= needed(input, spec) ? { action: spec.id, params: { ...fix.call.params } } : null;
 }

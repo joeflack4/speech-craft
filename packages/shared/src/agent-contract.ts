@@ -21,6 +21,10 @@ export interface ActionSpec {
   done?: string;
   /** How sure (0 to 1) the agent has to be before doing this. For actions that are hard to take back. */
   minProbability?: number;
+  /** The game reads the whole message for this one, such as a list of furniture, so one call does for all of it. */
+  readsAll?: true;
+  /** It may come with `parts`, which the game checks itself. */
+  takesParts?: true;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */
   groups?: string[];
 }
@@ -43,6 +47,8 @@ export interface TurnInput {
    * `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. What isn't listed is fine.
    */
   limits?: Record<string, Record<string, string>>;
+  /** For some of those: what would make it possible. `offer` follows "I can", such as "make 8 ladders first". */
+  fixes?: Record<string, Record<string, { call: { action: string; params: ActionCall['params'] }; offer: string }>>;
   /** How to work out what the message asks for. The agent's own way by default. */
   thinking?: Thinking;
   /** Whose memory to use for "it" and "make it bigger". */

@@ -1,8 +1,9 @@
 /**
- * npm run eval -- [--deciders jev,llm,rules] [--styles flat,tree] [--runs 1] [--max 0.10] [--env path/.env] [--only word] [--name label] [--dry]
+ * npm run eval -- [--deciders jev,llm,rules] [--styles flat,tree] [--runs 1] [--max 0.10] [--env path/.env] [--only word] [--filter both|on] [--name label] [--dry]
  * Asks every phrase in ./phrases in every style, without the game, and writes a table and the details to ./results.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,7 +17,7 @@ import { actionsOf, judge, type Phrase, type Verdict } from './score';
 const here = dirname(fileURLToPath(import.meta.url));
 const { values: args } = parseArgs({ options: {
   deciders: { type: 'string', default: 'jev,llm,rules' }, styles: { type: 'string', default: STYLES.map((s) => s.id).join() },
-  runs: { type: 'string', default: '1' }, max: { type: 'string', default: '0.10' }, env: { type: 'string' }, only: { type: 'string' }, name: { type: 'string', default: '' }, dry: { type: 'boolean', default: false },
+  runs: { type: 'string', default: '1' }, max: { type: 'string', default: '0.10' }, env: { type: 'string' }, only: { type: 'string' }, filter: { type: 'string', default: 'both' }, name: { type: 'string', default: '' }, dry: { type: 'boolean', default: false },
 } });
 const [runs, max] = [Number(args.runs), Number(args.max)];
 if (!Number.isInteger(runs) || runs < 1 || runs > 10 || !(max >= 0 && max <= 5)) throw new Error('--runs is 1 to 10, and --max is dollars, 5 at most');
@@ -43,16 +44,19 @@ const usable = phrases.filter((p) => actionsOf(p).every((a) => known.has(a)));
 interface Row extends Verdict { phrase: number; run: number; got: string; path: string[]; ms: number; requests: number; tokens: number; usd: number; failed?: string }
 interface Config { decider: string; style: string; filter: boolean }
 
-/** The safety check is the same question in every style, so it's asked once for each phrase and not counted here. */
+/** The safety check is the same question in every style, so it's asked once for each phrase and not counted here. Its answers are kept for later runs. */
 const checked = new Map<string, Promise<AskResult>>();
+const keptFile = join(budgetDir, 'checks.json');
+const kept: Record<string, AskResult['answers']> = (() => { try { return JSON.parse(readFileSync(keptFile, 'utf8')); } catch { return {}; } })();
 const checks: { decider: string; ms: number; tokens: number; usd: number }[] = [];
 const withOneCheck = (d: Decider): Decider => ({
   name: d.name, isModel: d.isModel,
   async ask(questions, text, context) {
     if (questions[0]?.id !== 'unsafe') return d.ask(questions, text, context);
-    const key = `${d.name} ${text}`;
+    const key = createHash('sha256').update(JSON.stringify([d.name, model[d.name], questions, text, context])).digest('hex');
+    if (kept[key]) return { answers: kept[key] };
     const start = performance.now();
-    if (!checked.has(key)) checked.set(key, d.ask(questions, text, context).then((r) => { spend(r.costUsd); checks.push({ decider: d.name, ms: performance.now() - start, tokens: r.tokens ?? 0, usd: r.costUsd ?? 0 }); return r; }));
+    if (!checked.has(key)) checked.set(key, d.ask(questions, text, context).then((r) => { spend(r.costUsd); checks.push({ decider: d.name, ms: performance.now() - start, tokens: r.tokens ?? 0, usd: r.costUsd ?? 0 }); kept[key] = r.answers; writeFileSync(keptFile, JSON.stringify(kept)); return r; }));
     try { return { answers: (await checked.get(key)!).answers }; } catch (error) { checked.delete(key); throw error; }
   },
 });
@@ -134,8 +138,8 @@ for (const decider of args.deciders.split(',')) {
     const filtered = await measure({ decider, style, filter: true }, all);
     done.push({ config: { decider, style, filter: true }, rows: filtered });
     // Where nothing is ruled out, leaving it out changes nothing, so those answers are used again.
-    const fresh = await measure({ decider, style, filter: false }, all.filter((n) => ruledOut(usable[n]!)));
-    done.push({ config: { decider, style, filter: false }, rows: [...filtered.filter((r) => !ruledOut(usable[r.phrase]!)), ...fresh].sort((a, b) => a.run - b.run || a.phrase - b.phrase) });
+    const fresh = args.filter !== 'both' ? [] : await measure({ decider, style, filter: false }, all.filter((n) => ruledOut(usable[n]!)));
+    if (args.filter === 'both') done.push({ config: { decider, style, filter: false }, rows: [...filtered.filter((r) => !ruledOut(usable[r.phrase]!)), ...fresh].sort((a, b) => a.run - b.run || a.phrase - b.phrase) });
     const s = summary(filtered);
     console.log(`${decider} ${style}: right ${share(s.full, s.n)}, wrong ${share(s.wrong, s.n)}, ${s.median} ms, ${s.failed} not reached. Spent $${spent.toFixed(4)} now, $${(spentBefore + spent).toFixed(4)} in all.`);
   }

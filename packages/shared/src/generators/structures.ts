@@ -2,6 +2,7 @@ import { B } from '../blocks';
 import type { StructureId } from '../catalogue';
 import type { Edit } from '../types';
 import { Canvas, palette, pick, type BuildArgs, type BuildEnv, type Palette } from './canvas';
+import { LANDMARKS } from './landmarks';
 
 type Gen = (c: Canvas) => void;
 
@@ -126,6 +127,9 @@ const bridge: Gen = (c) => {
   const len = pick(c.args.size, [7, 11, 15, 19, 25]);
   const half = Math.floor(len / 2);
   c.base = Math.max(c.env.ground(...c.world(0, -half - 1)), c.env.ground(...c.world(0, half + 1)));
+  // Over water wider than itself the deck stays above the waves.
+  const [mx, mz] = c.world(0, 0);
+  while (c.env.get(mx, c.base + 1, mz) === B.water) c.base++;
   for (let w = -half; w <= half; w++) {
     const rise = Math.round(Math.cos((w / (half + 1)) * (Math.PI / 2)) * Math.min(2, len / 6));
     for (let u = -1; u <= 1; u++) {
@@ -345,7 +349,7 @@ const lighthouse: Gen = (c) => {
 
 const GENERATORS: Record<StructureId, Gen> = {
   house, cabin, tower, castle_wall: castleWall, bridge, fountain, well, statue, staircase, pyramid, igloo, treehouse,
-  path, fence_pen: fencePen, garden, campfire, lighthouse,
+  path, fence_pen: fencePen, garden, campfire, lighthouse, ...LANDMARKS,
 };
 
 export function generateStructure(kind: StructureId, env: BuildEnv, args: BuildArgs): Edit[] {

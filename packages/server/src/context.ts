@@ -1,7 +1,7 @@
 /** Turns what the player sees into the summary and candidate list the agent chooses from. */
 import {
   B, biomeAt, blockName, forwardFromYaw, raycast,
-  type Candidate, type PlayerView, type Vec3,
+  type Candidate, type PlayerView, type Vec3, isLog,
 } from '@speech-craft/shared';
 import type { PipTurn } from './features/pip';
 import type { GameState, WorldObject } from './state';
@@ -125,7 +125,7 @@ export function buildContext(state: GameState, view: PlayerView, speaker: string
   for (let x = Math.floor(px) - 20; x <= px + 20; x++) {
     for (let z = Math.floor(pz) - 20; z <= pz + 20; z++) {
       const y = state.ground(x, z) + 1;
-      if (state.get(x, y, z) === B.log) trunks.push({ x, y, z, d: Math.hypot(x - px, z - pz) });
+      if (isLog(state.get(x, y, z))) trunks.push({ x, y, z, d: Math.hypot(x - px, z - pz) });
     }
   }
   let trees = 0;
@@ -139,7 +139,7 @@ export function buildContext(state: GameState, view: PlayerView, speaker: string
   const names = [...objects.values()].slice(0, 5).map((o) => o.name);
   const last = state.lastObjectId ? state.objects.get(state.lastObjectId) : undefined;
   const summary = [
-    `The player is in a ${biomeAt(state.seed, Math.floor(px), Math.floor(pz), state.gen)} area. It is ${timeName(state.time)}.`,
+    `The player is in a ${biomeAt(state.seed, Math.floor(px), Math.floor(pz), state.gen)} area. It is ${timeName(state.time)}${state.weatherOn && state.weather.kind !== 'clear' ? `, with ${state.weather.kind === 'storm' ? 'a storm' : 'rain or snow'}` : ''}.`,
     `They are looking at ${looking}.`,
     names.length ? `Nearby: ${names.join(', ')}.` : 'Nothing has been built nearby.',
     last ? `The helper's last build was a ${last.name}.` : '',

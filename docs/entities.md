@@ -38,10 +38,16 @@ Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction
 
 ## Terrain and its versions
 
-`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 in version 2). Left out, it is the newest.
+`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 from version 2). Left out, it is the newest.
 
 Never change what a released version makes, or the ground moves under people's builds. `packages/shared/test/generator.test.ts` holds a stored hash of version 1; a change to the land, caves (`caves.ts`) or ores (`ores.ts`) needs a new version.
+Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, grounds and small plants (ids 200-215). Code that means "a trunk", "leaves", "a small plant" or "ground to dig" uses `isLog`, `isLeaves`, `isFlower` and `isEarth`, not one block id.
+
 `world.groundY` is the surface: where a cave opens on a hillside it gives the height the hill had, unless someone has changed that block.
+
+## Weather (`features/weather.ts`)
+
+`game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
 
 ## Server (`hooks.ts`, `game.ts`)
 
@@ -87,9 +93,9 @@ On the client, `dress(figure, itemIds)` in `armor-art.ts` puts pieces on any `Fi
 
 ## Hostile creatures (`features/creatures.ts`)
 
-Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids), `NIGHTS` and `WORLD_LIMIT`. The server file has:
+Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids), `NIGHTS` and `WORLD_LIMIT`. Developer > Creatures (`creatures` settings) scales them, and the menu's `creative_night` lets them into creative, where those that come by themselves only wander. The server file has:
 
-- `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it at sunrise and far from players. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
+- `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw, health, attack, notice })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it at sunrise and far from players. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
 - `Target` is `{ pos, height, alive(), hurt(game, amount, cause, from) }`. `placeTarget(pos, hit)` makes one for a spot or a block (the blow only calls `hit`; breaking anything is up to you), `entityTarget(game, entity)` for an entity.
 - `addTargets((game, creature) => Target[])`: more things for every creature to go for, such as plants. `chooseTarget` is the one place that decides. Creatures have `faction: 'hostile'`, so plants find them with `game.nearestEntity(pos, 'hostile', range)`.
 - `mayAppear(game, kind, pos)` is the rule for appearing by itself. Darkness is `isDark` in `server/src/darkness.ts`: block light of `DARK_BLOCK` or less, by night or with sky light of `DARK_SKY` or less.
@@ -151,7 +157,7 @@ A plan is one `WorldObject` with a recipe of type `plan`. Its parts and ground a
 
 ## Client (`hooks.ts`, `menu.ts`)
 
-- `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
+- `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box. Plain boxes, and shapes marked `userData.shared`, are drawn together (`batch.ts`): move, hide and recolour them as you like, but make the whole model at the start, and keep within 2 blocks or so of its middle.
 - `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, message, editing, edited, pipDid, key, mouse })`: `message` sees each server message and `editing` your own edit before the world changes. `key` and `mouse` can return true to replace the usual action, such as breaking a block.
 - `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
 - `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. An `order` below 0 puts a section at the top of the menu. They are drawn again when settings change.

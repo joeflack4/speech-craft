@@ -1,4 +1,4 @@
-import { B } from './blocks';
+import { isLeaves, isLog } from './blocks';
 import type { Vec3 } from './types';
 
 type Get = (x: number, y: number, z: number) => number;
@@ -17,14 +17,14 @@ function findLog(get: Get, start: Vec3): Vec3 | null {
   const seen = new Set([key(...start)]);
   for (let i = 0; i < queue.length && i < 600; i++) {
     const [p, d] = queue[i];
-    if (get(...p) === B.log) return p;
+    if (isLog(get(...p))) return p;
     if (d >= 6) continue;
     for (const f of FACES) {
       const n: Vec3 = [p[0] + f[0], p[1] + f[1], p[2] + f[2]];
       if (seen.has(key(...n))) continue;
       seen.add(key(...n));
       const b = get(...n);
-      if (b === B.log || b === B.leaves) queue.push([n, d + 1]);
+      if (isLog(b) || isLeaves(b)) queue.push([n, d + 1]);
     }
   }
   return null;
@@ -33,18 +33,19 @@ function findLog(get: Get, start: Vec3): Vec3 | null {
 /** Flood-fill the tree containing the block at `start` (a log or leaf). Returns null if it is not a tree. */
 export function detectTree(get: Get, start: Vec3): DetectedTree | null {
   const first = get(...start);
-  if (first !== B.log && first !== B.leaves) return null;
+  if (!isLog(first) && !isLeaves(first)) return null;
   const log = findLog(get, start);
   if (!log) return null;
 
   // Trunk: logs touching logs (including diagonals).
+  const wood = get(...log);
   const logs: Vec3[] = [log];
   const seen = new Set([key(...log)]);
   for (let i = 0; i < logs.length && logs.length < 200; i++) {
     const [x, y, z] = logs[i];
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
       const n: Vec3 = [x + dx, y + dy, z + dz];
-      if (seen.has(key(...n)) || get(...n) !== B.log) continue;
+      if (seen.has(key(...n)) || get(...n) !== wood) continue;
       seen.add(key(...n));
       logs.push(n);
     }
@@ -59,7 +60,7 @@ export function detectTree(get: Get, start: Vec3): DetectedTree | null {
     const p = queue[i];
     for (const f of FACES) {
       const n: Vec3 = [p[0] + f[0], p[1] + f[1], p[2] + f[2]];
-      if (seen.has(key(...n)) || get(...n) !== B.leaves) continue;
+      if (seen.has(key(...n)) || !isLeaves(get(...n))) continue;
       if (!logs.some((l) => Math.abs(l[0] - n[0]) <= reach && Math.abs(l[2] - n[2]) <= reach)) continue;
       seen.add(key(...n));
       leaves.push(n);
@@ -71,8 +72,8 @@ export function detectTree(get: Get, start: Vec3): DetectedTree | null {
   return {
     root,
     cells: [
-      ...logs.map((p): [number, number, number, number] => [...p, B.log]),
-      ...leaves.map((p): [number, number, number, number] => [...p, B.leaves]),
+      ...logs.map((p): [number, number, number, number] => [...p, wood]),
+      ...leaves.map((p): [number, number, number, number] => [...p, get(...p)]),
     ],
   };
 }
