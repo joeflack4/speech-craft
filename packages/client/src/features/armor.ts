@@ -1,13 +1,13 @@
 /** Armor on screen: the four slots in the bag, the row of shields, holding up the shield, and what others wear. */
-import * as THREE from 'three';
 import {
   ARMOR_CAP, ARMOR_SLOTS, B, BLOCK_PACE, SHIELD, armorShare, canOpen, itemDef, type Stack,
 } from '@speech-craft/shared';
-import { dress, portrait, shieldModel } from '../armor-art';
+import { shieldModel } from '../armor-art';
 import { registerClientFeature, registerServerMessage, type ClientGame } from '../hooks';
 import { itemIcon } from '../item-icons';
 import { note } from '../menu';
-import { figures, playerHue } from '../remote';
+import { figures } from '../remote';
+import { picture } from '../studio';
 import { bagAddon, bagSlots, held, redrawBag, select, usableBlocks } from './survival';
 import { heldThings } from './tools';
 import './armor.css';
@@ -19,7 +19,6 @@ const WHAT = ['Helmet', 'Chest', 'Legs', 'Boots'];
 let worn: (Stack | null)[] = ARMOR_SLOTS.map(() => null);
 /** What the others wear and whether their shield is up, by player id. */
 const looks = new Map<string, { worn: string[]; up: boolean }>();
-const dressed = new WeakMap<THREE.Group, { key: string; undress: () => void }>();
 /** Your own shield is up. */
 let up = false;
 
@@ -63,7 +62,7 @@ function best(i: number): number {
 bagAddon.section = (game, picker) => {
   const section = document.createElement('div');
   section.id = 'armor';
-  const me = portrait(playerHue(game.me.id), ids());
+  const me = picture(game.me.look, 220, 300, 'whole', ids());
   me.setAttribute('aria-label', 'You');
   const slots = picker.grid('armor', worn);
   slots.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
@@ -140,24 +139,15 @@ heldThings.set(SHIELD, {
   other(id, hand, item) {
     const raised = !!looks.get(id)?.up;
     hand.rotation.x = 0;
-    hand.position.set(raised ? 0.1 : 0.45, raised ? 0.78 : 0.68, raised ? -0.48 : -0.04);
-    item.position.set(0, 0, 0);
+    hand.position.set(raised ? 0.09 : 0.32, raised ? 0.66 : 0.58, raised ? -0.36 : -0.08);
+    item.position.set(raised ? 0 : 0.05, 0, raised ? -0.07 : 0);
     item.rotation.set(0, raised ? 0 : -1.25, 0);
-    item.scale.setScalar(1);
+    item.scale.setScalar(0.92);
   },
 });
 
 /** Dresses the other players' figures in what they are said to wear. */
-function dressOthers(): void {
-  for (const [id, figure] of figures) {
-    const pieces = looks.get(id)?.worn ?? [];
-    const key = pieces.join();
-    const now = dressed.get(figure.body);
-    if (now?.key === key) continue;
-    now?.undress();
-    dressed.set(figure.body, { key, undress: dress(figure, pieces) });
-  }
-}
+const dressOthers = () => { for (const [id, figure] of figures) figure.wear(looks.get(id)?.worn ?? []); };
 
 registerClientFeature({
   id: 'armor',

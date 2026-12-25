@@ -1,7 +1,6 @@
 /** How Pip's own things look on it, on both of its looks. */
 import * as THREE from 'three';
 import { ARMOR_MATERIALS, itemDef } from '@speech-craft/shared';
-import { dress } from './armor-art';
 import type { Avatar } from './avatar';
 import { model } from './features/tools';
 
@@ -45,12 +44,14 @@ export function wearOn(pip: Avatar, gear: readonly string[]): () => void {
   put(hands[0], held(weapon, 0.8, [-0.08, 0.3, 0.12], [0, -0.5, 0.5]));
   put(lantern, held(tool, 0.75, [0.12, 0.1, -0.42], [0, Math.PI, 0]));
 
-  const undress = dress({ body: friend.body, head: friend.head }, armor);
-  put(friend.hands[1], held(weapon, 0.7, [0.08, 0.28, -0.13], [0, Math.PI / 2 - 0.85, 0.5]));
-  put(friend.body, held(tool, 0.65, [0, 0.82, 0.42], [0, 0, 0]));
+  friend.wear(armor);
+  friend.armed = !!weapon;
+  put(friend.hands[1], held(weapon, 0.7, [0.05, 0.27, -0.13], [0, Math.PI / 2 - 0.85, 0.5]));
+  put(friend.body, held(tool, 0.6, [0, 0.72, 0.28], [0, 0, 0]));
 
   return () => {
-    undress();
+    friend.wear([]);
+    friend.armed = false;
     for (const thing of added) thing.removeFromParent();
     for (const piece of pieces) { piece.geometry.dispose(); (piece.material as THREE.Material).dispose(); }
   };

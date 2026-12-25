@@ -4,6 +4,7 @@ export * from './catalogue';
 export * from './crop-table';
 export * from './light';
 export * from './noise';
+export * from './person';
 export * from './protocol';
 export * from './parents';
 export * from './pip-state';

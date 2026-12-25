@@ -54,7 +54,7 @@ export class Batch {
     root.traverse((o) => {
       const mesh = o as Part;
       const m = mesh.material;
-      if (!mesh.isMesh || (mesh as THREE.Object3D as THREE.InstancedMesh).isInstancedMesh || !(m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshBasicMaterial)) return;
+      if (!mesh.isMesh || (mesh as THREE.Object3D as THREE.InstancedMesh).isInstancedMesh || (mesh as THREE.Object3D as THREE.SkinnedMesh).isSkinnedMesh || !(m instanceof THREE.MeshLambertMaterial || m instanceof THREE.MeshBasicMaterial)) return;
       if (m.map || m.transparent || m.wireframe || !(isBox(mesh.geometry) || mesh.geometry.userData.shared)) return;
       mesh.layers.set(TAKEN);
       parts.push(mesh);

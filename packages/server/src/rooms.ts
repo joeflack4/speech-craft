@@ -23,6 +23,12 @@ export interface Player extends GamePlayer {
   toldFull?: number;
   /** When they last did anything. */
   activeAt: number;
+  look: string;
+  /** The name they asked for, which may be taken here. */
+  wanted: string;
+  /** The character they want to be next, until there is time for it. */
+  next?: { name: string; look: string; timer: NodeJS.Timeout };
+  changedAt?: number;
 }
 
 /** What was said to Pip and back. */
@@ -99,7 +105,7 @@ export class Rooms {
     else p.ws.send(JSON.stringify(msg));
   }
   broadcast(room: Room, msg: ServerMessage, except?: string): void { for (const p of room.players.values()) if (p.id !== except) this.send(p, msg); }
-  info(p: Player): PlayerInfo { return { id: p.id, name: p.name, pos: p.pos, yaw: p.yaw, pitch: p.pitch, ...(isHost(p) ? { host: true } : {}) }; }
+  info(p: Player): PlayerInfo { return { id: p.id, name: p.name, look: p.look, pos: p.pos, yaw: p.yaw, pitch: p.pitch, ...(isHost(p) ? { host: true } : {}) }; }
   flushEdits(room: Room, source: 'player' | 'agent'): void {
     const edits = room.state.drainEdits();
     if (edits.length) this.broadcast(room, { type: 'edits', edits, source });

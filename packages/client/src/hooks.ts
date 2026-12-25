@@ -1,12 +1,12 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
 import type { Batch } from './batch';
-import type { CallResult, ClientMessage, Edit, EntityView, RayHit, ServerMessage, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
+import type { CallResult, ClientMessage, Edit, EntityView, Look, RayHit, ServerMessage, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
 /** What a feature can see and do. Only valid once a world has been entered. */
 export interface ClientGame {
-  readonly me: { id: string; vitals: Vitals };
+  readonly me: { id: string; vitals: Vitals; look: Look };
   readonly player: Player;
   readonly world: World;
   readonly scene: THREE.Scene;

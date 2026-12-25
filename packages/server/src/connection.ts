@@ -1,7 +1,7 @@
 /** One connection: getting in as a player, and what each of their messages does. */
 import type { Server } from 'node:http';
 import type { WebSocket } from 'ws';
-import { PROTOCOL, RESUME_MS, freshVitals, guestPatch, parseClientMessage, type ClosingWhy, type ServerMessage, type Vec3 } from '@speech-craft/shared';
+import { PROTOCOL, RESUME_MS, freshVitals, guestPatch, lookFor, parseClientMessage, writeLook, type ClosingWhy, type ServerMessage, type Vec3 } from '@speech-craft/shared';
 import type { Access } from './access';
 import { PERSONA, type Moderate } from './agent';
 import { FULL, blockFull } from './caps';
@@ -21,6 +21,8 @@ import { MAIN_WORLD } from './worlds';
 const HIDDEN = "(Pip hid a message. Let's keep it friendly!)";
 /** A connection that says nothing for this long is closed. */
 const HELLO_MS = 20_000;
+/** Somebody can be another character this often. The last one asked for is the one they get. */
+const CHANGE_MS = 1500;
 /** Names that mean something else to the code. */
 const RESERVED = /^(__proto__|constructor|prototype)$/i;
 export const CODE_PLEASE = 'Type the invite code first. Ask the person who runs the game for it.';
@@ -121,12 +123,48 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
     turnAway(ws, message);
   };
 
-  function uniqueName({ players }: Room, wanted: string): string {
+  function uniqueName({ players }: Room, wanted: string, self?: Player): string {
     const base = wanted && wanted.toLowerCase() !== PERSONA.name.toLowerCase() && !RESERVED.test(wanted) && !moderate(wanted) ? wanted : 'Builder';
     let name = base;
     // Whatever the capitals: bags are saved by name.
-    for (let i = 2; [...players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase()); i++) name = `${base} ${i}`;
+    for (let i = 2; [...players.values()].some((p) => p !== self && p.name.toLowerCase() === name.toLowerCase()); i++) name = `${base} ${i}`;
     return name;
+  }
+
+  /**
+   * Makes somebody another character. What is saved for a player is saved by name, so with another name they leave and
+   * come in again where they stand: one bag is put away as it is, and the other's comes out.
+   */
+  function change(room: Room, player: Player, name: string, look: string): void {
+    clearTimeout(player.next?.timer);
+    player.next = undefined;
+    if (room.players.get(player.id) !== player || (name === player.wanted && look === player.look)) return;
+    const wait = (player.changedAt ?? -Infinity) + CHANGE_MS - Date.now();
+    // Not while Pip builds from their bag, or while they are out of hearts either.
+    if (wait > 0 || player.agentBusy || player.vitals.dead || player.gone) {
+      player.next = { name, look, timer: setTimeout(() => change(room, player, name, look), Math.max(wait, 250)) };
+      return;
+    }
+    player.changedAt = Date.now();
+    player.look = look;
+    const before = player.name;
+    const now = name === player.wanted ? before : uniqueName(room, name, player);
+    player.wanted = name;
+    const other = now.toLowerCase() !== before.toLowerCase();
+    if (other) room.game.left(player);
+    player.name = now;
+    rooms.broadcast(room, { type: 'character', id: player.id, name: now, look });
+    if (now !== before) rooms.broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${before} is now ${now}.` });
+    if (!other) return;
+    // Hearts are each one's own too.
+    player.vitals = freshVitals();
+    enter(room, player);
+    room.game.sendVitals(player);
+  }
+  /** The game takes a player in, and says so if nothing can be kept for them. */
+  function enter(room: Room, player: Player): void {
+    room.game.joined(player);
+    if (room.game.settings.mode === 'survival' && !remembered(room.game, player)) rooms.send(player, { type: 'chat', role: 'system', from: 'game', text: FULL.names });
   }
 
   /** A new code for browsers. Whoever is still at the door with the old one has to go. */
@@ -216,6 +254,8 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
           // `gone` stays set meanwhile, so that features only tell, and don't start the player afresh.
           room.game.joined(player);
           player.gone = false;
+          // Another character was picked meanwhile.
+          change(room, player, msg.name, msg.look ?? player.look);
           return;
         }
         if (rooms.count() >= settings.maxPlayers) { full(ws, FULL_WORDS.players); return; }
@@ -233,13 +273,12 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
         const { players, spawn } = room;
         if (players.size >= settings.maxPerWorld) { full(ws, FULL_WORDS.world); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, from, budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals(), activeAt: Date.now() };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), wanted: msg.name, look: msg.look ?? writeLook(lookFor(id)), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, from, budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals(), activeAt: Date.now() };
         rooms.joined(room, player);
         welcome(room, player, false);
         rooms.broadcast(room, { type: 'player_join', player: rooms.info(player) }, id);
         rooms.broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
-        room.game.joined(player);
-        if (room.game.settings.mode === 'survival' && !remembered(room.game, player)) rooms.send(player, { type: 'chat', role: 'system', from: 'game', text: FULL.names });
+        enter(room, player);
         return;
       }
       // Token bucket for edits and chat.
@@ -260,6 +299,7 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
           player.pos = msg.pos; player.yaw = msg.yaw; player.pitch = msg.pitch; player.hasState = true;
           rooms.broadcast(room, { type: 'player_state', id: player.id, pos: msg.pos, yaw: msg.yaw, pitch: msg.pitch }, player.id);
           break;
+        case 'character': if (spend()) change(room, player, msg.name, msg.look); break;
         case 'edit': {
           const d = Math.hypot(msg.x + 0.5 - player.pos[0], msg.y + 0.5 - player.pos[1] - 1.6, msg.z + 0.5 - player.pos[2]);
           const blocked = d <= 10 && blockFull(room.state, msg.x, msg.y, msg.z);

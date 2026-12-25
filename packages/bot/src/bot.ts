@@ -8,6 +8,7 @@ export type Welcome = Of<'welcome'>;
 
 export interface BotOptions {
   name?: string;
+  look?: string;
   world?: string;
   /** Kept by a browser for its tab. Give the same one to come back as the same player. */
   session?: string;
@@ -77,7 +78,7 @@ export class Bot {
     const bot = new Bot(ws, session, options);
     await new Promise<void>((resolve, reject) => { ws.once('open', () => resolve()); ws.once('error', reject); });
     // `v` is the version of the messages; a server from before it was asked for takes no notice.
-    bot.send({ type: 'hello', name: options.name ?? 'Bot', world: options.world, session, v: PROTOCOL } as ClientMessage);
+    bot.send({ type: 'hello', name: options.name ?? 'Bot', look: options.look, world: options.world, session, v: PROTOCOL } as ClientMessage);
     return bot;
   }
 
