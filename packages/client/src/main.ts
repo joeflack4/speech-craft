@@ -85,6 +85,7 @@ let joined = false;
 let dayTime = 0.35;
 let worldSettings = defaultSettings();
 let worldId = '';
+let host = false;
 
 const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
 
@@ -291,6 +292,7 @@ const clientGame: ClientGame = {
   get panelOpen() { return panelOpen(); },
   get menuOpen() { return menuOpen(); },
   closeMenu: () => { if (menuOpen()) setMenu(false); },
+  get host() { return host; },
   get worldId() { return friendCode ? 'friend' : worldId; },
   mod: (id) => modOn(worldSettings, id),
   options: (feature) => featureSettings(worldSettings, feature),
@@ -578,6 +580,7 @@ function onMessage(msg: ServerMessage): void {
       joined = true;
       worldSettings = msg.settings;
       worldId = msg.world;
+      host = msg.host;
       hold(msg.safety);
       msg.entities.forEach((entity) => entities.add(entity));
       vitals.set(msg.vitals, true);

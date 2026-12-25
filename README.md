@@ -33,6 +33,8 @@ Everyone needs the game on their own computer, on the same Wi-Fi or network.
 
 Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
 
+The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
+
 ### Optional extras
 
 - **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
@@ -322,7 +324,7 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
 
-The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. A turn costs about $0.0002.
+The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. When Pip is without a model, players see a small sign and are told once in words; the host sees the day's calls under **Developer > Pip's daily limit**. A turn costs about $0.0002.
 
 ### Privacy
 

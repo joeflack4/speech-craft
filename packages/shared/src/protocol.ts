@@ -20,7 +20,7 @@ export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent:
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 25;
+export const PROTOCOL = 26;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }
@@ -56,7 +56,7 @@ export type AgentEvent =
     };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety }
+  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety; host: boolean }
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }

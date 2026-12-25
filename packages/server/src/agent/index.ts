@@ -4,6 +4,7 @@
  */
 import { CATALOGUE, FEATURES, GROUPS, STRUCTURES, catalogueFor, type Agent, type AgentPersona, type WorldSettings } from '@speech-craft/shared';
 import { receivers } from '../parents';
+import { PipHealth } from '../pip-health';
 import { StubAgent } from './stub-agent';
 
 export const PERSONA: AgentPersona = {
@@ -64,6 +65,8 @@ export interface Helper {
   deciders: string[];
   /** The helper for a world's settings, which offers nothing of a mod that is off. */
   for?(settings: WorldSettings, online: boolean): Agent;
+  /** Whether the models can be had. Missing for the stub. */
+  health?: PipHealth;
 }
 
 export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = process.env): Promise<Helper> {
@@ -71,7 +74,7 @@ export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = proc
   if (!lib) { const stub = new StubAgent(PERSONA); return { agent: stub, offline: stub, online: [], kind: 'stub', deciders: ['keywords'] }; }
   const merged = { ...DAILY_LIMITS, ...(dataDir ? { EFFECTS_BUDGET_DIR: dataDir } : {}), ...set(env) };
   // Made once for each catalogue there is. They share the deciders, so the daily limits, and what was talked about.
-  const { deciders, client, service } = lib.backendsFromEnv(merged);
+  const { deciders, client, service, budgets } = lib.backendsFromEnv(merged);
   // The offline ones have a memory of their own, so that nothing said to them reaches a model later.
   const memory = { online: new lib.SessionMemory(), offline: new lib.SessionMemory() };
   const made = new Map<string, Agent>();
@@ -94,6 +97,7 @@ export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = proc
     online: receivers(names, client, merged),
     kind: 'effects',
     deciders: names,
+    health: new PipHealth(budgets, names),
   };
 }
 

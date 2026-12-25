@@ -225,14 +225,14 @@ function think(e: Entity, game: Game): void {
     // Backed into a corner, it throws anyway.
     if ((e.walk[0] || e.walk[1]) && !e.blocked) return;
     if (d <= c.throws.far && sees(game, e, t)) windUp();
-    else walkTo(game, e, t.pos);
+    else walkTo(game, e, t.pos, e.def.speed, mind.stays);
   } else if (d <= c.reach && level(e, t) && sees(game, e, t)) windUp();
-  else walkTo(game, e, t.pos);
+  else walkTo(game, e, t.pos, e.def.speed, mind.stays);
 }
 
-/** What a beaten creature leaves on the ground, if a player beat it. */
-export function loot(game: Game, pos: Vec3, stack: Stack, killer?: GamePlayer): void {
-  if (killer && game.settings.mode === 'survival') dropItem(game, pos, stack);
+/** What a beaten creature leaves on the ground, if a player or something planted beat it. */
+export function loot(game: Game, pos: Vec3, stack: Stack, won: boolean): void {
+  if (won && game.settings.mode === 'survival') dropItem(game, pos, stack);
 }
 
 for (const c of CREATURES) {
@@ -255,7 +255,7 @@ for (const c of CREATURES) {
     died(e, game, by) {
       if (mindOf(e).noDrops) return;
       const { item, min, max } = c.drop;
-      loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, by.player);
+      loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, !!(by.player || by.entity?.def.planted));
     },
   });
 }
@@ -441,5 +441,5 @@ registerClientMessage('creatures:spawn', (game, player, data) => {
   const [x, z] = [player.pos[0] + fx * far, player.pos[2] + fz * far];
   const y = standAt(game, x, z, player.pos[1] + 1, c) ?? player.pos[1] + 1;
   for (let i = 0; i < c.group; i++) spawnCreature(game, c.kind, [x + i * 0.3, y, z], { yaw: player.yaw + Math.PI });
-});
-registerClientMessage('creatures:clear', (game) => clear(game));
+}, { host: true });
+registerClientMessage('creatures:clear', (game) => clear(game), { host: true });

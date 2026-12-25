@@ -13,7 +13,7 @@ registerFeatureSettings('thinking', [
   { key: 'deciders', label: 'Who decides', type: 'choice', default: 'all', options: [
     { id: 'all', label: 'Everyone, in turn' }, { id: 'jev', label: 'Jev' }, { id: 'llm', label: 'Chat model' }, { id: 'rules', label: 'Simple rules' },
   ] },
-]);
+], { host: true });
 
 export const thinkingFrom = ({ style, hops, filter, deciders }: ThinkingOptions): Thinking =>
   ({ style, hopLimit: hops, filter, ...(deciders === 'all' ? {} : { deciders: [deciders] }) });

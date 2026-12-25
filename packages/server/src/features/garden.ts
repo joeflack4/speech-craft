@@ -4,7 +4,7 @@
  */
 import {
   B, DEW, GARDEN, MEND, PLANTS, PLANT_LIMIT, PUFF, PUFF_CROWD, PUFF_SPEED, bodyBumps, isPlant, isSoil, isSolid, plant,
-  plantOfBlock, type Plant, type Vec3,
+  plantOfBlock, type Plant, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import { dropItem } from '../dropped-items';
 import type { Entity, Game, GamePlayer } from '../game';
@@ -12,7 +12,7 @@ import { registerBehaviour, registerSystem } from '../hooks';
 import { addItem, bagOf, sendBag } from '../inventory';
 import { launch, registerProjectile } from '../projectiles';
 import { addTargets, entityTarget } from './creatures';
-import { heldSlot } from './survival';
+import { heldSlot, markDrops } from './survival';
 
 /** With a player this close, a creature only goes for a plant it has run into. */
 const PLAYER_NEAR = 8;
@@ -50,11 +50,23 @@ function collect(game: Game, player: GamePlayer, e: Entity): void {
   sendBag(game, player);
 }
 
+/** A plant's item, with the harm it has taken. */
+function itemOf(e: Entity): Stack {
+  const hurt = Math.ceil(e.maxHp - e.hp);
+  return { item: plant(e.kind)!.item, count: 1, ...(hurt > 0 ? { used: hurt } : {}) };
+}
+markDrops((game, at, drop) => {
+  const e = plantAt(game, at);
+  return e && plant(e.kind)!.item === drop.item ? { ...drop, ...itemOf(e) } : drop;
+});
+/** How hurt the plant in each player's hand is, noted before the bag gives it up. */
+const carried = new WeakMap<GamePlayer, number>();
+
 /** A plant that is gone leaves its dew, and itself too unless it was beaten. Creative worlds keep the ground clear. */
 function remove(game: Game, e: Entity, whole: boolean): void {
   const [x, y, z] = cellOf(e);
   if (survival(game)) {
-    if (whole) dropItem(game, [x + 0.5, y + 0.25, z + 0.5], { item: plant(e.kind)!.item, count: 1 });
+    if (whole) dropItem(game, [x + 0.5, y + 0.25, z + 0.5], itemOf(e));
     if (dewIn(e)) dropItem(game, [x + 0.5, y + 0.25, z + 0.5], { item: DEW, count: dewIn(e) });
   }
   game.despawn(e);
@@ -207,6 +219,7 @@ registerSystem({
     if (!game.mod(GARDEN) || !plantOfBlock(block) || game.getBlock(x, y, z) !== B.air) return false;
     if (!isSoil(game.getBlock(x, y - 1, z))) { hint(game, player, 'Plants grow on grass, dirt, sand or snow.'); return false; }
     if (plants(game).length >= PLANT_LIMIT) { hint(game, player, 'The garden is full.'); return false; }
+    carried.set(player, survival(game) ? (bagOf(game, player)[heldSlot(player)]?.used ?? 0) : 0);
   },
   edited(game, player, [x, y, z, block], previous) {
     if (block === previous) return;
@@ -220,7 +233,9 @@ registerSystem({
       }
     }
     const p = plantOfBlock(block);
-    if (p) game.spawn(p.kind, [x + 0.5, y, z + 0.5], { yaw: player.yaw, state: { secs: 0 } });
+    if (!p) return;
+    const planted = game.spawn(p.kind, [x + 0.5, y, z + 0.5], { yaw: player.yaw, state: { secs: 0 } });
+    if (planted) planted.hp = Math.max(1, planted.maxHp - (carried.get(player) ?? 0));
   },
   /** Right click: mend a hurt plant, or take a Dewcup's dew. */
   useBlock(game, player, at) {

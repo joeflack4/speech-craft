@@ -70,7 +70,7 @@ registerFeatureSettings('creatures', [
   { key: 'often', label: 'How often they come', type: 'number', min: 25, max: 300, step: 25, default: 100, unit: '%' },
   { key: 'most', label: 'Most at once', type: 'number', min: 25, max: 200, step: 25, default: 100, unit: '%' },
   { key: 'attack', label: 'Creature damage', type: 'number', min: 25, max: 300, step: 25, default: 100, unit: '%' },
-]);
+], { host: true });
 /** A switch in the menu, not under Developer. */
 export const CREATIVE_NIGHT = 'creative_night';
 registerFeatureSettings(CREATIVE_NIGHT, [{ key: 'on', label: 'Night creatures in creative', type: 'toggle', default: false }]);
