@@ -36,14 +36,14 @@ registerEntityModel(BOAT.kind, (entity) => {
   }
   add(wood, 0.96, 0.34, 0.12, 0, 0.18, 0.82);
   add(trim, 1.1, 0.08, 0.16, 0, 0.38, 0.83);
-  add(dark, 0.18, 0.5, 0.18, 0, 0.3, -1.05);
+  add(dark, 0.18, 0.4, 0.18, 0, 0.26, -1.05);
   add(wood, 0.86, 0.06, 0.2, 0, 0.2, 0.55);
   // A leaf for a flag.
-  add(dark, 0.05, 0.5, 0.05, 0, 0.62, -1.05);
-  add(lit(0xffd76a), 0.03, 0.18, 0.3, 0, 0.78, -0.9);
+  add(dark, 0.05, 0.28, 0.05, 0, 0.5, -1.05);
+  add(lit(0xffd76a), 0.03, 0.12, 0.2, 0, 0.58, -0.95);
   const oars = [-1, 1].map((side) => {
     const oar = new THREE.Group();
-    oar.position.set(side * 0.55, 0.4, 0);
+    oar.position.set(side * 0.55, 0.38, 0.28);
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.06), dark);
     shaft.position.x = side * 0.3;
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.18), trim);
@@ -53,6 +53,7 @@ registerEntityModel(BOAT.kind, (entity) => {
     return { oar, side };
   });
   object.add(hull);
+  object.scale.setScalar(0.88);
   drawn.set(entity.id, object);
   let stroke = 0;
   let rocking = 0;
