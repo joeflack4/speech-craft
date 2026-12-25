@@ -42,6 +42,7 @@ All read once at the start, in `packages/server/src/settings.ts`. A value that c
 | `MAX_PLAYERS` | players in all worlds together | no limit | 10 |
 | `MAX_PLAYERS_PER_WORLD` | players in one world | 16 | 6 |
 | `MAX_WORLDS_OPEN` | worlds with somebody in them at once | no limit | 3 |
+| `IDLE_MINUTES` | a player who does nothing for this long is let go, so that an empty server can sleep; `0` for never | never | 15 |
 | `PORT`, `HOST`, `DATA_DIR`, `CLIENT_DIR` | as before | | |
 
 Somebody who doesn't fit gets `{ type: 'closing', why: 'full' }`, then a kind sentence saying what to do, and the connection ends.
@@ -51,6 +52,8 @@ With `INVITE_CODE` set, the code can't be changed from the game ("new code" answ
 ## What the page and the server agree on
 
 - `hello` carries `v`, the page's `PROTOCOL`. A page from another version gets `{ type: 'reload' }` and loads itself again.
+- Coming back: a connection that is cut without a goodbye keeps its player's place for 30 seconds (`RESUME_MS`). A `hello` with the same `session` for the same world in that time takes the player up again: the same id, place, health and bag, `welcome` has `resumed: true`, and the others are told nothing. Meanwhile the player stands still and can't be hurt. The same holds when the old connection hasn't noticed it is dead; it is closed. After 30 seconds the others see the player leave, and coming back is joining anew. A page that closes properly leaves at once.
+- `{ type: 'closing', why }` comes before the server ends a connection on purpose: `restart` when the server stops (it then closes with code 1001; try again soon), `idle` for a player who did nothing for `IDLE_MINUTES` (standing still doesn't count as doing something), `full` when there is no room. After `idle` and `full` a sentence to show follows as `{ type: 'error', message }`.
 - The page itself is sent with `Cache-Control: no-store`; the files under `/assets` have their contents in their names and are kept for a year.
 - At a host every answer carries `Strict-Transport-Security`.
 
