@@ -35,7 +35,7 @@ const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
   ['Tab or E', 'Bag, or all blocks'],
-  ['M', 'Map'], ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
+  ['M', 'Map'], ['B', 'Boat on water (creative)'], ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
 ];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;

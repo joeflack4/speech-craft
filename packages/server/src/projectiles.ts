@@ -32,7 +32,7 @@ interface Flight { shot: Shot; since: number; stuck?: { block: Vec3; id: number 
 
 /** Adds a projectile going at `velocity` blocks a second. Undefined if the world is too full. */
 export function launch(game: Game, kind: string, from: Vec3, velocity: Vec3, shot: Shot): Entity | undefined {
-  const flying = game.entities.filter((e) => e.def.flies);
+  const flying = game.entities.filter((e) => e.def.flies && e.memory.flight);
   if (flying.length >= MAX_PROJECTILES) game.despawn(flying[0]);
   const entity = game.spawn(kind, from, { yaw: Math.atan2(-velocity[0], -velocity[2]) });
   if (!entity) return undefined;

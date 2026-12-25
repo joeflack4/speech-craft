@@ -17,3 +17,4 @@ export * from './furniture';
 export * from './pip';
 export * from './weather';
 export * from './map';
+export * from './boats';

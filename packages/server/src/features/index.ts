@@ -12,6 +12,7 @@ import './raid';
 import './animals';
 import './furniture';
 import './map';
+import './boats';
 import './pip';
 import './plans';
 import './weather';
