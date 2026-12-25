@@ -3,6 +3,7 @@
  * shared file. A raid or a mod uses `spawnCreature`, and `addTargets` to give them something else to go for.
  */
 import {
+  calmAt,
   B, BLOCKS, CREATURES, DUSTNIP, NIGHTS, SPORE, WORLD_LIMIT, DAY_SECONDS, creature, forwardFromYaw, isSolid,
   type Creature, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
@@ -287,7 +288,7 @@ export function mayAppear(game: Game, kind: string, pos: Vec3): boolean {
   const floor = game.getBlock(Math.floor(x), Math.floor(y - 0.5), Math.floor(z));
   if (!isSolid(floor) || isLeaves(floor) || isLog(floor)) return false;
   if (standAt(game, x, z, y, c) !== y || game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)) === B.water) return false;
-  return !inBuilding(game, pos) && isDark(game, pos) && game.players.every((p) => hidden(game, p, pos, c.height));
+  return !calmAt(game.state.seed, game.state.gen, x, y, z) && !inBuilding(game, pos) && isDark(game, pos) && game.players.every((p) => hidden(game, p, pos, c.height));
 }
 
 /** A spot to try near a player: on the land above ground, or at about their height below it. */

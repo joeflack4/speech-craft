@@ -158,7 +158,7 @@ function draw(game: ClientGame): void {
     pin(icon.getContext('2d')!, kind, 15, 15);
     const words = document.createElement('span');
     const bold = document.createElement('b');
-    bold.textContent = name;
+    bold.textContent = name.charAt(0).toUpperCase() + name.slice(1);
     words.append(bold, where);
     item.append(icon, words);
     return item;

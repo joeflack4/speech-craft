@@ -5,6 +5,7 @@ import './farming';
 import './tools';
 import './armor';
 import './shaped-blocks';
+import './places';
 import './containers';
 import './creatures';
 import './garden';
