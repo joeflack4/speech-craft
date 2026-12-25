@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import express, { type Express } from 'express';
-import { MAX_TEXT } from '@speech-craft/shared';
+import { MAX_TEXT, type WorldInfo } from '@speech-craft/shared';
 import type { Access } from './access';
 import type { Helper, Moderate } from './agent';
 import { CODE_PLEASE, CODE_WAIT } from './connection';
@@ -17,7 +17,10 @@ import type { Settings } from './settings';
 import { turnAway } from './sockets';
 import { sttConfig, sweepRecordings, transcribe } from './stt';
 import { worldRoutes } from './world-admin';
-import { MAX_WORLDS, type Worlds } from './worlds';
+import { MAX_WORLDS, type KeptWorld, type Worlds } from './worlds';
+
+/** How many worlds one browser may make at a host. */
+const MAX_OWN_WORLDS = 5;
 
 const CODE_WRONG = "That code isn't right. Ask the person who runs the game.";
 const OWNER_WRONG = "That owner code isn't right.";
@@ -93,21 +96,46 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
     if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
     res.set('Set-Cookie', access.forgetOwner).json({ ok: true });
   });
-  app.get('/api/worlds', needsCode, (_req, res) => {
-    res.set('Cache-Control', 'no-store').json(worlds.list().map((w) => ({ ...w, players: rooms.get(w.id)?.players.size ?? 0 })));
+  /** Whose a world is, for the one who asks. One that nobody made came with the game; on somebody's own computer that makes it the owner's. */
+  const kindOf = (world: KeptWorld, mark: string, owner: boolean): NonNullable<WorldInfo['kind']> =>
+    (world.maker ? (world.maker === mark ? 'mine' : 'other') : settings.hosted ? 'made' : owner ? 'mine' : 'other');
+  /** What a page is told of a world: never the maker's mark. */
+  const shown = ({ maker: _maker, ...world }: KeptWorld, mark: string, owner: boolean): WorldInfo =>
+    ({ ...world, kind: kindOf({ ...world, maker: _maker }, mark, owner), players: rooms.get(world.id)?.players.size ?? 0 });
+  /** This browser's mark, with its cookie set if it had none. */
+  const whose = (req: IncomingMessage, res: express.Response) => {
+    const { mark, cookie } = access.browser(req);
+    if (cookie) res.append('Set-Cookie', cookie);
+    return mark;
+  };
+  app.get('/api/worlds', needsCode, (req, res) => {
+    const mark = whose(req, res);
+    const owner = isOwner(req);
+    res.set('Cache-Control', 'no-store').json(worlds.list().map((w) => shown(w, mark, owner)));
   });
   app.post('/api/worlds', needsCode, express.json({ limit: '2kb' }), (req, res) => {
     const name = typeof req.body?.name === 'string' ? req.body.name : '';
     if (moderate(name)) { res.status(400).json({ message: 'Please pick a different name.' }); return; }
     if (worlds.list().length >= MAX_WORLDS) { res.status(409).json({ message: `There is only room for ${MAX_WORLDS} worlds.` }); return; }
+    const mark = whose(req, res);
+    // At a host the worlds are shared by everybody with the code, so one browser can't fill the list.
+    if (settings.hosted && worlds.list().filter((w) => w.maker === mark).length >= MAX_OWN_WORLDS) { res.status(409).json({ message: `You can make ${MAX_OWN_WORLDS} worlds here. Play in one of yours, or ask the owner to delete one.` }); return; }
+    const by = typeof req.body?.by === 'string' && !moderate(req.body.by) ? req.body.by : '';
     try {
-      res.status(201).json(worlds.create(name, undefined, req.body?.mode === 'survival' ? 'survival' : 'creative', req.body?.keepBag !== false));
+      res.status(201).json(shown(worlds.create(name, undefined, req.body?.mode === 'survival' ? 'survival' : 'creative', req.body?.keepBag !== false, { mark, name: by }), mark, isOwner(req)));
     } catch (err) {
       console.error('could not make a world:', err);
       res.status(500).json({ message: "The new world couldn't be saved." });
     }
   });
-  worldRoutes(app, worlds, { isLocal: isOwner, moderate, shut: (id) => rooms.shut(id) });
+  worldRoutes(app, worlds, {
+    isLocal: isOwner,
+    moderate,
+    shut: (id) => rooms.shut(id),
+    // Only its maker names a world, and whoever sits at the computer that runs the game. One that came with a hosted game keeps its name.
+    mayRename: (req, world) => access.sameOrigin(req) && access.mayEnter(req) === 'ok' && ((!settings.hosted && isOwner(req)) || kindOf(world, access.browser(req).mark, isOwner(req)) === 'mine'),
+    shown: (req, world) => shown(world, access.browser(req).mark, isOwner(req)),
+  });
   app.get('/api/pip-usage', (req, res) => {
     if (!isOwner(req)) { res.status(403).json({ message: 'Only the host can see this.' }); return; }
     res.set('Cache-Control', 'no-store').json(helper.health?.usage() ?? null);

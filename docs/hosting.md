@@ -28,6 +28,8 @@ At a host:
 - `GET /api/health` says only `{ "ok": true }` to anybody but the owner.
 - The invite code is not printed, as a host keeps what is printed.
 
+Whose world is whose: there are no accounts, so each browser gets a cookie (`speech-craft-me`, a random number, a year), and a world keeps a mark made from its maker's cookie. `GET /api/worlds` says of each world whether it is `made` (it came with the game), `mine` or `other`, who made it (the name they played under), and how many are in it now. Only a world's maker can rename it; the ready-made world keeps its name. Clearing the cookies makes a browser a stranger to its own worlds: it can still play in them, but not rename them. One browser can make five worlds at a host.
+
 `GET /api/me` answers `{ owner, hosted, needsCode }` for either kind, so the page never guesses from its address.
 
 ## Settings

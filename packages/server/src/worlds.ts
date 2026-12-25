@@ -17,10 +17,14 @@ const DELETED = 'deleted-worlds';
 const MAIN_FILES = ['world.json', 'world.json.bak', 'world.json.tmp'];
 
 /** `deleted` marks where the first world was; `deletedAt` is for one that is waiting. */
-interface Saved { name: string; created: number; lastPlayed: number; deleted?: boolean; deletedAt?: number }
+interface Saved { name: string; created: number; lastPlayed: number; deleted?: boolean; deletedAt?: number; maker?: string; by?: string }
+
+/** A world as the server knows it: `maker` is a mark of who made it, never sent to a page. */
+export interface KeptWorld extends WorldInfo { maker?: string }
 
 export class Worlds {
-  constructor(private readonly dataDir: string, private readonly mainSeed: number) {}
+  /** `mainName`: what the first world is called until somebody names it. */
+  constructor(private readonly dataDir: string, private readonly mainSeed: number, private readonly mainName = 'My world') {}
 
   private dir(id: string): string {
     if (!ID.test(id)) throw new Error('Not a world id');
@@ -34,7 +38,10 @@ export class Worlds {
 
   private load(dir: string): Saved {
     const saved = JSON.parse(readFileSync(join(dir, 'info.json'), 'utf8'));
-    return { name: String(saved.name || 'World'), created: Number(saved.created) || 0, lastPlayed: Number(saved.lastPlayed) || 0, deleted: saved.deleted === true, deletedAt: Number(saved.deletedAt) || 0 };
+    return {
+      name: String(saved.name || 'World'), created: Number(saved.created) || 0, lastPlayed: Number(saved.lastPlayed) || 0, deleted: saved.deleted === true, deletedAt: Number(saved.deletedAt) || 0,
+      ...(typeof saved.maker === 'string' ? { maker: saved.maker } : {}), ...(typeof saved.by === 'string' ? { by: saved.by } : {}),
+    };
   }
 
   private read(id: string): Saved | undefined {
@@ -42,7 +49,7 @@ export class Worlds {
       const saved = this.load(this.dir(id));
       return saved.deleted ? undefined : saved;
     } catch {
-      return id === MAIN_WORLD ? { name: 'My world', created: 0, lastPlayed: 0 } : undefined;
+      return id === MAIN_WORLD ? { name: this.mainName, created: 0, lastPlayed: 0 } : undefined;
     }
   }
 
@@ -61,20 +68,20 @@ export class Worlds {
     return unique;
   }
 
-  get(id: string): WorldInfo | undefined {
+  get(id: string): KeptWorld | undefined {
     const saved = ID.test(id) ? this.read(id) : undefined;
-    return saved && { id, name: saved.name, lastPlayed: saved.lastPlayed };
+    return saved && { id, name: saved.name, lastPlayed: saved.lastPlayed, ...(saved.maker ? { maker: saved.maker } : {}), ...(saved.by ? { by: saved.by } : {}) };
   }
 
   /** The one played last comes first. */
-  list(): WorldInfo[] {
+  list(): KeptWorld[] {
     let ids: string[] = [];
     try { ids = readdirSync(join(this.dataDir, 'worlds')); } catch { /* none made yet */ }
     return [MAIN_WORLD, ...ids].flatMap((id) => this.get(id) ?? []).sort((a, b) => b.lastPlayed - a.lastPlayed);
   }
 
   /** Makes a world with its own landscape and saves it at once. */
-  create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1, mode: GameMode = 'creative', keepBag = true): WorldInfo {
+  create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1, mode: GameMode = 'creative', keepBag = true, maker?: { mark: string; name: string }): KeptWorld {
     if (this.list().length >= MAX_WORLDS) throw new Error('Too many worlds');
     const unique = this.unique(cleanText(name, MAX_WORLD_NAME) || 'New world');
     const id = `w-${randomBytes(4).toString('hex')}`;
@@ -83,12 +90,12 @@ export class Worlds {
     const settings = patchSettings(defaultSettings(), NEW_WORLD_WATER);
     state.extra = { settings: mode === 'creative' ? settings : patchSettings(settings, { mode, features: { survival: { keepBag } } }) };
     state.save(this.dir(id));
-    this.write(id, { name: unique, created: now, lastPlayed: now });
+    this.write(id, { name: unique, created: now, lastPlayed: now, ...(maker ? { maker: maker.mark, by: cleanText(maker.name, 24) || undefined } : {}) });
     return this.get(id)!;
   }
 
   /** Undefined for an id that isn't a world's, or a name with nothing in it. The folder keeps its name. */
-  rename(id: string, name: string): WorldInfo | undefined {
+  rename(id: string, name: string): KeptWorld | undefined {
     const saved = this.get(id) && this.read(id);
     const clean = cleanText(name, MAX_WORLD_NAME);
     if (!saved || !clean) return undefined;
@@ -125,10 +132,10 @@ export class Worlds {
   }
 
   /** `id` must be one that `deleted` lists. */
-  restore(id: string): WorldInfo {
+  restore(id: string): KeptWorld {
     const from = this.trash(id);
-    const { name, created, lastPlayed } = this.load(from);
-    const saved = { name: this.unique(name), created, lastPlayed };
+    const { name, created, lastPlayed, maker, by } = this.load(from);
+    const saved = { name: this.unique(name), created, lastPlayed, ...(maker ? { maker } : {}), ...(by ? { by } : {}) };
     if (id === MAIN_WORLD) {
       this.moveMain(from, this.dataDir);
       this.write(id, saved);

@@ -19,7 +19,17 @@ export interface PlayerInfo extends PlayerState { id: string; name: string; look
 export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent: Vec3 } | null }
 
 /** A saved world, as the title screen lists it. `lastPlayed` is in milliseconds, 0 for never. */
-export interface WorldInfo { id: string; name: string; lastPlayed: number }
+export interface WorldInfo {
+  id: string;
+  name: string;
+  lastPlayed: number;
+  /** Whose it is, for the one who asks: `made` came with the game, `mine` they made, `other` somebody else did. */
+  kind?: 'made' | 'mine' | 'other';
+  /** The name its maker played under when it was made. */
+  by?: string;
+  /** How many are in it right now. */
+  players?: number;
+}
 /** A world that was deleted and can still be brought back. */
 export interface DeletedWorld { id: string; name: string; deletedAt: number }
 

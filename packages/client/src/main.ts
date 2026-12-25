@@ -196,7 +196,7 @@ async function submit(text: string): Promise<void> {
 const music = new Music(settings);
 initSounds(settings);
 const vitals = new VitalsHud(() => send({ type: 'respawn' }));
-const title = new Title(settings, (code) => enter(code));
+const title = new Title(settings, (code) => enter(code), () => characters.current.name);
 const friends = new Friends((id) => send({ type: 'remove', id }));
 /** The other players here, by id. */
 const others = new Map<string, PlayerInfo>();

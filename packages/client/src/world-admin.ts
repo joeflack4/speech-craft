@@ -1,4 +1,4 @@
-/** Rename, delete and bring back worlds, from the title screen of the computer that runs the game. */
+/** Rename a world you made; delete and bring back worlds, for the one who runs the game. */
 import type { DeletedWorld, WorldInfo } from '@speech-craft/shared';
 import { whoAmI } from './me';
 import { sum } from './parents';
@@ -20,17 +20,19 @@ const button = (label: string, press: () => void, className = 'quiet') => {
 export class WorldTools {
   private readonly row = el('div');
   private readonly told = el('p');
+  private readonly rename = button('Rename', () => this.showRename());
+  private readonly remove = button('Delete', () => this.showDelete());
   private readonly bin = button('Deleted worlds', () => void this.showDeleted());
   private readonly overlay = el('div', '', 'overlay');
   private readonly card = el('div', '', 'card');
 
   constructor(private readonly picked: () => WorldInfo | undefined, private readonly reload: () => Promise<void>) {}
 
-  /** The buttons are only for the owner, so they go on the page once the server has said who that is. */
+  /** The buttons go on the page once there is one to show. */
   private mount(): void {
     if (this.row.isConnected) return;
     this.row.id = 'worldtools';
-    this.row.append(button('Rename', () => this.showRename()), button('Delete', () => this.showDelete()), this.bin);
+    this.row.append(this.rename, this.remove, this.bin);
     this.told.id = 'worldtold';
     this.told.setAttribute('role', 'status');
     document.getElementById('joinform')!.after(this.row, this.told);
@@ -45,10 +47,16 @@ export class WorldTools {
 
   /** When the list is drawn again. */
   update(): void {
-    void whoAmI().then(async ({ owner }) => {
-      if (!owner) return;
+    void whoAmI().then(async ({ owner, hosted }) => {
+      // Only its maker names a world. Deleting and bringing back are for the one who runs the game.
+      const mine = this.picked()?.kind === 'mine' || (owner && !hosted);
+      if (!owner && !mine && !this.row.isConnected) return;
       this.mount();
-      this.bin.hidden = !(await this.deleted()).length;
+      this.rename.hidden = !mine;
+      this.remove.hidden = !owner;
+      if (!owner) this.bin.hidden = true;
+      this.row.hidden = !owner && !mine;
+      if (owner) this.bin.hidden = !(await this.deleted()).length;
     });
   }
 

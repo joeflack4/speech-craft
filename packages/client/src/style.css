@@ -64,7 +64,9 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 .menubuttons .big { padding: 12px 10px; }
 #exit { grid-column: 1 / -1; }
 .card h3 { margin: 14px 0 6px; font-size: 17px; color: #ffd76a; }
-#worlds { display: grid; gap: 6px; max-height: 172px; overflow: auto; margin-bottom: 8px; }
+#worlds { display: grid; gap: 6px; max-height: 216px; overflow: auto; margin-bottom: 8px; }
+#worlds h4 { margin: 4px 0 0; font-size: 13px; font-weight: 600; opacity: 0.8; }
+#worlds h4:first-child { margin-top: 0; }
 #worlds button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: rgba(255,255,255,0.14); color: #fff; }
 #worlds button b { overflow-wrap: anywhere; }
 #worlds button small { font-weight: 400; white-space: nowrap; }

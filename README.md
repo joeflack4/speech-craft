@@ -58,7 +58,7 @@ The **Developer** section of the menu is only for the player on the computer tha
 
 ## Play in a browser, or with other players
 
-**Play in a browser with friends, nothing to install:** open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge and type the invite code the owner gave you. It is invite-only. The first visit after a quiet spell takes a few seconds longer, while the server wakes. Pip uses his simple offline rules there. [How it is hosted](docs/hosting.md).
+**Play in a browser with friends, nothing to install:** open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge and type the invite code the owner gave you. It is invite-only. The title screen lists the ready-made world, the worlds you made, and other players' worlds, and says how many are playing in each, so you can find your friends. Anybody with the code can make a world (five each); only its maker can rename it. The first visit after a quiet spell takes a few seconds longer, while the server wakes. Pip uses his simple offline rules there. [How it is hosted](docs/hosting.md).
 
 To run it yourself instead:
 

@@ -2,7 +2,7 @@
  * Who may come in, who runs the game, and where a request really comes from. Two kinds: on somebody's own computer
  * the owner is whoever sits at it; at a host nobody is, and the owner is whoever typed the owner code.
  */
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Me } from '@speech-craft/shared';
 import { BrowserCode, Guesses, codeCookie, cookieCode, isCode, tryCode } from './door';
@@ -33,7 +33,13 @@ export interface Access {
   sameOrigin(req: IncomingMessage): boolean;
   /** Where others open the game, as far as this request shows. Empty when only this computer can. */
   publicAddress(req: IncomingMessage): string | undefined;
+  /** A mark of this browser, to know whose world is whose. `cookie` is set when it had none yet. There are no accounts: clearing the cookies makes a new one. */
+  browser(req: IncomingMessage): { mark: string; cookie?: string };
 }
+
+const ME_COOKIE = 'speech-craft-me';
+/** What is kept with a world is a mark made from the cookie, so that a look at the saves doesn't let anybody pose as its maker. */
+const markOf = (id: string) => createHash('sha256').update(`${ME_COOKIE}:${id}`).digest('hex').slice(0, 24);
 
 export function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
   if (!origin) return true; // non-browser clients
@@ -114,6 +120,12 @@ export function makeAccess(settings: Settings, parents: Parents, code: BrowserCo
       return may === 'ok' ? { may, cookie: codeCookie(given, kind.hosted) } : { may };
     },
     forgetOwner: `${OWNER_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`,
+    browser: (req) => {
+      const had = new RegExp(`(?:^|;)\\s*${ME_COOKIE}=([0-9a-f]{32})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1];
+      if (had) return { mark: markOf(had) };
+      const id = randomBytes(16).toString('hex');
+      return { mark: markOf(id), cookie: `${ME_COOKIE}=${id}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict${kind.hosted ? '; Secure' : ''}` };
+    },
     sameOrigin: (req) => sameOrigin(req.headers.origin, req.headers.host),
   };
 }
