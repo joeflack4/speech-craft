@@ -6,6 +6,7 @@ import {
   B, BED_REACH, BLOCKS, DIRS, HEIGHT, SEAT_REACH, SLEEP, WARDROBE_TOP, BED_HEAD, bedtime, blockItem, bodyBumps, facingFromYaw, furnitureFacing,
   furnitureOf, furniturePartner, isSeat, onWall, unstick, wallSide, holdsUp, isReplaceable, type Vec3,
 } from '@speech-craft/shared';
+import { CAPS } from '../caps';
 import type { Game, GamePlayer } from '../game';
 import { registerClientMessage, registerSystem } from '../hooks';
 import { recordOf } from '../inventory';
@@ -41,7 +42,7 @@ interface Night {
 const nightOf = (game: Game) => game.scratch<Night>('furniture', () => ({ poses: new Map(), agreed: new Set(), facing: new WeakMap(), told: 'null' }));
 /** The foot of each player's own bed, by lower-case name. Saved with the world. */
 const homes = (game: Game) => game.data<{ beds: Record<string, Vec3> }>('furniture', () => ({ beds: {} })).beds;
-const homeOf = (game: Game, player: GamePlayer): Vec3 | undefined => { const beds = homes(game); const name = player.name.toLowerCase(); return Object.hasOwn(beds, name) ? beds[name] : undefined; };
+export const homeOf = (game: Game, player: GamePlayer): Vec3 | undefined => { const beds = homes(game); const name = player.name.toLowerCase(); return Object.hasOwn(beds, name) ? beds[name] : undefined; };
 
 export const poseOf = (game: Game, player: GamePlayer): Pose | undefined => nightOf(game).poses.get(player);
 
@@ -124,7 +125,10 @@ function lieDown(game: Game, player: GamePlayer, cell: Vec3): void {
   if (!near(player, foot, BED_REACH) && !near(player, head, BED_REACH)) return hint(game, player, 'Come a little closer to your bed.');
   const spot = besideBed(game, foot, head, player.pos);
   if (!spot) return hint(game, player, "There's no room to get out of this bed. Clear a space beside it.");
-  homes(game)[player.name.toLowerCase()] = foot;
+  const beds = homes(game);
+  beds[player.name.toLowerCase()] = foot;
+  // Only where somebody sleeps is forgotten, not the bed.
+  if (Object.keys(beds).length > CAPS.names) delete beds[Object.keys(beds)[0]];
   game.markDirty();
   const yours = 'This is your bed now.';
   if (!bedtime(game.state.time)) return hint(game, player, `${yours} You can sleep in it when it gets dark.`);

@@ -1,6 +1,6 @@
 /** Culled-face voxel mesher with simple ambient occlusion and light. No DOM, so it runs in a worker and in tests. */
 import {
-  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, chunkLight, fenceJoins, furnitureParts, glows, hash, isOpaque, lightCost, lightFrom, lightIndex,
+  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, chunkLight, fenceJoins, furnitureParts, glows, hash, isOpaque, lightCost, lightFrom, lightIndex, unturned,
   type Box, type GetBlock, type Shape, type World,
 } from '@speech-craft/shared';
 import { Greedy } from './greedy';
@@ -16,6 +16,8 @@ export const TILE_MOSS_TOP = 245;
 export const TILE_LITTER_TOP = 246;
 export const TILE_JUNGLE_TOP = 247;
 export const TILE_AMBER_TOP = 248;
+export const TILE_CHEST_SIDE = 249;
+export const TILE_FURNACE_SIDE = 250;
 
 /** `light` is sky light and block light for each corner, 0 to 1. */
 export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array }
@@ -57,10 +59,18 @@ export function tileFor(block: number, ny: number): number {
   if ((block === B.soil || block === B.wet_soil) && ny <= 0) return B.dirt;
   if (ny !== 0) {
     if (block === B.workbench) return ny > 0 ? TILE_WORKBENCH_TOP : B.planks;
-    if (block === B.furnace || block === B.furnace_lit) return TILE_FURNACE_TOP;
-    if (block === B.chest) return TILE_CHEST_TOP;
+    if (unturned(block) === B.furnace || unturned(block) === B.furnace_lit) return TILE_FURNACE_TOP;
+    if (unturned(block) === B.chest) return TILE_CHEST_TOP;
   }
   return BLOCKS[block]?.tile ?? block;
+}
+
+/** The tile of a whole block's face: chests and furnaces show their picture on the front only. */
+export function faceTile(block: number, [nx, ny, nz]: V3): number {
+  const box = BLOCKS[block]?.box;
+  if (!box || ny !== 0) return tileFor(block, ny);
+  const [fx, fz] = FACING_DIR[FACINGS[box.front]];
+  return nx === fx && nz === fz ? tileFor(block, 0) : box.base === B.chest ? TILE_CHEST_SIDE : TILE_FURNACE_SIDE;
 }
 
 class Builder {
@@ -338,9 +348,9 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
           // The sides of water are short of a whole block, so their picture can't be repeated.
           if (join && (kind !== 'liquid' || n[1] > 0)) {
             const to = LAYERS.indexOf(kind === 'liquid' ? 'water' : b === B.glass ? 'glass' : glows(b) ? 'glow' : 'solid');
-            if (greedy.add(side, x, y, z, { layer: to, tile: tileFor(b, n[1]), shades, lights })) continue;
+            if (greedy.add(side, x, y, z, { layer: to, tile: faceTile(b, n), shades, lights })) continue;
           }
-          layer.quad(pos, n, tileFor(b, n[1]), uv, own ? shades.map((v) => v * jitter) : shades, lights);
+          layer.quad(pos, n, faceTile(b, n), uv, own ? shades.map((v) => v * jitter) : shades, lights);
         }
       }
     }

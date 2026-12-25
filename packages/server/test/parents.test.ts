@@ -28,6 +28,8 @@ async function start() {
   ends.push(() => server.close());
   const base = `http://127.0.0.1:${server.port}`;
   const change = async (patch: Partial<Switches>): Promise<ParentsInfo> => (await fetch(`${base}/api/parents`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })).json() as Promise<ParentsInfo>;
+  // The grown-up at the host's computer has read the notice and agreed.
+  await fetch(`${base}/api/parents`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"agreed":{"yes":true,"to":"a model"}}' });
   return { server, base, change, online, offline };
 }
 
@@ -94,7 +96,7 @@ describe('the switches on the server', () => {
   });
   it('friends off: no inviting, joining or playing from another computer', async () => {
     const { server, base, change } = await start();
-    const headers = { Host: 'my-pc:8080' };
+    const headers = { Host: 'my-pc:8080', Cookie: `speech-craft-code=${server.code.replace(/-/g, '')}` };
     const far = await join1(server.port, 'Far', { headers });
     const near = await join1(server.port, 'Near');
     await near.wait((m) => m.type === 'welcome');
@@ -127,6 +129,103 @@ describe('the switches on the server', () => {
     expect(await put({ Origin: 'https://example.com' })).toBe(403);
     expect(await (await fetch(`${base}/api/parents`)).json()).toMatchObject({ switches: SWITCHES, canChange: true });
     expect(await put({ Origin: `http://127.0.0.1:${server.port}` })).toBe(200);
+  });
+});
+
+describe('the yes of the computer that hosts', () => {
+  const guest = (server: { code: string }) => ({ headers: { Host: 'my-pc:8080', Cookie: `speech-craft-code=${server.code.replace(/-/g, '')}` } });
+
+  /** A server with the real helper, keys from `env`, and every request to a model noted instead of sent. */
+  async function host(dir: string, env: Record<string, string>) {
+    const server = await startServer({ port: 0, host: '127.0.0.1', friendsHost: '127.0.0.1', dataDir: dir, env: { HF_TOKEN_PATH: 'nowhere', ...env } });
+    let open = true;
+    const close = async () => { if (open) { open = false; await server.close(); } };
+    ends.push(close);
+    const base = `http://127.0.0.1:${server.port}`;
+    const info = async () => (await fetch(`${base}/api/parents`)).json() as Promise<ParentsInfo>;
+    const say = async (yes: boolean) => {
+      const to = (await info()).online.join('; ');
+      await fetch(`${base}/api/parents`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agreed: { yes, to } }) });
+    };
+    return { server, base, info, say, close };
+  }
+
+  /** What would have gone out. The answer is an error, so the helper goes on without the model. */
+  function models() {
+    const sent: { url: string; key: string | null }[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      const url = String(input);
+      if (url.startsWith('http://127.0.0.1:')) return real(input, init);
+      sent.push({ url, key: new Headers(init?.headers).get('authorization') });
+      return Promise.resolve(new Response('', { status: 500 }));
+    };
+    ends.push(() => { globalThis.fetch = real; });
+    return sent;
+  }
+
+  const askOnline = async (player: Awaited<ReturnType<typeof join1>>) => {
+    const before = player.got.length;
+    player.send({ type: 'agent_request', text: 'make it night', view: { pos: [0, 40, 0], yaw: 0, pitch: 0 }, online: true });
+    await player.wait((m) => player.got.indexOf(m) >= before && m.type === 'agent_event' && m.stage === 'result');
+  };
+
+  it('a guest uses the keys only after it, not after a no, and not for somebody new', async () => {
+    const sent = models();
+    const dir = folder();
+    const first = await host(dir, { TYPESAFE_API_KEY: 'test-key-1' });
+    const far = await join1(first.server.port, 'Far', guest(first.server));
+    await askOnline(far);
+    expect(sent).toEqual([]);
+    await first.say(true);
+    await askOnline(far);
+    // The key that was passed to the server is the one the helper uses.
+    expect(sent[0]).toEqual({ url: expect.stringContaining('typesafe'), key: 'Bearer test-key-1' });
+    await first.say(false);
+    sent.length = 0;
+    await askOnline(far);
+    expect(sent).toEqual([]);
+    await first.say(true);
+    await first.close();
+
+    // The same folder, and now Hugging Face gets the words as well.
+    const next = await host(dir, { TYPESAFE_API_KEY: 'test-key-1', HF_TOKEN: 'test-key-2' });
+    expect((await next.info()).agreed).toMatchObject({ yes: true });
+    const again = await join1(next.server.port, 'Far', guest(next.server));
+    await askOnline(again);
+    expect(sent).toEqual([]);
+    await next.say(true);
+    await askOnline(again);
+    expect(sent.length).toBeGreaterThan(0);
+  });
+
+  it('is told only by the computer itself, and only its own pages read it', async () => {
+    const { base, say } = await host(folder(), { TYPESAFE_API_KEY: 'test-key-1' });
+    const from = (method: string, headers: Record<string, string>) => new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = request(`${base}/api/parents`, { method, headers: { 'Content-Type': 'application/json', ...headers } }, (res) => {
+        let body = '';
+        res.on('data', (d) => { body += d; });
+        res.on('end', () => resolve({ status: res.statusCode!, body }));
+      });
+      req.on('error', reject);
+      req.end(method === 'PUT' ? '{"agreed":{"yes":true,"to":"x"}}' : undefined);
+    });
+    expect((await from('PUT', { Host: 'my-pc:8080' })).status).toBe(403);
+    expect((await from('PUT', { Origin: 'https://example.com' })).status).toBe(403);
+    await say(true);
+    expect((await from('GET', {})).body).toContain('"agreed"');
+    expect((await from('GET', { Host: 'my-pc:8080' })).body).not.toContain('"agreed"');
+  });
+
+  it('is kept with the switches, and lost with a damaged file', () => {
+    const dir = folder();
+    const parents = new Parents(dir);
+    parents.change({ agreed: { yes: true, to: 'A; B' } });
+    parents.change({ chat: false, agreed: { yes: 'yes' } });
+    const read = new Parents(dir);
+    expect([read.allows(['A', 'B']), read.allows(['A']), read.allows(['A', 'B', 'C']), read.allows([])]).toEqual([true, false, false, false]);
+    writeFileSync(join(dir, 'parents.json'), '{"agreed":');
+    expect(new Parents(dir).allows(['A', 'B'])).toBe(false);
   });
 });
 

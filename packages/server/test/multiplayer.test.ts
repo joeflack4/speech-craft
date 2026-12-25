@@ -232,6 +232,12 @@ describe('inviting friends from another computer', () => {
     expect(b.welcome).toMatchObject({ world: 'main', seed: a.welcome.seed, name: 'Bo' });
     expect(b.welcome.players.map((p) => p.name)).toEqual(['Ana']);
     expect((await a.client.next('player_join')).player.name).toBe('Bo');
+    // Only the host has Developer, and the server holds a guest to it. What changes the world for all stays open.
+    expect([a.welcome.host, b.welcome.host]).toEqual([true, false]);
+    b.client.send({ type: 'settings', patch: { peaceful: false, features: { raid: { waves: 5 }, thinking: { style: 'graph' }, animals: { on: false } } } });
+    expect((await a.client.next('settings')).settings).toMatchObject({ peaceful: false, features: { animals: { on: false } } });
+    a.client.send({ type: 'settings', patch: { features: { raid: { waves: 4 } } } });
+    expect((await a.client.next('settings')).settings.features).toEqual({ animals: { on: false }, raid: { waves: 4 } });
     const [x, y, z] = a.welcome.spawn.map(Math.floor);
     b.client.send({ type: 'edit', x: x + 2, y: y + 2, z, block: B.brick });
     expect((await a.client.next('edits')).edits).toEqual([[x + 2, y + 2, z, B.brick]]);

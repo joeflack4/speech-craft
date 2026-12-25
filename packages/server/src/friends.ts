@@ -14,7 +14,7 @@ import { OFF, VisitFilter, type Parents } from './parents';
 export const FRIEND_PORTS = [38420, 38421, 38422, 38423];
 const KEY_BITS = 26;
 /** No I, L, O or U, which are easy to misread. */
-const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const CODE_LENGTH = 12;
 
 export interface Invite { address: string; port: number; key: number }
@@ -29,9 +29,12 @@ export function encodeInvite({ address, port, key }: Invite): string {
   return out.match(/.{4}/g)!.join('-');
 }
 
-/** Null for anything that isn't a code. Forgives small letters, spaces and look-alike letters. */
+/** A typed code without small letters, spaces and look-alike letters. */
+export const tidyCode = (text: string): string => text.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+
+/** Null for anything that isn't a code. */
 export function decodeInvite(text: string): Invite | null {
-  const clean = text.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  const clean = tidyCode(text);
   if (clean.length !== CODE_LENGTH) return null;
   let n = 0n;
   for (const letter of clean) {

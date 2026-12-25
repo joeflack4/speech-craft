@@ -1,6 +1,6 @@
 /** What shaped blocks (doors, ladders, stairs, slabs, fences, gates, trapdoors) look like, bump into and do. */
-import { B, BLOCKS, isSolid, isFlower } from './blocks';
-import { SHAPE_FAMILIES, shapeId } from './shape-table';
+import { B, BLOCKS, isSolid, isFlower, turnedTo } from './blocks';
+import { SHAPE_FAMILIES, shapeId, type Shape, type ShapeFamily } from './shape-table';
 import { furnitureBoxes, furniturePartner, furniturePlacement, furnitureTurn, furnitureWhyNot } from './furniture';
 import { HEIGHT } from './terrain';
 import { FACING_DIR, type Edit, type Facing, type Vec3 } from './types';
@@ -32,6 +32,58 @@ export const holdsUp = (id: number): boolean => {
   return isSolid(id) || (!!s && s.half === 1 && /_(slab|stairs)$/.test(s.family));
 };
 
+/** The whole block that two slabs of a family make. */
+const SLAB_WHOLE: Partial<Record<ShapeFamily, number>> = { wood_slab: B.planks, stone_slab: B.stone };
+
+/** The family of slab, if `block` is what another of the same would make of `previous`. */
+export function slabJoined(previous: number, block: number): ShapeFamily | undefined {
+  const family = BLOCKS[previous]?.shape?.family;
+  return family && SLAB_WHOLE[family] === block ? family : undefined;
+}
+
+/**
+ * The edit that joins a held slab to one of its kind: the one clicked on its open face (top of a lower one, underside
+ * of an upper one), or the one in the cell aimed into.
+ */
+function slabJoin(get: GetBlock, held: number, { block, adjacent }: { block: Vec3; adjacent: Vec3 }): Edit | undefined {
+  const family = BLOCKS[held]?.shape?.family;
+  const whole = family && SLAB_WHOLE[family];
+  if (!whole) return undefined;
+  const clicked = BLOCKS[get(...block)]?.shape;
+  if (clicked?.family === family && adjacent[1] - block[1] === (clicked.half ? -1 : 1)) return [...block, whole];
+  return BLOCKS[get(...adjacent)]?.shape?.family === family ? [...adjacent, whole] : undefined;
+}
+
+/**
+ * How stairs turn to meet other stairs that run across them: 1 and 2 are outer corners to the left and right, 3 and 4
+ * inner ones. Worked out from the neighbours each time, so nothing about it is saved.
+ */
+function stairCorner(get: GetBlock, { facing, half }: Shape, x: number, y: number, z: number): number {
+  const stairs = (dir: number, sign: number): Shape | undefined => {
+    const [dx, dz] = FACING_DIR[FACINGS[dir]];
+    const s = BLOCKS[get(x + dx * sign, y, z + dz * sign)]?.shape;
+    return s && s.half === half && s.family.endsWith('_stairs') ? s : undefined;
+  };
+  const across = (s: Shape | undefined): s is Shape => !!s && (s.facing + facing) % 2 === 1;
+  /** 0 for a turn to the left, 1 to the right. */
+  const way = (s: Shape) => ((s.facing - facing + 4) % 4 === 1 ? 1 : 0);
+  // A run of stairs that carries straight on beside it stays straight.
+  const ahead = stairs(facing, 1);
+  if (across(ahead) && stairs(ahead.facing, -1)?.facing !== facing) return 1 + way(ahead);
+  const behind = stairs(facing, -1);
+  if (across(behind) && stairs(behind.facing, 1)?.facing !== facing) return 3 + way(behind);
+  return 0;
+}
+
+/** The raised parts of stairs facing north, by corner, as x0, z0, x1, z1. */
+const STEPS: readonly (readonly [number, number, number, number])[][] = [
+  [[0, 0, 1, 0.5]],
+  [[0, 0, 0.5, 0.5]],
+  [[0.5, 0, 1, 0.5]],
+  [[0, 0, 1, 0.5], [0, 0.5, 0.5, 1]],
+  [[0, 0, 1, 0.5], [0.5, 0.5, 1, 1]],
+];
+
 /** The other half of a door: where it is, or undefined if this isn't a door with its other half there. */
 export function doorPartner(get: GetBlock, id: number, [x, y, z]: Vec3): Vec3 | undefined {
   const s = BLOCKS[id]?.shape;
@@ -45,12 +97,14 @@ export function doorPartner(get: GetBlock, id: number, [x, y, z]: Vec3): Vec3 | 
 export const partnerOf = (get: GetBlock, id: number, at: Vec3): Vec3 | undefined => doorPartner(get, id, at) ?? furniturePartner(get, id, at);
 
 /**
- * What the shape of a block takes from its neighbours: the sides a fence reaches out to, as bits for n, e, s, w, or how
- * far round furniture is turned by what is beside it. 0 for anything else.
+ * What the shape of a block takes from its neighbours: the sides a fence reaches out to, as bits for n, e, s, w, the
+ * corner stairs make, or how far round furniture is turned by what is beside it. 0 for anything else.
  */
 export function fenceJoins(get: GetBlock, id: number, x: number, y: number, z: number): number {
   if (BLOCKS[id]?.furniture) return furnitureTurn(get, id, x, y, z);
-  if (BLOCKS[id]?.shape?.family !== 'fence') return 0;
+  const shape = BLOCKS[id]?.shape;
+  if (shape?.family.endsWith('_stairs')) return stairCorner(get, shape, x, y, z);
+  if (shape?.family !== 'fence') return 0;
   let joins = 0;
   for (let i = 0; i < 4; i++) {
     const [dx, dz] = FACING_DIR[FACINGS[i]];
@@ -76,9 +130,11 @@ function northBoxes(family: string, half: number, open: number, joins: number, b
     case 'door': return [open ? [0, 0, 0, DOOR, 1, 1] : [0, 0, 1 - DOOR, 1, 1, 1]];
     case 'ladder': return bump ? [] : [[0, 0, 0, 1, 1, DOOR]];
     case 'wood_slab': case 'stone_slab': return [[0, half / 2, 0, 1, half / 2 + 0.5, 1]];
-    case 'wood_stairs': case 'stone_stairs': return half
-      ? [[0, 0.5, 0, 1, 1, 1], [0, 0, 0, 1, 0.5, 0.5]]
-      : [[0, 0, 0, 1, 0.5, 1], [0, 0.5, 0, 1, 1, 0.5]];
+    case 'wood_stairs': case 'stone_stairs': {
+      // `joins` is the corner. The flat half is below, or above for upside-down ones.
+      const step = half ? 0 : 0.5;
+      return [[0, half / 2, 0, 1, half / 2 + 0.5, 1], ...(STEPS[joins] ?? STEPS[0]).map(([x0, z0, x1, z1]): Box => [x0, step, z0, x1, step + 0.5, z1])];
+    }
     case 'trapdoor': return [open ? [0, 0, 0, 1, 1, PLATE] : [0, half * (1 - PLATE), 0, 1, half * (1 - PLATE) + PLATE, 1]];
     case 'gate':
       if (bump) return open ? [] : [[0, 0, 0.375, 1, TALL, 0.625]];
@@ -211,6 +267,8 @@ export const aimedHigh = (hit: { adjacent: Vec3; point: Vec3 }): boolean => hit.
 
 /** The block to place for a held one, given the way the player faces and whether they aimed high. */
 export function placedBlock(held: number, facing: Facing, high: boolean): number {
+  // A chest or a furnace turns its front to whoever puts it down.
+  if (BLOCKS[held]?.box) return turnedTo(held, (FACINGS.indexOf(facing) + 2) % 4);
   const s = BLOCKS[held]?.shape;
   if (!s) return held;
   const half = s.family === 'door' ? 0 : high ? 1 : 0;
@@ -259,6 +317,8 @@ export function looseTorches(get: GetBlock, [x, y, z]: Vec3): Vec3[] {
  */
 export function placement(get: GetBlock, held: number, facing: Facing, hit: { block: Vec3; adjacent: Vec3; point: Vec3 }): Edit[] | string {
   const [x, y, z] = hit.adjacent;
+  const joined = slabJoin(get, held, hit);
+  if (joined) return [joined];
   if (BLOCKS[held]?.furniture) return furniturePlacement(get, held, facing, hit.adjacent);
   if (BLOCKS[held]?.shape?.family === 'torch') {
     // On the wall that was clicked, or else standing on the floor.

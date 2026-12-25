@@ -12,11 +12,11 @@ Each has the default used for now.
 
 ## Play
 4. Should "undo" be able to undo another player's helper builds? *Now: only your own.*
-5. When a new build would run into an earlier one, Pip nudges it to a free spot. Or should it build exactly where you point? *Now: nudge.*
+5. When a new build would run into an earlier one, Pip nudges it to a free spot. Or should it build exactly where you point? *Now: nudge, also away from blocks placed by hand. With "Ask before big builds" on, you see the spot first and can move it.*
 6. "Move this tree" with no destination puts it to your right. Better: ask where? *Now: right, and Pip says so.*
 7. Is Pip (a lantern robot) the character you want, and the name?
 
 ## Running it
 8. Are the daily limits right (500 chat-model calls, 3000 Jev calls)? A turn uses about 1-2 and 3-5.
 9. Where should the portable app look for keys for other people? *Now: `%APPDATA%\Speech Craft\.env`. A settings screen would be friendlier.*
-10. Sharing with friends over the internet needs HTTPS and a password first. Worth doing next?
+10. Sharing with friends over the internet needs HTTPS and accounts first ([what it would need](hosting.md)). Worth doing next?

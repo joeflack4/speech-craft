@@ -1,5 +1,6 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
+import type { Batch } from './batch';
 import type { CallResult, ClientMessage, Edit, EntityView, RayHit, ServerMessage, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
@@ -9,6 +10,8 @@ export interface ClientGame {
   readonly player: Player;
   readonly world: World;
   readonly scene: THREE.Scene;
+  /** Draws plain boxes and shared shapes together (batch.ts). */
+  readonly batch: Batch;
   readonly settings: WorldSettings;
   readonly entities: ReadonlyMap<string, EntityView>;
   /** The block picked in the hotbar, or air if something else is. */
@@ -51,6 +54,8 @@ export interface ClientGame {
   readonly panelOpen: boolean;
   readonly menuOpen: boolean;
   closeMenu(): void;
+  /** Playing on the computer that runs the game. */
+  readonly host: boolean;
   /** The saved world we are in, or 'friend' when visiting someone else's. */
   readonly worldId: string;
 }
@@ -103,6 +108,8 @@ export interface MenuSection {
   title: string;
   /** Lower comes first. Below 0 goes at the top of the menu. Mods is 50 and Developer is 100. */
   order?: number;
+  /** Only for the player on the computer that hosts. */
+  host?: boolean;
   /** Fills the section. Called on entering a world and whenever its settings change. */
   render(root: HTMLElement, game: ClientGame): void;
 }

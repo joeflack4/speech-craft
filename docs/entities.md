@@ -18,7 +18,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 ## Shared
 
 - `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted?, safe? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback; `safe` can't be hurt: shots pass, and a player's blow only reaches the `hurt` behaviour, with 0; `planted` is for what stands in a plant block (below). `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
-- `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
+- `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range. `{ host: true }` is for tuning that only the host's Developer menu shows: a guest's changes to it are dropped.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
 - `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
 - World settings are `{ mode, peaceful, mods, features }`. Changing the mode also sets `peaceful` (creative: on, survival: off) unless the same change sets it.
@@ -34,20 +34,28 @@ A block that shines is listed in `glows` (`blocks.ts`) to be drawn at full brigh
 
 On screen, `client/src/light.ts` adds the light in the shader. Models of entities and players take the light where they are by themselves: use `MeshLambertMaterial`, and `MeshBasicMaterial` for what should show in the dark, such as eyes and warnings.
 
-Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors, ladders and torches (`dropTorches` does the torches for code that changes blocks itself), so code that breaks blocks for a player should use it. `raycast` hits the real shape.
+Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. Two slabs join into a whole block (`slabJoined`). Stairs turn corners, worked out from their neighbours by `fenceJoins`, which therefore must be passed to `blockBoxes` for stairs too. After code of Pip's changes blocks, `dropLoose` takes down the doors, ladders and torches left unheld. Chests and furnaces have a front and an id for each way: use `boxKind` or `unturned`, never `=== B.chest`. `isLeaves` covers the leaves Pip makes for free. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors, ladders and torches (`dropTorches` does the torches for code that changes blocks itself), so code that breaks blocks for a player should use it. `raycast` hits the real shape.
 
 ## Terrain and its versions
 
 `GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 from version 2). Left out, it is the newest.
 
 Never change what a released version makes, or the ground moves under people's builds. `packages/shared/test/generator.test.ts` holds a stored hash of version 1; a change to the land, caves (`caves.ts`) or ores (`ores.ts`) needs a new version.
-Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, grounds and small plants (ids 200-215). Code that means "a trunk", "leaves", "a small plant" or "ground to dig" uses `isLog`, `isLeaves`, `isFlower` and `isEarth`, not one block id.
+Version 4 adds places (`places.ts`) to version 3's land: at most one in each `REGION` square, planned from the seed alone and stamped into the chunks it covers, so a chunk never needs its neighbours. Nothing is within `PLACE_CLEAR` of the start but the little first camp. `placesNear` lists them, `buildPlace` gives a place's blocks and chests, `yardAt` its levelled ground and `calmAt` where creatures don't appear. A new kind is a line in `PlaceKind`, its `fit` rule and a function in `DRAW`. The server fills chests once (`features/places.ts`).
+
+Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, grounds and small plants (ids 200-215). Code that means "a trunk", "leaves", "a small plant" or "ground to dig" uses `isLog`, `isLeaves`, `isFlower` and `isEarth`, not one block id. Each kind of leaves also has a `freeLeaf` form that gives none back, for those Pip puts down in survival (ids 225-230).
 
 `world.groundY` is the surface: where a cave opens on a hillside it gives the height the hill had, unless someone has changed that block.
+
+## Map, boats and fishing
+
+`features/map.ts` keeps each player's walked chunks and found places by name (limits in `MAP`); `markFound` puts a place on one. `features/boats.ts`: a boat is a saved flying entity with `pick`, so it can be pointed at; its rower's game moves it and the server checks each move with `boatFits`. `features/fishing.ts` keeps each line, when it bites and whether the pull was in time.
 
 ## Weather (`features/weather.ts`)
 
 `game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
+
+On the client, `game.batch.add(object)` draws an object's plain boxes (and geometry marked `userData.shared`) together with the entities'; `remove` it when it goes. Other players' Pips use it (`client/src/other-pips.ts`).
 
 ## Looks
 
@@ -57,7 +65,7 @@ Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, groun
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
 - `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` (which is told where a blow came from) and `playerAttacks` can return a different amount; `allowEdit` can return false.
-- `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it.
+- `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it. With `{ host: true }` only the player on the hosting computer is heard (`isHost`), as for everything the Developer menu does.
 
 The `game` object (one for each open world):
 
@@ -106,7 +114,7 @@ Every number is in the shared file: `CREATURES` (each with a rough `strength` fo
 - `loot(game, pos, stack, killer)` leaves drops on the ground if a player won.
 - `dice.roll` is where every random choice comes from; tests replace it.
 
-`creature-path.ts` has `walkTo(game, entity, to)`: straight there if the way is clear, else a search of at most `SEARCH_LIMIT` squares, `SEARCHES_PER_TICK` searches in a tick. It steps up one, drops at most three, swims, and never opens doors.
+`creature-path.ts` has `walkTo(game, entity, to)`: straight there if the way is clear, else a search of at most `SEARCH_LIMIT` squares, `SEARCHES_PER_TICK` searches in a tick. It steps up one (a little more out of water), drops at most three, swims, and never opens doors. With `far` set, as for raiders, a search that gets no nearer is followed by one long search of `LONG_LIMIT` squares, one a tick for the whole world.
 
 A projectile's `spares` is a faction it passes through. A client model may have `leaving(left, dt)` to draw its own way of going.
 

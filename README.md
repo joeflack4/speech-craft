@@ -21,7 +21,7 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-On the title screen, pick a world or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
+On the title screen, pick a world or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. On the computer that runs the game, **Rename** and **Delete** are under the list. Delete asks a grown-up's sum, and the world moves to **Deleted worlds**, where **Bring back** returns it; only **Remove for good** there erases it. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
 ### Play with friends
@@ -31,11 +31,15 @@ Everyone needs the game on their own computer, on the same Wi-Fi or network.
 1. The host opens a world, presses **Esc** and clicks **Invite friends**. If Windows asks about the firewall, choose **Allow**.
 2. Each friend clicks **Join a friend** on the title screen and types the host's code.
 
-Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
+Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. Their words go to the online helper only once a grown-up has agreed at the host's computer (and at theirs). The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
+
+**Remove a player:** the host presses **Esc** and clicks **Remove** beside their name. They go back to the title screen with a kind message, what they built stays, and a new code is made, so the old one no longer lets them in. Those still playing stay.
+
+The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
 
 ### Optional extras
 
-- **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
+- **Smarter Pip:** in the app, open **For parents**, then **Keys for Pip's helper**, and paste a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token ([more](#keys-limits-and-where-they-are-read)). Without them Pip uses simple offline rules.
 - **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead, once a grown-up agrees ([Voice](#voice)).
 - **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
@@ -47,8 +51,11 @@ npm run build
 npm start               # then open http://localhost:8080 in Chrome or Edge
 ```
 
-Other players on your network can join at `http://<your-ip>:8080`. The server listens on all interfaces and has no password, so only run it on a network you trust. Ctrl+C stops it.
-Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those network players yet. This world is saved separately from the app's.
+Only this computer can open it. Ctrl+C stops it. This world is saved separately from the app's.
+
+**To let others on your network play,** start it with `HOST=0.0.0.0` (in `.env`, or `$env:HOST='0.0.0.0'; npm start` in PowerShell). It prints the address and an invite code, which the host also sees in the menu (**Esc**). They open the address and type the code. The code is long, stays the same after a restart (it is kept in `browser-code.json` in `DATA_DIR`), and changes when somebody is removed or the host clicks **New code** in the menu. After 30 wrong codes in a minute, wrong ones are told to wait; the right one still gets in. Messages are not encrypted, so only do this on a network you trust. Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those players yet ([what hosting would need](docs/hosting.md)).
+
+**If you played this way before:** the server used to be open to the whole network with no code. Now you must set `HOST=0.0.0.0`, and players need the code. If your `.env` already says `HOST=0.0.0.0`, only the code is new for them.
 
 ## Commands
 
@@ -62,7 +69,7 @@ Browsers only allow the microphone on `localhost` or HTTPS, so voice does not wo
 | `npm run desktop` | Opens the game in its own window (Electron) |
 | `npm run dist:win` | Packages an installer (`SpeechCraft-Setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
 
-Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`.
+Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`. The invite code is in the container's log.
 
 ## Controls
 
@@ -79,6 +86,8 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold right click with a bow | Draw; let go to shoot (survival) |
 | Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
 | Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
+| M | Your map |
+| B | Put a boat on the water you look at (creative) |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
@@ -86,6 +95,15 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | F4 | Show how Pip decided (also in the menu) |
 | F11 | Full screen on/off (also in the menu). The app starts in full screen and remembers your choice; Alt+Tab works as usual, and Esc never leaves it. In a browser, F11 and Esc are the browser's own |
 | Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
+
+## Things to find
+
+New worlds have places to come across: old ruins, abandoned camps, mine tunnels with a way back up, hidden rooms under a ring of stones with a ladder down, and friendly villages where nothing frightening appears. One little camp is a short walk from where you start. Their chests are filled the first time anyone opens them. Worlds made before keep their land as it was, without places.
+
+- **Map and compass.** **M** shows the land you have walked, your bed and the places you have found. The compass in the corner points to your bed, or to where you started.
+- **Ask Pip.** "Is there anything to find here?" or "where is the nearest village?" gives the way and roughly how far, for places within about 300 blocks. This works offline.
+- **Boats.** 5 planks at a workbench. Right click water to put one down (creative: **B**), right click the boat to get in, W A S D to row, Shift to get out, left click an empty boat to pick it up. There is room for one friend.
+- **Fishing** (survival). A rod is 3 sticks and a white wool, at a workbench. Right click water, wait for the float to dip, and right click again. Cook the fish in a furnace.
 
 ## Caves and ores
 
@@ -250,7 +268,11 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 ## Pip as a helper
 
-**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice and changes nothing for others.
+**Others' Pips.** You see each player's Pip near them, in the look they picked, with their name on it ("Tess's Pip"), and it points where it has just built. **Show other players' Pips** in the menu hides them. What somebody says to their Pip is only shown as before, under the chat switch.
+
+**"It".** Pip remembers, for each player in each world, what "it" and the last thing were, also after the game has been closed. Only ids and kinds are saved, never what was said. If you have made nothing yet, say "it" and point at nothing, Pip takes the newest build close by and says which, but asks before removing what somebody else built.
+
+**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice, and others see the one you picked.
 
 **Fighting.** Pip joins in when you hit a creature or a creature hurts you, or when you ask: "attack that mossling", "protect me", "get them off me". "Stop fighting" or "leave it alone" stops it until you ask again.
 
@@ -258,7 +280,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 - Only hostile creatures within 10 blocks of you that you could see, and Pip stays within 8. Never players, plants or builds.
 - Creatures never go for Pip and nothing can hurt it. Its hits don't turn a creature round or stop its blow, so it is no shield.
 - What Pip finishes counts as yours, drops and all. Your tool is not worn by Pip.
-- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you. Others see your Pip as a lantern while it helps.
+- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you.
 
 **Crafting.** "Craft me a pickaxe", "make me some arrows". In survival Pip uses your bag and the rules of the crafting screen: a workbench or furnace must be within 6 blocks (a furnace also needs something to burn, and Pip does the baking at once). It makes the simple steps on the way, such as planks and sticks, all or nothing, and says what is missing. "A pickaxe" means the best one it can make, saving diamonds and other rare things until nothing else will do. In creative everything is free, so Pip just hands you the block.
 
@@ -335,11 +357,15 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
 
-The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. A turn costs about $0.0002.
+**Keys saved in the app** (**For parents**, then **Keys for Pip's helper**) come before all of these. They are kept in `%APPDATA%\Speech Craft\keys.json`, encrypted for your Windows user, are never shown again, and count from the next start of the game. Saving one doesn't switch the online helper on: [the switches and the notice](#for-parents) still decide.
+
+Keys in a `.env` file, or in Windows variables, are passed on to the programs the game starts (ffmpeg, whisper). Keys saved in the app are not. Invited friends use the host's keys once the host has agreed.
+
+The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. When Pip is without a model, players see a small sign and are told once in words; the host sees the day's calls under **Developer > Pip's daily limit**. A turn costs about $0.0002.
 
 ### Privacy
 
-- **With keys set, and only after a grown-up has said yes,** what you type or say to Pip, a short description of your surroundings and the last few messages go to TypeSafe and Hugging Face (and its inference provider). The first message brings up a notice that says so. **No, keep it on this computer** gives you Pip with the offline rules. Without keys nothing leaves the computer that runs the game, and there is no notice.
+- **With keys set, and only after a grown-up has said yes (at the host's computer, and in the player's own page),** what you type or say to Pip, a short description of your surroundings and the last few messages go to TypeSafe and Hugging Face (and its inference provider). The first message brings up a notice that says so. **No, keep it on this computer** gives you Pip with the offline rules. Without keys nothing leaves the computer that runs the game, and there is no notice.
 - The server only passes on a message that comes with that yes. What was said without it doesn't reach a model later on as context either.
 - Messages with phone numbers, addresses, passwords or worrying content are stopped before any model sees them, by English word lists. A model then checks the rest.
 - **When no model can check a message, Pip refuses it,** kindly: with keys set, but the service down or over its daily limit. Without keys, or with the online helper off, nothing is sent and the replies are fixed templates, so Pip goes on with the word lists alone. If only the chat model has a key, it does the checking as well.
@@ -360,7 +386,8 @@ The Hugging Face token is also picked up from `hf auth login`. Daily limits keep
 - The switches are kept in `parents.json` in `DATA_DIR` and count for everyone who plays on that computer's server. The server keeps to them; they are not only hidden. They can only be changed in a browser on that computer. In Docker, or without a screen, edit the file (`{"helper":false,"voice":true,"chat":true,"friends":true}`) and restart.
 - When you visit a friend's world, your own computer's switches count as well as your friend's.
 - The yes to the notice is kept in the browser, for each browser. If somebody new gets the words, it asks again.
-- **A small hurdle, not real protection:** all this is behind a multiplication sum. An older child can do it, look it up, or edit the file.
+- **The computer that hosts has to agree too.** A yes or no given in a browser on that computer is also kept in `parents.json`, and the server sends nothing online without a yes there, so guests can't switch the helper on for themselves. A server that nobody opens on its own computer, such as one in Docker or Cloud Run, stays offline unless `parents.json` there has `"agreed":{"yes":true,"to":"..."}`, where `to` is the list from `/api/parents` joined with `; `.
+- **A small hurdle, not real protection:** all this is behind a multiplication sum. After a wrong answer there is a short, growing wait and a new sum. An older child can do it, look it up, or edit the file.
 
 ### Voice
 
@@ -371,13 +398,28 @@ The game listens only while you hold **V** or the Talk button, with a red sign o
 - With neither, Pip says so, and you can type.
 - Spoken replies only use voices that are on the computer, because the others send the text away.
 
+## How large a world can grow
+
+Each limit is far past what play reaches. Nothing somebody built is thrown away to get under one: what would add more is refused with a short message.
+
+| What | Most in one world |
+| --- | --- |
+| Blocks changed from the land as it was made | 1,000,000 (those already changed can still be changed) |
+| Things Pip built | 2,000, of 1,500,000 blocks between them |
+| Chests and furnaces that have been opened | 2,000 |
+| Undo and redo | 30 steps each, remembering 600,000 blocks. The oldest are forgotten |
+| Players whose bag is remembered by name | 200. A name with an empty bag makes way for a new one |
+| Things from players' bags on the ground | 500. Past that, you keep your bag |
+
+Saves are written to a new file first and then put in place. The save before is kept as `world.json.bak`. If `world.json` is missing, the copy is loaded; if it is damaged, move it aside and the copy is used. If a save fails, the host is told in the game, and again when saving works.
+
 ## Settings (environment variables, or a `.env` file)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `8080` | Server port |
-| `HOST` | `0.0.0.0` | Use `127.0.0.1` to keep it to this computer |
-| `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`. The desktop app uses its own user-data folder |
+| `HOST` | `127.0.0.1` | `0.0.0.0` lets others on your network in, with the invite code |
+| `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`, deleted ones under `deleted-worlds/`. The desktop app uses its own user-data folder |
 | `FRIENDS_HOST` | `0.0.0.0` | Network address that **Invite friends** listens on (ports 38420 to 38423), only while inviting |
 | `WORLD_SEED` | `1337` | Seed for the first world (others get a random one) |
 | `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
@@ -402,13 +444,13 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 ## Known gaps
 
 - The word lists know only English, and the model check can be wrong. Do not run this for strangers yet.
-- No accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
-- Pip remembers "it" only while the server runs, and cannot name a sign or add windows, furniture or animals. It can put a door on a building, one wall that faces you.
+- No accounts, no TLS. Not ready for the open internet ([what it would need](docs/hosting.md)). All players share the daily model limits.
+- Pip cannot name a sign or add windows. It can put a door on a building, one wall that faces you.
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
-- A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
-- Tools: there is no hoe until farming comes, and no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow. There are no animals.
+- A new build may be nudged a few blocks to avoid earlier builds.
+- Tools: there is no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
+- Water does not flow.
 - Sounds: you don't hear other players' footsteps, digging or swings. A browser plays nothing until your first click or key press.
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
@@ -422,7 +464,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - A door or ladder that Pip or a raid removes the support of stays where it is; only breaking the block by hand takes it down. Torches fall either way.
 - Moving something keeps the way it faces; ask to turn it too. Without a model, "turn the house" with no way named can be taken for building one. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
-- The whole edit history of the world is sent to each joining player, which will slow down very large worlds.
+- Each joining player gets every changed block of the world at once, compressed: at 200,000 blocks 0.5 MB and about a tenth of a second to load, at 1,000,000 (the limit) 2.4 MB and about half a second.
 - Windows is the only platform tried. Touch screens are not supported.
 
 ## License

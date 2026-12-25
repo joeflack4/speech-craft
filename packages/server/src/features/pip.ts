@@ -5,7 +5,7 @@
  */
 import {
   B, PIP_CRAFT_REACH, PIP_FIGHT, blockName, bookRecipes, catalogueFor, creature, itemDef, rayToEntity,
-  type ActionSpec, type Candidate, type Vec3,
+  type ActionSpec, type Candidate, type Vec3, unturned,
 } from '@speech-craft/shared';
 import { timeName, type TurnContext } from '../context';
 import type { Entity, Game, GamePlayer } from '../game';
@@ -15,6 +15,7 @@ import { addLimits, type Limits } from '../limits';
 import { amount, missingWords, planCraft, type Plan } from '../pip-craft';
 import { listed, name, source } from '../recipe-help';
 import { animalAct, animalCandidates } from './animals';
+import { findPlace } from './find';
 import { heldSlot } from './survival';
 
 interface Fighter {
@@ -29,6 +30,9 @@ interface Fighter {
   /** What the clients were last told it is after. */
   told?: string;
   readyAt: number;
+  /** How the player's Pip looks, and what the others were last told of it: null for hidden. */
+  look?: 'lantern' | 'friend';
+  seenAs?: 'lantern' | 'friend' | null;
 }
 const fighters = new WeakMap<GamePlayer, Fighter>();
 function fighterOf(player: GamePlayer): Fighter {
@@ -84,12 +88,24 @@ function fight(game: Game, player: GamePlayer): void {
   game.damageEntity(target, strength(game, player, target), { player, pip: true });
 }
 
-registerClientMessage('pip:options', (_game, player, data) => {
-  const { fights, shown } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+registerClientMessage('pip:options', (game, player, data) => {
+  const { fights, shown, look } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   const f = fighterOf(player);
   if (typeof fights === 'boolean') f.fights = fights;
   if (typeof shown === 'boolean') f.shown = shown;
+  if (look === 'lantern' || look === 'friend') f.look = look;
+  // Where it is follows from where the player is, so only this has to be sent.
+  const seenAs = f.shown && f.look ? f.look : null;
+  if (seenAs === (f.seenAs ?? null)) return;
+  f.seenAs = seenAs;
+  game.tell('pip:look', { id: player.id, look: seenAs });
 });
+
+/** Shows the others where this player's Pip has just made something. No words go with it. */
+export function pointOut(game: Game, player: GamePlayer, results: readonly { ok: boolean; action: string; position?: Vec3 }[]): void {
+  const at = [...results].reverse().find((r) => r.ok && r.position && !r.action.startsWith('find_'))?.position;
+  if (at) for (const other of game.players) if (other !== player) game.tell('pip:point', { id: player.id, at }, other);
+}
 
 registerSystem({
   id: 'pip',
@@ -106,8 +122,10 @@ registerSystem({
   playerDied(_game, player) { Object.assign(fighterOf(player), { guard: false, target: undefined }); },
   playerJoined(game, player) {
     for (const other of game.players) {
-      const { told } = fighterOf(other);
-      if (other !== player && told) game.tell('pip:aim', { id: other.id, target: told }, player);
+      const { told, seenAs } = fighterOf(other);
+      if (other === player) continue;
+      if (seenAs) game.tell('pip:look', { id: other.id, look: seenAs }, player);
+      if (told) game.tell('pip:aim', { id: other.id, target: told }, player);
     }
   },
 });
@@ -149,7 +167,7 @@ function placesBy(game: Game, player: GamePlayer): Set<string> {
   for (let x = Math.floor(px - r); x <= px + r; x++) {
     for (let y = Math.floor(py - r); y <= py + r; y++) {
       for (let z = Math.floor(pz - r); z <= pz + r; z++) {
-        const place = BENCHES[game.getBlock(x, y, z)];
+        const place = BENCHES[unturned(game.getBlock(x, y, z))];
         if (place && Math.hypot(x + 0.5 - px, y - py, z + 0.5 - pz) <= r) found.add(place);
       }
     }
@@ -162,6 +180,13 @@ const envOf = (game: Game, player: GamePlayer) => ({ recipes: bookRecipes(game.s
 export function couldCraft(game: Game, player: GamePlayer, item: string, count: number): { bag: Slots; what: string } | null {
   const plan = planCraft(envOf(game, player), bagOf(game, player), item, count);
   return plan.ok ? { bag: plan.bag, what: amount(plan.item, plan.count) } : null;
+}
+
+/** Makes it in `bag`, a copy, to see what a build would then have to work with. */
+export function craftInto(game: Game, player: GamePlayer, bag: Slots, item: string, count: number): boolean {
+  const plan = planCraft(envOf(game, player), bag, item, count);
+  if (plan.ok) bag.splice(0, bag.length, ...plan.bag);
+  return plan.ok;
 }
 
 /** Why a plan didn't work, to say after "you need" or alone. */
@@ -259,6 +284,7 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
     catalogue: catalogueFor(game.settings), foes,
     act(action, params) {
       if (action === 'bring_animal' || action === 'find_animal') return animalAct(game, player, action, params.animal === null ? null : String(params.animal));
+      if (action === 'find_place') return findPlace(game, player, String(params.place));
       const done = action === 'craft_item' ? craft(game, player, String(params.item), Number(params.count))
         : action === 'attack' ? attack(game, player, params.target === null ? null : String(params.target), ctx) : stop(player);
       if (done.ok) lasting(game).set(player.name, action === 'craft_item' ? 'crafting' : 'fighting');

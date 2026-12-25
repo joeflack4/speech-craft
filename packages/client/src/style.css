@@ -69,16 +69,18 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #worlds button b { overflow-wrap: anywhere; }
 #worlds button small { font-weight: 400; white-space: nowrap; }
 #worlds button.on { background: #ffd76a; color: #2b2440; }
-#worldbuttons, #newform, #joinform { display: flex; gap: 8px; }
-#newform input:not([type=checkbox]), #joinform input { flex: 1; min-width: 0; }
+#worldbuttons, #newform, #joinform, #codeform { display: flex; gap: 8px; }
+#codeform { flex-wrap: wrap; }
+#codeform p { flex-basis: 100%; margin: 0; }
+#newform input:not([type=checkbox]), #joinform input, #codeform input { flex: 1; min-width: 0; }
 #newform { flex-wrap: wrap; }
 #newkeeprow { order: 1; width: 100%; }
 #newkeeprow[hidden] { display: none; }
-#joincode { text-transform: uppercase; }
-#joincode::placeholder { text-transform: none; }
+#joincode, #entrycode { text-transform: uppercase; }
+#joincode::placeholder, #entrycode::placeholder { text-transform: none; }
 #friends p { margin: 8px 0; font-size: 15px; }
 #friends p:empty { display: none; }
-#friends #invitecode { font: 700 28px ui-monospace, Consolas, monospace; color: #ffd76a; user-select: all; }
+#friends #invitecode, #friends #browsercode { font: 700 28px ui-monospace, Consolas, monospace; color: #ffd76a; user-select: all; }
 #friendproblem { color: #ffb3c4; }
 #othercodes { margin: 8px 0; font-size: 15px; }
 #invite { margin-top: 8px; }
@@ -129,3 +131,5 @@ progress::-moz-progress-bar { background: #7ff0c0; }
 .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 52vh; overflow: auto; margin-bottom: 10px; }
 .picker button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; font-size: 13px; }
 .picker canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+/* A question that waits for a newer one to be answered (questions.ts). */
+.waiting { display: none !important; }

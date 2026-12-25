@@ -5,9 +5,10 @@
  * ground, deep water or too much height are left out.
  */
 import {
-  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
-  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3, isFlower, isLeaves,
+  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isFlower, isLeaves, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
+  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3,
 } from '@speech-craft/shared';
+import { keepHands } from './by-hand';
 import { boxKind } from './containers';
 import type { TurnContext } from './context';
 import type { GameState, Transaction, WorldObject } from './state';
@@ -62,11 +63,15 @@ function levelOf(site: Site): number {
   return tops[Math.floor(tops.length / 2)];
 }
 
-/** Whether a column holds something that mustn't be built over. `byHand`: blocks placed by hand count too. */
-function taken(state: GameState, x: number, z: number, level: number, byHand: boolean): boolean {
+/**
+ * Whether a column holds something that mustn't be built over. `hands`: blocks placed by hand count, at any height.
+ * `byHand`: chests, tilled soil and whatever else was put there count too.
+ */
+function taken(state: GameState, x: number, z: number, level: number, byHand: boolean, hands = byHand): boolean {
   for (let y = Math.max(1, level - 3); y < Math.min(HEIGHT, level + 20); y++) {
     const b = state.get(x, y, z);
     if (b === B.air) continue;
+    if (hands && state.byHand(x, y, z)) return true;
     if (isPlant(b) || isCrop(b) || (byHand && (boxKind(b) || isTilled(b)))) return true;
     const owner = state.ownerOf(x, y, z);
     if (owner) { if (!['flowers', 'path', 'fill'].includes(owner.kind)) return true; }
@@ -107,13 +112,13 @@ function put(cells: Cells, [x, y, z, b]: Edit, stage: number): void {
  * The ground under and over the yard: earth below, a floor where no part has one, nothing natural above, and steps out
  * of the way in until they meet the land.
  */
-function groundWork(site: Site, level: number, cells: Cells, byHand: boolean): void {
+function groundWork(site: Site, level: number, cells: Cells, byHand: boolean, hands = byHand): void {
   const { state, layout } = site;
   const paved = new Set(layout.paths.map(([u, w]) => column(...world(site, u, w))));
   const add = (x: number, y: number, z: number, b: number) => { if (!cells.map.has(key(x, y, z))) put(cells, [x, y, z, b], 0); };
   for (const [x, z] of columns(site)) {
     const { ground, depth } = lie(state, x, z);
-    if (depth > DEEP || taken(state, x, z, level, byHand)) continue;
+    if (depth > DEEP || taken(state, x, z, level, byHand, hands)) continue;
     add(x, level, z, paved.has(column(x, z)) ? B.cobble : B.grass);
     // Up to the lowest block that is there already, asked before any earth is added.
     const top = Math.min(level, cells.lowest.get(column(x, z)) ?? level);
@@ -130,7 +135,7 @@ function groundWork(site: Site, level: number, cells: Cells, byHand: boolean): v
     if (y === goal && k > 2 && !there.depth) break;
     for (let u = -1; u <= 1; u++) {
       const [x, z] = world(site, u, front - k);
-      if (taken(state, x, z, y, byHand)) continue;
+      if (taken(state, x, z, y, byHand, hands)) continue;
       add(x, y, z, B.cobble);
       for (let v = lie(state, x, z).ground + 1; v < y; v++) if (!isSolid(state.get(x, v, z))) add(x, v, z, B.dirt);
       for (let v = y + 1; v <= y + 4; v++) if (state.get(x, v, z) !== B.air) add(x, v, z, B.air);
@@ -238,10 +243,11 @@ function choose(state: GameState, ctx: TurnContext, plan: Plan, args: BuildArgs)
 
 /**
  * Builds a plan where `args` says. `replaced` is the same build before a change: it stays on its spot, under its id.
- * A string says why nothing could be done.
+ * A string says why nothing could be done. A rebuild leaves alone what was placed by hand under it or inside it, and
+ * all of it where `recolor` says the shape is the same.
  */
 export function buildPlan(
-  state: GameState, ctx: TurnContext, tx: Transaction, player: string, plan: Plan, wanted: BuildArgs, maxEdits: number, replaced?: string,
+  state: GameState, ctx: TurnContext, tx: Transaction, player: string, plan: Plan, wanted: BuildArgs, maxEdits: number, replaced?: string, recolor = false,
 ): PlanBuilt | string {
   let args = wanted;
   for (;;) {
@@ -255,7 +261,8 @@ export function buildPlan(
     }
     if (!made.built.length) return "I couldn't fit anything there";
     const recipeArgs = { ...args, x: site.x, z: site.z };
-    const obj = state.stamp(made.edits, {
+    const edits = replaced ? keepHands(state, made.edits, ([, y, , b]) => recolor || b === B.air || y <= made.level) : made.edits;
+    const obj = state.stamp(edits, {
       kind: plan.id === 'custom' ? 'custom' : plan.id, name: planName(plan, args.material), by: player, natural: false,
       recipe: { type: 'plan', kind: plan.id, args: recipeArgs, plan }, baseY: made.level, center: [site.x, site.z],
     }, tx, replaced);
@@ -287,9 +294,9 @@ export function movePlan(state: GameState, obj: WorldObject, x: number, z: numbe
   for (const [cx, cy, cz, b] of kept) {
     const [ux, uz] = turnColumn(cx, cz, obj.center[0], obj.center[1], turn);
     const [nx, nz] = [ux + dx, uz + dz];
-    if (turn || !taken(state, nx, nz, level, false)) put(cells, [nx, cy + dy, nz, turnBlock(b, turn)], 1);
+    if (turn || !taken(state, nx, nz, level, false, false)) put(cells, [nx, cy + dy, nz, turnBlock(b, turn)], 1);
   }
-  groundWork(site, level, cells, false);
+  groundWork(site, level, cells, false, true);
   const { edits, stages } = finish(state, cells);
   const moved = state.stamp(edits, {
     kind: obj.kind, name: obj.name, by: player, natural: false, baseY: level, center: [site.x, site.z],
@@ -307,5 +314,5 @@ export function besidePlan(plan: Plan, args: BuildArgs, ref: WorldObject): Build
 
 /** Where a fresh plan goes, from the spot the player meant. */
 export const planArgs = (ctx: TurnContext, at: Vec3, size: number, material: MaterialId): BuildArgs => ({
-  x: Math.floor(at[0]), z: Math.floor(at[2]), facing: facingFromYaw(ctx.view.yaw), size, material, seed: Math.floor(Math.random() * 1e9),
+  x: Math.floor(at[0]), z: Math.floor(at[2]), facing: facingFromYaw(ctx.view.yaw), size, material, seed: ctx.seed ?? Math.floor(Math.random() * 1e9),
 });

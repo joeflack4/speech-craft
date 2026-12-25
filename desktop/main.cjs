@@ -1,36 +1,37 @@
 // Electron wrapper: runs the game server in-process on a localhost port and shows it.
-const { app, BrowserWindow, session, shell, Menu, dialog, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, session, shell, Menu, dialog, ipcMain, screen, safeStorage } = require('electron');
 const path = require('node:path');
-const fs = require('node:fs');
 const { startServer } = require('./build/server.cjs');
 const { pickPort } = require('./port.cjs');
 const { keepScreen } = require('./screen.cjs');
+const { openKeys, serveKeys, findEnvFile } = require('./keys.cjs');
 
 let server;
 let win;
 
 /**
- * Keys for the helper (TYPESAFE_API_KEY, HF_TOKEN) come from the first of these files that exists:
- * $SPEECH_CRAFT_ENV_FILE, .env in the app's data folder (%APPDATA%\\Speech Craft), .env next to the exe.
- * Without any, Pip still works with its offline rules.
+ * Keys for the helper (TYPESAFE_API_KEY, HF_TOKEN) are those saved in the game, and else come from the first .env file
+ * there is (see findEnvFile) or the environment. Without any, Pip still works with its offline rules.
  */
-function loadKeys() {
-  const exeDir = process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe'));
-  const file = [process.env.SPEECH_CRAFT_ENV_FILE, path.join(app.getPath('userData'), '.env'), path.join(exeDir, '.env')]
-    .find((f) => f && fs.existsSync(f));
+async function loadKeys() {
+  const environment = { ...process.env };
+  const userData = app.getPath('userData');
+  const file = findEnvFile({ env: environment, userData, exeDir: process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(app.getPath('exe')) });
   if (file) process.loadEnvFile(file);
   console.log(file ? `Settings read from ${file}` : 'No .env file found.');
+  return openKeys({ file: path.join(userData, 'keys.json'), safeStorage, environment, env: process.env });
 }
 
 async function main() {
   await app.whenReady();
-  loadKeys();
+  const keys = await loadKeys();
   const host = '127.0.0.1';
   server = await startServer({
     port: await pickPort(host),
     host,
     clientDir: path.join(__dirname, 'build', 'client'),
     dataDir: path.join(app.getPath('userData'), 'world'),
+    env: keys.env,
   });
   const origin = `http://127.0.0.1:${server.port}`;
   const ours = (url) => typeof url === 'string' && (url === origin || url.startsWith(origin + '/'));
@@ -48,19 +49,22 @@ async function main() {
     backgroundColor: '#87b9e8',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
-  const primary = screen.getPrimaryDisplay();
   const fullscreen = keepScreen(win, {
     file: path.join(app.getPath('userData'), 'window.json'),
-    areas: [primary, ...screen.getAllDisplays().filter((d) => d.id !== primary.id)].map((d) => d.workArea),
+    areas: screen.getAllDisplays().map((d) => d.workArea),
+    // Where the player is looking: the main screen can be a virtual one that nobody sees.
+    here: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
     changed: (on) => { if (!win.isDestroyed()) win.webContents.send('fullscreen:changed', on); },
   });
   ipcMain.handle('fullscreen:get', (event) => event.sender === win.webContents && fullscreen.get());
   ipcMain.on('fullscreen:set', (event, on) => { if (event.sender === win.webContents) fullscreen.set(on === true); });
+  serveKeys(ipcMain, keys, win, ours);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (event, url) => { if (!ours(url)) event.preventDefault(); });
+  // The page stays our own, also by way of a redirect.
+  for (const name of ['will-navigate', 'will-redirect']) win.webContents.on(name, (event, url) => { if (!ours(url)) event.preventDefault(); });
   await win.loadURL(origin);
 }
 

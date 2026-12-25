@@ -4,7 +4,7 @@ import {
   type Edit, type EntityChange, type EntityKind, type EntityState, type EntityView, type Faction, type PlayerInfo, type ServerMessage,
   type SettingValue, type Vec3, type Vitals, type World, type WorldEvent, type WorldSettings,
 } from '@speech-craft/shared';
-import { behaviours, clientMessages, systems, type HurtBy, type System } from './hooks';
+import { behaviours, clientMessages, hostMessages, systems, type HurtBy, type System } from './hooks';
 import { moveBody, type Body } from './physics';
 import type { GameState, WorldObject } from './state';
 
@@ -22,7 +22,11 @@ export interface GamePlayer extends PlayerInfo {
   vitals: Vitals;
   /** Came in with an invite code. */
   guest: boolean;
+  /** In a browser on another computer. */
+  away?: boolean;
 }
+/** On the computer that hosts the game. Only they have the Developer menu. */
+export const isHost = (player: GamePlayer): boolean => !player.guest && !player.away;
 
 export interface Entity extends EntityView, Body {
   readonly def: EntityKind;
@@ -332,10 +336,11 @@ export class Game {
     const entity = target.id ? this.all.get(target.id) : undefined;
     if (entity && this.inReach(player, entity)) this.guard(entity.kind, () => behaviours.get(entity.kind)?.interact?.(entity, this, player));
     const { block } = target;
-    if (block && Math.hypot(...this.eyes(player).map((v, i) => v - block[i] - 0.5)) <= 8) this.each((s) => s.useBlock?.(this, player, block));
+    if (block && Math.hypot(...this.eyes(player).map((v, i) => v - block[i] - 0.5)) <= 8) this.byHand(() => this.each((s) => s.useBlock?.(this, player, block)));
   }
 
   message(player: GamePlayer, name: string, data: unknown): void {
+    if (hostMessages.has(name) && !isHost(player)) return;
     this.guard(name, () => clientMessages.get(name)?.(this, player, data));
     this.link.flushEdits();
   }
@@ -347,8 +352,14 @@ export class Game {
     this.each((s) => { if (s.allowEdit?.(this, player, edit) === false) allowed = false; });
     if (!allowed) return false;
     const previous = this.getBlock(edit[0], edit[1], edit[2]);
-    if (this.state.set(...edit)) this.each((s) => s.edited?.(this, player, edit, previous));
+    this.byHand(() => { if (this.state.set(...edit)) this.each((s) => s.edited?.(this, player, edit, previous)); });
     return true;
+  }
+
+  /** What changes meanwhile is the player's own doing, and is noted as placed by hand. */
+  private byHand(run: () => void): void {
+    this.state.byPlayer = true;
+    try { run(); } finally { this.state.byPlayer = false; }
   }
 
   tick(dt = TICK): void {

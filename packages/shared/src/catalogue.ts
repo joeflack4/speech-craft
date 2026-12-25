@@ -26,6 +26,8 @@ export const GIVE_BLOCKS = [
   // The blocks before the ores, so that "give me diamond" means the block.
   'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
   'coal_ore', 'iron_ore', 'diamond_ore', 'lanternstone_ore', 'breezestone_ore',
+  // Shaped blocks. Each name is the plain block, which is the item.
+  'door', 'ladder', 'wood_stairs', 'stone_stairs', 'wood_slab', 'stone_slab', 'fence', 'gate', 'trapdoor',
   // Last, so that "give me leaves" or "a log" still means the usual ones.
   'jungle_log', 'amber_log', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles', 'mud', 'moss_grass', 'litter',
   'fern', 'toadstool', 'reeds', 'bluebell', 'tulip', 'seashell',
@@ -50,6 +52,8 @@ const WORDS: Record<string, string> = {
   wood: 'wooden, planks', stone: 'cobblestone, rock',
   coal_block: 'coal', iron_block: 'iron', diamond_block: 'diamond', lanternstone_block: 'glowing crystal block', breezestone_block: 'pale stone',
   lanternstone_ore: 'lanternstone, glowing crystal', torch: 'torches',
+  door: 'doors', ladder: 'ladders', wood_stairs: 'stairs', stone_stairs: 'stone steps', wood_slab: 'slab', stone_slab: 'stone slab',
+  fence: 'fences', gate: 'gates', trapdoor: 'hatch',
   pirate_ship: 'ship, boat, sailing ship, pirates', rocket: 'spaceship, space ship, rocket ship', treasure_cave: 'cave, secret cave, treasure',
   playground: 'play park, slide, swings, seesaw', windmill: 'wind mill', market_stall: 'market, shop, store, stand, stall', dinosaur: 'dino',
   dragon: 'dragon statue', maze: 'labyrinth, hedge maze',
@@ -78,14 +82,14 @@ export const GROUPS: ActionGroup[] = [
   { id: 'craft', label: 'Craft an item', hint: 'Make a tool, weapon or other item for the bag from what the player carries', examples: ['make me a pickaxe', 'craft some torches'] },
   { id: 'fight', label: 'Fight or protect', hint: 'Attack creatures, defend the player, or stop fighting', examples: ['attack that mossling', 'protect me'] },
   { id: 'world', label: 'Change the whole world', hint: 'The time of day and the weather', examples: ['make it night', 'make it rain'] },
-  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, hand them a block, or bring or find an animal', examples: ['take me to the tower', 'give me glass'] },
+  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, hand them a block, bring or find an animal, or say where there is something to find', examples: ['take me to the tower', 'give me glass', 'is there anything to find here'] },
   { id: 'undo', label: 'Take back or bring back', hint: 'Undo or redo what the helper did last', examples: ['undo', 'I liked it better before'] },
 ];
 
 export const CATALOGUE: ActionSpec[] = [
   {
     id: 'build_structure', groups: ['build'], title: 'Build a structure', done: 'I built a {structure}', description: 'Construct one new building or man-made thing, such as a house or a single wall. Not lamp posts or street lights, and not a whole castle or village.',
-    examples: ['build me a house here', 'build a big stone tower over there'],
+    examples: ['build me a house here', 'build a big stone tower over there', 'stairs going up'],
     params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
   },
   {
@@ -101,12 +105,12 @@ export const CATALOGUE: ActionSpec[] = [
   },
   {
     id: 'plant_field', groups: ['nature', 'build'], title: 'Plant a field', done: 'I planted a field', minProbability: 0.55,
-    description: 'Till the ground and sow a field of crops to eat. Not flowers, trees or a flower garden.',
+    description: `Till the ground and sow a field of crops to eat, such as ${CROPS.map((c) => c.id).join(', ')}. Not flowers, trees or a flower garden.`,
     examples: ['plant a field here', 'sow a farm of crops'],
     params: { crop: { kind: 'choice', label: 'Crop', options: opts(['mixed', ...CROPS.map((c) => c.id)], { mixed: 'No crop was named' }), default: 'mixed' }, at },
   },
   {
-    id: 'move_object', groups: ['change'], title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
+    id: 'move_object', groups: ['change'], changes: { param: 'at', by: 'to' }, title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
     examples: ['move this tree', 'move the house over there'], params: { target, to: destination },
     done: 'I moved it',
   },
@@ -125,17 +129,17 @@ export const CATALOGUE: ActionSpec[] = [
     done: 'I made a copy',
   },
   {
-    id: 'recolor_object', groups: ['change'], title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
+    id: 'recolor_object', groups: ['change'], changes: { param: 'material', by: 'material' }, title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
     examples: ['make that house red', 'turn the tower into glass'],
     params: { target, material: { kind: 'choice', label: 'New material', options: opts(MATERIALS.filter((m) => m !== 'auto'), WORDS) } },
   },
   {
-    id: 'resize_object', groups: ['change'], title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
+    id: 'resize_object', groups: ['change'], changes: { param: 'size', by: 'change' }, title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
     examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']) } },
   },
   {
     id: 'add_door', groups: ['change', 'build'], title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
-    examples: ['add a door to the house', 'give that cabin a door'], params: { target },
+    examples: ['add a door to the house', 'give that cabin a door', 'put a door on it'], params: { target: { ...target, onto: 'door' } as ParamSpec },
   },
   {
     id: 'fill_area', groups: ['build', 'nature'], title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
@@ -161,7 +165,9 @@ export const CATALOGUE: ActionSpec[] = [
   },
   {
     id: 'give_block', groups: ['me'], title: 'Give a block', done: 'I gave you {block}', description: 'Put a kind of block in the player\u2019s hand.',
-    examples: ['give me glass'], params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS) } },
+    examples: ['give me glass', 'give me a door'],
+    // A door is quiet, so that "put a door on the house" isn't taken for wanting one in the hand.
+    params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS, WORDS).map((o) => (o.id === 'door' ? { ...o, quiet: true } : o)) } },
   },
   { id: 'undo_last', groups: ['undo'], title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
   { id: 'redo_last', groups: ['undo'], title: 'Redo', done: 'I brought it back', description: 'Redo what was just undone.', examples: ['redo'], params: {} },

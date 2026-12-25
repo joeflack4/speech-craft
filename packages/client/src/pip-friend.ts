@@ -18,6 +18,8 @@ const HOP_SECONDS = 0.45;
 export class PipFriend {
   readonly figure = new THREE.Group();
   readonly head: THREE.Group;
+  /** The name over its head. */
+  readonly tag = textSprite('Pip', 0.24);
   private readonly hands: THREE.Mesh[];
   private readonly pos: Vec3 = [0, 0, 0]; // feet
   private vy = 0;
@@ -43,9 +45,8 @@ export class PipFriend {
     const heart = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.1), glow);
     heart.position.set(0, 0.7, -0.23);
     body.add(heart);
-    const tag = textSprite('Pip', 0.24);
-    tag.position.y = 2.3;
-    this.figure.add(body, head, tag);
+    this.tag.position.y = 2.3;
+    this.figure.add(body, head, this.tag);
     this.figure.scale.setScalar(0.8);
   }
 

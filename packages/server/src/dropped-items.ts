@@ -3,6 +3,7 @@
  * a while. Those that fell from a player's bag (`owner`) stay until someone picks them up.
  */
 import { B, DROPPED_ITEM, HEIGHT, bumps, entityKind, itemDef, type Stack, type Vec3 } from '@speech-craft/shared';
+import { CAPS, FULL } from './caps';
 import type { Entity, Game, GamePlayer } from './game';
 import { registerBehaviour, registerSystem } from './hooks';
 import { addItem, bagOf, sendBag } from './inventory';
@@ -97,6 +98,7 @@ export function dropBag(game: Game, player: GamePlayer): void {
   const bag = bagOf(game, player);
   const stacks = bag.flatMap((s) => s ?? []);
   if (!stacks.length) return;
+  if (drops(game).filter((e) => e.state.owner).length >= CAPS.fallen) { game.tell('survival:hint', FULL.fallen, player); return; }
   bag.fill(null);
   stacks.forEach((stack, i) => {
     // A small spread, so that the things can be told apart.

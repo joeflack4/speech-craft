@@ -9,7 +9,8 @@ export type ParamSpec =
   | { kind: 'choice'; label: string; options: ChoiceOption[]; default?: string }
   | { kind: 'score'; label: string; min: number; max: number; default: number }
   | { kind: 'flag'; label: string; default: boolean }
-  | { kind: 'ref'; label: string; refType: string; optional?: boolean };
+  /** `onto`: the word for what is added, when the thing meant is named after "on" or "to", as in "put a door on the house". */
+  | { kind: 'ref'; label: string; refType: string; optional?: boolean; onto?: string };
 
 export interface ActionSpec {
   id: string;
@@ -23,6 +24,8 @@ export interface ActionSpec {
   minProbability?: number;
   /** The game reads the whole message for this one, such as a list of furniture, so one call does for all of it. */
   readsAll?: true;
+  /** It makes one change to a thing that stands: the parameter `param` of what made it, given in its own `by`. */
+  changes?: { param: string; by: string };
   /** It may come with `parts`, which the game checks itself. */
   takesParts?: true;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */

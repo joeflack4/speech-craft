@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
-  type ClientMessage, type Edit, type PlayerView, type Safety, type ServerMessage, type Vec3,
+  type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Blobs, type Caster } from './blobs';
@@ -39,7 +39,7 @@ const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
   ['Tab or E', 'Bag, or all blocks'],
-  ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
+  ['M', 'Map'], ['B', 'Boat on water (creative)'], ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
 ];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -91,6 +91,7 @@ let joined = false;
 let dayTime = 0.35;
 let worldSettings = defaultSettings();
 let worldId = '';
+let host = false;
 
 const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
 
@@ -188,9 +189,9 @@ const music = new Music(settings);
 initSounds(settings);
 const vitals = new VitalsHud(() => send({ type: 'respawn' }));
 const title = new Title(settings, (code) => enter(code));
-const friends = new Friends();
-/** Names of the other players here, by id. */
-const others = new Map<string, string>();
+const friends = new Friends((id) => send({ type: 'remove', id }));
+/** The other players here, by id. */
+const others = new Map<string, PlayerInfo>();
 const parents = new ForParents({ opened: () => { keys.clear(); release(); }, left: () => { if (playing()) lock(); } });
 $('parentsopen').onclick = () => parents.open();
 const voice = new VoiceInput({
@@ -285,6 +286,7 @@ const clientGame: ClientGame = {
   get player() { return player; },
   get world() { return world; },
   scene,
+  batch: entities.batch,
   get settings() { return worldSettings; },
   get entities() { return entities.views; },
   get heldBlock() { return heldBlock(); },
@@ -297,6 +299,7 @@ const clientGame: ClientGame = {
   get panelOpen() { return panelOpen(); },
   get menuOpen() { return menuOpen(); },
   closeMenu: () => { if (menuOpen()) setMenu(false); },
+  get host() { return host; },
   get worldId() { return friendCode ? 'friend' : worldId; },
   mod: (id) => modOn(worldSettings, id),
   options: (feature) => featureSettings(worldSettings, feature),
@@ -513,6 +516,9 @@ function bindMenu(): void {
   }), note('Stops leaves and flowers swaying, and clouds and water drifting.'));
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
+  const otherPips = $<HTMLInputElement>('otherpips');
+  otherPips.checked = settings.otherPips;
+  otherPips.onchange = () => { settings.otherPips = otherPips.checked; setPipOptions(settings, avatar); saveSettings(settings); };
   const look = $<HTMLSelectElement>('piplook');
   const fights = $<HTMLInputElement>('pipfights');
   look.value = settings.pipLook;
@@ -584,12 +590,13 @@ function onMessage(msg: ServerMessage): void {
       player.pos = [...msg.spawn];
       chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
       applyDistance();
-      msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p.name); });
-      friends.entered(msg.world, !!friendCode);
+      msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p); });
+      friends.entered(msg.world, !!friendCode, msg.host);
       friends.showPlayers([...others.values()]);
       joined = true;
       worldSettings = msg.settings;
       worldId = msg.world;
+      host = msg.host;
       hold(msg.safety);
       msg.entities.forEach((entity) => entities.add(entity));
       vitals.set(msg.vitals, true);
@@ -601,7 +608,7 @@ function onMessage(msg: ServerMessage): void {
       addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
       break;
     }
-    case 'player_join': remotes.add(msg.player); others.set(msg.player.id, msg.player.name); friends.showPlayers([...others.values()]); break;
+    case 'player_join': remotes.add(msg.player); others.set(msg.player.id, msg.player); friends.showPlayers([...others.values()]); break;
     case 'player_leave': remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); break;
     case 'player_state': remotes.move(msg.id, msg); break;
     case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
@@ -648,6 +655,11 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'teleport': player.pos = [...msg.pos]; player.vel = [0, 0, 0]; break;
     case 'give': hotbar[selected] = msg.block; drawHotbar(); break;
+    case 'removed':
+      ws.onclose = null;
+      sessionStorage.setItem(GOODBYE, 'Thank you for playing! The host has ended your visit this time. What you built is still there.');
+      location.reload();
+      break;
     case 'error':
       if (joined) addLog('system', '', msg.message);
       else refused = msg.message;

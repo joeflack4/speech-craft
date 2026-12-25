@@ -61,6 +61,11 @@
         <button type="submit">Join</button>
         <button type="button" id="joincancel" class="quiet">Cancel</button>
       </form>
+      <form id="codeform" hidden>
+        <p>Type the invite code. The person who runs the game has it.</p>
+        <input id="entrycode" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Invite code" placeholder="Invite code" />
+        <button type="submit">Go in</button>
+      </form>
       <p id="startproblem" role="alert" hidden></p>
       <button id="play" class="big">Play</button>
       <button type="button" id="tutorialstart" class="big quiet">Tutorial</button>
@@ -91,7 +96,13 @@
           </details>
           <button type="button" id="uninvite" class="quiet">Stop inviting</button>
         </div>
+        <div id="browserjoin" hidden>
+          <p>To play in a web browser on the same network, open <b id="browseraddresses"></b> and type:</p>
+          <p id="browsercode" class="bigcode"></p>
+          <button type="button" id="newcode" class="quiet">New code</button>
+        </div>
         <p id="friendnames"></p>
+        <div id="removals"></div>
         <p id="friendproblem" role="alert"></p>
       </fieldset>
       <label>How far you can see <input type="range" id="distance" min="3" max="10" step="1" /> <output id="distanceout"></output></label>
@@ -108,6 +119,7 @@
         </select>
       </label>
       <label><input type="checkbox" id="pipfights" /> Pip helps in fights</label>
+      <label><input type="checkbox" id="otherpips" /> Show other players' Pips</label>
       <label><input type="checkbox" id="helpervoice" /> Pip talks out loud</label>
       <label>Pip's voice volume <input type="range" id="voicevolume" min="0" max="100" step="5" /> <output id="voicevolumeout"></output></label>
       <label><input type="checkbox" id="showtrace" /> Show how Pip decided (F4)</label>

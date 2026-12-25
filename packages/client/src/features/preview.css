@@ -1,0 +1,4 @@
+#preview { left: 50%; bottom: 150px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: max-content; max-width: 92vw; padding: 10px 14px; border-radius: 14px; background: rgba(31, 37, 68, 0.92); color: #fff; font-weight: 700; pointer-events: auto; }
+#preview b { font-size: 17px; margin-right: 4px; }
+/* The id above would otherwise show it while hidden. */
+#preview[hidden] { display: none; }

@@ -11,21 +11,29 @@ export const MAX_NAME = 20;
 export const DAY_SECONDS = 600;
 
 export interface PlayerState { pos: Vec3; yaw: number; pitch: number }
-export interface PlayerInfo extends PlayerState { id: string; name: string }
+/** `host`: plays on the computer that runs the game, so can't be removed. */
+export interface PlayerInfo extends PlayerState { id: string; name: string; host?: boolean }
 
 /** What the player is looking at when they talk to the helper. */
 export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent: Vec3 } | null }
 
 /** A saved world, as the title screen lists it. `lastPlayed` is in milliseconds, 0 for never. */
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
+/** A world that was deleted and can still be brought back. */
+export interface DeletedWorld { id: string; name: string; deletedAt: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 25;
+export const PROTOCOL = 33;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }
 /** What "Invite friends" is doing: which world is open to others, if any. */
-export interface Hosting { world: string | null; codes: InviteCode[] }
+export interface Hosting {
+  world: string | null;
+  codes: InviteCode[];
+  /** When browsers on other computers may join: where they go, and what they type. */
+  browser?: { addresses: string[]; code: string };
+}
 
 export type ClientMessage =
   /** `session` is a random id the client keeps for its tab, so the helper remembers "it" across reconnects. */
@@ -39,6 +47,8 @@ export type ClientMessage =
   /** The use button (right click) on an entity or a block. */
   | { type: 'interact'; id?: string; block?: Vec3 }
   | { type: 'respawn' }
+  /** The host ends another player's visit. */
+  | { type: 'remove'; id: string }
   | { type: 'settings'; patch: SettingsPatch }
   /** For a feature's own messages; see registerClientMessage. The data is untrusted. */
   | { type: 'feature'; name: string; data?: unknown };
@@ -56,7 +66,7 @@ export type AgentEvent =
     };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety }
+  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety; host: boolean }
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }
@@ -67,6 +77,8 @@ export type ServerMessage =
   | { type: 'give'; block: number }
   | { type: 'time'; time: number }
   | { type: 'error'; message: string }
+  /** The host has ended your visit. */
+  | { type: 'removed' }
   | { type: 'entity_spawn'; entities: EntityView[] }
   | { type: 'entity_update'; changes: EntityChange[] }
   | { type: 'entity_remove'; ids: string[]; died: boolean }
@@ -91,7 +103,7 @@ const text = (v: unknown, max: number): v is string => typeof v === 'string' && 
 
 export function cleanText(s: string, max = MAX_TEXT): string {
   // Strip control characters and collapse whitespace.
-  return s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 /** Parses and validates an incoming client message; returns null for anything malformed. */
@@ -130,6 +142,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return intVec(m.block) ? { type: 'interact', block: m.block } : null;
     case 'respawn':
       return { type: 'respawn' };
+    case 'remove':
+      return typeof m.id === 'string' && /^p\d{1,12}$/.test(m.id) ? { type: 'remove', id: m.id } : null;
     case 'settings':
       return m.patch && typeof m.patch === 'object' ? { type: 'settings', patch: m.patch } : null;
     case 'feature':
