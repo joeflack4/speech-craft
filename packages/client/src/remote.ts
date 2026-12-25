@@ -21,9 +21,13 @@ export function playerHue(id: string): number {
   return (hash(3, n) + Number(id.replace(/\D/g, '')) * 0.381966) % 1;
 }
 
-function explorer(hue: number): { body: THREE.Group; head: THREE.Group } {
-  const suit = lit(new THREE.Color().setHSL(hue, 0.72, 0.56));
-  const accent = lit(new THREE.Color().setHSL((hue + 0.45) % 1, 0.8, 0.62));
+export const colours = (hue: number) => ({ suit: new THREE.Color().setHSL(hue, 0.72, 0.56), accent: new THREE.Color().setHSL((hue + 0.45) % 1, 0.8, 0.62) });
+
+/** A player's figure, feet at the origin of the body, facing -z. */
+export interface Figure { body: THREE.Group; head: THREE.Group }
+export function explorer(wears: { suit: THREE.Color; accent: THREE.Color }): Figure & { hands: THREE.Mesh[] } {
+  const suit = lit(wears.suit);
+  const accent = lit(wears.accent);
   const cream = lit(0xfff2d8);
   const ink = new THREE.MeshBasicMaterial({ color: 0x1f2544 });
   const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -45,17 +49,20 @@ function explorer(hue: number): { body: THREE.Group; head: THREE.Group } {
     ball(0.09, cream, 0, 0.7, -0.21),
     place(new THREE.BoxGeometry(0.34, 0.36, 0.2), accent, 0, 0.72, 0.28),
   );
-  for (const x of [-0.37, 0.37]) body.add(ball(0.11, cream, x, 0.64, 0));
+  const palms = [-0.37, 0.37].map((x) => ball(0.11, cream, x, 0.64, 0));
+  body.add(...palms);
   for (const x of [-0.16, 0.16]) {
     const foot = ball(0.14, ink, x, 0.12, -0.04);
     foot.scale.set(1, 0.75, 1.35);
     body.add(foot, place(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), accent, x, 0.3, 0));
   }
-  return { body, head };
+  return { body, head, hands: palms };
 }
 
 /** Each other player's right hand, for features to put things in. */
 export const hands = new Map<string, THREE.Group>();
+/** And their figure, to be dressed. */
+export const figures = new Map<string, Figure>();
 
 export class Remotes {
   private players = new Map<string, Remote>();
@@ -64,12 +71,13 @@ export class Remotes {
   add(info: PlayerInfo): void {
     this.remove(info.id);
     const group = new THREE.Group();
-    const { body, head } = explorer(playerHue(info.id));
+    const { body, head } = explorer(colours(playerHue(info.id)));
     const tag = textSprite(info.name, 0.24);
     tag.position.y = 2.25;
     const hand = new THREE.Group();
     hand.position.set(0.37, 0.64, 0);
     hands.set(info.id, hand);
+    figures.set(info.id, { body, head });
     group.add(body, head, tag, hand);
     group.position.set(...info.pos);
     this.scene.add(group);
@@ -87,6 +95,7 @@ export class Remotes {
     this.scene.remove(p.group);
     this.players.delete(id);
     hands.delete(id);
+    figures.delete(id);
   }
 
   get count(): number { return this.players.size; }

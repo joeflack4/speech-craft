@@ -3,7 +3,7 @@
  * mouse. It also shows on screen the warnings that come from out of view, so that nothing is told by sound alone.
  */
 import {
-  ARROW, B, BLOCKS, HEIGHT, PUFF, bookRecipes, creature, digSeconds, entityKind, itemDef, knowsRecipe, plant, raycast, seaLevel,
+  ARROW, B, BLOCKS, HEIGHT, PUFF, bookRecipes, creature, digSeconds, entityKind, grows, itemDef, knowsRecipe, plant, raycast, seaLevel,
   type ServerMessage, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import { registerClientFeature, type ClientGame } from '../hooks';
@@ -34,7 +34,7 @@ function changed(game: ClientGame, edits: readonly (readonly [number, number, nu
   if (edits.length > 6) return;
   for (const [x, y, z, next] of edits) {
     const old = game.world.getBlock(x, y, z);
-    if (old === next) continue;
+    if (old === next || grows(old, next)) continue;
     const key = `${x},${y},${z}`;
     if (own) mine.set(key, now());
     else if (now() - (mine.get(key) ?? -9) < 1.5) continue;

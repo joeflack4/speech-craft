@@ -1,6 +1,6 @@
 # Speech Craft
 
-A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper.
+A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper who can also walk beside you as a friend.
 Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". Kid friendly, multiplayer, runs on your own computer.
 
 ![Two players by a house and waterfall built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
@@ -77,11 +77,12 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |
 | Hold right click with a bow | Draw; let go to shoot (survival) |
+| Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
 | Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
-| H | Show or hide Pip |
+| H | Show or hide Pip (hidden, Pip does not fight) |
 | F4 | Show how Pip decided (also in the menu) |
 | F11 | Full screen on/off (also in the menu). The app starts in full screen and remembers your choice; Alt+Tab works as usual, and Esc never leaves it. In a browser, F11 and Esc are the browser's own |
 | Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
@@ -167,6 +168,25 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 - **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
 - **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
 
+### Armor and shield
+
+Four pieces (helmet or cap, chest, legs, boots), made at a workbench from the table in `packages/shared/src/features/armor.ts`. In the bag, click an empty armor box to put on the best piece you have, or Shift click a piece. Shift click a worn one to take it off. A row of shields above your hearts shows how much it helps, and friends see what you wear.
+
+| Set | Made from | A full set takes off | Blows each piece lasts | Its own power |
+| --- | --- | --- | --- | --- |
+| Cloth | White wool | 24% | 40 | |
+| Iron | Iron | 50% | 150 | |
+| Diamond | Diamonds | 70% | 400 | |
+| Breezestone | Breezestone | 36% | 100 | Each piece takes an eighth off a fall (half with all four) |
+| Lanternstone | Lanternstone | 40% | 150 | Each piece makes creatures notice you from 10% nearer (40% with all four) |
+
+- **Pieces:** the helmet gives 20% of its set's share, the chest 40%, legs 25% and boots 15%. They take 4, 7, 5 and 3 of the material, and can be mixed.
+- **Limits:** no mix takes off more than 70%, and at least half a heart point (one of your 20) always gets through. Falls, drowning and hunger are not reduced by ordinary armor.
+- **Why these numbers:** a mossling's 3 points become about 2.3 in cloth, 1.5 in iron and 1 in diamond, so each step is felt while creatures still matter. Cloth is cheap and helps on the first night. The two ore sets protect less than iron and give a reason to choose them instead.
+- **Shield** (5 planks and 1 iron): hold it and hold the right button. It stops three quarters of what comes from in front (70 degrees to each side), before your armor takes its share. Raised within 0.4 seconds before a creature's blow, it pushes the creature back. It lasts 150 blocked blows. Doors and chests still open when you point at them.
+- **Wear** follows **Tools wear out**, with a warning before a piece breaks. Worn armor is kept or dropped by the same rule as your bag.
+- **Creative** has no armor: nothing is shown or worn, and what you wore is there again in survival.
+
 ## Creatures
 
 In survival, creatures come out at night, and at any time in dark places under ground. They can hurt you, and you can fight back with your hands, a tool, a sword or a bow. Before each attack a yellow **!** appears and the eyes glow orange: step back, or hit a small one to stop it.
@@ -195,6 +215,22 @@ In survival, creatures come out at night, and at any time in dark places under g
 - Raiders leave nothing behind. Winning in survival gives each player a **Brave Badge**, which makes nothing, so raids are no way to farm things.
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
 - **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
+
+## Pip as a helper
+
+**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice and changes nothing for others.
+
+**Fighting.** Pip joins in when you hit a creature or a creature hurts you, or when you ask: "attack that mossling", "protect me", "get them off me". "Stop fighting" or "leave it alone" stops it until you ask again.
+
+- A hit is a quarter of what yours would be with what you hold (the lanternstone bonus at night too), never less than a quarter of a heart, about every 1.2 seconds.
+- Only hostile creatures within 10 blocks of you that you could see, and Pip stays within 8. Never players, plants or builds.
+- Creatures never go for Pip and nothing can hurt it. Its hits don't turn a creature round or stop its blow, so it is no shield.
+- What Pip finishes counts as yours, drops and all. Your tool is not worn by Pip.
+- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you. Others see your Pip as a lantern while it helps.
+
+**Crafting.** "Craft me a pickaxe", "make me some arrows". In survival Pip uses your bag and the rules of the crafting screen: a workbench or furnace must be within 6 blocks (a furnace also needs something to burn, and Pip does the baking at once). It makes the simple steps on the way, such as planks and sticks, all or nothing, and says what is missing. "A pickaxe" means the best one it can make, saving diamonds and other rare things until nothing else will do. In creative everything is free, so Pip just hands you the block.
+
+"Undo" never takes back crafting or fighting. Pip says so, and asking again takes back the building before that.
 
 ## Mods
 
@@ -225,7 +261,7 @@ Plants that guard your home from creatures. Plant them on grass, dirt, sand or s
 2. The server turns that into a short summary and a list of **candidates**: places ("where you are pointing", "by the water") and objects ("the stone house you built", "a tree 6 blocks away").
 3. The agent library ([packages/effects](packages/effects/README.md)) breaks the request into steps and answers small closed questions: which action from the **catalogue** (`packages/shared/src/catalogue.ts`), which size, which object. It can only choose; it never writes code or coordinates.
 4. Who answers, in order: **Jev** (TypeSafe's decision model, about 0.1-0.2 s), then a **Hugging Face chat model**, then **offline rules**. Fixed safety checks run first, then a model check.
-5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change can be undone.
+5. The **executor** checks each choice against the catalogue, finds a sensible spot, runs a generator and sends the block changes to everyone. Every change to the world can be undone.
 6. The chat model writes Pip's reply from what really happened. Refusals and bad news use fixed words.
 
 A typical request takes 1-2 seconds. Press **F4** to see every question, who answered it, how sure it was and how long it took.

@@ -40,8 +40,8 @@ const both = (world: World, x: number, y: number, z: number) => {
 
 describe('light rules', () => {
   it('lets through what would let the rain in, and water and leaves cost more', () => {
-    for (const id of [B.air, B.glass, B.flower, B.torch, B.ladder, B.fence, B.gate, toggled(B.door), toggled(B.trapdoor), B.dewcup]) expect(lightCost(id), BLOCKS[id].key).toBe(1);
-    for (const id of [B.stone, B.log, B.planks, B.lamp, B.wool_red, B.wood_slab, B.stone_stairs, B.door, B.trapdoor, shapeId('wood_slab', 0, 1)]) expect(lightCost(id), BLOCKS[id].key).toBe(0);
+    for (const id of [B.air, B.glass, B.flower, B.torch, B.ladder, B.fence, B.gate, toggled(B.door), toggled(B.trapdoor), B.dewcup, B.sapling, B.goldtuft_3]) expect(lightCost(id), BLOCKS[id].key).toBe(1);
+    for (const id of [B.stone, B.log, B.planks, B.lamp, B.wool_red, B.wood_slab, B.stone_stairs, B.door, B.trapdoor, B.soil, shapeId('wood_slab', 0, 1)]) expect(lightCost(id), BLOCKS[id].key).toBe(0);
     expect([lightCost(B.water), lightCost(B.leaves)]).toEqual([2, 2]);
   });
   it('has nothing brighter than 14', () => {

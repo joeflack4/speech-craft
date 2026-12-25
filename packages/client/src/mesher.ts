@@ -36,6 +36,8 @@ export const FACES: { n: V3; corners: V3[] }[] = [
 export function tileFor(block: number, ny: number): number {
   if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
   if (block === B.log && ny !== 0) return TILE_LOG_TOP;
+  // Furrows on top, plain earth round the sides.
+  if ((block === B.soil || block === B.wet_soil) && ny <= 0) return B.dirt;
   if (ny !== 0) {
     if (block === B.workbench) return ny > 0 ? TILE_WORKBENCH_TOP : B.planks;
     if (block === B.furnace || block === B.furnace_lit) return TILE_FURNACE_TOP;
@@ -205,11 +207,13 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
         // Drawn by the entity that stands there.
         if (kind === 'plant') continue;
 
-        if (kind === 'flower') {
+        if (kind === 'flower' || kind === 'crop') {
+          // Crops are drawn at their true height, so a young one is plainly short.
+          const tall = kind === 'crop' ? 1 : 0.85;
           for (const [a, c] of [[[0.15, 0.15], [0.85, 0.85]], [[0.15, 0.85], [0.85, 0.15]]]) {
             const corners: V3[] = [
               [wx + a[0], y, wz + a[1]], [wx + c[0], y, wz + c[1]],
-              [wx + a[0], y + 0.85, wz + a[1]], [wx + c[0], y + 0.85, wz + c[1]],
+              [wx + a[0], y + tall, wz + a[1]], [wx + c[0], y + tall, wz + c[1]],
             ];
             const l = seen(x, y, z);
             layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l));

@@ -22,7 +22,7 @@ export const isShaped = (id: number): boolean => BLOCKS[id]?.kind === 'shape';
 export const canOpen = (id: number): boolean => { const s = BLOCKS[id]?.shape; return !!s && SHAPE_FAMILIES[s.family].opens === 2; };
 export const toggled = (id: number): number => { const s = BLOCKS[id]!.shape!; return shapeId(s.family, s.facing, s.half, 1 - s.open); };
 /** The same block shut, so that an opened door still counts as the one that was built. */
-export const closedForm = (id: number): number => (canOpen(id) && BLOCKS[id].shape!.open ? toggled(id) : id);
+export const closedForm = (id: number): number => (id === B.wet_soil ? B.soil : canOpen(id) && BLOCKS[id].shape!.open ? toggled(id) : id);
 /** Where a block can be put without wiping anything out. */
 export const isReplaceable = (id: number): boolean => id === B.air || id === B.water || id === B.flower;
 /** Something a door or a slab can rest on: a whole block, or one with a full top. */

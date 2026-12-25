@@ -43,7 +43,9 @@ export function template(input: TurnInput, decision: Decision, results: ExecResu
     const { done, failed } = outcome(decision, results, actions, input.context.candidates);
     const also = decision.question ? ` ${decision.question}` : '';
     if (!done.length) return { reply: `Oh no, that didn't work. ${ended(failed.map(capital).join('. '))}${also}`, emote: 'sorry' };
-    const start = results ? 'All done!' : 'On it!';
+    // Fighting goes on, and a made thing is news rather than a job finished.
+    const ongoing = decision.calls.some((c) => actions.find((a) => a.id === c.action)?.groups?.some((g) => g === 'fight' || g === 'craft'));
+    const start = ongoing ? 'Okay!' : results ? 'All done!' : 'On it!';
     return failed.length
       ? { reply: `${ended(capital(joined(done)))} But one thing didn't work. ${ended(failed.map(capital).join('. '))}${also}`, emote: 'sorry' }
       : { reply: `${start} ${ended(capital(joined(done)))}${also}`, emote: also ? 'confused' : 'happy' };

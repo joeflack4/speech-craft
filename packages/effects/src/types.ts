@@ -1,7 +1,7 @@
 /** The public contract: what an app gives, and what it gets back. */
 
 export type ParamSpec =
-  | { kind: 'choice'; label: string; options: { id: string; label: string; hint?: string }[]; default?: string; /** Options go from least to most, so "bigger" means the next one. */ ordered?: boolean }
+  | { kind: 'choice'; label: string; options: { id: string; label: string; hint?: string; /** Its words don't say which action is meant. */ quiet?: boolean }[]; default?: string; /** Options go from least to most, so "bigger" means the next one. */ ordered?: boolean }
   | { kind: 'score'; label: string; min: number; max: number; default: number }
   | { kind: 'flag'; label: string; default: boolean }
   | { kind: 'ref'; label: string; refType: string; optional?: boolean };

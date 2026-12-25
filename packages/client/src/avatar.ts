@@ -1,7 +1,15 @@
-/** "Pip", an original little lantern robot: hovers by the player, looks at what it thinks you mean, and emotes. */
+/**
+ * "Pip": an original little lantern robot that hovers by the player, or a player-shaped friend that walks beside them.
+ * Either looks at what it thinks you mean, emotes, and darts at creatures when it helps in a fight.
+ */
 import * as THREE from 'three';
-import type { Emote, Vec3 } from '@speech-craft/shared';
 import { lanternLight, lanternSwell } from './lantern';
+import { PIP_FIGHT, type Emote, type Vec3, type World } from '@speech-craft/shared';
+import { PipFriend } from './pip-friend';
+import type { Settings } from './settings';
+
+/** Seconds a strike is seen for, and the dart that goes with it. */
+const STRIKE = 0.3;
 
 export type Mood = 'idle' | 'listening' | 'thinking' | Emote;
 
@@ -37,6 +45,14 @@ export class Avatar {
   private hands: THREE.Mesh[] = [];
   private beam: THREE.Mesh;
   private sparkles = new THREE.Group();
+  private marks = new THREE.Group(); // what a mood adds around the head
+  private friend: PipFriend;
+  private bolt: THREE.Mesh;
+  private burst = new THREE.Group();
+  private struck = -Infinity;
+  /** The creature being fought, or null. */
+  fighting: { at: Vec3 } | null = null;
+  look: Settings['pipLook'] = 'lantern';
   private mood: Mood = 'idle';
   private moodUntil = 0;
   private moodStart = 0;
@@ -46,7 +62,7 @@ export class Avatar {
   private placed = false;
   visible = true;
 
-  constructor(scene: THREE.Scene) {
+  constructor(private readonly scene: THREE.Scene) {
     const shell = basic(0x3c4a6b);
     this.body.add(cube(0.62, 0.56, 0.56, this.core), cube(1, 0.95, 0.9, this.halo));
     for (const x of [-0.33, 0.33]) for (const z of [-0.3, 0.3]) this.body.add(cube(0.08, 0.66, 0.08, shell, x, 0, z));
@@ -79,15 +95,38 @@ export class Avatar {
     const white = basic(0xffffff);
     for (const [x, y] of [[-0.08, 0.2], [0, 0.26], [0.08, 0.2], [0.04, 0.12], [0, 0.05], [0, -0.09]]) this.question.add(cube(0.07, 0.07, 0.07, white, x, y, 0));
     this.question.position.set(0.45, 0.75, 0);
-    this.root.add(this.body, this.dots, this.ring, this.question);
-    this.root.scale.setScalar(0.55);
+    this.friend = new PipFriend(this.core);
+    this.marks.add(this.dots, this.ring, this.question);
+    this.root.add(this.body, this.friend.figure, this.marks);
+
+    const light = () => basic(0xfff2a8, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const boltGeometry = new THREE.CylinderGeometry(0.05, 0.02, 1, 6, 1, true);
+    boltGeometry.rotateX(Math.PI / 2);
+    this.bolt = new THREE.Mesh(boltGeometry, light());
+    for (let i = 0; i < 6; i++) this.burst.add(cube(0.1, 0.1, 0.1, light()));
+    this.bolt.visible = this.burst.visible = false;
 
     const beamGeometry = new THREE.CylinderGeometry(0.02, 0.07, 1, 8, 1, true);
     beamGeometry.rotateX(Math.PI / 2);
     this.beam = new THREE.Mesh(beamGeometry, basic(0xfff2a8, { transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     for (let i = 0; i < 24; i++) this.sparkles.add(cube(0.09, 0.09, 0.09, basic(i % 2 ? 0xfff2a8 : 0xffffff, { transparent: true })));
     this.root.visible = this.beam.visible = this.sparkles.visible = false; // until the first update
-    scene.add(this.root, this.beam, this.sparkles);
+    scene.add(this.root, this.beam, this.sparkles, this.bolt, this.burst);
+  }
+
+  /** A hit on what it is fighting. */
+  strike(): void { this.struck = this.clock; }
+
+  dispose(): void {
+    for (const part of [this.root, this.beam, this.sparkles, this.bolt, this.burst]) {
+      this.scene.remove(part);
+      part.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      });
+    }
   }
 
   setMood(mood: Mood, seconds = Infinity): void {
@@ -103,24 +142,37 @@ export class Avatar {
   }
 
   get headPosition(): THREE.Vector3 {
-    return this.root.position.clone().add(new THREE.Vector3(0, 0.55, 0));
+    return this.root.position.clone().add(new THREE.Vector3(0, this.look === 'friend' ? 1.9 : 0.55, 0));
   }
 
-  update(dt: number, eye: THREE.Vector3, yaw: number): void {
+  /** `world` and `feet` are only needed for the friend, which walks. */
+  update(dt: number, eye: THREE.Vector3, yaw: number, world?: World, feet?: Vec3): void {
     this.clock += dt;
     const t = this.clock;
     if (t > this.moodUntil) this.setMood('idle');
     if (t > this.focusUntil) this.focus = null;
     const mood = this.mood;
     const age = t - this.moodStart;
+    const walks = this.look === 'friend' && !!world && !!feet;
 
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const home = eye.clone().addScaledVector(forward, 2.7).addScaledVector(right, 1.6);
+    // Walking, it keeps a little further off, or it would be under the player's nose.
+    const home = eye.clone().addScaledVector(forward, walks ? 4.2 : 2.7).addScaledVector(right, walks ? 1.5 : 1.6);
     home.y -= 0.25;
     let target = home;
-    const acting = this.focus && mood !== 'thinking' && mood !== 'listening';
-    if (acting) {
+    const foe = this.fighting && new THREE.Vector3(...this.fighting.at);
+    const acting = !foe && this.focus && mood !== 'thinking' && mood !== 'listening';
+    if (foe) {
+      // Beside the creature, so as not to stand in the way of it, but never far from the player.
+      const toward = foe.clone().sub(eye).setY(0);
+      const distance = toward.length();
+      toward.normalize();
+      const side = new THREE.Vector3(-toward.z, 0, toward.x);
+      const away = toward.multiplyScalar(Math.max(walks ? 4 : 2.8, distance)).addScaledVector(side, 1.7).clampLength(0, PIP_FIGHT.leash);
+      target = eye.clone().add(away);
+      target.y = foe.y + 0.9;
+    } else if (acting) {
       // Fly part of the way toward the spot, staying where the player can see it.
       const toward = this.focus!.clone().sub(eye).setY(0);
       const distance = toward.length();
@@ -133,13 +185,29 @@ export class Avatar {
         .addScaledVector(right, Math.sin(seen) * range + 0.8);
       target.y = eye.y + 0.4;
     }
-    // Snap after teleports rather than flying across the world.
-    if (!this.placed || this.root.position.distanceTo(eye) > 20) { this.root.position.copy(home); this.placed = true; }
-    this.root.position.lerp(target, 1 - Math.exp(-(acting ? 3.5 : 6) * dt));
-
-    const lookAt = mood === 'listening' || !this.focus ? eye : this.focus;
-    const aim = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(lookAt, this.root.position, new THREE.Vector3(0, 1, 0)));
-    this.root.quaternion.slerp(aim, 1 - Math.exp(-8 * dt));
+    const strike = (t - this.struck) / STRIKE;
+    const lookAt = foe ?? (mood === 'listening' || !this.focus ? eye : this.focus);
+    const smooth = 1 - Math.exp(-8 * dt);
+    this.body.visible = !walks;
+    this.friend.figure.visible = walks;
+    this.root.scale.setScalar(walks ? 1 : 0.55);
+    this.marks.scale.setScalar(walks ? 0.6 : 1);
+    this.marks.position.y = walks ? 1.05 : 0;
+    if (walks) {
+      this.friend.walk(dt, world, target, feet, foe ? 9 : 7, this.root.position);
+      // Turns on the spot to face it, standing upright.
+      const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(this.root.position.x - lookAt.x, this.root.position.z - lookAt.z));
+      this.root.quaternion.slerp(turn, smooth);
+      this.placed = false;
+    } else {
+      this.friend.reset();
+      // Snap after teleports rather than flying across the world.
+      if (!this.placed || this.root.position.distanceTo(eye) > 20) { this.root.position.copy(home); this.placed = true; }
+      this.root.position.lerp(target, 1 - Math.exp(-(foe ? 9 : acting ? 3.5 : 6) * dt));
+      const aim = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(lookAt, this.root.position, new THREE.Vector3(0, 1, 0)));
+      this.root.quaternion.slerp(aim, smooth);
+    }
+    this.drawStrike(strike, foe, walks ? 0.9 : 0);
 
     // Body language.
     const hop = mood === 'excited' || mood === 'happy' ? Math.abs(Math.sin(age * 9)) * Math.max(0, 1 - age / 1.6) * 0.45 : 0;
@@ -152,6 +220,11 @@ export class Avatar {
     this.hands.forEach((h, i) => {
       h.position.y = mood === 'excited' ? 0.1 + Math.sin(t * 14 + i * Math.PI) * 0.12 : -0.18 + Math.sin(t * 2.2 + i * 2) * 0.04;
     });
+
+    // A quick dart at it and back.
+    if (foe && strike < 1) this.body.position.z = Math.sin(strike * Math.PI) * 1.1;
+    else this.body.position.z = 0;
+    this.friend.pose(mood, age, !!acting || (!!foe && strike < 1));
 
     const blink = t % 3.7 > 3.55 ? 0.12 : 1;
     const arcs = mood === 'happy' || mood === 'excited';
@@ -184,7 +257,8 @@ export class Avatar {
     const showBeam = this.visible && !!acting;
     this.beam.visible = this.sparkles.visible = showBeam;
     if (showBeam) {
-      const from = this.root.position;
+      const from = this.root.position.clone();
+      if (walks) from.y += 0.9;
       this.beam.position.copy(from).add(this.focus!).multiplyScalar(0.5);
       this.beam.scale.set(1, 1, from.distanceTo(this.focus!));
       this.beam.lookAt(this.focus!);
@@ -195,5 +269,21 @@ export class Avatar {
         ((s as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 1 - phase;
       });
     }
+  }
+  /** A short line of light to the creature and a few sparks, fading once. Small, so nothing flashes. */
+  private drawStrike(k: number, foe: THREE.Vector3 | null, up: number): void {
+    this.bolt.visible = this.burst.visible = this.visible && !!foe && k < 1;
+    if (!this.bolt.visible) return;
+    const from = this.root.position.clone();
+    from.y += up;
+    this.bolt.position.copy(from).add(foe!).multiplyScalar(0.5);
+    this.bolt.scale.set(1, 1, from.distanceTo(foe!));
+    this.bolt.lookAt(foe!);
+    (this.bolt.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
+    this.burst.children.forEach((s, i) => {
+      const a = (i * Math.PI) / 3;
+      s.position.set(foe!.x + Math.cos(a) * k * 0.6, foe!.y + (i % 2 ? 0.3 : -0.1) * k, foe!.z + Math.sin(a) * k * 0.6);
+      ((s as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 1 - k;
+    });
   }
 }
