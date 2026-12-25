@@ -1,4 +1,5 @@
-# Puts the browser version on Google Cloud Run when main changes. See docs/hosting.md.
+# Checks the container on every push to main, and puts the browser version on Google Cloud Run when asked
+# (gh workflow run deploy.yml). See docs/hosting.md.
 # One small copy that sleeps when nobody plays. Sign-in is keyless: no Google key is stored in GitHub.
 # Until the GCP_* repository variables are set, the deploy job is skipped.
 name: Deploy
@@ -88,7 +89,9 @@ jobs:
 
   deploy:
     needs: [container, ci]
-    if: vars.GCP_PROJECT_ID != ''
+    # Only when asked (gh workflow run deploy.yml), never on a push: a deploy starts a new copy while players
+    # may still be on the old one, and two copies would each hold their own world. Deploy when nobody is playing.
+    if: vars.GCP_PROJECT_ID != '' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
