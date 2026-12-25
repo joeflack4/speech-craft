@@ -44,6 +44,8 @@ export interface Transaction {
   restored?: Change[];
   /** Chests and furnaces that went along with a move, from and to. Their blocks aren't in `changes`. */
   carried?: [Vec3, Vec3][];
+  /** Chests and furnaces that stayed where they were while what they stand in was made again. */
+  kept?: Vec3[];
 }
 
 export const newTransaction = (by: string): Transaction => ({ by, changes: [], added: [], removed: [] });

@@ -142,7 +142,8 @@ export function putDown(state: GameState, lifted: readonly Lifted[], to: (at: Ve
 /** Why an undo (`backwards`) or redo can't happen without harm to what is in a chest or furnace, or null. */
 export function replayProblem(state: GameState, tx: Transaction, backwards: boolean): string | null {
   const carried = (tx.carried ?? []).map(([from, to]) => (backwards ? [to, from] : [from, to]));
-  const moving = new Set<string>();
+  // Those that stayed put through a change of material stay put again.
+  const moving = new Set<string>((tx.kept ?? []).map(String));
   const grown = tx.changes.some(([x, y, z, prev, next]) => {
     const left = backwards ? next : prev;
     return isCrop(left) && isCrop(state.get(x, y, z)) && state.get(x, y, z) !== left;

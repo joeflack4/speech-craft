@@ -173,6 +173,70 @@ describe('chests and furnaces', () => {
   });
 });
 
+describe('recolouring a house with a full chest in it', () => {
+  const view = { pos: [0.5, 41, 11.5] as Vec3, yaw: 0, pitch: 0, hit: { block: [0, 40, 0] as Vec3, adjacent: [0, 41, 0] as Vec3 } };
+  /** A house of Pip's with a chest of dirt on its floor and an empty furnace beside it. */
+  function house(mode: 'creative' | 'survival' = 'creative') {
+    const a = arena();
+    const { state } = a;
+    const run = (call: ActionCall) => executeCalls(state, [call], buildContext(state, view, 'Ana'), 'Ana', a.game.settings.mode === 'survival' ? bagOf(a.game, a.player) : undefined).results[0];
+    expect(run({ action: 'build_structure', params: { structure: 'house', material: 'wood', size: 3, at: 'place:crosshair' } }).ok).toBe(true);
+    a.game.changeSettings({ mode, peaceful: true });
+    const obj = () => [...state.objects.values()][0];
+    const spot = obj().cells.find(([x, y, z, b]) => b === B.air && state.get(x, y - 1, z) !== B.air && state.get(x + 1, y, z) === B.air)!.slice(0, 3) as Vec3;
+    const beside: Vec3 = [spot[0] + 1, spot[1], spot[2]];
+    state.set(...spot, B.chest_e);
+    state.set(...beside, B.furnace);
+    boxAt(state, 'chest', spot).slots[3] = { item: 'dirt', count: 9 };
+    const untouched = () => expect([state.get(...spot), state.get(...beside), boxAt(state, 'chest', spot).slots[3]]).toEqual([B.chest_e, B.furnace, { item: 'dirt', count: 9 }]);
+    const made = (block: number) => obj().cells.filter(([x, y, z]) => state.get(x, y, z) === block).length;
+    return { ...a, run, obj, untouched, made };
+  }
+  const red = () => ({ action: 'recolor_object', params: { target: 'obj-1', material: 'wool_red' } }) as ActionCall;
+
+  it('leaves the chest alone, and so do undo and redo', () => {
+    const { state, run, untouched, made } = house();
+    expect(run(red()).ok).toBe(true);
+    const wool = made(B.wool_red);
+    expect(wool).toBeGreaterThan(20);
+    untouched();
+    expect(run({ action: 'undo_last', params: {} }).ok).toBe(true);
+    expect([...state.objects.values()]).toHaveLength(1);
+    expect(made(B.wool_red)).toBe(0);
+    untouched();
+    expect(run({ action: 'redo_last', params: {} }).ok).toBe(true);
+    expect(made(B.wool_red)).toBe(wool);
+    untouched();
+  });
+  it('also when asked as "make it red" of what was just built', () => {
+    const { run, untouched, made } = house();
+    expect(run({ action: 'build_structure', params: { structure: 'house', material: 'wool_red', size: 3, at: 'place:crosshair' }, amends: true }).ok).toBe(true);
+    expect(made(B.wool_red)).toBeGreaterThan(20);
+    untouched();
+  });
+  it('still refuses another size, and to take it down', () => {
+    const { run, untouched } = house();
+    expect(run({ action: 'resize_object', params: { target: 'obj-1', change: 'bigger' } }).message).toMatch(/still has things in it/);
+    expect(run({ action: 'remove_object', params: { target: 'obj-1' } }).message).toMatch(/still has things in it/);
+    untouched();
+  });
+  it('costs the wool in survival, all or nothing', () => {
+    const { game, player, run, untouched, made, have } = house('survival');
+    expect(run(red()).message).toMatch(/I need \d+ more .*wool/);
+    expect(made(B.wool_red)).toBe(0);
+    untouched();
+    for (const item of ['wool_red', 'wool_white']) for (let i = 0; i < 4; i++) addItem(bagOf(game, player), { item, count: 64 });
+    const before = have();
+    expect(run(red()).ok).toBe(true);
+    untouched();
+    // Every new block came out of the bag.
+    expect(before.wool_red - have().wool_red!).toBe(made(B.wool_red));
+    expect(run({ action: 'undo_last', params: {} }).ok).toBe(true);
+    expect(have()).toEqual(before);
+    untouched();
+  });
+});
+
 describe('stairs at a corner', () => {
   /** Stairs going up north at the middle, with a second one that runs across. */
   const corner = (z: number, facing: number, half = 0) => {
