@@ -153,6 +153,11 @@ describe('playing together', () => {
     const at = await airNear(ann);
     await place(ann, at, B.brick);
     await sees(ben, at, B.brick);
+    await server.stop();
+    // Both pages have to notice before they can be seen to come back.
+    const state = (seat: Seat) => expect.poll(() => seat.page.evaluate(() => (window as any).speechcraft.connection), { timeout: 30_000 });
+    await state(ann).not.toBe('in');
+    await state(ben).not.toBe('in');
     await server.restart();
     await joined(ann);
     await joined(ben);
