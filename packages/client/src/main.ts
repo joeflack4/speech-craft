@@ -580,6 +580,14 @@ const editQueue: Edit[][] = [];
 let nextSlice = 0;
 
 function queueEdits(edits: Edit[], animate: boolean): void {
+  // A tab behind another, or a covered window, draws no frames, so nothing would move the player. Fall now.
+  if (performance.now() - last > 1000) {
+    chunks.apply([...editQueue.splice(0).flat(), ...edits]);
+    if (dead()) return;
+    player.settle();
+    send({ type: 'state', pos: player.pos as Vec3, yaw: player.yaw, pitch: player.pitch });
+    return;
+  }
   if (animate && edits.length > 60) {
     const sorted = [...edits].sort((a, b) => a[1] - b[1]);
     const size = Math.ceil(sorted.length / 12);

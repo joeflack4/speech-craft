@@ -77,6 +77,15 @@ export class Player {
     if (!this.flying) this.vel[1] = Math.max(this.vel[1], y);
   }
 
+  /** For a page that is drawing no frames: drops at once to where the player would come to rest. */
+  settle(): void {
+    if (this.flying || this.rest) return;
+    for (let i = 0; i < 200; i++) {
+      this.update(0.05, new Set());
+      if (this.onGround) return;
+    }
+  }
+
   update(dt: number, keys: ReadonlySet<string>): void {
     if (this.rest) return;
     // If something was built around us, climb out of it.
@@ -126,6 +135,8 @@ export class Player {
     const blockedZ = this.moveAxis(2, (this.vel[2] + fz) * dt);
     const hitY = this.moveAxis(1, this.vel[1] * dt);
     this.onGround = (hitY && this.vel[1] < 0) || (!!wall && this.vel[1] === 0);
+    // Coming down onto something ends flight, or they would hang there when it is broken.
+    if (hitY && this.vel[1] < 0) this.flying = false;
     if (hitY) this.vel[1] = 0;
 
     // Auto-jump up single steps, which is friendlier for younger players.

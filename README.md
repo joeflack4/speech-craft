@@ -96,7 +96,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Mouse (click the world first) or arrow keys left/right | Look |
 | Space | Jump, swim up, fly up |
 | Shift | Run; fly down |
-| F, or Space twice | Fly on/off |
+| F, or Space twice | Fly on/off (landing turns it off too) |
 | Left / right click | Break / place a block; right click also opens and shuts doors, gates and trapdoors, and opens chests, furnaces and workbenches. In survival, hold left to dig, and right click also eats |
 | W or Space on a ladder, Shift | Climb; hold still (otherwise you slide down slowly) |
 | 1-9, mouse wheel | Pick a block |

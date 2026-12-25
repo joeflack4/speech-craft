@@ -35,6 +35,29 @@ describe('player movement', () => {
     run(player, 2, 'KeyW');
     expect(player.pos[2]).toBeLessThan(-3.5);
   });
+  it('stops flying when it comes down onto something, and then falls with it', () => {
+    const { world, player } = arena();
+    player.flying = true;
+    run(player, 0.3, 'Space');
+    run(player, 2, 'ShiftLeft');
+    expect(player.flying).toBe(false);
+    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) world.setBlock(x, 50, z, B.air);
+    run(player, 0.3);
+    expect(player.pos[1]).toBeLessThan(50);
+  });
+  it('settles at once where no frames are drawn, unless flying', () => {
+    const { world, player } = arena();
+    for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) world.setBlock(x, 45, z, B.stone);
+    player.settle();
+    expect(player.pos[1]).toBeCloseTo(51, 2);
+    world.setBlock(0, 50, 0, B.air);
+    player.settle();
+    expect(player.pos[1]).toBeCloseTo(46, 2);
+    player.flying = true;
+    player.pos = [0.5, 49, 0.5];
+    player.settle();
+    expect(player.pos[1]).toBe(49);
+  });
   it('flies and is lifted out of blocks built around it', () => {
     const { world, player } = arena();
     player.flying = true;
