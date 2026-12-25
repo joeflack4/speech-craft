@@ -105,3 +105,16 @@ it('takes "it" for what the sentence named, not for what is pointed at', async (
   const agent = createAgent({ actions: scene.actions as ActionSpec[], ...HELPER, deciders: [model], client: null, engine: null });
   expect((await agent.decide(input('I want to go in the tower but it needs a door'))).calls).toMatchObject([{ action: 'add_door', params: { target: 'obj-2' } }]);
 });
+
+it.each([
+  ['paint the tower yellow and the house green', ['recolor_object', 'recolor_object']],
+  ['turn the tower around and then make it night and rainy', ['turn_object', 'set_time', 'set_weather']],
+])('does all of it: %s', async (text, actions) => {
+  expect(told((await helper().decide(input(text))).calls)).toEqual(actions);
+});
+
+it('says so where a part after "then" is not understood', async () => {
+  const { calls, reply } = await helper().handle(input('build a rocket and then flibber the wug about'));
+  expect(told(calls)).toEqual(['build_structure']);
+  expect(reply).toContain('I didn\'t do "flibber the wug about" yet');
+});

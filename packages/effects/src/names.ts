@@ -49,7 +49,10 @@ export function namedElsewhere(text: string, actions: readonly ActionSpec[], not
   const best = found.filter((a) => !found.some((b) => b.from <= a.from && b.to >= a.to && b.to - b.from > a.to - a.from));
   if (best.length !== 1) return undefined;
   const [one] = best;
-  const rest = content(said.filter((_, i) => i < one!.from || i >= one!.to).join(' ')).filter((w) => !SIZES.has(w) && !['build', 'make', 'add', 'plant', 'grow', 'sow', 'want', 'need', 'pip'].includes(w));
+  // Words that only describe it, such as "stone", don't make it about something else.
+  const describing = Object.values(one!.spec.params).flatMap((p) => (p.kind === 'choice' && p !== mainChoice(one!.spec)![1] ? namedOptions(said, p) : []));
+  const left = said.filter((_, i) => (i < one!.from || i >= one!.to) && !describing.some((n) => i >= n.from && i < n.to));
+  const rest = content(left.join(' ')).filter((w) => !SIZES.has(w) && !['build', 'make', 'made', 'add', 'plant', 'grow', 'sow', 'want', 'need', 'pip', 'teeny'].includes(w));
   return { spec: one!.spec, param: one!.param, option: one!.option, all: !rest.length };
 }
 

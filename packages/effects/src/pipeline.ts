@@ -216,7 +216,8 @@ export class LocalEngine implements TurnEngine {
         }
         const { call } = checked;
         const at = Object.entries(actions.find((a) => a.id === call.action)!.params).find(([, p]) => isPlace(p))?.[0];
-        if (remarked && at && !call.near && call.defaulted?.includes(at)) call.near = remarked;
+        // "It's gloomy by the tower, stick a lamp there": there is by the tower.
+        if (remarked && at && !call.near && (call.defaulted?.includes(at) || /\bthere\b/i.test(text))) call.near = remarked;
         if (result.replaces !== undefined) {
           calls[result.replaces] = call;
           continue;

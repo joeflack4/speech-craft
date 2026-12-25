@@ -7,7 +7,7 @@ import { blockedParam, hiddenOptions, isBlocked, reasonsFor, sayLimit } from './
 import { about, aliasesOf, mainChoice, namedElsewhere, namedOptions, places } from './names.js';
 import { findNear, isPlace, isWhere, resolveRef, type Mentioned } from './refs.js';
 import type { ActionCall, ActionGroup, ActionSpec, Candidate, Fix, Limited, Limits, ParamSpec, ParamValue, TraceEntry } from './types.js';
-import { AGAIN, BIGGER, carries, clean, content, core, leadVerb, parts, SMALLER, statedNumber, verbOf, words } from './words.js';
+import { AGAIN, BIGGER, carries, clean, content, core, leadVerb, parts, SMALLER, same, statedNumber, verbOf, words } from './words.js';
 
 export interface StepInput {
   text: string;
@@ -183,7 +183,7 @@ export async function accept(chain: DeciderChain, input: StepInput, intent: Answ
     const reasons = Object.entries(reasonsFor(limits, spec.id, param));
     if (new Set(reasons.map(([, why]) => why)).size === 1) {
       const p = spec.params[param] as ParamSpec & { kind: 'choice' };
-      const [one, more] = namedOptions(about(input.text), p);
+      const [one, more] = namedOptions(words(input.text).map(same), p);
       const option = one && !more ? p.options.find((o) => o.id === one.option)! : undefined;
       return limitedTo(spec.id, param, option?.id ?? '', reasons[0]![1], option?.label);
     }
@@ -291,16 +291,8 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
   }
 
   const values = await askValues(chain, input, spec, new Set(), extra, trace, more);
-  // A name that is in the message counts, where the decider missed it.
   const said = about(text);
-  for (const [name, p] of Object.entries(spec.params)) {
-    if (p.kind !== 'choice' || stated(values[name]) !== undefined || values[name]?.value === OTHER) continue;
-    const [one, other] = namedOptions(said, p);
-    if (one && !other) {
-      values[name] = { value: one.option, probability: 1 };
-      note(name, one.option, 'named in the message');
-    }
-  }
+  takeNamed(spec, said, values, note);
   // "Put a fountain there" is no landscape feature: what is named belongs to another action.
   const main = places(spec) && !switched ? mainChoice(spec) : undefined;
   if (main) {
@@ -396,6 +388,18 @@ function inPlace(input: StepInput, last: NonNullable<StepInput['last']>, spec: A
   return { action: spec.id, params, amends: true };
 }
 
+/** A name that is in the message counts, where the decider missed it. */
+function takeNamed(spec: ActionSpec, said: string[], values: Record<string, Answer>, note: (name: string, value: string, how: string) => void): void {
+  for (const [name, p] of Object.entries(spec.params)) {
+    if (p.kind !== 'choice' || stated(values[name]) !== undefined || values[name]?.value === OTHER) continue;
+    const [one, other] = namedOptions(said, p);
+    if (one && !other) {
+      values[name] = { value: one.option, probability: 1 };
+      note(name, one.option, 'named in the message');
+    }
+  }
+}
+
 const possible = <T extends { id: string }>(options: T[], why: Record<string, string>) => { const left = options.filter((o) => !Object.hasOwn(why, o.id)); return left.length ? left : options; };
 
 const isOrdered = (name: string, p: ParamSpec) =>
@@ -432,6 +436,7 @@ async function changeLast(chain: DeciderChain, input: StepInput, last: NonNullab
   const rest = content(said).filter((w) => !['large', 'small', 'set', 'build', 'add', 'instead'].includes(w) && !BIGGER.test(w) && !SMALLER.test(w));
   if (!ONLY_WHERE.test(said) && (rest.length || !direction)) {
     const values = await askValues(chain, input, spec, compared, [], trace);
+    takeNamed(spec, about(input.text), values, (question, answer, note) => trace.push({ stage: 'params', step, decider: 'code', question, answer, note }));
     for (const [name, p] of Object.entries(spec.params)) {
       const value = p.kind === 'ref' ? undefined : stated(values[name]);
       if (value !== undefined) params[name] = value;

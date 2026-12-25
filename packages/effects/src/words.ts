@@ -65,7 +65,7 @@ export function statedNumber(text: string): number | null {
 }
 
 const VERB_CLASSES: Record<string, string> = {
-  construct: 'build', create: 'build', erect: 'build', make: 'build', put: 'add', place: 'add', plant: 'add', spawn: 'add', insert: 'add', light: 'build',
+  construct: 'build', create: 'build', erect: 'build', make: 'build', put: 'add', place: 'add', plant: 'add', spawn: 'add', insert: 'add', light: 'build', paint: 'set',
   delete: 'remove', destroy: 'remove', erase: 'remove', demolish: 'remove', smash: 'remove', shift: 'move', relocate: 'move', drag: 'move', slide: 'move',
   revert: 'undo', turn: 'set', change: 'set', switch: 'set', give: 'add', draw: 'add',
 };

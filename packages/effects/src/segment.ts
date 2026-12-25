@@ -14,6 +14,8 @@ interface Vocabulary {
   twoWords: Map<string, string>;
   /** The app's own examples, each of which is a whole request. */
   examples: Set<string>;
+  /** What can be asked for by one word after "make it": the choices of actions that point at nothing, such as the weather. */
+  moods: string[];
   /** What one call of a `readsAll` action takes together, such as pieces of furniture. */
   together: Set<string>;
 }
@@ -31,6 +33,7 @@ function vocabularyOf(actions: readonly ActionSpec[]): Vocabulary {
   found = {
     verbs, nouns, describing,
     examples: new Set(actions.flatMap((a) => a.examples.map((e) => core(e).text))),
+    moods: actions.filter((a) => !Object.values(a.params).some((p) => p.kind === 'ref')).flatMap((a) => named(a, true)).flatMap(content),
     together: new Set(actions.filter((a) => a.readsAll).flatMap((a) => named(a, true)).flatMap(content)),
     oneWord: new Set(labels.filter((n) => /^[a-z]{7,}$/.test(n))),
     twoWords: new Map(labels.filter((n) => /^[a-z]{3,} [a-z]{3,}$/.test(n)).map((n) => [n.replace(' ', ''), n])),
@@ -58,7 +61,7 @@ const NOT_A_VERB = new Set(`i you he she we they it his her their our my your th
 
 /** Splits "build a house here and put a pond next to it" into its steps, in order. */
 export function splitSteps(text: string, actions: readonly ActionSpec[]): string[] {
-  const { verbs, nouns, describing, examples, together } = vocabularyOf(actions);
+  const { verbs, nouns, describing, examples, together, moods } = vocabularyOf(actions);
   // Not "do" and "go" here: "and go to bed" isn't a step.
   const isVerb = (word: string | undefined) => word !== undefined && !['do', 'go', 'get'].includes(word) && verbs.has(verbOf(word));
   const isNoun = (word: string) => { const [w] = content(word); return w !== undefined && (nouns.has(w) || [...nouns].some((n) => n.length > 4 && alike(w, n) > 0)); };
@@ -88,7 +91,8 @@ export function splitSteps(text: string, actions: readonly ActionSpec[]): string
     if (called) {
       steps[steps.length - 1] += between + piece; // "Pip, stop fighting": a name isn't a step.
       carried = opening(piece);
-    } else if (examples.has(inner.text)) begin(piece); // "... and make it snow" is the weather, not a snowy one.
+    } else if (/\bmake it \w+$/i.test(before) && spoken.length === 1 && moods.some((m) => alike(spoken[0]!, m) > 0)) steps.push(`make it ${piece}`); // "Night and rainy"
+    else if (examples.has(inner.text)) begin(piece); // "... and make it snow" is the weather, not a snowy one.
     else if (about && !BIGGER.test(about) && !SMALLER.test(about) && content(about).length && content(about).every((w) => SIZES.has(w) || describing.has(w) || w === 'made')
       && wants(before) && /\b(a|an|some|another)\b/i.test(before)) {
       steps[steps.length - 1] += between + piece; // "Add a waterfall and make it big": still the same waterfall.
@@ -98,7 +102,8 @@ export function splitSteps(text: string, actions: readonly ActionSpec[]): string
     else if (listed && ONE_MORE.test(inner.text) && wants(before)) steps.push(`${carried}${inner.text}`); // "A house and a pond"
     else if (listed && carried && /^(the|this|that|my)\b/.test(inner.text) && /^\S+( \S+)? (the|this|that|my)\b/.test(core(before).text) && words(core(before).text).length <= 4) {
       steps.push(`${carried}${inner.text}`); // "Remove the house and the tree"
-    } else steps[steps.length - 1] += between + piece;
+    } else if (/\bthen\b/i.test(between) && spoken.length > 2) begin(piece); // "... and then let it pour down": to do, understood or not
+    else steps[steps.length - 1] += between + piece;
   }
 
   const beside = /^(.*?)\s+with\s+((?:a|an|some|another|two|three|lots of)\b.*?\b(?:by|around|near|next to|beside|behind|in front of|inside|in) (?:it|them)\b.*)$/i;
@@ -145,7 +150,9 @@ function mended(said: string[], text: string, actions: readonly ActionSpec[]): s
   };
   const out: string[] = [];
   for (const piece of said) {
-    if (out.length && !alone(piece)) out[out.length - 1] = `${out.at(-1)}, ${piece}`;
+    // What was put after a "then" is something to do, understood or not.
+    const then = new RegExp(`\\b(then|also|after that)\\W+${clean(piece).split(' ')[0]}\\b`, 'i').test(text);
+    if (out.length && !then && !alone(piece)) out[out.length - 1] = `${out.at(-1)}, ${piece}`;
     else out.push(piece);
   }
   // Nothing in it asks: the whole message is one thing to make sense of.
