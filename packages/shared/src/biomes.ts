@@ -248,6 +248,13 @@ export function shape3(tree: Tree, groundY: number): TreeBlock[] {
       put(dx * 3, top, dz * 3);
       put(dx * 3, top - 1, dz * 3);
     }
+    // Shorter ones between, so that it is full from every side.
+    for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      put(dx, top, dz);
+      put(dx * 2, top, dz);
+      put(dx * 2, top, dz * 2);
+      put(dx * 2, top - 1, dz * 2);
+    }
   }
   const stem = kind === 'palm' || kind === 'willow' ? trunk : trunk - 1;
   for (let i = 1; i <= stem; i++) out.push({ x, y: groundY + i, z, b: log });

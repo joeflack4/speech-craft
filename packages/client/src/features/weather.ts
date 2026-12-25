@@ -13,7 +13,7 @@ import { play, registerSound } from '../sounds';
 const REACH = 18;
 const FALL = 24;
 const OVER = 14;
-const DROPS = 1400;
+const DROPS = 1800;
 const FLAKES = 1100;
 /** Seconds to come or go. */
 const CHANGE = 9;
@@ -62,11 +62,11 @@ function cloudMap(): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = S;
   const ctx = canvas.getContext('2d')!;
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 56; i++) {
     const [x, y, r] = [hash(81, i) * S, hash(82, i) * S, 16 + hash(83, i) * 26];
     for (const dx of [-S, 0, S]) {
       for (const dy of [-S, 0, S]) {
-        const puff = ctx.createRadialGradient(x + dx, y + dy, r * 0.3, x + dx, y + dy, r);
+        const puff = ctx.createRadialGradient(x + dx, y + dy, r * 0.45, x + dx, y + dy, r);
         puff.addColorStop(0, `rgba(255,255,255,${0.35 + hash(84, i) * 0.3})`);
         puff.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = puff;
@@ -119,7 +119,7 @@ function fill(game: ClientGame, object: THREE.LineSegments | THREE.Points, kind:
     const c = column(game, Math.floor(x), Math.floor(z), now);
     if (c.falls !== kind || y < c.floor) continue;
     out[n++] = x; out[n++] = y; out[n++] = z;
-    if (lines) { out[n++] = x + 0.04; out[n++] = Math.min(y + 0.7, top); out[n++] = z; }
+    if (lines) { out[n++] = x + 0.04; out[n++] = Math.min(y + 0.95, top); out[n++] = z; }
   }
   position.needsUpdate = true;
   object.geometry.setDrawRange(0, n / 3);
@@ -175,14 +175,14 @@ function frame(game: ClientGame, dt: number): void {
   const [px, py, pz] = game.player.eye;
   const here = column(game, Math.floor(px), Math.floor(pz), now);
   grey = toward(grey, here.falls === 'rain' ? 1 : here.falls === 'snow' ? 0.7 : 0.25, dt / 3);
-  skyWeather.gloom = level * grey * (0.65 + 0.35 * storm);
+  skyWeather.gloom = level * grey * (0.82 + 0.18 * storm);
   // Night and day, roughly, for what is not lit by the sun.
   const day = THREE.MathUtils.clamp(Math.sin((game.dayTime - 0.25) * Math.PI * 2) * 3 + 0.4, 0.14, 1);
 
   const share = level * (0.7 + 0.3 * storm);
   fill(game, rain, 'rain', Math.round(DROPS * share), now);
   fill(game, snow, 'snow', Math.round(FLAKES * share), now);
-  (rain.material as THREE.LineBasicMaterial).opacity = 0.55 * level;
+  (rain.material as THREE.LineBasicMaterial).opacity = 0.72 * level;
   (rain.material as THREE.LineBasicMaterial).color.setHex(0xc4dbf7).multiplyScalar(0.35 + 0.65 * day);
   (snow.material as THREE.PointsMaterial).opacity = 0.95 * level;
   (snow.material as THREE.PointsMaterial).color.setScalar(0.45 + 0.55 * day);
@@ -191,8 +191,8 @@ function frame(game: ClientGame, dt: number): void {
   const material = clouds.material as THREE.MeshBasicMaterial;
   // The picture stays with the world and drifts slowly over it.
   material.map!.offset.set((px + now * 1.3) / 96, -pz / 96);
-  material.opacity = level * (0.35 + 0.6 * grey);
-  material.color.setHex(0xc3cbda).lerp(new THREE.Color(0x767d96), storm).multiplyScalar(day);
+  material.opacity = level * (0.45 + 0.55 * grey);
+  material.color.setHex(0xd5dbe8).lerp(new THREE.Color(0x767d96), storm).multiplyScalar(day);
 
   if (now < soundAt || level < 0.05) return;
   soundAt = now + 1;

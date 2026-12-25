@@ -28,10 +28,11 @@ const foliage = (block: number, leaf: (ctx: Ctx, x: number, y: number, light: st
 const roundLeaf = (ctx: Ctx, x: number, y: number, light: string, shine: string) => { spot(ctx, light, x, y, 2.3); spot(ctx, shine, x - 0.7, y - 0.7, 0.9); };
 /** Long strands. */
 const strand = (ctx: Ctx, x: number, y: number, light: string, shine: string) => { spot(ctx, light, x, y, 0.9, 3.2); spot(ctx, shine, x, y - 1.6, 0.7, 1); };
-/** Broad leaves with a middle rib. */
+/** Broad pointed leaves, lying this way and that, each with a middle rib. */
 const broad = (ctx: Ctx, x: number, y: number, light: string, shine: string) => {
-  spot(ctx, light, x, y, 3.4, 2);
-  for (let i = -2; i <= 2; i++) rect(ctx, shine, (Math.floor(x + i) + 16) % 16, Math.floor(y + 16) % 16);
+  const lean = Math.floor(x + y) % 2 ? 1 : -1;
+  for (let i = -3; i <= 3; i++) spot(ctx, light, x + i * 0.8, y + i * 0.7 * lean, 2 - Math.abs(i) * 0.4);
+  for (let i = -2; i <= 2; i++) rect(ctx, shine, Math.floor(x + i * 0.8 + 16) % 16, Math.floor(y + i * 0.7 * lean + 16) % 16);
 };
 const needle = (ctx: Ctx, x: number, y: number, light: string) => {
   for (let i = 0; i < 3; i++) for (const side of [-1, 1]) rect(ctx, light, (Math.floor(x) + side * i + 16) % 16, (Math.floor(y) + i) % 16);
@@ -42,8 +43,9 @@ const bark = (block: number, band: boolean) => drawn((ctx) => {
   for (let x = 0; x < 16; x++) {
     for (let y = 0; y < 16; y++) {
       // Rings round the jungle wood; soft wavy grain on the amber wood.
-      const line = band ? y % 4 === 3 || (y % 4 === 1 && (x + y) % 7 === 0) : (x + Math.round(Math.sin(y / 2) * 1.4) + 16) % 6 === 0;
-      rect(ctx, colour(c, line ? 0.72 : 1 + hash(block, x >> 1, y >> 2) * 0.12), x, y);
+      // The rings of the jungle wood dip in the middle.
+      const line = band ? (y + Math.round(Math.sin((x * Math.PI) / 16) * 2)) % 5 === 0 : (x + Math.round(Math.sin(y / 2) * 1.4) + 16) % 6 === 0;
+      rect(ctx, colour(c, line ? (band ? 0.84 : 0.72) : 1 + hash(block, x >> 1, y >> 2) * 0.12), x, y);
     }
   }
 });
