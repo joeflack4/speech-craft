@@ -3,11 +3,17 @@ import { B, BAG_SLOTS, HOTBAR_SLOTS, bookRecipes, canOpen, digSeconds, facingFro
 import { registerClientFeature, registerServerMessage, type Aim, type ClientGame } from '../hooks';
 import { note } from '../menu';
 import { recipeBook } from '../recipe-book';
-import { SlotPicker, slotContents, slotLabel } from '../slots';
+import { SlotPicker, slotContents, slotLabel, type SlotRef } from '../slots';
 import './survival.css';
 
 /** Right clicking one of these sends 'interact' instead of placing against it. Add a block that does something. */
 export const usableBlocks = new Set<number>();
+/** What another feature adds to the bag window, such as armor slots. `move` and `quick` say true if it was theirs. */
+export const bagAddon: {
+  section?(game: ClientGame, picker: SlotPicker): Node;
+  move?(game: ClientGame, from: SlotRef, to: SlotRef): boolean;
+  quick?(game: ClientGame, from: SlotRef): boolean;
+} = {};
 
 let bag: (Stack | null)[] = Array.from({ length: BAG_SLOTS }, () => null);
 /** The bag window while it is open. */
@@ -34,6 +40,7 @@ export const bagIsOpen = () => !!panel && panel.isConnected && !panel.closest('[
 export const bagCount = (item: string) => bag.reduce((n, s) => n + (s?.item === item ? s.count : 0), 0);
 export const bagHasThings = () => bag.some(Boolean);
 export const held = (game: ClientGame) => bag[game.selectedSlot];
+export const bagSlots = (): readonly (Stack | null)[] => bag;
 
 /** Tells the server which slot is in hand, before doing something with it. */
 export function select(game: ClientGame): number {
@@ -48,7 +55,7 @@ function stopDigging(): void {
 }
 addEventListener('mouseup', (e) => { if (e.button === 0) stopDigging(); });
 
-function drawBag(game: ClientGame): void {
+export function redrawBag(game: ClientGame): void {
   if (!panel || !picker) return;
   const heading = document.createElement('h2');
   heading.textContent = place === 'workbench' ? 'Workbench' : 'Your bag';
@@ -63,7 +70,7 @@ function drawBag(game: ClientGame): void {
   });
   const scroll = panel.querySelector('.recipes')?.scrollTop ?? 0;
   panel.replaceChildren(
-    heading, picker.grid('bag', bag, HOTBAR_SLOTS), hotbar, note('Click to pick up and put down. Right click takes half. Shift click moves it across.'),
+    heading, ...(bagAddon.section ? [bagAddon.section(game, picker)] : []), picker.grid('bag', bag, HOTBAR_SLOTS), hotbar, note('Click to pick up and put down. Right click takes half. Shift click moves it across.'),
     title, list, note('Click a picture to make one. Shift click makes lots.'),
   );
   list.scrollTop = scroll;
@@ -76,12 +83,12 @@ export function openBag(game: ClientGame, at?: string, closed?: () => void): voi
   panel = document.createElement('div');
   panel.id = 'bag';
   picker = new SlotPicker(
-    (from, to, half) => game.tell('survival:move', { from, to, half }),
-    (from) => game.tell('survival:quick', { index: from.index }),
-    () => drawBag(game),
+    (from, to, half) => { if (!bagAddon.move?.(game, from, to)) game.tell('survival:move', { from, to, half }); },
+    (from) => { if (!bagAddon.quick?.(game, from)) game.tell('survival:quick', { index: from.index }); },
+    () => redrawBag(game),
   );
   game.openPanel(panel, () => { panel = null; picker = null; fresh.clear(); closed?.(); });
-  drawBag(game);
+  redrawBag(game);
 }
 
 registerServerMessage('survival:bag', (game, data) => {
@@ -94,7 +101,7 @@ registerServerMessage('survival:bag', (game, data) => {
   for (const r of found) fresh.add(r.id);
   if (found.length) game.hint('⭐ New in your recipe book! Press Tab.', 5);
   game.redrawHotbar();
-  drawBag(game);
+  redrawBag(game);
 });
 registerServerMessage('survival:hint', (game, text: string) => game.hint(text, 3));
 
@@ -126,6 +133,7 @@ function use(game: ClientGame, aim: Aim): void {
   if (aim.block && (usableBlocks.has(aimed) || canOpen(aimed))) { game.send({ type: 'interact', block: aim.block.block }); return; }
   const stack = held(game);
   const item = stack ? itemDef(stack.item) : undefined;
+  if (item?.tool?.kind === 'hoe' && aim.block && (aimed === B.grass || aimed === B.dirt)) { select(game); game.tell('farming:till', { block: aim.block.block }); return; }
   if (item?.food) { game.tell('survival:eat', { slot: select(game) }); return; }
   if (!aim.block || item?.block === undefined) return;
   const edits = placement((x, y, z) => game.world.getBlock(x, y, z), item.block, facingFromYaw(game.player.yaw), aim.block);

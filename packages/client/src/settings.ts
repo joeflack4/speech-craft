@@ -6,6 +6,9 @@ export interface Settings {
   renderDistance: number;
   sensitivity: number;
   avatar: boolean;
+  /** How Pip looks: the lantern robot, or a player-shaped friend. */
+  pipLook: 'lantern' | 'friend';
+  pipFights: boolean;
   helperVoice: boolean;
   /** 0 to 1. */
   voiceVolume: number;
@@ -29,7 +32,7 @@ export interface Settings {
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
-  name: '', renderDistance: 6, sensitivity: 1, avatar: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
+  name: '', renderDistance: 6, sensitivity: 1, avatar: true, pipLook: 'lantern', pipFights: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
   music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 

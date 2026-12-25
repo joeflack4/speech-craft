@@ -12,11 +12,13 @@ import {
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
+import { pipTurn } from './features/pip';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
 import { forgetFall } from './features/survival';
 import { bagOf, countItems, sendBag } from './inventory';
+import { limitsFor } from './limits';
 import { OFF, Parents, parentRoutes } from './parents';
 import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
@@ -293,7 +295,6 @@ export async function startServer(options: ServerOptions = {}) {
     const { state, history } = room;
     const online = asked.online === true && parents.switches.helper && helper.online.length > 0;
     const quiet = asked.quiet === true || !parents.switches.chat;
-    const agent = online ? helper.agent : helper.offline;
     const note = (role: Said['role'], speaker: string, words: string) => remember(room, { role, speaker, text: words, online, ...(quiet ? { only: player.id } : {}) });
     const tellOthers = (msg: ServerMessage) => { if (!quiet) broadcast(room, msg, player.id); };
     const now = Date.now();
@@ -319,12 +320,14 @@ export async function startServer(options: ServerOptions = {}) {
         tellOthers(event);
         return;
       }
-      const ctx = buildContext(state, view, player.name);
+      const ctx = pipTurn(room.game, player, buildContext(state, view, player.name), text);
       // What was said to the offline helper never reaches a model later on.
       const before = history.filter((h) => (h.online || !online) && (!h.only || h.only === player.id)).slice(-12).map(({ role, speaker, text: words }) => ({ role, speaker, text: words }));
+      // Nothing of a mod that is off here is offered.
+      const agent = helper.for?.(room.game.settings, online) ?? (online ? helper.agent : helper.offline);
       const input: TurnInput = {
         text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: before,
-        context: { summary: ctx.summary, candidates: ctx.candidates },
+        context: { summary: ctx.summary, candidates: ctx.candidates }, limits: limitsFor(room.game, player),
       };
       const twoStep = !!(agent.decide && agent.reply);
       let lookedAt = 0;

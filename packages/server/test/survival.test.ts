@@ -8,6 +8,7 @@ import {
 import '../src/features';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
+import { farmDice } from '../src/features/farming';
 import { BREATH_SECONDS, HUNGER_SECONDS, forgetFall } from '../src/features/survival';
 import { Game, type GamePlayer } from '../src/game';
 import { addItem, bagOf, countItems, moveSlot, newSlots, quickMove, takeItems } from '../src/inventory';
@@ -16,7 +17,8 @@ import { GameState, newTransaction } from '../src/state';
 import { Worlds } from '../src/worlds';
 
 let now = 1_000_000;
-beforeEach(() => { vi.spyOn(Date, 'now').mockImplementation(() => now); });
+// No seeds or saplings turn up by chance while digging here.
+beforeEach(() => { vi.spyOn(Date, 'now').mockImplementation(() => now); farmDice.roll = () => 0.99; });
 afterEach(() => { vi.restoreAllMocks(); });
 
 const FLOOR = 40;

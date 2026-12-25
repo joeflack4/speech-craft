@@ -2,7 +2,8 @@
 import type { Edit, Vec3, WorldSettings } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from './game';
 
-export type HurtBy = { player?: GamePlayer; entity?: Entity; cause?: string };
+/** `pip`: the player's helper struck, on their behalf. */
+export type HurtBy = { player?: GamePlayer; entity?: Entity; cause?: string; pip?: boolean };
 
 export interface Behaviour {
   /** Called every tick while a player is near. Set where it walks with game.moveToward and friends. */
@@ -23,8 +24,8 @@ export interface System {
   playerLeft?(game: Game, player: GamePlayer): void;
   playerDied?(game: Game, player: GamePlayer, cause: string): void;
   playerRespawned?(game: Game, player: GamePlayer): void;
-  /** Return a different amount to change the damage, such as for armour. 0 stops it. */
-  playerHurt?(game: Game, player: GamePlayer, amount: number, cause: string): number | void;
+  /** Return a different amount to change the damage, such as for armor. 0 stops it. `from` is where the blow came from. */
+  playerHurt?(game: Game, player: GamePlayer, amount: number, cause: string, from?: Vec3): number | void;
   /** Return a different amount, such as for a sword. */
   playerAttacks?(game: Game, player: GamePlayer, entity: Entity, amount: number): number | void;
   /** A player wants to change a block by hand. Return false to refuse it. */

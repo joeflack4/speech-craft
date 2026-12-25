@@ -25,7 +25,7 @@ How to read it:
 | The internet address of the computer that runs the game | The same services see it, as with any connection | Up to them |
 | Sound of a voice, with whisper | The computer that runs the game | Deleted as soon as it is text |
 | Sound of a voice, with the browser's speech service | The browser's maker, after a yes. That it leaves the computer is how these browsers are known to work; it can't be seen in our code | Up to them |
-| Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted. Never sent to a model |
+| Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted. Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
 | Position and builds | Other players; builds are in the save file | Builds until the world is deleted |
 | Switches, and the yes | `parents.json`; the browser's own storage | Until changed |

@@ -8,6 +8,7 @@ import { Chunks } from './chunks';
 import { Entities } from './entities';
 import './features';
 import { bindFullscreen } from './fullscreen';
+import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
@@ -331,6 +332,7 @@ function toggleAvatar(): void {
   settings.avatar = !settings.avatar;
   avatar.visible = settings.avatar;
   $<HTMLInputElement>('avatar').checked = settings.avatar;
+  setPipOptions(settings, avatar);
   saveSettings(settings);
   flashHint(settings.avatar ? 'Pip is here' : 'Pip is hiding (still listening to chat)');
 }
@@ -456,6 +458,13 @@ function bindMenu(): void {
   };
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
+  const look = $<HTMLSelectElement>('piplook');
+  const fights = $<HTMLInputElement>('pipfights');
+  look.value = settings.pipLook;
+  fights.checked = settings.pipFights;
+  look.onchange = () => { settings.pipLook = look.value as typeof settings.pipLook; setPipOptions(settings, avatar); saveSettings(settings); };
+  fights.onchange = () => { settings.pipFights = fights.checked; setPipOptions(settings, avatar); saveSettings(settings); };
+  setPipOptions(settings, avatar);
   voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) speechSynthesis?.cancel(); saveSettings(settings); };
   mode.onchange = () => { settings.voiceMode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
   name.onchange = () => { settings.name = name.value.trim(); saveSettings(settings); };
@@ -713,7 +722,7 @@ function frame(now: number): void {
   entities.update(dt);
   vitals.update(worldSettings.mode);
   each((f) => f.frame?.(clientGame, dt));
-  avatar.update(dt, camera.position, player.yaw);
+  avatar.update(dt, camera.position, player.yaw, world, player.pos);
 
   const hit = raycast(world, player.eye, player.direction, 6, false);
   highlight.show(world, hit?.block);

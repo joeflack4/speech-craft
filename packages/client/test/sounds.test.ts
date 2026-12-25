@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { B, BLOCK_LIST, CREATURES, SHAPE_FAMILIES } from '@speech-craft/shared';
+import { B, BLOCK_LIST, CREATURES, CROPS, SHAPE_FAMILIES, grows } from '@speech-craft/shared';
 import { MATERIALS, RECIPES, lengthOf, materialOf } from '../src/sound-recipes';
 import { MAX_IMPORTANT, MAX_VOICES, Voices, hearing, level } from '../src/sounds';
 import { loadSettings, saveSettings } from '../src/settings';
@@ -115,5 +115,14 @@ describe('volume and mute', () => {
     const { speak } = await import('../src/voice');
     speak('hello', loadSettings().voiceVolume);
     expect(spoken[0].volume).toBe(0.4);
+  });
+});
+
+describe('the farm', () => {
+  it('sounds like earth and leaves, and grows in silence', () => {
+    expect([materialOf(B.soil), materialOf(B.wet_soil), materialOf(CROPS[0].stages[3]), materialOf(B.sapling)]).toEqual(['soil', 'soil', 'leaves', 'leaves']);
+    const [a, b] = CROPS[0].stages;
+    expect([grows(a, b), grows(B.soil, B.wet_soil), grows(B.wet_soil, B.dirt)]).toEqual([true, true, true]);
+    expect([grows(B.grass, B.soil), grows(B.air, a), grows(a, B.air), grows(B.soil, B.air)]).toEqual([false, false, false, false]);
   });
 });

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { SWITCHES, type Agent, type ClientMessage, type ParentsInfo, type ServerMessage, type Switches, type TurnInput } from '@speech-craft/shared';
+import { checkText } from '@speech-craft/effects';
+import { CATALOGUE, SWITCHES, type Agent, type ClientMessage, type ParentsInfo, type ServerMessage, type Switches, type TurnInput } from '@speech-craft/shared';
 import { makeHelper } from '../src/agent';
 import { Parents, VisitFilter, receivers } from '../src/parents';
 import { startServer } from '../src/server';
@@ -69,6 +70,9 @@ describe('what may reach a model', () => {
     await a.ask('kept here');
     await b.ask('sent', { online: true });
     await b.ask('sent too', { online: true });
+    await b.ask('attack', { online: true });
+    expect(JSON.stringify(online.heard[2]!.context)).toContain('another player');
+    expect(JSON.stringify(online.heard[2]!.context)).not.toContain('Ana');
     expect(online.heard[1]!.history.map((h) => h.text)).toEqual(['sent', 'online: sent']);
     await a.ask('kept again');
     expect(offline.heard[1]!.history.map((h) => h.text)).toContain('kept here');
@@ -154,6 +158,12 @@ describe("in a friend's world", () => {
     const answer = (requesterId: string) => JSON.stringify({ type: 'agent_event', stage: 'result', requesterId, reply: 'hi' });
     expect(filter.in(answer('p1'))).toBeNull();
     expect(filter.in(answer('p2'))).toBe(answer('p2'));
+  });
+});
+
+describe('the word lists', () => {
+  it('let through everything that Pip offers to do', () => {
+    for (const { examples } of CATALOGUE) for (const example of examples) expect([example, checkText(example)]).toEqual([example, null]);
   });
 });
 

@@ -5,7 +5,7 @@ import { registerEntityKind } from '../entities';
 import { blockDrops, registerItem, type ItemDef } from '../items';
 import { registerFeatureSettings } from '../world-settings';
 
-export type HandKind = 'pickaxe' | 'axe' | 'shovel' | 'sword';
+export type HandKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe';
 export interface Material {
   id: string;
   name: string;
@@ -20,14 +20,15 @@ export interface Material {
   kinds: readonly HandKind[];
 }
 
-/** Head and stick counts, and damage before the material. No hoe until there is farming. */
+/** Head and stick counts, and damage before the material. */
 export const KINDS: Record<HandKind, { name: string; damage: number; head: number; sticks: number }> = {
   pickaxe: { name: 'pickaxe', damage: 2, head: 3, sticks: 2 },
   axe: { name: 'axe', damage: 3, head: 3, sticks: 2 },
   shovel: { name: 'shovel', damage: 2, head: 1, sticks: 2 },
   sword: { name: 'sword', damage: 4, head: 2, sticks: 1 },
+  hoe: { name: 'hoe', damage: 1, head: 2, sticks: 2 },
 };
-const ALL: readonly HandKind[] = ['pickaxe', 'axe', 'shovel', 'sword'];
+const ALL: readonly HandKind[] = ['pickaxe', 'axe', 'shovel', 'sword', 'hoe'];
 
 /** The first four are in order of strength. The last two are side choices that each do one thing well. */
 export const TOOL_MATERIALS: readonly Material[] = [

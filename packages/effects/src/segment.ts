@@ -18,7 +18,11 @@ export function splitSteps(text: string, actions: readonly ActionSpec[]): string
     const inner = core(piece);
     const first = words(inner.text)[0];
     const sentence = /[.!?;\n]/.test(between);
-    if (sentence || isVerb(first) || REFUSES.test(clean(piece))) {
+    const called = between.trim() === ',' && words(steps[steps.length - 1]!).length === 1 && !isVerb(words(steps[steps.length - 1]!)[0]);
+    if (called) {
+      steps[steps.length - 1] += between + piece; // "Pip, stop fighting": a name isn't a step.
+      if (isVerb(first)) carried = first;
+    } else if (sentence || isVerb(first) || REFUSES.test(clean(piece))) {
       steps.push(piece);
       if (isVerb(first)) carried = first;
     } else if (isVerb(carried) && /^(a|an|another|some|two|three)\b/i.test(piece) && content(piece).some((w) => things.some((t) => alike(w, t) === 1))) {

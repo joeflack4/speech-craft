@@ -13,3 +13,4 @@
 #listening small { display: block; font-weight: 400; font-size: 14px; }
 .no-voice #mic, .no-voice #voicerow, .no-friends #joinfriend, .no-friends #invite { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #listening::before { animation: none; } }
+#forparents input[type=checkbox] { flex: none; }

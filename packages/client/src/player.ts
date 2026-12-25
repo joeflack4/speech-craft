@@ -15,6 +15,8 @@ export class Player {
   pitch = 0;
   flying = false;
   onGround = false;
+  /** Times the walking speed, such as with a shield up. */
+  pace = 1;
   /** Sideways shove from being hit. Fades away. */
   private shove: [number, number] = [0, 0];
   /** How far the eyes still lag behind a step up, so that stairs feel smooth. */
@@ -84,7 +86,7 @@ export class Player {
     if (keys.has('ArrowRight')) this.yaw -= dt * 2.2;
 
     const sprint = keys.has('ShiftLeft') && !this.flying ? 1.6 : 1;
-    const speed = (this.flying ? 12 : 4.5) * sprint;
+    const speed = (this.flying ? 12 : 4.5) * sprint * this.pace;
     const len = Math.hypot(forward, strafe) || 1;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
