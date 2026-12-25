@@ -118,3 +118,8 @@ it('says so where a part after "then" is not understood', async () => {
   expect(told(calls)).toEqual(['build_structure']);
   expect(reply).toContain('I didn\'t do "flibber the wug about" yet');
 });
+
+it('takes a question for the action whose examples ask it', async () => {
+  for (const text of ['is there anything to find here?', 'are there any ruins near here?']) expect(told((await helper().decide(input(text))).calls), text).toEqual(['find_place']);
+  for (const text of ['what can you do?', 'is there a god?', 'what is a castle?']) expect(told((await helper().decide(input(text))).calls), text).toEqual([]);
+});

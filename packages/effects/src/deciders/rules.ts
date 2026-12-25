@@ -29,7 +29,8 @@ export const guess = (q: Question & { kind: 'choice' }, text: string, context: A
 
 /** The verbs that an action's title and examples start with. A group has those of its actions instead. */
 function leads(o: Option): Set<string> {
-  return new Set([...(o.phrases ?? [o.label]), ...(o.examples ?? [])].map(leadVerb).filter(Boolean));
+  // "What" is no verb, or "what can you do?" would ask for whatever has "what can I explore" as an example.
+  return new Set([...(o.phrases ?? [o.label]), ...(o.examples ?? [])].map(leadVerb).filter((v) => v && v !== 'what'));
 }
 
 /** "Put a door on the house" and "add a door to the house" come to the same. "Give me a door" is something else. */
@@ -84,6 +85,11 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
   const pairs = heard.slice(1).map((w, i) => `${heard[i]} ${w}`).filter((p) => content(p).length === 2);
   const wholeName = (a: Option) => pairs.some((p) => (a.vocabulary ?? []).some((v) => clean(v).includes(p)));
 
+  // A question can be meant for an action whose examples are questions: it begins like one of them and names the same.
+  const topic = (t: string) => content(t).filter((w) => !QUESTION.test(w) && w !== 'have');
+  const start = (t: string) => words(t).slice(0, 2).join(' ');
+  const answers = new Set(QUESTION.test(request) ? actions.filter((a) => a.examples?.some((e) => QUESTION.test(clean(e)) && start(e) === start(request) && topic(e).some((w) => topic(request).includes(w)))).map((a) => a.id) : []);
+
   const meant = gist(text);
   const scores: Record<string, number> = {};
   for (const a of actions) {
@@ -98,7 +104,7 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
     }
     if (wholeName(a)) points += factor * 3;
     if ([...(a.examples ?? []), ...(a.phrases ?? [])].some((e) => clean(e) === said || core(e).text === request || gist(e) === meant)) points += 6;
-    scores[a.id] = requests ? points : points * 0.25;
+    scores[a.id] = answers.has(a.id) ? points + 6 : requests ? points : points * 0.25;
   }
 
   // "Make it snow" is something of its own, whatever was made before.
@@ -117,7 +123,7 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
   // "Stop fighting" reads like a refusal, but an app may have it as something to do.
   const halt = actions.find((a) => a.examples?.some((e) => /^stop /.test(e) && `${request} `.startsWith(`${clean(e)} `)));
   if (halt) scores[halt.id] = 12;
-  scores[CHAT] = halt ? 0 : REFUSES.test(request) || REFUSES.test(said) ? 12 : talks && !(known || asked) ? 5 : QUESTION.test(request) && !known ? 5 : !requests ? 1.5 : 0;
+  scores[CHAT] = halt ? 0 : answers.size ? 1.5 : REFUSES.test(request) || REFUSES.test(said) ? 12 : talks && !(known || asked) ? 5 : QUESTION.test(request) && !known ? 5 : !requests ? 1.5 : 0;
   scores[UNCLEAR] = 0.9;
 
   const offered = new Set(options.map((o) => o.id));
