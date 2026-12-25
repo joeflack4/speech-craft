@@ -15,6 +15,7 @@ export * from './animals';
 export * from './thinking';
 export * from './furniture';
 export * from './pip';
+export * from './pip-gear';
 export * from './weather';
 export * from './map';
 export * from './boats';

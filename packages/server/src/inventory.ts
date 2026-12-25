@@ -89,8 +89,11 @@ export function quickMove(from: Slots, i: number, to: Slots, start = 0, end = to
 
 // ---------- players' bags ----------
 
+/** Pip's own things and hearts. `dress` is what it wears in creative, which is only for show. */
+export interface PipRecord { slots: Slots; dress?: string[]; hp?: number; sleep?: number }
+
 /** `seen` is every item they have ever held, which decides what is in their recipe book. */
-export interface SurvivalRecord { bag: Slots; worn?: Slots; hp?: number; hunger?: number; seen?: string[] }
+export interface SurvivalRecord { bag: Slots; worn?: Slots; pip?: PipRecord; hp?: number; hunger?: number; seen?: string[] }
 
 /**
  * What is saved for a player, by name whatever its capitals. So anyone who takes the same name later gets the same bag.

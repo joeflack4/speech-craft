@@ -18,7 +18,7 @@ import { bagOf, copySlots } from './inventory';
 /** What may be asked about first. */
 const BUILDS = new Set(['build_structure', 'add_feature', 'build_plan', 'fill_area', 'copy_object', 'resize_object']);
 /** Done at once beside a build that waits, as neither cares about the other. The rest waits with it, to stay in order. */
-const QUICK = new Set(['set_time', 'set_weather', 'give_block', 'attack', 'stop_fighting', 'bring_animal', 'find_animal']);
+const QUICK = new Set(['set_time', 'set_weather', 'give_block', 'attack', 'stop_fighting', 'bring_animal', 'find_animal', 'pip_gear']);
 const QUESTION = 'Build it here?';
 
 export interface Request {
