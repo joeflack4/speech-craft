@@ -2,7 +2,7 @@
 (() => {
   if (window.__play) return;
   const play = (window.__play = { sent: { edit: 0 }, got: [] });
-  // Pip never speaks aloud in a play test.
+  // Pip never speaks aloud in a play test, in a real run too.
   if (window.speechSynthesis) speechSynthesis.speak = () => {};
   const heard = new WeakSet();
   const send = WebSocket.prototype.send;

@@ -3,7 +3,7 @@
  * Nothing here may take the real mouse, keyboard, microphone or voice: see `STUBS`.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,23 +16,14 @@ const ARTIFACTS = join(ROOT, 'e2e', 'artifacts');
 export const REMOTE = process.env.E2E_URL?.replace(/\/+$/, '') ?? '';
 const CODE = process.env.E2E_CODE ?? '';
 
-/** Runs in the page before any of its scripts. */
-const STUBS = `(() => {
-  let locked = null;
-  const changed = () => queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')));
-  Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => locked });
-  Element.prototype.requestPointerLock = function () { locked = this; changed(); return Promise.resolve(); };
-  Document.prototype.exitPointerLock = function () { if (locked) { locked = null; changed(); } };
-  const speech = { speak() {}, cancel() {}, pause() {}, resume() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {}, speaking: false, pending: false, paused: false };
-  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: speech });
-  window.SpeechRecognition = window.webkitSpeechRecognition = undefined;
-  if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('no microphone in tests'));
+/** Run in the page before any of its scripts. The first is shared with the play tests. */
+const STUBS = [readFileSync(join(ROOT, 'playtest', 'lib', 'no-capture.js'), 'utf8'), `(() => {
   // Little to draw: a browser without a graphics card is slow.
   if (!localStorage.getItem('speech-craft-settings')) {
     localStorage.setItem('speech-craft-settings', JSON.stringify({ detail: 'low', renderDistance: 3, distancePicked: true, music: false, sounds: false, helperVoice: false }));
   }
   window.__stubbed = true;
-})();`;
+})();`];
 
 export interface GameServer {
   url: string;
@@ -122,7 +113,7 @@ export class Table {
   /** Opens the title screen. */
   async open(name: string, url: string): Promise<Seat> {
     const context = await this.browser.newContext({ viewport: { width: 640, height: 400 } });
-    await context.addInitScript(STUBS);
+    for (const content of STUBS) await context.addInitScript({ content });
     const page = await context.newPage();
     const seat: Seat = { name, page, context, log: [] };
     this.seats.push(seat);

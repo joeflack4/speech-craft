@@ -1,8 +1,13 @@
-// Only for quiet runs: the page never gets the real mouse. The capture is pretended, the way a browser does it, so
-// that the game still takes the movement, loses the mouse on Esc and opens its menu.
+// For quiet play tests and for the browser tests in e2e/: the page never gets the real mouse, speaks or listens. The
+// capture is pretended, the way a browser does it, so that the game still takes the movement, loses the mouse on Esc and
+// opens its menu.
 (() => {
   if (window.__noCapture) return;
   window.__noCapture = true;
+  const speech = { speak() {}, cancel() {}, pause() {}, resume() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {}, speaking: false, pending: false, paused: false };
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: speech });
+  window.SpeechRecognition = window.webkitSpeechRecognition = undefined;
+  if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('no microphone in tests'));
   let locked = null;
   const changed = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 0);
   Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => locked });

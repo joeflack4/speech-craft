@@ -1,16 +1,15 @@
-// Two players in one world, each with a browser of their own: one builds, the other sees it, they chat, and one
-// leaves and comes back with the same bag.
+// Two players in one world, each with a browser of their own: one builds by hand, the other sees it, and one leaves
+// and comes back with the same bag. Chat, late joining and lost connections are for the browser tests in e2e/.
 import { sleep, startGame } from '../lib/game.mjs';
 import { dig, putOn, take, top } from '../lib/play.mjs';
 import { SPAWN, lawn } from '../lib/world.mjs';
 
 /** A real run has only one game in view. */
 export const only = 'quiet';
-export const about = 'A second player joins: building seen by both, chat, leaving and coming back with the same bag.';
+export const about = 'A second player joins: building by hand seen by both, then leaving and coming back with the same bag.';
 
 const [X, Y, Z] = SPAWN.map(Math.floor);
 const bag = (game) => game.page.evaluate(() => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.title).join(', '));
-const chat = (text) => window.__play.got.some((m) => m.type === 'chat' && m.text === text);
 
 export async function run() {
   const host = await startGame({
@@ -42,14 +41,6 @@ export async function run() {
   await friend.picture('the friend sees it');
   await host.aim(top(under));
   await host.picture('built');
-
-  await host.say('Chat');
-  await host.type('/say look what I made');
-  await friend.need('The friend reads it', chat, 'look what I made', 8000);
-  await friend.type('/say it is lovely');
-  await host.need('The builder reads the answer', chat, 'it is lovely', 8000);
-  await host.picture('chat');
-  await friend.picture('chat');
 
   await friend.say('The friend digs a block, then leaves');
   await dig(friend, [X + 1, Y - 1, Z - 2]);
