@@ -3,6 +3,7 @@ import {
   B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, chunkLight, fenceJoins, furnitureParts, glows, hash, isOpaque, lightCost, lightFrom, lightIndex,
   type Box, type GetBlock, type Shape, type World,
 } from '@speech-craft/shared';
+import { Greedy } from './greedy';
 
 /** 256 tiles: block ids up to 239, then the extra pictures that some blocks need. */
 export const ATLAS_COLS = 16;
@@ -11,11 +12,18 @@ export const TILE_LOG_TOP = 241;
 export const TILE_WORKBENCH_TOP = 242;
 export const TILE_FURNACE_TOP = 243;
 export const TILE_CHEST_TOP = 244;
+export const TILE_MOSS_TOP = 245;
+export const TILE_LITTER_TOP = 246;
+export const TILE_JUNGLE_TOP = 247;
+export const TILE_AMBER_TOP = 248;
 
 /** `light` is sky light and block light for each corner, 0 to 1. */
 export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array }
 export type Layer = 'solid' | 'cutout' | 'water' | 'glass' | 'glow';
 export type ChunkMesh = Partial<Record<Layer, MeshData>>;
+const LAYERS: Layer[] = ['solid', 'cutout', 'water', 'glass', 'glow'];
+/** How much of each edge of a tile is left out, so that its neighbour never shows. */
+export const INSET = 0.02;
 
 type V3 = [number, number, number];
 /** Sky and block light, 0 to 15, packed as `chunkLight` has them: sky times 16 plus block. */
@@ -33,9 +41,15 @@ export const FACES: { n: V3; corners: V3[] }[] = [
   { n: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]] },
 ];
 
+const FACE_CORNERS = new Map(FACES.map((f) => [f.n, f.corners]));
+
 export function tileFor(block: number, ny: number): number {
   if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
   if (block === B.log && ny !== 0) return TILE_LOG_TOP;
+  if (block === B.jungle_log && ny !== 0) return TILE_JUNGLE_TOP;
+  if (block === B.amber_log && ny !== 0) return TILE_AMBER_TOP;
+  if (block === B.moss_grass) return ny > 0 ? TILE_MOSS_TOP : ny < 0 ? B.dirt : block;
+  if (block === B.litter) return ny > 0 ? TILE_LITTER_TOP : ny < 0 ? B.dirt : block;
   // Furrows on top, plain earth round the sides.
   if ((block === B.soil || block === B.wet_soil) && ny <= 0) return B.dirt;
   if (ny !== 0) {
@@ -54,18 +68,22 @@ class Builder {
   private l: number[] = [];
   private i: number[] = [];
 
-  /** `light` is sky then block light for each corner, 0 to 15. */
-  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][], shades: number[], light: number[]): void {
+  /** `light` is sky then block light for each corner, 0 to 15. A number for `uv` is a joined face, for tiled.ts. */
+  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[]): void {
     const base = this.p.length / 3;
     const col = tile % ATLAS_COLS;
     const row = Math.floor(tile / ATLAS_COLS);
-    const inset = 0.02;
     for (let k = 0; k < 4; k++) {
       this.p.push(...corners[k]);
       this.n.push(...normal);
-      const u = Math.min(1 - inset, Math.max(inset, uv[k][0]));
-      const v = Math.min(1 - inset, Math.max(inset, uv[k][1]));
-      this.t.push((col + u) / ATLAS_COLS, 1 - (row + 1 - v) / ATLAS_COLS);
+      if (typeof uv === 'number') {
+        const at = FACE_CORNERS.get(normal)![k];
+        this.t.push(-(tile + 1), uv + 2 * (at[0] + 2 * at[1] + 4 * at[2]));
+      } else {
+        const u = Math.min(1 - INSET, Math.max(INSET, uv[k][0]));
+        const v = Math.min(1 - INSET, Math.max(INSET, uv[k][1]));
+        this.t.push((col + u) / ATLAS_COLS, 1 - (row + 1 - v) / ATLAS_COLS);
+      }
       this.c.push(shades[k], shades[k], shades[k]);
       this.l.push(light[k * 2] / 15, light[k * 2 + 1] / 15);
     }
@@ -189,7 +207,11 @@ export function aroundChunk(world: World, cx: number, cz: number): Uint8Array[] 
   return around;
 }
 
-export function meshChunk(world: World, cx: number, cz: number, around = aroundChunk(world, cx, cz), grid = chunkLight(around)): ChunkMesh {
+const greedy = new Greedy(FACES.map((f) => f.corners));
+
+/** `join` is false only for tests, to compare joined faces with single ones. */
+export function meshChunk(world: World, cx: number, cz: number, around = aroundChunk(world, cx, cz), grid = chunkLight(around), join = true): ChunkMesh {
+  greedy.clear();
   /** Block at chunk-local coordinates; may reach one chunk into the neighbours. */
   const get = (x: number, y: number, z: number): number => {
     if (y < 0) return B.stone;
@@ -255,7 +277,7 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
         const height = kind === 'liquid' && get(x, y + 1, z) !== B.water ? 0.86 : 1;
         const jitter = 0.94 + hash(5, wx, y, wz) * 0.1;
 
-        for (const { n, corners } of FACES) {
+        for (const [side, { n, corners }] of FACES.entries()) {
           const nb = get(x + n[0], y + n[1], z + n[2]);
           if (kind === 'liquid') {
             if (nb === B.water || isOpaque(nb) || nb === B.glass) continue;
@@ -294,14 +316,30 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
             if (v1 >= 0) { sky += v1 >> 4; lamp += v1 & 15; open++; }
             if (v2 >= 0) { sky += v2 >> 4; lamp += v2 & 15; open++; }
             if (v3 >= 0) { sky += v3 >> 4; lamp += v3 & 15; open++; }
-            shades.push([0.52, 0.68, 0.84, 1][ao] * shade * jitter);
+            shades.push([0.52, 0.68, 0.84, 1][ao] * shade);
             lights.push(sky / open, lamp / open);
           }
-          layer.quad(pos, n, tileFor(b, n[1]), uv, shades, lights);
+          const own = kind !== 'liquid' && !glows(b);
+          // The sides of water are short of a whole block, so their picture can't be repeated.
+          if (join && (kind !== 'liquid' || n[1] > 0)) {
+            const to = LAYERS.indexOf(kind === 'liquid' ? 'water' : b === B.glass ? 'glass' : glows(b) ? 'glow' : 'solid');
+            if (greedy.add(side, x, y, z, { layer: to, tile: tileFor(b, n[1]), shades, lights })) continue;
+          }
+          layer.quad(pos, n, tileFor(b, n[1]), uv, own ? shades.map((v) => v * jitter) : shades, lights);
         }
       }
     }
   }
+
+  greedy.each((side, at, span, face) => {
+    const { n, corners } = FACES[side];
+    const layer = LAYERS[face.layer];
+    // Water stands a little lower than a block.
+    const height = layer === 'water' ? 0.86 : 1;
+    const pos = corners.map((c): V3 => [x0 + at[0] + c[0] * span[0], at[1] + c[1] * (height === 1 ? span[1] : height), z0 + at[2] + c[2] * span[2]]);
+    // 1 asks for each block's own slight shade.
+    layers[layer].quad(pos, n, face.tile, layer === 'solid' || layer === 'glass' ? 1 : 0, face.shades, face.lights);
+  });
 
   const out: ChunkMesh = {};
   for (const [name, builder] of Object.entries(layers) as [Layer, Builder][]) {

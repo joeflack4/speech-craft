@@ -34,7 +34,7 @@ card.append(part, bar, title, text, help);
 const here = (game: ClientGame) => progress.running && progress.world === game.worldId;
 const look = ({ player, heldBlock, settings }: ClientGame): Look =>
   ({ pos: [...player.pos], yaw: player.yaw, onGround: player.onGround, flying: player.flying, heldBlock, survival: settings.mode === 'survival',
-    logs: bagCount('log'), planks: bagCount('planks'), bagOpen: bagIsOpen() });
+    logs: bagCount('log') + bagCount('jungle_log') + bagCount('amber_log'), planks: bagCount('planks'), bagOpen: bagIsOpen() });
 
 function draw(game: ClientGame): void {
   card.hidden = !here(game);

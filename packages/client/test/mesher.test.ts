@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { B, World } from '@speech-craft/shared';
-import { FACES, meshChunk } from '../src/mesher';
+import { FACES, meshChunk as mesh } from '../src/mesher';
+
+/** A block at a time: greedy.test.ts covers the joining of faces. */
+const meshChunk = (world: World, cx: number, cz: number) => mesh(world, cx, cz, undefined, undefined, false);
 
 describe('mesher', () => {
   it('winds every face outward', () => {

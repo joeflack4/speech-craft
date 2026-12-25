@@ -5,6 +5,7 @@
 import { registerRecipe } from '../crafting';
 import { registerEntityKind } from '../entities';
 import { registerItem } from '../items';
+import { registerFeatureSettings } from '../world-settings';
 
 export interface Creature {
   kind: string;
@@ -61,6 +62,18 @@ export const NIGHTS = [
   { perPlayer: 6, every: 10 },
 ];
 export const WORLD_LIMIT = 18;
+
+/** Set under Developer, all in percent of the numbers here. Raids have settings of their own. */
+export type CreatureOptions = { on: boolean; often: number; most: number; attack: number };
+registerFeatureSettings('creatures', [
+  { key: 'on', label: 'Creatures come by themselves', type: 'toggle', default: true },
+  { key: 'often', label: 'How often they come', type: 'number', min: 25, max: 300, step: 25, default: 100, unit: '%' },
+  { key: 'most', label: 'Most at once', type: 'number', min: 25, max: 200, step: 25, default: 100, unit: '%' },
+  { key: 'attack', label: 'Creature damage', type: 'number', min: 25, max: 300, step: 25, default: 100, unit: '%' },
+]);
+/** A switch in the menu, not under Developer. */
+export const CREATIVE_NIGHT = 'creative_night';
+registerFeatureSettings(CREATIVE_NIGHT, [{ key: 'on', label: 'Night creatures in creative', type: 'toggle', default: false }]);
 
 for (const c of CREATURES) {
   registerEntityKind({ kind: c.kind, name: c.name, width: c.width, height: c.height, hp: c.hp, speed: c.speed, faction: 'hostile' });
