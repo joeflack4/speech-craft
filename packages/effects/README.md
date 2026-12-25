@@ -175,6 +175,15 @@ const mine: Decider = {
 
 What it leaves out or gets wrong goes to the next decider. After two failures in a row, a decider is left alone for 30 seconds.
 
+## With no model
+
+Where no model can be asked, two more steps run, both on this computer.
+
+- **`spelling.ts`** reads texting forms, spelling by sound and by slips, split words and amounts said in other words. A word that is known is never taken for another.
+- **`offline.ts`** tells talk from requests, takes a complaint about a thing that stands for a change to it, finds things by what they are for, and asks between two close readings. "Yes", "the first one" or the name then does it.
+
+The words it goes by are data in the app's catalogue: `clues` on an action or an option, such as `too dark, way home in dark`. Models never get them. Add phrasing there, not in code.
+
 ## A separate agent service
 
 By default all of this runs in the app's server. Later it can move behind a service such as [MultiPaaS](https://github.com/joeflack4/MultiPaaS), so that several apps share keys, limits and records. `AgentServiceClient` is the place for that: it sends the turn with an app key, and the app still checks each call that comes back and still runs it. If the service is down, the pipeline here takes over. **No service speaks this yet.** The two requests are described in [service.ts](src/service.ts).

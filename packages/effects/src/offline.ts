@@ -53,13 +53,18 @@ const QUESTION = /^(what(?! about)|why|how(?! about)|who|when|where|which|is|are
 const TELLING = new RegExp(`^(${[
   "i (like|love|think|know|saw|had|went|was|used to|have been|nearly|almost|dreamt?|remember|can't believe|don't like (maths|school)|am (\\d|six|seven|eight|nine))",
   "i'm (so |very )?(happy|sad|\\d|six|seven|scared of)", '(my|our) (\\w+ )?\\w+ (says|said|is|are|has|was|likes|have)', 'we (built|went|saw|had|have a)', "(you|that's|that is|that was|it was|there was)",
-  'once upon', 'knock knock', '(tell|sing|read) (me|us)', '\\w+ are (not )?real', '(good ?night|good ?bye|bye bye now|see you)',
+  'once upon', 'knock knock', 'when i (grow|was)', '(daddy|mummy|mum|dad|nan|grandma|grandpa|teacher) (is|has|says|said|went)', 'we are (doing|learning)', 'i (got|have|had|lost) (a|an|my)', 'i know (a|how)', '.* (at (my )?(school|home|work)|next door|in class|on holiday|on tv|yesterday)\\b', '(tell|sing|read) (me|us)', '\\w+ are (not )?real', '(good ?night|good ?bye|bye bye now|see you)',
 ].join('|')})\\b`);
 const REFUSAL = /^(please )?(don't|do not|never|no don't)\b|^i (don't|do not) want (a|an|any|to)\b/;
 const STARTS = /\b(can|could) (you|we|i)\b|\bi (want|need)\b|\b(make|build)\b/g;
 const BEFORE_STARTS = /\b(do i|to|i|you|we|can|could|and|or)$/;
 /** Words that show something is wanted. */
-const ASKS = /\b(can|could) (you|we|i|there)\b|\bi (want|wanna|need|wish|would like)\b|\bi'd (like|love)\b|\bwe (want|need)\b|\bcould we\b|\b(make|build|give) (me|us|a|an|some|one|two)\b|\bwould be (so |really |very )?(cool|nice|fun|lovely|good|great)\b|\b(somebody|someone) (should|needs)\b|\bhow about\b|^(a|an|some) \w|^do \w+ (stuff|things?)\b|^(hang|put|stick|pop|hand|pass|give|dig|plant|grow|fetch|bring|light|magic) /;
+const ASKS = /\b(can|could) (you|we|i|there)\b|\bi (want|wanna|need|wish|would like)\b|\bi'd (like|love)\b|\bwe (want|need)\b|\bcould we\b|\b(make|build|give) (me|us|a|an|some|one|two)\b|\bwould be (so |really |very )?(cool|nice|fun|lovely|good|great)\b|\b(somebody|someone) (should|needs)\b|\bhow about\b|^(a|an|some) \w|\bneeds (a|an|some|somewhere)\b|\bwe should (have|make|build)\b|\blet's have\b|\bwould be (good|better)\b|\bcould (the|it)\b|\bi (really )?wanna\b|\bi'd really\b|^do \w+ (stuff|things?)\b|^(hang|put|stick|pop|hand|pass|give|dig|plant|grow|fetch|bring|light|magic) /;
+
+/** A sentence that starts by naming a thing, or by saying what to do with one. */
+const BARE = /^(a|an|some|something|somewhere|lots|more|another|one more) /;
+/** A wish, a lack or a complaint. A single telling word only counts beside one of these. */
+const WANTING = /\b(need|needs|want|wants|wish|too|so|nowhere|no|nothing|can't|cannot|should|would|could|keeps?|please|i'm|it's|make|let's)\b/;
 
 /** "I like your hat, can you make a bridge": only what comes after the remark is asked. */
 function asked(text: string): string {
@@ -78,7 +83,7 @@ const mainOf = (spec: ActionSpec) => mainChoice(spec) ?? undefined;
 /** The things that stand which are spoken of, by the last word of their names. "A house" is a new one, "the house" isn't. */
 function standing(said: string, input: StepInput): string[] {
   const heads = new Set(input.candidates.filter((c) => c.refType === 'object').map((c) => content(c.label.split(/,| (?:you|i) /)[0]!).at(-1)!));
-  const all = words(said);
+  const all = words(said.replace(/'s\b/g, ''));
   return [...heads].filter((head) => all.some((w, at) => (alike(same(w), head) > 0 || (head === 'house' && w === 'home'))
     && !/^(a|an|some|another)$/.test(all[at - 1] ?? '') && !/^(a|an|some|another)$/.test(all[at - 2] ?? '')));
 }
@@ -252,8 +257,17 @@ export async function understand(chain: DeciderChain, style: Style, given: StepI
   const call = found.results.find((r) => r.kind === 'call')?.call;
   const spec = call && input.actions.find((a) => a.id === call.action);
   const picked = call && spec ? call.params[mainOf(spec)?.[0] ?? ''] : undefined;
+  // "Get that tree out of here" is about the one that stands: no new one is made of it, and what should happen is asked.
+  const head = call && spec && places(spec) ? content(label(picked === undefined ? { spec, points: 0, told: [] } : { spec, option: String(picked), points: 0, told: [] }) ?? '').at(-1) : undefined;
+  if (head && spoken.includes(head) && new RegExp(`\\b(the|that|this|my|our) (\\w+ )?${head}`).test(said) && !new RegExp(`\\b(a|an|some|another|new|more) (\\w+ )?${head}`).test(said)) {
+    const both = ['remove_object', 'move_object'].flatMap((id) => input.actions.filter((a) => a.id === id).map((spec) => ({ spec, points: 1, told: [] })));
+    return (await either(chain, input, both, '', trace)) ?? talk();
+  }
+  // "Take that dragon away", where there is none, must not take away what happens to be pointed at.
+  const absent = spec?.id === 'remove_object' && !spoken.length && all.named.find((r) => places(r.spec));
+  if (absent) return { results: [{ kind: 'clarify', question: `I can't see "${label(absent)}". Can you point at what you mean?` }] };
   const [best, next] = clued;
-  if (best) {
+  if (best && (best.points > 1 || ASKS.test(text) || WANTING.test(text) || BARE.test(said) || words(said).length <= 4)) {
     const agrees = call && best.spec.id === call.action && (best.option === undefined || best.option === picked);
     if (agrees) return found;
     // A name that was said outright stays, unless it's part of what says otherwise: "all this rain is boring".
@@ -274,7 +288,7 @@ export async function understand(chain: DeciderChain, style: Style, given: StepI
   // What was chosen takes nothing that's in the message: "bring on the flowers" names no animal.
   const meant = input.candidates.filter((c) => Object.values(call?.params ?? {}).includes(c.id)).flatMap((c) => content(c.label));
   const nothingNamed = !call || !spec || (!mainOf(spec) && !/\b(it|him|her|them)\b/.test(said) && !content(said).some((w) => meant.some((m) => alike(w, m) > 0)));
-  if (first && nothingNamed && (ASKS.test(text) || words(said).length <= 5)) {
+  if (first && nothingNamed && (ASKS.test(text) || BARE.test(said) || words(said).length <= 3)) {
     if (second && second.points === first.points && second.spec !== first.spec) return (await either(chain, input, named, '', trace)) ?? found;
     return { results: [await callFor(chain, input, first, trace)] };
   }

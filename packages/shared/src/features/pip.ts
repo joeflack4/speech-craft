@@ -41,7 +41,7 @@ const allCraftable = [...new Set([...items, ...bookRecipes({ mode: 'survival', p
 
 export const PIP_ACTIONS: ActionSpec[] = [
   {
-    id: 'attack', groups: ['fight'], clues: 'biting me, hurting me, chasing me, scaring me, attacking me, monster, monsters, baddies, leave me alone, get the mossling', title: 'Attack a creature', done: 'I am helping you fight',
+    id: 'attack', groups: ['fight'], clues: 'coming to get me, nasty thing, biting me, hurting me, chasing me, scaring me, attacking me, monster, monsters, baddies, leave me alone, get the mossling', title: 'Attack a creature', done: 'I am helping you fight',
     description: 'Fight a creature, or protect the player from creatures. Never for hitting builds, trees or people.',
     examples: ['attack that mossling', 'protect me', 'get them off me', 'fight the dustnip'],
     params: { target: { kind: 'ref', label: 'Which creature', refType: 'creature', optional: true } },
