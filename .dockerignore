@@ -3,6 +3,8 @@ node_modules
 **/dist
 release
 desktop/build
+desktop/voice
+.voice-cache
 data
 .git
 .env

@@ -15,7 +15,7 @@ import type { PipStatus } from './pip-turn';
 import type { Rooms } from './rooms';
 import type { Settings } from './settings';
 import { turnAway } from './sockets';
-import { sttConfig, transcribe } from './stt';
+import { sttConfig, sweepRecordings, transcribe } from './stt';
 import { worldRoutes } from './world-admin';
 import { MAX_WORLDS, type Worlds } from './worlds';
 
@@ -43,6 +43,7 @@ export interface RouteDeps {
 export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, clientDir, changeCode }: RouteDeps): Express {
   const isOwner = (req: IncomingMessage) => access.isOwner(req);
   let sttRunning = 0;
+  void sweepRecordings();
   /** The owner, or one that has the code. */
   const needsCode: express.RequestHandler = (req, res, next) => {
     if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
@@ -150,7 +151,7 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
     if (sttRunning >= 2) { res.status(429).json({ error: 'busy', message: 'Still listening to someone else. Try again.' }); return; }
     sttRunning++;
     try {
-      res.json({ text: (await transcribe(req.body, cfg)).slice(0, MAX_TEXT) });
+      res.json({ text: (await transcribe(req.body, cfg, req.socket.remoteAddress)).slice(0, MAX_TEXT) });
     } catch (err) {
       console.error('stt failed:', (err as Error).message);
       res.status(500).json({ error: 'stt_failed', message: "I couldn't understand that recording." });
