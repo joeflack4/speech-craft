@@ -34,7 +34,7 @@ A block that shines is listed in `glows` (`blocks.ts`) to be drawn at full brigh
 
 On screen, `client/src/light.ts` adds the light in the shader. Models of entities and players take the light where they are by themselves: use `MeshLambertMaterial`, and `MeshBasicMaterial` for what should show in the dark, such as eyes and warnings.
 
-Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors, ladders and torches (`dropTorches` does the torches for code that changes blocks itself), so code that breaks blocks for a player should use it. `raycast` hits the real shape.
+Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction, half and open state, but one item for each family. Two slabs join into a whole block (`slabJoined`). Stairs turn corners, worked out from their neighbours by `fenceJoins`, which therefore must be passed to `blockBoxes` for stairs too. After code of Pip's changes blocks, `dropLoose` takes down the doors, ladders and torches left unheld. Chests and furnaces have a front and an id for each way: use `boxKind` or `unturned`, never `=== B.chest`. `isLeaves` covers the leaves Pip makes for free. `blockBoxes(id)` is the outline and `bumpBoxes(id)` what you walk into (pass `fenceJoins` for fences); `bumps` tests a box against the world. `isSolid` and `isOpaque` are true for whole blocks only. `placement` gives the edits for placing one. Only `game.edit` (a change by hand) keeps door halves together and takes down unsupported doors, ladders and torches (`dropTorches` does the torches for code that changes blocks itself), so code that breaks blocks for a player should use it. `raycast` hits the real shape.
 
 ## Terrain and its versions
 
@@ -96,7 +96,7 @@ Every number is in the shared file: `CREATURES` (each with a rough `strength` fo
 - `loot(game, pos, stack, killer)` leaves drops on the ground if a player won.
 - `dice.roll` is where every random choice comes from; tests replace it.
 
-`creature-path.ts` has `walkTo(game, entity, to)`: straight there if the way is clear, else a search of at most `SEARCH_LIMIT` squares, `SEARCHES_PER_TICK` searches in a tick. It steps up one, drops at most three, swims, and never opens doors.
+`creature-path.ts` has `walkTo(game, entity, to)`: straight there if the way is clear, else a search of at most `SEARCH_LIMIT` squares, `SEARCHES_PER_TICK` searches in a tick. It steps up one (a little more out of water), drops at most three, swims, and never opens doors. With `far` set, as for raiders, a search that gets no nearer is followed by one long search of `LONG_LIMIT` squares, one a tick for the whole world.
 
 A projectile's `spares` is a faction it passes through. A client model may have `leaving(left, dt)` to draw its own way of going.
 

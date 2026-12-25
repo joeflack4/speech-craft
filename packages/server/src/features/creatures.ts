@@ -205,9 +205,9 @@ function think(e: Entity, game: Game): void {
     // Backed into a corner, it throws anyway.
     if ((e.walk[0] || e.walk[1]) && !e.blocked) return;
     if (d <= c.throws.far && sees(game, e, t)) windUp();
-    else walkTo(game, e, t.pos);
+    else walkTo(game, e, t.pos, e.def.speed, mind.stays);
   } else if (d <= c.reach && level(e, t) && sees(game, e, t)) windUp();
-  else walkTo(game, e, t.pos);
+  else walkTo(game, e, t.pos, e.def.speed, mind.stays);
 }
 
 /** What a beaten creature leaves on the ground, if a player or something planted beat it. */

@@ -352,6 +352,38 @@ describe('leaves Pip builds for free', () => {
   });
 });
 
+describe('raiders over water and steep ground', () => {
+  /** Whether a raider 24 blocks off gets to the player's end of a wide flat floor within the time. */
+  function arrives(build: (state: GameState) => void, seconds: number, raider = true): boolean {
+    const state = new GameState(1337);
+    for (let x = -40; x <= 40; x++) for (let z = -40; z <= 12; z++) for (let y = 30; y < 50; y++) state.set(x, y, z, y <= 40 ? B.stone : B.air);
+    build(state);
+    const to: Vec3 = [0.5, 41, 0.5];
+    const player: GamePlayer = { id: 'p1', name: 'Ana', pos: [...to], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
+    const game = new Game(state, to, { players: () => [player], send: () => {}, broadcast: () => {}, flushEdits: () => {} });
+    const it = spawnCreature(game, MOSSLING, [0.5, 41, -23.5], { stays: raider, leavesPlayers: true, target: to })!;
+    for (let i = 0; i < seconds * 15; i++) {
+      game.tick();
+      if (Math.hypot(it.pos[0] - to[0], it.pos[2] - to[2]) < 2.5 && Math.abs(it.pos[1] - to[1]) < 1) return true;
+    }
+    return false;
+  }
+  const river = (state: GameState) => {
+    for (let x = -40; x <= 40; x++) for (let z = -14; z <= -10; z++) { state.set(x, 40, z, B.air); state.set(x, 39, z, B.water); state.set(x, 38, z, B.water); }
+  };
+  const wall = (state: GameState) => {
+    for (let x = -40; x <= 40; x++) if (x < 22 || x > 23) for (let y = 41; y <= 42; y++) state.set(x, y, -12, B.stone);
+  };
+  it('climb out of a river with a bank above the water', () => {
+    expect(arrives(river, 20)).toBe(true);
+  });
+  it('go a long way round to a gap', () => {
+    expect(arrives(wall, 40)).toBe(true);
+    // Only raiders look that far.
+    expect(arrives(wall, 40, false)).toBe(false);
+  });
+});
+
 describe('stairs at a corner', () => {
   /** Stairs going up north at the middle, with a second one that runs across. */
   const corner = (z: number, facing: number, half = 0) => {
