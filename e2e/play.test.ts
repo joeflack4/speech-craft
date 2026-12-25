@@ -16,12 +16,12 @@ afterAll(async () => {
   await browser?.close();
   await server?.close();
 });
-beforeEach(({ task, onTestFailed }) => {
-  table = new Table(browser);
-  onTestFailed(async () => { await table.keep(task.name); });
+beforeEach(() => { table = new Table(browser); });
+// Before the pages close, so a failed test still has them for its screenshot.
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail' || task.result?.errors?.length) await table.keep(task.name);
+  await table.clear();
 });
-// Vitest runs this after onTestFailed, so a failed test's pages are still open for their screenshot.
-afterEach(async () => { await table.clear(); });
 
 /** A spot in the air a few steps from a player, so a block there is new. */
 async function airNear(seat: Seat): Promise<number[]> {
