@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   B, BLOCKS, BLOCK_LIST, MOSSLING, PLAN_IDS, STRUCTURES, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, placement, shapeId,
   type ActionCall, type Edit, type ServerMessage, type Vec3,
@@ -254,6 +254,52 @@ describe('creatures and the garden', () => {
     game.damageEntity(spawnCreature(game, MOSSLING, [3.5, 41, 4.5])!, 999, { entity: other });
     game.damageEntity(other, 999, { cause: 'a fall' });
     expect(lying(game)).toEqual([]);
+  });
+});
+
+describe('a hurt plant', () => {
+  const at: Vec3 = [1, 41, -2];
+  function garden() {
+    const a = arena('survival');
+    a.game.changeSettings({ mods: { garden: true } });
+    a.state.set(1, 40, -2, B.dirt);
+    const plant = () => a.game.entities.find((e) => e.kind === 'garden_rootknot')!;
+    const dig = () => {
+      a.game.message(a.player, 'survival:dig', { block: at, slot: 0 });
+      vi.advanceTimersByTime(20_000);
+      expect(a.game.edit(a.player, [...at, B.air])).toBe(true);
+    };
+    return { ...a, plant, dig };
+  }
+  it('stays hurt when dug up and planted again, and keeps apart from whole ones', () => {
+    vi.useFakeTimers();
+    const { game, player, hold, plant, dig } = garden();
+    hold('rootknot');
+    expect(game.edit(player, [...at, B.rootknot])).toBe(true);
+    game.damageEntity(plant(), 25);
+    addItem(bagOf(game, player), { item: 'rootknot', count: 2 });
+    dig();
+    const bag = () => bagOf(game, player).filter((s) => s);
+    expect(bag()).toEqual([{ item: 'rootknot', count: 2 }, { item: 'rootknot', count: 1, used: 25 }]);
+    game.message(player, 'survival:move', { from: { area: 'bag', index: 0 }, to: { area: 'bag', index: 1 } });
+    // Dropping one on the other swaps them.
+    expect(bag().map((s) => s!.count)).toEqual([1, 2]);
+    game.message(player, 'survival:select', { slot: 0 });
+    expect(game.edit(player, [...at, B.rootknot])).toBe(true);
+    expect([plant().hp, plant().maxHp]).toEqual([35, 60]);
+    vi.useRealTimers();
+  });
+  it('drops as a hurt one when its ground goes', () => {
+    const { state, game, player, hold, plant } = garden();
+    hold('rootknot');
+    game.edit(player, [...at, B.rootknot]);
+    game.damageEntity(plant(), 10);
+    state.set(1, 40, -2, B.air);
+    game.tick();
+    game.tick();
+    game.tick();
+    game.tick();
+    expect(game.entities.find((e) => e.def.item)!.state).toMatchObject({ item: 'rootknot', used: 10 });
   });
 });
 

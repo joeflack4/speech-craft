@@ -6,7 +6,7 @@
 import { B } from '../blocks';
 import { registerRecipe } from '../crafting';
 import { registerEntityKind } from '../entities';
-import { registerItem } from '../items';
+import { itemDef, registerItem } from '../items';
 import { registerMod } from '../world-settings';
 
 export const GARDEN = 'garden';
@@ -70,6 +70,8 @@ registerMod({ id: GARDEN, name: 'Defense plants', description: 'Grow plants that
 registerItem({ id: DEW, name: 'Glimmerdew', colour: 0x8ef6e4, mod: GARDEN });
 registerRecipe({ id: 'garden:dew', name: 'Glimmerdew', inputs: { leaves: LEAVES_PER_DEW }, output: { item: DEW, count: 1 }, feature: GARDEN });
 for (const p of PLANTS) {
+  // A plant dug up hurt stays hurt, and the bag shows it as it shows a worn tool.
+  itemDef(p.item)!.uses = p.hp;
   registerRecipe({ id: `garden:${p.item}`, name: p.name, inputs: p.cost, output: { item: p.item, count: 1 }, feature: GARDEN });
   registerEntityKind({ kind: p.kind, name: p.name, width: 0.8, height: p.height, hp: p.hp, speed: 0, faction: 'friendly', saved: true, rooted: true, planted: true, mod: GARDEN });
 }
