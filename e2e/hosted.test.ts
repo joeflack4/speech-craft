@@ -30,7 +30,7 @@ const type = async (page: Page, code: string) => {
   await page.fill('#entrycode', code);
   await page.press('#entrycode', 'Enter');
 };
-const hotbar = ({ page }: Seat) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#hotbar .slot')].map((s) => s.title).filter((title) => title && title !== 'Empty'));
+const hotbar = ({ page }: Seat) => page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('#hotbar .slot')).map((s) => s.title).filter((title) => title && title !== 'Empty'));
 const others = (seat: Seat, n: number) => expect.poll(() => othersCount(seat), { timeout: 30_000 }).toBe(n);
 
 /** The remote one has no made-up codes, and can't be restarted. */
