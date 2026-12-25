@@ -10,6 +10,11 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "noEmit": true
+    "noEmit": true,
+    // This checkout's own packages, not the ones node_modules links to: a worktree under .claude/ can only see the main one's.
+    "paths": {
+      "@speech-craft/shared": ["./packages/shared/src/index.ts"],
+      "@speech-craft/effects": ["./packages/effects/dist/index", "./packages/effects/src/index.ts"]
+    }
   }
 }

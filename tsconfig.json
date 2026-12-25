@@ -1,0 +1,2 @@
+// For tsx and desktop/test run from here, which look for this file: it takes the package paths from the base.
+{ "extends": "./tsconfig.base.json", "include": ["desktop/test"] }
