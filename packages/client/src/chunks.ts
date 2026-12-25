@@ -64,6 +64,13 @@ export class Chunks {
     return [sky, lamp];
   }
 
+  /** Takes a fresh copy of the world. What is on screen stays until it has been made again. */
+  reset(world: World, seed: number, edits: Edit[]): void {
+    this.world = world;
+    this.post({ type: 'init', seed, gen: world.gen, edits });
+    for (const key of [...this.meshes.keys(), ...this.inFlight]) this.dirty.set(key, true);
+  }
+
   private post(msg: ToWorker): void { this.worker.postMessage(msg); }
 
   get loaded(): number { return this.meshes.size; }
