@@ -90,6 +90,31 @@ const result = await agent.handle({
 | `EFFECTS_BUDGET_DIR` | | Keeps the daily counts over a restart |
 | `AGENT_SERVICE_URL`, `AGENT_SERVICE_KEY` | | Asks a separate agent service instead ([below](#a-separate-agent-service)) |
 
+## Styles: how a message becomes a call
+
+Four ways, for each turn: `input.thinking = { style, hopLimit, filter, deciders }`. `createAgent({ thinking })` sets the usual one. They all use the same catalogue, checks and deciders, work offline, and can only return calls from the catalogue. An unknown style means the default, `flat`.
+
+| | How | Requests |
+|---|---|---|
+| `flat` | Every action in one list, then its values. | 2 |
+| `tree` | What kind of request (`groups`), then which one of that kind, then its values. Kinds can be in kinds, through `parent`. | 3, or 2 where a kind has one action |
+| `tree-fast` | The same tree with every question in one request. Code then walks down it. | 1 |
+| `graph` | Nodes with links. It can turn back, find a second request by itself, and make what is missing first if that was asked for. Stops at `hopLimit` (4 to 15, usually 12), and never comes back to a place knowing nothing new. | 3 or more |
+
+**When the kind isn't clear** (under 0.7): `tree` opens the two best kinds as one list. `tree-fast` adds up an action's probability over the kinds that it's in, without asking again. If that still isn't sure enough, both look once at the whole list, as `flat` does, and that answer counts. So nothing goes round in circles.
+
+**What can't be done now** comes in `input.limits`, with a reason for each option: `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. With `filter` (on by default) those are left off the lists, and "something that isn't in this list" is added. If that wins, or the message names one of them, the whole list is asked. Either way the answer is the reason, in `decision.limited` and `decision.question`, and never something else instead.
+
+**What would make it possible** can come in `input.fixes`, in the same form: `{ call: { action: 'craft_item', params: { item: 'ladder', count: 8 } }, offer: 'make 8 ladders first' }`. The answer then ends with "I can make 8 ladders first. Shall I?", and a "yes" as the very next message does it.
+
+**Several sentences** are taken one after the other. "It" is what an earlier one named, before what is pointed at. If that isn't there, isn't made yet, or could be several things, it asks. The same undo, or the same thing removed, is done once however often it's said, unless a number or "twice" is said.
+
+**The trace** has a row for each question: `node`, `hop`, `options`, `answer`, `probability`, `ms`, `tokens`, `costUsd`, and `request` on the first row of each request. A `path` row says where it went, such as build, build_structure, castle.
+
+**To add one,** implement `Style` in [src/styles](src/styles) and add it to `STYLES`.
+
+`npm run eval` at the root compares them on phrases, in the real game's context: see [the phrases](../server/eval/phrases/README.md) and [the results](../server/eval/results).
+
 ## Safety
 
 1. **A model can only choose.** Each answer is checked against the question's options, and each call against the catalogue and candidates. Nothing a model writes is ever used as an id.

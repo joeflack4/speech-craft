@@ -1,6 +1,6 @@
 /** Culled-face voxel mesher with simple ambient occlusion and light. No DOM, so it runs in a worker and in tests. */
 import {
-  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, chunkLight, fenceJoins, glows, hash, isOpaque, lightCost, lightFrom, lightIndex,
+  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, HEIGHT, blockBoxes, chunkIndex, chunkLight, fenceJoins, furnitureParts, glows, hash, isOpaque, lightCost, lightFrom, lightIndex,
   type Box, type GetBlock, type Shape, type World,
 } from '@speech-craft/shared';
 import { Greedy } from './greedy';
@@ -12,6 +12,10 @@ export const TILE_LOG_TOP = 241;
 export const TILE_WORKBENCH_TOP = 242;
 export const TILE_FURNACE_TOP = 243;
 export const TILE_CHEST_TOP = 244;
+export const TILE_MOSS_TOP = 245;
+export const TILE_LITTER_TOP = 246;
+export const TILE_JUNGLE_TOP = 247;
+export const TILE_AMBER_TOP = 248;
 
 /** `light` is sky light and block light for each corner, 0 to 1. */
 export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array }
@@ -42,6 +46,10 @@ const FACE_CORNERS = new Map(FACES.map((f) => [f.n, f.corners]));
 export function tileFor(block: number, ny: number): number {
   if (block === B.grass) return ny > 0 ? TILE_GRASS_TOP : ny < 0 ? B.dirt : B.grass;
   if (block === B.log && ny !== 0) return TILE_LOG_TOP;
+  if (block === B.jungle_log && ny !== 0) return TILE_JUNGLE_TOP;
+  if (block === B.amber_log && ny !== 0) return TILE_AMBER_TOP;
+  if (block === B.moss_grass) return ny > 0 ? TILE_MOSS_TOP : ny < 0 ? B.dirt : block;
+  if (block === B.litter) return ny > 0 ? TILE_LITTER_TOP : ny < 0 ? B.dirt : block;
   // Furrows on top, plain earth round the sides.
   if ((block === B.soil || block === B.wet_soil) && ny <= 0) return B.dirt;
   if (ny !== 0) {
@@ -135,8 +143,34 @@ function meshTorch(layers: Record<Layer, Builder>, b: number, [wx, y, wz]: V3, l
   }
 }
 
+/** Furniture: every part has a picture of its own. */
+function meshFurniture(layers: Record<Layer, Builder>, get: GetBlock, b: number, [x, y, z]: V3, [wx, wz]: [number, number], seen: Seen, jitter: number): void {
+  for (const { box, tile, fit, glow } of furnitureParts(b, fenceJoins(get, b, x, y, z))) {
+    for (const { n, corners } of FACES) {
+      const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
+      const edge = n[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
+      if (edge && isOpaque(get(x + n[0], y + n[1], z + n[2]))) continue;
+      const local = corners.map((c): V3 => [box[c[0] * 3], box[c[1] * 3 + 1], box[c[2] * 3 + 2]]);
+      const uv = local.map((p): [number, number] => {
+        if (n[1] !== 0) return fit ? [(p[0] - box[0]) / (box[3] - box[0]), (p[2] - box[2]) / (box[5] - box[2])] : [p[0], p[2]];
+        if (!fit) return [n[0] !== 0 ? p[2] : p[0], p[1]];
+        // The right way round to whoever looks at this side.
+        const [i, flip] = n[0] !== 0 ? [2, n[0] > 0] : [0, n[2] < 0];
+        const u = (p[i] - box[i]) / (box[i + 3] - box[i]);
+        return [flip ? 1 - u : u, (p[1] - box[1]) / (box[4] - box[1])];
+      });
+      const shade = glow ? 1 : (n[1] > 0 ? 1 : n[1] < 0 ? 0.65 : n[0] !== 0 ? 0.82 : 0.9) * jitter;
+      // A face on the edge of the cell shows the light in front of it.
+      const out = edge ? 1 : 0;
+      const light = flatLight(seen(x + n[0] * out, y + n[1] * out, z + n[2] * out));
+      layers[glow ? 'glow' : 'solid'].quad(local.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, tile, uv, [shade, shade, shade, shade], light);
+    }
+  }
+}
+
 /** Doors, stairs and other shaped blocks: the faces of each of their boxes. */
 function meshShape(layers: Record<Layer, Builder>, get: GetBlock, seen: Seen, b: number, [x, y, z]: V3, [wx, wz]: [number, number], jitter: number): void {
+  if (BLOCKS[b].furniture) return meshFurniture(layers, get, b, [x, y, z], [wx, wz], seen, jitter);
   const shape = BLOCKS[b].shape!;
   if (shape.family === 'torch') return meshTorch(layers, b, [wx, y, wz], seen(x, y, z));
   const layer = shape.family === 'door' || shape.family === 'ladder' || shape.family === 'trapdoor' ? layers.cutout : layers.solid;

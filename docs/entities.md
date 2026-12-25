@@ -38,10 +38,16 @@ Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction
 
 ## Terrain and its versions
 
-`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 in version 2). Left out, it is the newest.
+`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 from version 2). Left out, it is the newest.
 
 Never change what a released version makes, or the ground moves under people's builds. `packages/shared/test/generator.test.ts` holds a stored hash of version 1; a change to the land, caves (`caves.ts`) or ores (`ores.ts`) needs a new version.
+Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, grounds and small plants (ids 200-215). Code that means "a trunk", "leaves", "a small plant" or "ground to dig" uses `isLog`, `isLeaves`, `isFlower` and `isEarth`, not one block id.
+
 `world.groundY` is the surface: where a cave opens on a hillside it gives the height the hill had, unless someone has changed that block.
+
+## Weather (`features/weather.ts`)
+
+`game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
 
 ## Server (`hooks.ts`, `game.ts`)
 
@@ -145,6 +151,10 @@ Fluffkins, butterbuns, tumblets and nuzzlets. Kinds, foods, gifts, limits, timer
 - Server: `pipTurn(game, player, context, text)` adds creature candidates (`refType: 'creature'`) and gives the executor Pip's actions. Fighting is a system: the server picks the target and deals the hits, with `{ player, pip: true }` as who did it. Behaviour that reacts to a player's hit should ignore those. `pip-craft.ts` plans crafting on a copy of the bag. Hearts and equipment for Pip (issue 63) would go on `Fighter` and `strength`.
 - Client: `pip:options` tells the server the player's switches; `pip:aim` and `pip:strike` say what each player's Pip is doing. Where Pip is on screen is the client's business: `avatar.ts` (both looks) and `pip-friend.ts` (walking).
 
+## Big builds (`plan-build.ts`)
+
+A plan is one `WorldObject` with a recipe of type `plan`. Its parts and ground are all in its cells, so undo, raids, repair and chests work as for any build. Move and copy make the ground ready again where it lands. See [plans.md](plans.md).
+
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box. Plain boxes, and shapes marked `userData.shared`, are drawn together (`batch.ts`): move, hide and recolour them as you like, but make the whole model at the start, and keep within 2 blocks or so of its middle.
@@ -217,6 +227,12 @@ Chests and furnaces keep their slots in `state.containers`, by kind and position
 ## Farming (`features/farming.ts`)
 
 Blocks 80-99 are in `shared/src/crop-table.ts`: tilled soil (dry and wet), four stages for each of the `CROPS`, and two sapling stages. A block of kind `crop` is drawn like a flower, walked through and seen through, and Pip and raiders leave it alone. The stage is the block, so nothing else is saved; `state.farm` holds where they are. The server grows them once a second while anyone is in the world, twice as fast with water within `WATER_REACH`, and turns unused soil back to dirt. Random choices come from `farmDice`. Cooked food is ordinary furnace and workbench recipes. Pip's `plant_field` is in `server/src/field.ts`.
+
+## Furniture (`features/furniture.ts`)
+
+Blocks 165-199 are in `shared/src/furniture-table.ts` and what they look like, bump into and need is in `shared/src/furniture.ts`: add a piece there and it is drawn, outlined, given an icon and placed. A piece that hangs on a wall, the foot of a bed and the top of a wardrobe have no direction of their own; `fenceJoins` works it out from the neighbours. `partnerOf` gives the other cell of a door, bed or wardrobe.
+
+The server says who is sitting or lying where (`furniture:pose`); `poseOf` and `getUp` are exported. The player's own position stays beside the seat or bed, and only the camera and what others see move. Each player's bed is in `game.data('furniture')`. Pip's furnishing is `planFurniture` in `server/src/furnish.ts`.
 
 ## Creative, survival and the tutorial
 

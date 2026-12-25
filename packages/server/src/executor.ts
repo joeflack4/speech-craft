@@ -1,17 +1,20 @@
 /** Validates the agent's calls against the catalogue and applies them to the world. */
 import {
-  B, BLOCKS, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
-  inTheWay, isReplaceable, isSolid, seaLevel, shapeId, validateCall,
-  type ActionCall, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
-  type StructureId, type Vec3,
+  B, BLOCKS, blockItem, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
+  inTheWay, isReplaceable, isSolid, namedPieces, pieceItem, planFromChoices, PLANS, seaLevel, shapeId, validateCall,
+  type ActionCall, type Plan, type PlanId, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
+  type StructureId, type Vec3, type Wanted, fallsAt, type Weather,
 } from '@speech-craft/shared';
 import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, roomFor, type Lifted } from './containers';
 import type { TurnContext } from './context';
 import { plantField } from './field';
+import { described, piecesIn, planFurniture, type Want } from './furnish';
 import type { Slots } from './inventory';
-import { settle, settleReplay } from './materials';
+import { affords, settle, settleReplay } from './materials';
+import { besidePlan, buildPlan, movePlan, planArgs, planCells, planName } from './plan-build';
 import { mendChange, mendObject } from './raid-damage';
 import { bounds, newTransaction, type GameState, type Recipe, type Transaction, type WorldObject } from './state';
+import { quartersFor, saidWay, turnObject } from './turn';
 
 export const MAX_EDITS = 20_000;
 const blockIds: Record<string, number> = B;
@@ -22,6 +25,8 @@ export interface ExecuteOutcome {
   teleport?: Vec3;
   give?: number;
   timeChanged: boolean;
+  /** Cells of a big build, in the order they are to appear. The world already has them. */
+  stages: Vec3[][];
 }
 
 function generate(state: GameState, r: Recipe): Edit[] {
@@ -146,7 +151,9 @@ function doorSpot(state: GameState, ctx: TurnContext, obj: WorldObject): Edit[] 
   for (let off = 0; off <= obj.max[across] - obj.min[across]; off++) {
     const side = middle + (off % 2 ? (off + 1) / 2 : -off / 2);
     for (let i = 0; i <= depth; i++) {
-      for (let y = obj.min[1]; y <= Math.min(obj.max[1], obj.min[1] + 4); y++) {
+      // A big build has earth under its floor, which is no place for a door.
+      const low = obj.recipe?.type === 'plan' ? obj.baseY + 1 : obj.min[1];
+      for (let y = low; y <= Math.min(obj.max[1], low + 4); y++) {
         const cell: Vec3 = [0, y, 0];
         cell[along] = forward > 0 ? obj.min[along] + i : obj.max[along] - i;
         cell[across] = side;
@@ -166,9 +173,29 @@ function doorSpot(state: GameState, ctx: TurnContext, obj: WorldObject): Edit[] 
   return undefined;
 }
 
+/** The pieces asked for: those named in what was said, else the one the helper chose. */
+function wantedPieces(said: string, piece: string, colour: string): Want[] | 'usual' {
+  const cloth = colour === 'usual' ? undefined : (colour as Want['cloth']);
+  const named = namedPieces(said).map((w) => ({ ...w, cloth: w.cloth ?? cloth }));
+  if (named.length) return named;
+  return piece === 'furniture' ? 'usual' : [{ piece: piece as Wanted, cloth }];
+}
+
+/** The building meant: one of the kind said, then the one looked at, then the last one built, then the nearest. */
+function buildingFor(state: GameState, ctx: TurnContext, player: string): WorldObject | undefined {
+  const [px, , pz] = ctx.view.pos;
+  const focused = ctx.candidates.find((c) => c.focused && c.refType === 'object')?.id;
+  const off = (o: WorldObject) => Math.hypot(o.center[0] - px, o.center[1] - pz);
+  const said = (ctx.said ?? '').toLowerCase();
+  const named = (o: WorldObject) => Number(new RegExp(`\\b${o.kind.replace(/_/g, ' ')}\\b`).test(said));
+  const near = [...state.objects.values()].filter((o) => !o.natural && off(o) <= 24)
+    .sort((a, b) => named(b) - named(a) || Number(b.id === focused) - Number(a.id === focused) || Number(b.id === state.lastBy.get(player)) - Number(a.id === state.lastBy.get(player)) || off(a) - off(b));
+  return near.find((o) => typeof planFurniture(state, o, [{ piece: 'rug' }], ctx.view.pos) !== 'string') ?? near[0];
+}
+
 /** `bag` is given in survival: Pip then only builds with what is in it. */
 export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx: TurnContext, player: string, bag?: Slots): ExecuteOutcome {
-  const out: ExecuteOutcome = { results: [], timeChanged: false };
+  const out: ExecuteOutcome = { results: [], timeChanged: false, stages: [] };
   const tx: Transaction = newTransaction(player);
   let current = new Map(ctx.objects);
 
@@ -176,7 +203,15 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     const call: ActionCall = { ...given, params: { ...given?.params } };
     const fail = (message: string) => out.results.push({ action: String(call.action), ok: false, message });
     const ok = (message: string, extra: Partial<CallResult> = {}) => out.results.push({ action: call.action, ok: true, message, ...extra });
-    const isBuild = call.action === 'build_structure' || call.action === 'add_feature';
+    const isBuild = call.action === 'build_structure' || call.action === 'add_feature' || call.action === 'build_plan';
+    // A plan made up of parts (see docs/plans.md) rides along with the call and is checked here.
+    let made: Plan | undefined;
+    if (call.action === 'build_plan' && call.parts) {
+      const checked = planFromChoices(call.parts);
+      if (!checked.ok) { fail(checked.error); continue; }
+      made = checked.plan;
+      call.params.plan = 'castle';
+    }
 
     // "Make it bigger": rebuild this player's last build where it stands.
     const previous = call.amends && isBuild ? state.objects.get(state.lastBy.get(player) ?? '') : undefined;
@@ -211,23 +246,33 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       seed: Math.floor(Math.random() * 1e9),
     });
 
+    /** Puts the furniture a building had back into what it was rebuilt as. */
+    const refit = (pieces: Want[], obj: WorldObject): WorldObject => {
+      if (!pieces.length) return obj;
+      const plan = planFurniture(state, obj, pieces, ctx.view.pos, bag);
+      return typeof plan === 'string' ? obj : state.amend(obj, plan.edits, step);
+    };
+
     const build = (wanted: Recipe, name: string) => {
       let recipe = wanted;
+      let pieces: Want[] = [];
       if (replaced) {
         mendObject(state, replaced);
         const full = fullInside(state, replaced);
         if (full) return fail(full);
         recipe = { ...recipe, args: { ...recipe.args, facing: replaced.recipe!.args.facing } };
+        pieces = piecesIn(state, replaced);
         state.erase(replaced, step);
       } else recipe = ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe);
       const g = generateClear(state, recipe, ctx);
       if (g.cells.length > MAX_EDITS) return fail("That's too big for me to build in one go");
       if (!g.cells.length) return fail("I couldn't fit anything there");
-      const obj = state.stamp(g.cells, {
+      let obj = state.stamp(g.cells, {
         kind: recipe.kind, name, by: player, natural: false, recipe: g.recipe,
         // Read before stamping, so it is the ground level and not the new roof.
         baseY: state.ground(g.recipe.args.x, g.recipe.args.z), center: [g.recipe.args.x, g.recipe.args.z],
       }, step, replaced?.id);
+      obj = refit(pieces, obj);
       state.lastBy.set(player, obj.id);
       const size = ['tiny ', 'small ', '', 'big ', 'huge '][recipe.args.size - 1];
       const what = `${size}${name}`;
@@ -241,11 +286,42 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     /** Chests picked up to be moved, and why the action has to be taken back. */
     let lifted: Lifted[] = [];
     let problem: string | null = null;
+    let stages: Vec3[][] = [];
+    /** Survival: another size of the same plan that the bag would pay for. */
+    let offer: (() => string) | undefined;
+    /** Done once the action is known to stay. */
+    let after: (() => void) | undefined;
     switch (v.action) {
       case 'build_structure': {
         const material = p.material as MaterialId;
         const name = `${material === 'auto' ? '' : `${label(material)} `}${label(String(p.structure))}`;
         build({ type: 'structure', kind: String(p.structure), args: args(spotFor(p.at), Number(p.size), material) }, name);
+        break;
+      }
+      case 'build_plan': {
+        const plan = made ?? (replaced?.recipe?.plan && call.amends ? replaced.recipe.plan : PLANS[p.plan as PlanId]);
+        let wanted = planArgs(ctx, spotFor(p.at), Number(p.size), p.material as MaterialId);
+        if (ref) wanted = besidePlan(plan, wanted, ref);
+        if (replaced) {
+          mendObject(state, replaced);
+          const full = fullInside(state, replaced);
+          if (full) { fail(full); break; }
+          wanted = { ...wanted, x: replaced.recipe!.args.x, z: replaced.recipe!.args.z, facing: replaced.recipe!.args.facing };
+          state.erase(replaced, step);
+        }
+        const done = buildPlan(state, ctx, step, player, plan, wanted, MAX_EDITS, replaced?.id);
+        if (typeof done === 'string') { problem = done; fail(done); break; }
+        stages = done.stages;
+        state.lastBy.set(player, done.obj.id);
+        ok(done.message, { objectId: done.obj.id, position: centreOf(done.obj) });
+        if (bag && !replaced) offer = () => {
+          for (let size = wanted.size - 1; size >= 1; size--) {
+            if (!affords(bag, planCells(state, ctx, plan, { ...wanted, size }), state.get)) continue;
+            const word = size === 1 ? 'tiny ' : size === 2 ? 'small ' : '';
+            return `. I do have enough for a ${word}one: ask me to "build a ${word}${planName(plan, wanted.material)}"`;
+          }
+          return '';
+        };
         break;
       }
       case 'add_feature':
@@ -283,7 +359,10 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         const dest = destination(state, ctx, target, wanted);
         // Chests and furnaces in it go along. A copy gets none, so that nothing in them is made twice.
         if (!copy) lifted = lift(state, containersIn(state, target));
-        const moved = state.transplant(target, Math.floor(dest.at[0]), Math.floor(dest.at[2]), player, step, copy);
+        const [toX, toZ] = [Math.floor(dest.at[0]), Math.floor(dest.at[2])];
+        let moved: WorldObject;
+        if (target.recipe?.plan) ({ obj: moved, stages } = movePlan(state, target, toX, toZ, player, step, copy));
+        else moved = state.transplant(target, toX, toZ, player, step, copy);
         const shift = (at: Vec3): Vec3 => [at[0] + moved.center[0] - target.center[0], at[1] + moved.baseY - target.baseY, at[2] + moved.center[1] - target.center[1]];
         if (lifted.every((l) => roomFor(state, shift(l.at)))) {
           putDown(state, lifted, shift);
@@ -293,6 +372,43 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (!copy) current.set(String(p.target), moved);
         state.lastBy.set(player, moved.id);
         ok(`I ${copy ? 'copied' : 'moved'} the ${target.name}${ref && ref.id !== target.id ? ` next to the ${ref.name}` : dest.note}`, { objectId: moved.id, position: centreOf(moved) });
+        break;
+      }
+      case 'turn_object': {
+        const target = object(p.target);
+        if (!target) { fail("I can't find that any more"); break; }
+        const way = saidWay(ctx.said ?? '') ?? String(p.direction);
+        const quarters = quartersFor(target, way, ctx.view.pos);
+        if (typeof quarters === 'string') { fail(quarters); break; }
+        // Chests and furnaces turn with it, contents and all.
+        lifted = lift(state, containersIn(state, target));
+        const own = new Set(target.cells.map(([x, y, z]) => String([x, y, z])));
+        const done = turnObject(state, target, quarters, player, step, ctx.view.pos, (r) => generate(state, r));
+        if (typeof done === 'string') { problem = done; fail(done); break; }
+        const { obj, shift } = done;
+        if (!lifted.every((l) => roomFor(state, shift(l.at)))) { problem = `There isn't room to turn the ${target.name} with what is inside`; fail(problem); break; }
+        putDown(state, lifted, shift);
+        step.carried = lifted.map((l) => [l.at, shift(l.at)]);
+        // A chest it was built with stays one of its blocks, still paid for.
+        const built = lifted.filter((l) => own.has(String(l.at)));
+        for (const l of built) {
+          const at = shift(l.at);
+          obj.cells = [...obj.cells.filter((c) => String(c.slice(0, 3)) !== String(at)), [...at, l.block]];
+          obj.replaced.push([...at, B.air]);
+        }
+        after = () => {
+          for (const l of built) {
+            const item = blockItem(l.block)!;
+            if (target.paid?.[item]) (obj.paid ??= {})[item] = Math.min(target.paid[item], (obj.paid[item] ?? 0) + 1);
+          }
+        };
+        state.addObject(obj, newTransaction(player));
+        lifted = [];
+        stages = done.stages;
+        current.set(String(p.target), obj);
+        state.lastBy.set(player, obj.id);
+        const which = { left: ' to the left', right: ' to the right', around: ' around', toward_me: ' to face you' }[way];
+        ok(`I turned the ${target.name}${which}`, { objectId: obj.id, position: centreOf(obj) });
         break;
       }
       case 'remove_object': {
@@ -319,13 +435,24 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (size < 1 || size > 5) { fail(`It's already as ${size > 5 ? 'big' : 'small'} as I can make it`); break; }
         const material = (v.action === 'recolor_object' ? p.material : recipe.args.material) as MaterialId;
         const next: Recipe = { ...recipe, args: { ...recipe.args, size, material } };
+        const pieces = piecesIn(state, target);
         state.erase(target, step);
+        if (recipe.plan) {
+          const done = buildPlan(state, ctx, step, player, recipe.plan, next.args, MAX_EDITS, target.id);
+          if (typeof done === 'string') { problem = done; fail(done); break; }
+          stages = done.stages;
+          done.obj = refit(pieces, done.obj);
+          current.set(String(p.target), done.obj);
+          state.lastBy.set(player, done.obj.id);
+          ok(`I rebuilt the ${done.obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: done.obj.id, position: centreOf(done.obj) });
+          break;
+        }
         const g = generateClear(state, next, ctx);
         const name = v.action === 'recolor_object' ? `${label(material)} ${label(recipe.kind)}` : target.name;
-        const obj = state.stamp(g.cells, {
+        const obj = refit(pieces, state.stamp(g.cells, {
           kind: target.kind, name, by: player, natural: false, recipe: g.recipe, baseY: target.baseY,
           center: [g.recipe.args.x, g.recipe.args.z],
-        }, step, target.id);
+        }, step, target.id));
         current.set(String(p.target), obj);
         state.lastBy.set(player, obj.id);
         ok(`I rebuilt the ${obj.name}${v.action === 'resize_object' ? `, ${String(p.change)} now` : ''}`, { objectId: obj.id, position: centreOf(obj) });
@@ -334,13 +461,38 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'add_door': {
         const target = object(p.target);
         if (!target || target.natural) { fail(target ? `A ${target.name} can't have a door` : "I can't find that any more"); break; }
-        if (state.intact(target).some((c) => BLOCKS[c[3]]?.shape?.family === 'door')) { fail(`The ${target.name} already has a door`); break; }
+        // A big build has doors inside already: it can have one more, through its wall.
+        const planned = target.recipe?.type === 'plan';
+        if (planned ? target.recipe!.shape === 'door' : state.intact(target).some((c) => BLOCKS[c[3]]?.shape?.family === 'door')) { fail(`The ${target.name} already has a door`); break; }
         const door = doorSpot(state, ctx, target);
         if (!door) { fail(`I can't find a wall on this side of the ${target.name} where a door fits`); break; }
         const obj = state.amend(target, door, step);
+        if (planned) obj.recipe = { ...obj.recipe!, shape: 'door' };
         current.set(String(p.target), obj);
         state.lastBy.set(player, obj.id);
         ok(`I put a door on the ${obj.name}`, { objectId: obj.id, position: [door[0][0] + 0.5, door[0][1] + 1, door[0][2] + 0.5] });
+        break;
+      }
+      case 'add_furniture': {
+        // In survival, "make me a chair" with no building in mind is for the bag.
+        const made = namedPieces(ctx.said ?? '');
+        if (ctx.pip && bag && made.length === 1 && /\b(make|craft) me\b/i.test(ctx.said!) && !/\b(in|into|inside|to|here|house|cabin|tower)\b/i.test(ctx.said!)) {
+          const { piece, cloth, count } = made[0];
+          const { give, ...done } = ctx.pip.act('craft_item', { item: pieceItem(piece, cloth ?? 'white'), count: count ?? 1 });
+          out.results.push({ action: 'craft_item', ...done });
+          break;
+        }
+        const target = p.where === null ? buildingFor(state, ctx, player) : object(p.where);
+        if (!target) { fail(p.where === null ? "I don't see a house of mine close by. Ask me to build one first" : "I can't find that any more"); break; }
+        if (target.natural) { fail(`A ${target.name} has no room for furniture`); break; }
+        if (p.where === null) mendObject(state, target);
+        const plan = planFurniture(state, target, wantedPieces(ctx.said ?? '', String(p.piece), String(p.colour)), ctx.view.pos, bag);
+        if (typeof plan === 'string') { fail(plan); break; }
+        const obj = state.amend(target, plan.edits, step);
+        current.set(String(p.where), obj);
+        state.lastBy.set(player, obj.id);
+        const missed = plan.missed.length ? `. There was no room for the ${plan.missed.map((m) => (m === 'floor_lamp' ? 'lamp' : m)).join(' or the ')}` : '';
+        ok(`I put ${described(plan.placed)} in the ${obj.name}${missed}`, { objectId: obj.id, position: [plan.edits[0][0] + 0.5, plan.edits[0][1] + 0.5, plan.edits[0][2] + 0.5] });
         break;
       }
       case 'set_time': {
@@ -350,6 +502,17 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         state.setTime(next);
         out.timeChanged = true;
         ok(`I made it ${String(p.time)}`);
+        break;
+      }
+      case 'set_weather': {
+        if (!state.weatherOn) { fail('Weather is switched off in the menu'); break; }
+        const next = String(p.weather) as Weather;
+        tx.weather = [tx.weather?.[0] ?? state.weather.kind, next];
+        ctx.pip?.moved();
+        state.setWeather(next);
+        const here = fallsAt(state.seed, state.gen, Math.floor(ctx.view.pos[0]), Math.floor(ctx.view.pos[2]));
+        ok(next === 'clear' ? 'I made the sky clear' : !here ? `I made it ${next === 'storm' ? 'storm' : 'rain'}, but none falls here in the desert`
+          : next === 'storm' ? 'I made a storm with soft thunder' : here === 'snow' ? 'I made it snow, because it is cold here' : 'I made it rain');
         break;
       }
       case 'teleport_player': {
@@ -404,13 +567,17 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     if (!problem && bag) ({ problem, returned } = settle(bag, step, tx, v.action === 'clear_area'));
     if (problem) {
       state.revert(step);
+      // Worked out now that the world is as it was.
+      if (offer) problem += offer();
       putDown(state, lifted);
       current = before.current;
       if (before.last) state.lastBy.set(player, before.last); else state.lastBy.delete(player);
       out.results[out.results.length - 1] = { action: call.action, ok: false, message: problem };
       continue;
     }
+    after?.();
     if (returned && result.ok) result.message += ' and put the spare blocks in your bag';
+    out.stages.push(...stages);
     ctx.pip?.moved();
     tx.changes.push(...step.changes);
     tx.added.push(...step.added);

@@ -6,14 +6,22 @@ import { checkText, checkWithModel, refusal, type BlockReason, type GuardOptions
 import { SessionMemory } from './memory.js';
 import type { Persona } from './persona.js';
 import { writeReply } from './reply.js';
-import { segment } from './segment.js';
-import { decideStep } from './steps.js';
-import type { ActionCall, ActionSpec, Decision, ExecResult, OnProgress, Reply, TraceEntry, TurnEngine, TurnInput } from './types.js';
+import { reasonsFor, sayLimit } from './limits.js';
+import { isPlace, isWhere, mentions, type Mentioned } from './refs.js';
+import { joinNames, segment } from './segment.js';
+import { clean, timesSaid, YES } from './words.js';
+import type { StepResult } from './steps.js';
+import { HOPS, styleOf } from './styles/index.js';
+import type { ActionCall, ActionGroup, ActionSpec, Decision, ExecResult, Limited, OnProgress, Reply, Thinking, TraceEntry, TurnEngine, TurnInput } from './types.js';
 import { checkCall } from './validate.js';
 import { describeCall } from './describe.js';
 
 export interface PipelineOptions {
   actions: readonly ActionSpec[];
+  /** The kinds of request, for the styles that ask for that first. */
+  groups: readonly ActionGroup[];
+  /** How it decides when a turn doesn't say. */
+  thinking: Thinking;
   persona: Persona;
   deciders: readonly Decider[];
   /** Writes replies and helps to split requests. Null: templates and rules only. */
@@ -27,6 +35,63 @@ export interface PipelineOptions {
   maxSteps: number;
   maxCalls: number;
   minProbability: number;
+}
+
+/** Where it went, such as build, build_structure, castle. */
+function pathOf(result: StepResult, actions: readonly ActionSpec[]): string[] {
+  const limited = result.kind === 'clarify' ? result.limited : undefined;
+  const call = result.kind === 'call' ? result.call : undefined;
+  const action = call?.action ?? limited?.action;
+  const spec = actions.find((a) => a.id === action);
+  const main = Object.entries(spec?.params ?? {}).find(([, p]) => p.kind === 'choice' && p.default === undefined)?.[0];
+  const value = limited?.option ?? (main && call ? String(call.params[main]) : undefined);
+  const path = result.path ?? [];
+  return [
+    ...path, ...(action && path.at(-1) !== action ? [action] : []), ...(value ? [value] : []),
+    ...(limited ? ["can't be done now"] : result.kind === 'clarify' ? ['asks'] : result.kind === 'chat' && path.at(-1) !== 'chat' ? ['chat'] : []),
+  ];
+}
+
+/** What the last sentence that was about something of this kind was about. */
+function earlierIn(told: { text: string; calls: ActionCall[] }[], refType: string, actions: readonly ActionSpec[], candidates: TurnInput['context']['candidates']): Mentioned | undefined {
+  for (const { text, calls } of [...told].reverse()) {
+    for (const call of [...calls].reverse()) {
+      const params = Object.entries(actions.find((a) => a.id === call.action)?.params ?? {});
+      const target = params.find(([name, p]) => p.kind === 'ref' && p.refType === refType && !isPlace(p) && typeof call.params[name] === 'string');
+      if (target) return { ids: [call.params[target[0]] as string] };
+      // It was only just asked for, so it can't be pointed at yet.
+      const makes = params.some(([, p]) => isPlace(p)) && params.some(([, p]) => p.kind === 'choice') && !params.some(([, p]) => p.kind === 'ref' && !isPlace(p));
+      if (makes) return { made: true };
+    }
+    const named = mentions(text, refType, candidates);
+    if (named) return named;
+  }
+  return undefined;
+}
+
+/** For a sentence with "it" in it: what that is, in place of what is pointed at. */
+function withIt(context: AskContext, text: string, told: { text: string; calls: ActionCall[] }[], actions: readonly ActionSpec[], candidates: TurnInput['context']['candidates']): AskContext {
+  if (!told.length || !/\b(it|that|this|them|those|these)\b/i.test(text)) return context;
+  for (const refType of new Set(candidates.filter((c) => !isPlace({ kind: 'ref', label: '', refType: c.refType })).map((c) => c.refType))) {
+    const named = earlierIn(told, refType, actions, candidates);
+    if (!named || !('ids' in named)) continue;
+    const { focus: _, ...rest } = context;
+    return { ...rest, it: candidates.find((c) => c.id === named.ids[0])!.label };
+  }
+  return context;
+}
+
+/** The same thing said twice in one message. Another house is another house, but one undo is enough, and gone is gone. */
+function sameAgain(a: ActionCall, b: ActionCall, spec: ActionSpec): boolean {
+  if (a.action !== b.action) return false;
+  if (spec.readsAll) return true;
+  const params = Object.entries(spec.params);
+  const once = params.every(([name, p]) => (p.kind === 'ref' ? !isWhere(name, p) : p.kind === 'choice' && !params.some(([, q]) => q.kind === 'ref')));
+  return once && params.every(([name]) => a.params[name] === b.params[name]);
+}
+function takeOver(to: ActionCall, from: ActionCall, name: string): void {
+  to.params[name] = from.params[name]!;
+  to.defaulted = to.defaulted!.filter((n) => n !== name);
 }
 
 export const sessionOf = (input: TurnInput) => input.sessionId ?? input.speaker;
@@ -78,41 +143,97 @@ export class LocalEngine implements TurnEngine {
   }
 
   private async plan(input: TurnInput, context: AskContext, lastCall: ActionCall | undefined, client: ChatClient | null, onProgress: OnProgress): Promise<Decision> {
-    const { actions, persona, memory, maxSteps, maxCalls, minProbability } = this.options;
+    const { actions, groups, thinking: usual, persona, memory, maxSteps, maxCalls, minProbability } = this.options;
     const { candidates } = input.context;
+    const thinking = input.thinking ?? {};
+    const style = styleOf(thinking.style, usual.style);
+    const filter = thinking.filter ?? usual.filter ?? true;
+    const hopLimit = thinking.hopLimit ?? usual.hopLimit ?? HOPS.default;
+    const names = thinking.deciders ?? usual.deciders;
+    const chain = names ? this.chain.only(names) : this.chain;
+    const start = performance.now();
     const trace: TraceEntry[] = [];
-    const { steps, cut } = await segment(input.text, actions, maxSteps, client, trace);
+    const { steps, cut } = await segment(joinNames(input.text, actions), actions, maxSteps, style.splitsItself || (names && !names.includes('llm')) ? null : client, trace);
     onProgress({ stage: 'understanding' });
+    const offered = memory.takeOffer(sessionOf(input));
+    if (offered && YES.test(clean(input.text))) {
+      const checked = checkCall(offered, actions, candidates);
+      const why = Object.entries(offered.params).map(([name, v]) => reasonsFor(input.limits, offered.action, name)[String(v)]).find(Boolean);
+      if (why) return { kind: 'clarify', calls: [], question: sayLimit(why), trace };
+      if ('call' in checked) return { kind: 'act', calls: [checked.call], trace: [...trace, { stage: 'path', decider: 'code', answer: ['yes', ...pathOf({ kind: 'call', call: checked.call }, actions)], note: 'what was offered just before' }] };
+    }
 
     const calls: ActionCall[] = [];
     const questions: string[] = [];
+    const limited: Limited[] = [];
+    /** Each sentence and what came of it, for "it" in the ones after. */
+    const told: { text: string; calls: ActionCall[] }[] = [];
     const knownIds = new Set(Object.values(lastCall?.params ?? {}).filter((v) => typeof v === 'string'));
     for (const [step, text] of steps.entries()) {
       const index = calls.length - 1;
       const last = index >= 0 ? { call: calls[index]!, index } : lastCall ? { call: lastCall } : undefined;
       const changeable = last && actions.find((a) => a.id === last.call.action && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
-      const result = await decideStep(this.chain, {
-        text, step, actions, candidates, context, sure: minProbability, helper: persona.name,
+      const earlier = (refType: string) => earlierIn(told, refType, actions, candidates);
+      const found = await style.decide(chain, {
+        text, step, actions, groups, candidates, context: withIt(context, text, told, actions, candidates), earlier, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), ...(input.fixes ? { fixes: input.fixes } : {}), sure: minProbability, helper: persona.name,
         previous: (refType) => memory.previous(sessionOf(input), refType, candidates, input.history),
         ...(changeable ? { last } : {}),
         ...(index >= 0 ? { earlierCall: index } : {}),
       }, trace);
-      if (result.kind === 'clarify') questions.push(result.question);
-      if (result.kind !== 'call') continue;
-      const checked = checkCall(result.call, actions, candidates, knownIds);
-      if ('problem' in checked) {
-        trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: checked.problem });
-        questions.push('Can you say that another way?');
-      } else if (result.replaces !== undefined) calls[result.replaces] = checked.call;
-      else if (calls.length < maxCalls) calls.push(checked.call);
-      else trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: `more than ${maxCalls} calls` });
+      const own: ActionCall[] = [];
+      told.push({ text, calls: own });
+      for (const result of found) {
+        trace.push({ stage: 'path', step, decider: 'code', answer: pathOf(result, actions) });
+        if (result.kind === 'clarify') {
+          questions.push(result.question);
+          if (result.limited) limited.push(result.limited);
+        }
+        if (result.kind !== 'call') continue;
+        const checked = checkCall(result.call, actions, candidates, knownIds);
+        if ('problem' in checked) {
+          trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: checked.problem });
+          questions.push('Can you say that another way?');
+          continue;
+        }
+        const { call } = checked;
+        if (result.replaces !== undefined) {
+          calls[result.replaces] = call;
+          continue;
+        }
+        const spec = actions.find((a) => a.id === call.action)!;
+        const same = calls.find((c) => sameAgain(c, call, spec));
+        if (same) {
+          if (spec.readsAll) for (const name of Object.keys(spec.params)) if (same.defaulted?.includes(name) && !call.defaulted?.includes(name)) takeOver(same, call, name);
+          trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: 'said twice, so done once' });
+          continue;
+        }
+        own.push(call);
+        for (let times = Object.keys(spec.params).length ? 1 : timesSaid(text); times > 0; times--) {
+          if (calls.length < maxCalls) calls.push(call);
+          else trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: `more than ${maxCalls} calls` });
+        }
+      }
+    }
+    trace.push({
+      stage: 'style', decider: 'code', answer: style.id, ms: Math.round(performance.now() - start),
+      note: `${input.limits && Object.keys(input.limits).length ? `lists ${filter ? 'without' : 'with'} what can't be done` : 'nothing ruled out'}${style.id === 'graph' ? `, ${hopLimit} hops at most` : ''}`,
+    });
+
+    // Only one thing is offered, and only if it wasn't done already.
+    const [only] = limited;
+    const fix = limited.length === 1 ? input.fixes?.[`${only!.action}.${only!.param}`]?.[only!.option] : undefined;
+    if (fix && !calls.some((c) => c.action === fix.call.action)) {
+      memory.offer(sessionOf(input), { action: fix.call.action, params: { ...fix.call.params } });
+      const at = questions.findIndex((q) => q.startsWith(sayLimit(only!.reason)));
+      questions[at] = `${questions[at]} I can ${fix.offer}. Shall I?`;
     }
 
     const focus = this.focusOf(calls, input);
-    const question = questions[0] ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
+    // What can't be done is said before anything is asked.
+    const question = (limited.length ? [...new Set(questions)].filter((q) => limited.some((l) => q.startsWith(sayLimit(l.reason)))).slice(0, 2).join(' ') : questions[0]) ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
     return {
       kind: calls.length ? 'act' : question ? 'clarify' : 'chat',
-      calls, trace, ...(focus ? { focus } : {}), ...(question ? { question } : {}),
+      calls, trace, ...(focus ? { focus } : {}), ...(question ? { question } : {}), ...(limited.length ? { limited } : {}),
     };
   }
 

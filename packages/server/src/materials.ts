@@ -2,15 +2,15 @@
  * Survival's rule for Pip: blocks come out of the bag, and go back only when something paid for is taken down, so none
  * are ever made from nothing. Water, leaves, flowers and tilling are free.
  */
-import { BLOCKS, blockItem, closedForm, itemDef } from '@speech-craft/shared';
+import { BLOCKS, blockItem, closedForm, itemDef, type Edit } from '@speech-craft/shared';
 import { addItem, copySlots, countItems, takeItems, type Slots } from './inventory';
 import type { Change, Transaction } from './state';
 
-type Counts = Record<string, number>;
+export type Counts = Record<string, number>;
 
-const FREE = new Set(['air', 'water', 'leaves', 'flower', 'soil']);
+const FREE = new Set(['air', 'water', 'leaves', 'flower', 'soil', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles', 'fern', 'toadstool', 'reeds', 'bluebell', 'tulip', 'seashell']);
 /** Things that can't be collected as they are may be paid for with what you do get. */
-const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt' };
+const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt', moss_grass: 'dirt', litter: 'dirt' };
 
 /** The top of a door comes with the bottom. */
 const isTop = (block: number) => { const s = BLOCKS[block]?.shape; return s?.family === 'door' && s.half === 1; };
@@ -18,8 +18,14 @@ export const costs = (block: number): boolean => { const key = blockItem(block);
 const payers = (block: string): string[] => (ALSO[block] ? [block, ALSO[block]] : [block]);
 const add = (to: Counts, item: string, n: number) => { if (n) to[item] = (to[item] ?? 0) + n; };
 const keyOf = (block: number) => blockItem(block)!;
+/** What these blocks cost, where all of them are new. */
+export function priceOf(blocks: Iterable<number>): Counts {
+  const price: Counts = {};
+  for (const block of blocks) if (costs(block)) add(price, keyOf(block), 1);
+  return price;
+}
 
-function listed(missing: Counts): string {
+export function listed(missing: Counts): string {
   const parts = Object.entries(missing).map(([key, n]) => {
     const names = payers(key).map((k) => itemDef(k)!.name.toLowerCase());
     return `${n} more ${names.join(' or ')}`;
@@ -38,25 +44,37 @@ function apply(bag: Slots, delta: Counts): string | null {
   return null;
 }
 
-/** Takes what these blocks cost from a copy of what is held. Fills `paid` and returns the change to the bag. */
-function pay(bag: Slots, need: Counts, paid: Counts, delta: Counts): string | null {
-  const have = countItems(bag);
-  for (const [item, n] of Object.entries(delta)) have[item] = (have[item] ?? 0) + n;
+/** What is still missing to pay for this. Takes from `have`, and tells `used` about each item. */
+export function shortOf(have: Counts, need: Counts, used: (item: string, n: number) => void = () => {}): Counts {
   const missing: Counts = {};
   // Blocks with only one way to pay go first.
   for (const [block, wanted] of Object.entries(need).sort(([a], [b]) => payers(a).length - payers(b).length)) {
     let n = wanted;
     for (const item of payers(block)) {
-      const used = Math.min(n, have[item] ?? 0);
-      if (!used) continue;
-      have[item] -= used;
-      add(paid, item, used);
-      add(delta, item, -used);
-      n -= used;
+      const taken = Math.min(n, have[item] ?? 0);
+      if (!taken) continue;
+      have[item] -= taken;
+      used(item, taken);
+      n -= taken;
     }
     if (n) add(missing, block, n);
   }
+  return missing;
+}
+
+/** Takes what these blocks cost from a copy of what is held. Fills `paid` and returns the change to the bag. */
+function pay(bag: Slots, need: Counts, paid: Counts, delta: Counts): string | null {
+  const have = countItems(bag);
+  for (const [item, n] of Object.entries(delta)) have[item] = (have[item] ?? 0) + n;
+  const missing = shortOf(have, need, (item, n) => { add(paid, item, n); add(delta, item, -n); });
   return Object.keys(missing).length ? `I need ${listed(missing)} for that` : null;
+}
+
+/** Whether the bag has the blocks to put these down, for offering only what can be paid for. */
+export function affords(bag: Slots, edits: readonly Edit[], get: (x: number, y: number, z: number) => number): boolean {
+  const need: Counts = {};
+  for (const [x, y, z, b] of edits) if (costs(b) && get(x, y, z) !== b) add(need, keyOf(b), 1);
+  return !pay(bag, need, {}, {});
 }
 
 export interface Settled { problem: string | null; returned: boolean }

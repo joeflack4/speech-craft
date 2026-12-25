@@ -36,7 +36,8 @@ function world(mode: 'survival' | 'creative' = 'survival', state = new GameState
   const sent: ServerMessage[] = [];
   const player: GamePlayer = { id: 'p1', name: 'Ana', pos: [...stand], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
   const game = new Game(state, stand, { players: () => [player], send: (_p, m) => sent.push(m), broadcast: (m) => sent.push(m), flushEdits: () => {} });
-  game.changeSettings({ mode });
+  // No animals wandering through the field by chance.
+  game.changeSettings({ mode, features: { animals: { on: false } } });
   game.joined(player);
   const run = (seconds: number) => { for (let i = 0; i < Math.round(seconds); i++) game.tick(1); };
   const bag = () => bagOf(game, player);

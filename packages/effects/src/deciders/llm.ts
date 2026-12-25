@@ -25,7 +25,7 @@ export class LlmDecider implements Decider {
       ...(q.kind === 'score' ? { min: q.min, max: q.max } : {}),
       ...(q.kind === 'yesno' && q.yes ? { yes: q.yes, no: q.no } : {}),
     }));
-    const facts = JSON.stringify({ earlier_messages: context.earlier, last_thing_done: context.last, user_points_at: context.focus, surroundings: context.summary });
+    const facts = JSON.stringify({ earlier_messages: context.earlier, last_thing_done: context.last, already_planned: context.planned, it_means: context.it, user_points_at: context.focus, surroundings: context.summary });
     const user = `<questions>\n${JSON.stringify(list)}\n</questions>\n${quoted('context', facts)}\n${quoted('message', text)}`;
     const { data, costUsd, tokens } = await this.client.json(SYSTEM, user, 40 + questions.length * 40);
     const answers: Record<string, Answer> = {};

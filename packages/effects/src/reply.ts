@@ -38,7 +38,7 @@ const asksForHelp = (text: string) => /\b(what (can|could|do) you do|what can i 
 
 /** Always works, says only what is known. */
 export function template(input: TurnInput, decision: Decision, results: ExecResult[] | undefined, { actions, persona }: ReplyTools): { reply: string; emote: Emote } {
-  if (decision.kind === 'clarify') return { reply: decision.question ?? `Can you say that another way? ${describeBriefly(actions)}`, emote: 'confused' };
+  if (decision.kind === 'clarify') return { reply: decision.question ?? `Can you say that another way? ${describeBriefly(actions)}`, emote: decision.limited ? 'sorry' : 'confused' };
   if (decision.kind === 'act') {
     const { done, failed } = outcome(decision, results, actions, input.context.candidates);
     const also = decision.question ? ` ${decision.question}` : '';
@@ -48,7 +48,7 @@ export function template(input: TurnInput, decision: Decision, results: ExecResu
     const start = ongoing ? 'Okay!' : results ? 'All done!' : 'On it!';
     return failed.length
       ? { reply: `${ended(capital(joined(done)))} But one thing didn't work. ${ended(failed.map(capital).join('. '))}${also}`, emote: 'sorry' }
-      : { reply: `${start} ${ended(capital(joined(done)))}${also}`, emote: also ? 'confused' : 'happy' };
+      : { reply: `${start} ${ended(capital(joined(done)))}${also}`, emote: decision.limited ? 'sorry' : also ? 'confused' : 'happy' };
   }
   const said = core(input.text, persona.name).text;
   const text = clean(input.text);
@@ -96,6 +96,7 @@ export async function writeReply(input: TurnInput, decision: Decision, results: 
   if (!client) return byTemplate();
   // Bad news comes in fixed words: a model may smooth it over.
   if (failed.length) return byTemplate('something failed');
+  if (decision.limited) return byTemplate("something can't be done now");
 
   const facts = JSON.stringify({ done: done.length ? done : undefined, only_just_started: done.length && !results ? true : undefined, ask_the_user: decision.question, surroundings: input.context.summary.slice(0, 500) });
   const earlier = input.history.slice(-6).map((h) => `${h.role === 'agent' ? persona.name : 'User'}: ${h.text.slice(0, 200)}`).join('\n');
@@ -105,9 +106,9 @@ export async function writeReply(input: TurnInput, decision: Decision, results: 
     const { data, costUsd } = await client.json(system(persona), `${quoted('facts', facts)}\n${earlier ? `${quoted('earlier', earlier)}\n` : ''}${quoted('message', input.text)}`, 140);
     const emote = EMOTES.find((e) => e === data.emote) ?? fallback.emote;
     written = { reply: typeof data.reply === 'string' ? data.reply.trim() : '', emote };
-    trace.push({ stage: 'reply', decider: 'llm', answer: written.reply, ms: Math.round(performance.now() - start), costUsd });
+    trace.push({ stage: 'reply', decider: 'llm', answer: written.reply, request: true, ms: Math.round(performance.now() - start), costUsd });
   } catch (error) {
-    trace.push({ stage: 'reply', decider: 'llm', ms: Math.round(performance.now() - start), note: `failed: ${reason(error)}` });
+    trace.push({ stage: 'reply', decider: 'llm', request: true, ms: Math.round(performance.now() - start), note: `failed: ${reason(error)}` });
     return byTemplate();
   }
 

@@ -26,7 +26,7 @@ function find(said: string, settings: WorldSettings, makeable: (item: string) =>
 }
 
 /** Names that take an "s" when there are several. */
-const COUNTED = new Set(['stick', 'log', 'flower', 'diamond', 'apple', 'arrow', 'moonroot', 'puffgourd', 'sapling']);
+const COUNTED = new Set(['stick', 'log', 'flower', 'diamond', 'apple', 'arrow', 'moonroot', 'puffgourd', 'sapling', 'ladder', 'door', 'gate', 'trapdoor']);
 export const name = (item: string, n = 1) => `${itemDef(item)!.name.toLowerCase()}${n > 1 && COUNTED.has(item) ? 's' : ''}`;
 export const listed = (parts: string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 const needs = (r: CraftRecipe) => listed(Object.entries(r.inputs).map(([item, n]) => `${n} ${name(item, n)}`));

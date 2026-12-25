@@ -21,6 +21,10 @@ export interface ActionSpec {
   done?: string;
   /** How sure (0 to 1) the agent has to be before doing this. For actions that are hard to take back. */
   minProbability?: number;
+  /** The game reads the whole message for this one, such as a list of furniture, so one call does for all of it. */
+  readsAll?: true;
+  /** It may come with `parts`, which the game checks itself. */
+  takesParts?: true;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */
   groups?: string[];
 }
@@ -29,6 +33,9 @@ export interface ActionSpec {
 export interface ActionGroup { id: string; label: string; hint: string; examples: string[]; parent?: string }
 
 export interface Candidate { id: string; refType: string; label: string; focused?: boolean; distance?: number; meta?: Record<string, unknown> }
+
+/** See `Thinking` in the library. */
+export interface Thinking { style?: string; hopLimit?: number; filter?: boolean; deciders?: string[] }
 
 export interface TurnInput {
   text: string;
@@ -40,6 +47,10 @@ export interface TurnInput {
    * `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. What isn't listed is fine.
    */
   limits?: Record<string, Record<string, string>>;
+  /** For some of those: what would make it possible. `offer` follows "I can", such as "make 8 ladders first". */
+  fixes?: Record<string, Record<string, { call: { action: string; params: ActionCall['params'] }; offer: string }>>;
+  /** How to work out what the message asks for. The agent's own way by default. */
+  thinking?: Thinking;
   /** Whose memory to use for "it" and "make it bigger". */
   sessionId?: string;
 }
@@ -53,6 +64,8 @@ export interface ActionCall {
   near?: { call: number } | { candidate: string };
   /** Parameters the user didn't mention, so they hold a default. */
   defaulted?: string[];
+  /** For `build_plan`: parts made up one at a time, in place of a ready-made plan. Checked by `planFromChoices`. */
+  parts?: { part: string; place: string; size: number; material: string }[];
 }
 
 export type Emote = 'happy' | 'thinking' | 'confused' | 'excited' | 'sorry' | 'neutral';
@@ -80,6 +93,8 @@ export interface Decision {
   focus?: string;
   blocked?: { reason: string };
   question?: string;
+  /** What was asked for but can't be done now, and why. */
+  limited?: { action: string; param: string; option: string; reason: string }[];
   trace: unknown[];
 }
 

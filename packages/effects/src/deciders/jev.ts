@@ -1,5 +1,6 @@
 import { DailyBudget, estimateTokens } from '../budget.js';
 import { plainAddress } from '../chat.js';
+import { OTHER } from '../intents.js';
 import { DeciderError, type Answer, type AskContext, type AskResult, type Decider, type Option, type Question } from '../decider.js';
 
 export const JEV_URL = 'https://api.typesafe.ai';
@@ -73,6 +74,8 @@ function toState(text: string, context: AskContext): Record<string, unknown> {
     message: text,
     ...(context.earlier?.length ? { earlier_messages: context.earlier } : {}),
     ...(context.last ? { last_thing_done: context.last } : {}),
+    ...(context.planned?.length ? { already_planned: context.planned } : {}),
+    ...(context.it ? { it_means: context.it } : {}),
     ...(context.focus ? { user_points_at: context.focus } : {}),
     ...(context.summary ? { surroundings: context.summary } : {}),
   };
@@ -101,7 +104,7 @@ export function toJev(questions: Question[]): Record<string, JevQuestion> {
     }
     if (q.mayBeUnstated && out[q.id]) {
       // This wording and its criteria were compared with others on the live API: it told "somewhere cozy to live" from "build something" best.
-      const names = q.kind === 'choice' ? q.options.slice(0, 40).map((o) => o.label).join(', ') : q.ask;
+      const names = q.kind === 'choice' ? q.options.filter((o) => o.id !== OTHER).slice(0, 40).map((o) => o.label).join(', ') : q.ask;
       out[statedId(q.id)] = {
         type: 'noul',
         instructions: q.kind === 'choice' ? `Does the \`message\` name or describe one of these: ${names}?` : `Does the \`message\` say or describe the answer to this: ${names}`,
@@ -120,12 +123,18 @@ export function fromJev(questions: Question[], sent: Record<string, any>): Recor
     const answer = sent[q.id];
     const stated = sent[statedId(q.id)]?.noul;
     if (q.mayBeUnstated && isShare(stated) && stated < 0.5) {
-      answers[q.id] = { value: null, probability: 1 - stated };
+      const other = q.kind === 'choice' && answer?.choice === OTHER ? answer.probabilities?.[OTHER] : undefined;
+      answers[q.id] = isShare(other) && other >= 0.5 ? { value: OTHER, probability: other } : { value: null, probability: 1 - stated };
     } else if (q.kind === 'yesno' && answer?.type === 'noul' && isShare(answer.noul)) {
       answers[q.id] = { value: answer.noul >= 0.5, probability: answer.noul };
     } else if (q.kind === 'choice' && answer?.type === 'choice' && typeof answer.choice === 'string') {
       const probability = answer.probabilities?.[answer.choice] ?? answer.confidence;
-      if (isShare(probability)) answers[q.id] = { value: answer.choice, probability };
+      if (!isShare(probability)) continue;
+      answers[q.id] = { value: answer.choice, probability };
+      if (q.role === 'intent') {
+        answers[q.id]!.ranked = Object.entries((answer.probabilities ?? {}) as Record<string, unknown>).filter((e): e is [string, number] => isShare(e[1]))
+          .sort((a, b) => b[1] - a[1]).map(([value, p]) => ({ value, probability: p }));
+      }
     } else if (q.kind === 'score' && answer?.type === 'score' && answer.probabilities && typeof answer.probabilities === 'object') {
       // The likeliest level, not the average: the average of "1 or 5" is a 3 that nobody meant.
       const best = Object.entries(answer.probabilities as Record<string, unknown>).filter((e): e is [string, number] => isShare(e[1])).sort((a, b) => b[1] - a[1])[0];

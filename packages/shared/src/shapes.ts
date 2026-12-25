@@ -1,6 +1,7 @@
 /** What shaped blocks (doors, ladders, stairs, slabs, fences, gates, trapdoors) look like, bump into and do. */
-import { B, BLOCKS, isSolid } from './blocks';
+import { B, BLOCKS, isSolid, isFlower } from './blocks';
 import { SHAPE_FAMILIES, shapeId } from './shape-table';
+import { furnitureBoxes, furniturePartner, furniturePlacement, furnitureTurn, furnitureWhyNot } from './furniture';
 import { HEIGHT } from './terrain';
 import { FACING_DIR, type Edit, type Facing, type Vec3 } from './types';
 
@@ -24,7 +25,7 @@ export const toggled = (id: number): number => { const s = BLOCKS[id]!.shape!; r
 /** The same block shut, so that an opened door still counts as the one that was built. */
 export const closedForm = (id: number): number => (id === B.wet_soil ? B.soil : canOpen(id) && BLOCKS[id].shape!.open ? toggled(id) : id);
 /** Where a block can be put without wiping anything out. */
-export const isReplaceable = (id: number): boolean => id === B.air || id === B.water || id === B.flower;
+export const isReplaceable = (id: number): boolean => id === B.air || id === B.water || isFlower(id);
 /** Something a door or a slab can rest on: a whole block, or one with a full top. */
 export const holdsUp = (id: number): boolean => {
   const s = BLOCKS[id]?.shape;
@@ -40,8 +41,15 @@ export function doorPartner(get: GetBlock, id: number, [x, y, z]: Vec3): Vec3 | 
   return other?.family === 'door' && other.half !== s.half && other.facing === s.facing ? at : undefined;
 }
 
-/** Which sides a fence here reaches out to, as bits for n, e, s, w. 0 for anything but a fence. */
+/** The other cell of a door, a bed or a wardrobe. */
+export const partnerOf = (get: GetBlock, id: number, at: Vec3): Vec3 | undefined => doorPartner(get, id, at) ?? furniturePartner(get, id, at);
+
+/**
+ * What the shape of a block takes from its neighbours: the sides a fence reaches out to, as bits for n, e, s, w, or how
+ * far round furniture is turned by what is beside it. 0 for anything else.
+ */
 export function fenceJoins(get: GetBlock, id: number, x: number, y: number, z: number): number {
+  if (BLOCKS[id]?.furniture) return furnitureTurn(get, id, x, y, z);
   if (BLOCKS[id]?.shape?.family !== 'fence') return 0;
   let joins = 0;
   for (let i = 0; i < 4; i++) {
@@ -94,6 +102,12 @@ const made = new Map<number, readonly Box[]>();
 function boxesOf(id: number, joins: number, bump: boolean): readonly Box[] {
   const block = BLOCKS[id];
   const s = block?.shape;
+  if (block?.furniture) {
+    const key = id * 32 + joins * 2 + (bump ? 1 : 0);
+    let boxes = made.get(key);
+    if (!boxes) made.set(key, (boxes = furnitureBoxes(id, joins, bump)));
+    return boxes;
+  }
   if (!s) return block?.kind === 'cube' || (!bump && block && block.kind !== 'air') ? CUBES : NONE;
   const key = id * 32 + joins * 2 + (bump ? 1 : 0);
   let boxes = made.get(key);
@@ -205,6 +219,7 @@ export function placedBlock(held: number, facing: Facing, high: boolean): number
 
 /** Why a shaped block can't go there, in words for the player, or null if it can. */
 export function whyNot(get: GetBlock, [x, y, z, id]: Edit): string | null {
+  if (BLOCKS[id]?.furniture) return furnitureWhyNot(get, [x, y, z, id]);
   const s = BLOCKS[id]?.shape;
   if (!s) return null;
   if (!isReplaceable(get(x, y, z))) return 'There is something there already';
@@ -244,6 +259,7 @@ export function looseTorches(get: GetBlock, [x, y, z]: Vec3): Vec3[] {
  */
 export function placement(get: GetBlock, held: number, facing: Facing, hit: { block: Vec3; adjacent: Vec3; point: Vec3 }): Edit[] | string {
   const [x, y, z] = hit.adjacent;
+  if (BLOCKS[held]?.furniture) return furniturePlacement(get, held, facing, hit.adjacent);
   if (BLOCKS[held]?.shape?.family === 'torch') {
     // On the wall that was clicked, or else standing on the floor.
     const wall = FACINGS.findIndex((f) => FACING_DIR[f][0] === hit.block[0] - x && FACING_DIR[f][1] === hit.block[2] - z);

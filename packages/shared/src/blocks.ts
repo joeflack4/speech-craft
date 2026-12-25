@@ -3,9 +3,10 @@
  * Ids are handed out in ranges, so features built at the same time don't clash:
  *   0-20 the first blocks, 21-29 survival (21-25 are the torch's), 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
  *   80-99 farming (crop-table.ts),
- *   100-199 shaped blocks.
+ *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts), 200-215 the woods, grounds and plants of the newer lands.
  */
 import { FARM_BLOCKS } from './crop-table';
+import { FURNITURE_BLOCKS, type Furniture, type FurnitureKey } from './furniture-table';
 import { SHAPED_BLOCKS, type Shape, type ShapeFamily } from './shape-table';
 
 /** `shape` blocks fill only part of their cell; see shapes.ts. */
@@ -28,6 +29,8 @@ export interface BlockDef {
   /** The item that places it, when several blocks share one, such as the directions of a door. */
   item?: string;
   shape?: Shape;
+  /** A shaped block that is furniture. */
+  furniture?: Furniture;
   /** The mod it belongs to. Hidden while that is off. */
   mod?: string;
 }
@@ -54,6 +57,21 @@ function ore(id: number, key: string, name: string, colour: number, tier: Tier, 
 }
 function storage(id: number, key: string, name: string, colour: number, tier: Tier): BlockDef {
   return def(id, key, name, colour, colour, colour, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier } });
+}
+
+/** Walked through and drawn as crossed leaves, like the flower. */
+function sprout(id: number, key: string, name: string, colour: number): BlockDef {
+  return def(id, key, name, colour, colour, colour, 'flower', { dig: { seconds: 0.05 } });
+}
+function wood(id: number, key: string, name: string, end: number, bark: number): BlockDef {
+  return def(id, key, name, end, bark, end, 'cube', { dig: { seconds: 3, tool: 'axe' } });
+}
+function foliage(id: number, key: string, name: string, colour: number): BlockDef {
+  return def(id, key, name, colour, colour, colour, 'cube', { dig: { seconds: 0.35, tool: 'shears' } });
+}
+/** Ground with its own cover on top: digging it gives dirt. */
+function cover(id: number, key: string, name: string, colour: number): BlockDef {
+  return def(id, key, name, colour, 0x9a6247, 0xa3603f, 'cube', { dig: { seconds: 0.9, tool: 'shovel', drops: [{ item: 'dirt', count: 1 }] } });
 }
 
 function plant(id: number, key: string, name: string, colour: number): BlockDef {
@@ -104,6 +122,23 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   plant(74, 'pinchfern', 'Pinchfern', 0x3fae6a),
   ...FARM_BLOCKS,
   ...SHAPED_BLOCKS,
+  ...FURNITURE_BLOCKS,
+  foliage(200, 'willow_leaves', 'Willow Leaves', 0x8db65a),
+  wood(201, 'jungle_log', 'Jungle Wood Log', 0xd29a62, 0x8a4b36),
+  foliage(202, 'jungle_leaves', 'Jungle Leaves', 0x1f8f5f),
+  wood(203, 'amber_log', 'Amber Wood Log', 0xe0b878, 0x8c6a5c),
+  foliage(204, 'amber_leaves', 'Amber Leaves', 0xd9662f),
+  foliage(205, 'gold_leaves', 'Gold Leaves', 0xe8b32e),
+  foliage(206, 'pine_needles', 'Pine Needles', 0x2b6e68),
+  def(207, 'mud', 'Mud', 0x6e5a50, 0x6e5a50, 0x6e5a50, 'cube', { dig: { seconds: 0.75, tool: 'shovel' } }),
+  cover(208, 'moss_grass', 'Moss Grass', 0x2e9e4f),
+  cover(209, 'litter', 'Leaf Litter', 0xb8793c),
+  sprout(210, 'fern', 'Fern', 0x3fa65c),
+  sprout(211, 'toadstool', 'Toadstool', 0xc96f8e),
+  sprout(212, 'reeds', 'Reeds', 0x9fb45a),
+  sprout(213, 'bluebell', 'Bluebell', 0x6f86e8),
+  sprout(214, 'tulip', 'Tulip', 0xf0527a),
+  sprout(215, 'seashell', 'Seashell', 0xf6c9b4),
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -132,16 +167,26 @@ export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Rec
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
-  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily,
+  | 'willow_leaves' | 'jungle_log' | 'jungle_leaves' | 'amber_log' | 'amber_leaves' | 'gold_leaves' | 'pine_needles' | 'mud' | 'moss_grass' | 'litter'
+  | 'fern' | 'toadstool' | 'reeds' | 'bluebell' | 'tulip' | 'seashell'
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily | FurnitureKey,
   number
 >;
 
 export const isBlockId = (id: unknown): id is number => typeof id === 'number' && Object.hasOwn(BLOCKS, id);
 export const isPlant = (id: number): boolean => BLOCKS[id]?.kind === 'plant';
 export const isCrop = (id: number): boolean => BLOCKS[id]?.kind === 'crop';
+const LOGS = new Set([B.log, B.jungle_log, B.amber_log]);
+const LEAVES = new Set([B.leaves, B.willow_leaves, B.jungle_leaves, B.amber_leaves, B.gold_leaves, B.pine_needles]);
+export const isLog = (id: number): boolean => LOGS.has(id);
+export const isLeaves = (id: number): boolean => LEAVES.has(id);
+/** The flower and the other small plants that stand like it. */
+export const isFlower = (id: number): boolean => BLOCKS[id]?.kind === 'flower';
+/** Ground that a hoe tills and seeds hide in. */
+export const isEarth = (id: number): boolean => id === B.grass || id === B.dirt || id === B.moss_grass || id === B.litter || id === B.mud;
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
 /** Blocks that shine, drawn at full brightness. */
-export const glows = (id: number): boolean => id === B.lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;
+export const glows = (id: number): boolean => id === B.lamp || id === B.floor_lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;
 /** Blocks that completely hide the face behind them. */
 export const isOpaque = (id: number): boolean => BLOCKS[id]?.kind === 'cube' && id !== B.glass;
 export const blockName = (id: number): string => BLOCKS[id]?.name ?? 'Unknown';

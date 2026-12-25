@@ -46,7 +46,8 @@ export interface ClientGame {
   music(id: string, track: string | null): void;
   /** Shows a feature's own window, such as an inventory, and frees the mouse. Esc closes it. */
   openPanel(content: HTMLElement, onClose?: () => void): void;
-  closePanel(): void;
+  /** `byEsc` when the Esc key closed it: the mouse is then captured once the key is up. */
+  closePanel(byEsc?: boolean): void;
   readonly panelOpen: boolean;
   readonly menuOpen: boolean;
   closeMenu(): void;

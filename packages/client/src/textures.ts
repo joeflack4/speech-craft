@@ -1,6 +1,8 @@
 /** Original block art, drawn procedurally into one atlas at startup. */
 import { B, BLOCKS, BLOCK_LIST, blockBoxes, hash, shapeId } from '@speech-craft/shared';
 import { farmPaint } from './farm-art';
+import { landPaint, landTops } from './land-art';
+import { furnitureIcon, furniturePaint } from './furniture-art';
 import { plantPaint } from './garden-art';
 import {
   ATLAS_COLS, TILE_CHEST_TOP, TILE_FURNACE_TOP, TILE_GRASS_TOP, TILE_LOG_TOP, TILE_WORKBENCH_TOP, tileFor,
@@ -212,13 +214,16 @@ export function makeAtlas(): HTMLCanvasElement {
       default:
         if (ores[block.id]) paint = ores[block.id];
         else if (farmPaint(block.id)) paint = farmPaint(block.id)!;
+        else if (landPaint(block.id)) paint = landPaint(block.id)!;
         else if (used[block.id]) paint = used[block.id];
+        else if (block.furniture) paint = furniturePaint(block.id) ?? paint;
         else if (block.kind === 'plant') paint = plantPaint(block.key);
         else if (block.shape) paint = shapePaint(block.shape.family, block.shape.half, c);
         else if (block.key.startsWith('wool')) paint = (x, y) => rgb(c, ((x + y) % 4 < 2 ? 0.96 : 1.04) + hash(block.id, x, y) * 0.06 - 0.03);
     }
     tile(block.id, paint);
   }
+  for (const [index, paint] of landTops) tile(index, paint);
   tile(TILE_GRASS_TOP, meadow);
   tile(TILE_LOG_TOP, (x, y) => {
     const d = Math.hypot(x - 7.5, y - 7.5);
@@ -265,7 +270,8 @@ export function blockIcon(atlas: HTMLCanvasElement, block: number): HTMLCanvasEl
     ctx.drawImage(atlas, (tile % ATLAS_COLS) * S + sx, Math.floor(tile / ATLAS_COLS) * S + sy, w, h, dx, dy, dw, dh);
   };
   const family = BLOCKS[block].shape?.family;
-  if (family === 'door') {
+  if (BLOCKS[block].furniture) furnitureIcon(ctx, atlas, block);
+  else if (family === 'door') {
     draw(shapeId('door', 0, 1), 0, 0, S, S, 4, 0, 8, 8);
     draw(block, 0, 0, S, S, 4, 8, 8, 8);
   } else if (!family || family === 'ladder' || family === 'trapdoor' || family === 'torch') draw(block, 0, 0, S, S, 0, 0);

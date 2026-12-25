@@ -1,6 +1,6 @@
 /**
  * The ids of shaped blocks, one for each family, direction, half and open state. They are in saved worlds, so these numbers
- * never change. A family's id is `base + facing + facings * (half + halves * open)`. 165-199 are free. The torch's five are 21-25.
+ * never change. A family's id is `base + facing + facings * (half + halves * open)`. 165-199 are furniture. The torch's five are 21-25.
  */
 import type { BlockDef, Dig } from './blocks';
 

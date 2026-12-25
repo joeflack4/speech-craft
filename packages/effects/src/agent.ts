@@ -7,12 +7,16 @@ import { checkReply, checkText, type GuardOptions } from './guard.js';
 import { SessionMemory } from './memory.js';
 import { PIP, type Persona } from './persona.js';
 import { LocalEngine } from './pipeline.js';
-import type { ActionSpec, Agent, Decision, ExecResult, Execute, OnProgress, ProgressEvent, Reply, TraceEntry, TurnEngine, TurnInput, TurnResult } from './types.js';
+import type { ActionGroup, ActionSpec, Agent, Decision, ExecResult, Execute, OnProgress, ProgressEvent, Reply, Thinking, TraceEntry, TurnEngine, TurnInput, TurnResult } from './types.js';
 import { checkCall, checkCatalogue } from './validate.js';
 
 export interface AgentOptions {
   /** Everything the agent can do. It can never do anything else. */
   actions: ActionSpec[];
+  /** The kinds of request, in a tree if some have a parent. The styles other than "flat" ask for these first. */
+  groups?: ActionGroup[];
+  /** How it decides, unless a turn says otherwise. */
+  thinking?: Thinking;
   /** Does a call in the app. Used by `handle`. Without it, `handle` only returns the calls. */
   execute?: Execute;
   persona?: Partial<Persona>;
@@ -38,12 +42,15 @@ export interface AgentOptions {
 
 export function createAgent(options: AgentOptions): Agent {
   const { actions, execute } = options;
-  checkCatalogue(actions);
+  const groups = options.groups ?? [];
+  checkCatalogue(actions, groups);
   const fromEnv = options.deciders !== undefined && options.client !== undefined && options.engine !== undefined ? null : backendsFromEnv(options.env);
   const given = options.deciders ?? fromEnv!.deciders;
   const maxCalls = options.maxCalls ?? 4;
   const local = new LocalEngine({
     actions,
+    groups,
+    thinking: options.thinking ?? {},
     persona: { ...PIP, ...options.persona },
     deciders: given.some((d) => d instanceof RulesDecider) ? given : [...given, new RulesDecider()],
     client: options.client === undefined ? fromEnv!.client : options.client,

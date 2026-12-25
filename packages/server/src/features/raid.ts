@@ -3,8 +3,8 @@
  * built near the players, who chase them off. What is broken goes on a list (raid-damage.ts) and can all be put back.
  */
 import {
-  B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, doorPartner, entityKind, heightAt, looseTorches, unstick,
-  waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled,
+  B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, partnerOf, entityKind, heightAt, looseTorches, unstick,
+  waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled, isLeaves,
 } from '@speech-craft/shared';
 import { standAt } from '../creature-path';
 import { boxKind } from '../containers';
@@ -96,11 +96,11 @@ export function breakable(game: Game, at: Vec3): boolean {
   const block = game.getBlock(x, y, z);
   const kind = BLOCKS[block]?.kind;
   // Torches are too small to hit: they come down with what holds them.
-  if ((kind !== 'cube' && kind !== 'shape') || block === B.leaves || isTilled(block) || BLOCKS[block].shape?.family === 'torch' || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
+  if ((kind !== 'cube' && kind !== 'shape') || isLeaves(block) || isTilled(block) || BLOCKS[block].shape?.family === 'torch' || boxKind(block) || BLOCKS[block].dig?.seconds === Infinity) return false;
   const { state } = game;
   if (y <= 1 || !state.world.placed(x, y, z) || state.broken.has(cellKey(x, y, z)) || y <= lie(state, x, z)) return false;
   if (scenery(state.ownerOf(x, y, z))) return false;
-  const half = doorPartner(state.get, block, at);
+  const half = partnerOf(state.get, block, at);
   return !holdsSomeone(game, at) && !(half && holdsSomeone(game, half));
 }
 
@@ -160,7 +160,7 @@ function blow(game: Game, raid: Raid, at: Vec3, amount: number): void {
   const need = options(game).toughness;
   if (c.points < need) return crack(game, at, c.points / need, block);
   const owner = game.state.ownerOf(...at);
-  const half = doorPartner(game.state.get, block, at);
+  const half = partnerOf(game.state.get, block, at);
   let broke = 0;
   for (const cell of half ? [at, half] : [at]) {
     if (!breakBlock(game.state, cell)) continue;

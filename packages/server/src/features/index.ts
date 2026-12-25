@@ -10,4 +10,9 @@ import './creatures';
 import './garden';
 import './raid';
 import './animals';
+import './furniture';
 import './pip';
+import './plans';
+import './weather';
+// What Pip can't build with what is in the bag.
+import '../build-limits';

@@ -2,7 +2,7 @@
  * Blocks that hold items: chests and furnaces. What is in them is saved with the world by position. The block and its
  * contents only ever move together, so nothing is lost or copied. The rules for players are in features/containers.ts.
  */
-import { B, fuelSeconds, isCrop, isPlant, isTilled, isReplaceable, itemDef, smeltRecipe, type Vec3 } from '@speech-craft/shared';
+import { B, fuelSeconds, isCrop, isPlant, isTilled, isReplaceable, itemDef, smeltRecipe, type Vec3, isLeaves } from '@speech-craft/shared';
 import { newSlots, type Slots } from './inventory';
 import type { Change, GameState, Transaction, WorldObject } from './state';
 
@@ -115,7 +115,7 @@ export function overwritten(state: GameState, changes: readonly Change[]): strin
 }
 
 /** Whether a block being carried somewhere can be put down there. */
-export const roomFor = (state: GameState, at: Vec3): boolean => at[1] > 0 && (isReplaceable(state.get(...at)) || state.get(...at) === B.leaves);
+export const roomFor = (state: GameState, at: Vec3): boolean => at[1] > 0 && (isReplaceable(state.get(...at)) || isLeaves(state.get(...at)));
 
 export interface Lifted { at: Vec3; block: number; box?: Box }
 

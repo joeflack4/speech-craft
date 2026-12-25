@@ -53,6 +53,12 @@ export class Canvas {
     this.cells.set(`${x},${y},${z}`, [x, y, z, block]);
   }
 
+  /** Whether something solid has been drawn there. */
+  has(u: number, v: number, w: number): boolean {
+    const [x, z] = this.world(u, w);
+    return !!this.cells.get(`${x},${this.base + v},${z}`)?.[3];
+  }
+
   fill(u0: number, v0: number, w0: number, u1: number, v1: number, w1: number, block: number): void {
     for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) for (let w = w0; w <= w1; w++) this.set(u, v, w, block);
   }
