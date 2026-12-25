@@ -58,6 +58,10 @@ The **Developer** section of the menu is only for the player on the computer tha
 
 ## Play in a browser, or with other players
 
+**Play in a browser with friends, nothing to install:** open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge and type the invite code the owner gave you. It is invite-only. The first visit after a quiet spell takes a few seconds longer, while the server wakes. Pip uses his simple offline rules there. [How it is hosted](docs/hosting.md).
+
+To run it yourself instead:
+
 ```sh
 npm install
 npm run build
