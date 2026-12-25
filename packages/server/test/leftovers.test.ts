@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  B, BLOCKS, BLOCK_LIST, PLAN_IDS, STRUCTURES, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, placement, shapeId,
+  B, BLOCKS, BLOCK_LIST, MOSSLING, PLAN_IDS, STRUCTURES, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, placement, shapeId,
   type ActionCall, type Edit, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { boxAt, boxKind, containersIn } from '../src/containers';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
 import '../src/features';
+import { spawnCreature } from '../src/features/creatures';
 import { breakable } from '../src/features/raid';
 import { dropLoose } from '../src/features/shaped-blocks';
 import { Game, type GamePlayer } from '../src/game';
@@ -234,6 +235,25 @@ describe('recolouring a house with a full chest in it', () => {
     expect(run({ action: 'undo_last', params: {} }).ok).toBe(true);
     expect(have()).toEqual(before);
     untouched();
+  });
+});
+
+describe('creatures and the garden', () => {
+  const lying = (game: Game) => game.entities.filter((e) => e.def.item).map((e) => e.state.item);
+  it.each([['a pinch', false], ['a puff', true]] as const)('leave something when beaten by %s', (_how, flies) => {
+    const { game } = arena('survival');
+    const fern = game.spawn('garden_pinchfern', [3.5, 41, 3.5])!;
+    const by = flies ? game.spawn('garden_breezebell', [5.5, 41, 3.5])! : fern;
+    const moss = spawnCreature(game, MOSSLING, [3.5, 41, 4.5])!;
+    game.damageEntity(moss, 999, { entity: by });
+    expect(lying(game)).toHaveLength(1);
+  });
+  it('leave nothing when something else gets them', () => {
+    const { game } = arena('survival');
+    const other = spawnCreature(game, MOSSLING, [3.5, 41, 3.5])!;
+    game.damageEntity(spawnCreature(game, MOSSLING, [3.5, 41, 4.5])!, 999, { entity: other });
+    game.damageEntity(other, 999, { cause: 'a fall' });
+    expect(lying(game)).toEqual([]);
   });
 });
 

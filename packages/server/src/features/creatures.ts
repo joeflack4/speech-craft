@@ -210,9 +210,9 @@ function think(e: Entity, game: Game): void {
   else walkTo(game, e, t.pos);
 }
 
-/** What a beaten creature leaves on the ground, if a player beat it. */
-export function loot(game: Game, pos: Vec3, stack: Stack, killer?: GamePlayer): void {
-  if (killer && game.settings.mode === 'survival') dropItem(game, pos, stack);
+/** What a beaten creature leaves on the ground, if a player or something planted beat it. */
+export function loot(game: Game, pos: Vec3, stack: Stack, won: boolean): void {
+  if (won && game.settings.mode === 'survival') dropItem(game, pos, stack);
 }
 
 for (const c of CREATURES) {
@@ -235,7 +235,7 @@ for (const c of CREATURES) {
     died(e, game, by) {
       if (mindOf(e).noDrops) return;
       const { item, min, max } = c.drop;
-      loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, by.player);
+      loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, !!(by.player || by.entity?.def.planted));
     },
   });
 }
