@@ -38,3 +38,14 @@ jobs:
       - name: Container log
         if: failure()
         run: docker logs speech-craft || true
+      - name: Get the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Real browsers playing together
+        run: npm run e2e
+      - name: Keep screenshots and page messages
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: e2e/artifacts
+          if-no-files-found: ignore
