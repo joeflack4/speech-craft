@@ -144,6 +144,7 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   plant(72, 'rootknot', 'Rootknot', 0x8a6a45),
   plant(73, 'syrupmoss', 'Syrupmoss', 0xd9a63a),
   plant(74, 'pinchfern', 'Pinchfern', 0x3fae6a),
+  plant(75, 'bangleberry', 'Bangleberry', 0xff7f6a),
   ...FARM_BLOCKS,
   ...SHAPED_BLOCKS,
   ...FURNITURE_BLOCKS,
@@ -200,7 +201,7 @@ export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Rec
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
   | 'willow_leaves' | 'jungle_log' | 'jungle_leaves' | 'amber_log' | 'amber_leaves' | 'gold_leaves' | 'pine_needles' | 'mud' | 'moss_grass' | 'litter'
   | 'fern' | 'toadstool' | 'reeds' | 'bluebell' | 'tulip' | 'seashell'
-  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | `${'furnace' | 'furnace_lit' | 'chest'}_${'n' | 'e' | 'w'}` | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily | FurnitureKey,
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | `${'furnace' | 'furnace_lit' | 'chest'}_${'n' | 'e' | 'w'}` | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'bangleberry' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily | FurnitureKey,
   number
 >;
 

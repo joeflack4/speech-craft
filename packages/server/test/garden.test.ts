@@ -11,7 +11,7 @@ import '../src/features';
 import { overwritten } from '../src/containers';
 import { drops } from '../src/dropped-items';
 import { chooseTarget, dice, spawnCreature } from '../src/features/creatures';
-import { isGrown, plantAt, plants } from '../src/features/garden';
+import { dewOf, isGrown, plantAt, plants } from '../src/features/garden';
 import { Game, type GamePlayer } from '../src/game';
 import { addItem, bagOf, countItems } from '../src/inventory';
 import { launch } from '../src/projectiles';
@@ -21,7 +21,7 @@ import { GameState } from '../src/state';
 
 const F = 40;
 const UP = F + 1;
-const [dewcup, breezebell, rootknot, syrupmoss, pinchfern] = PLANTS;
+const [dewcup, breezebell, rootknot, syrupmoss, pinchfern, bangleberry] = PLANTS;
 let now = 1_000_000;
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -36,7 +36,8 @@ function garden({ mode = 'creative', on = true, state = new GameState(1337) } = 
   const sent: ServerMessage[] = [];
   const players: GamePlayer[] = [];
   const game = new Game(state, [0.5, UP, -100], { players: () => players, send: (_p, m) => sent.push(m), broadcast: (m) => sent.push(m), flushEdits: () => {} });
-  game.changeSettings({ mode, mods: { [GARDEN]: on } });
+  // Planting is free here; the costs have their own tests below.
+  game.changeSettings({ mode, mods: { [GARDEN]: on }, features: { [GARDEN]: { costs: false, cooldown: false, trickle: 0 } } });
   const player: GamePlayer = { id: 'p1', name: 'Ana', pos: [0.5, UP, 0.5], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
   players.push(player);
   game.joined(player);
@@ -85,7 +86,7 @@ describe('the mod switched off, on and off again', () => {
       expect(mine(bookRecipes(settings).map((r) => r.output.item))).toHaveLength(want);
       expect(mine(handRecipes(settings).map((r) => r.output.item))).toHaveLength(want);
       expect(mine(shownItems(settings).map((i) => i.id))).toHaveLength(want);
-      for (const name of ['dewcup', 'breezebell', 'rootknot', 'syrupmoss', 'pinchfern', 'glimmerdew', 'dew']) {
+      for (const name of ['dewcup', 'breezebell', 'rootknot', 'syrupmoss', 'pinchfern', 'bangleberry', 'glimmerdew', 'dew']) {
         const answer = recipeAnswer(`how do I make a ${name}?`, { ...settings, mode: 'survival' });
         if (settings === on) expect(answer, name).not.toBeNull(); else expect(answer, name).toBeNull();
       }
@@ -446,5 +447,92 @@ describe('two players', () => {
     b.ws.close();
     await server.close();
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('glimmerdew and waits in creative', () => {
+  const costly = () => {
+    const a = garden();
+    a.game.changeSettings({ features: { [GARDEN]: { costs: true, cooldown: true } } });
+    return a;
+  };
+
+  it('spends dew, and refuses a plant there is not enough for', () => {
+    const a = costly();
+    a.game.changeSettings({ features: { [GARDEN]: { start: 5, cooldown: false } } });
+    expect(a.place(breezebell, 2, 0)).toBe(true);
+    expect(dewOf(a.game, a.player)).toBe(2);
+    expect(a.place(breezebell, 3, 0)).toBe(false);
+    expect(a.place(rootknot, 3, 0)).toBe(true);
+    expect(dewOf(a.game, a.player)).toBe(0);
+  });
+
+  it('makes the same player wait before planting the same kind again', () => {
+    const a = costly();
+    expect(a.place(rootknot, 2, 0)).toBe(true);
+    expect(a.place(rootknot, 3, 0)).toBe(false);
+    expect(a.place(dewcup, 3, 0)).toBe(true);
+    a.run(rootknot.again + 0.2);
+    expect(a.place(rootknot, 4, 0)).toBe(true);
+  });
+
+  it('spends nothing on ground that is refused', () => {
+    const a = costly();
+    a.state.set(2, F, 0, B.stone);
+    expect(a.place(rootknot, 2, 0)).toBe(false);
+    expect(dewOf(a.game, a.player)).toBe(20);
+  });
+
+  it('trickles in, comes from a Dewcup, and is saved with the world', () => {
+    const a = costly();
+    a.game.changeSettings({ features: { [GARDEN]: { trickle: 2, start: 0 } } });
+    a.run(4.2);
+    expect(dewOf(a.game, a.player)).toBe(2);
+    a.game.changeSettings({ features: { [GARDEN]: { trickle: 0, costs: false } } });
+    const cup = a.grown(dewcup, 0, 1);
+    cup.state.dew = 3;
+    a.run(0.5);
+    expect([dewOf(a.game, a.player), cup.state.dew]).toEqual([5, 0]);
+    expect((a.game.data(GARDEN, () => ({ purse: {} as Record<string, number> }))).purse.ana).toBe(5);
+  });
+});
+
+describe('Bangleberry', () => {
+  it('waits, then bursts once on everything near, and is gone', () => {
+    const a = garden();
+    const berry = a.grown(bangleberry, 3, 0);
+    a.run(1);
+    expect(plants(a.game)).toContain(berry);
+    const near = a.mossling(4.5, 0.5);
+    const also = a.mossling(3.5, 2.5);
+    const far = a.mossling(9.5, 0.5);
+    a.run(1);
+    expect([near.hp < near.maxHp, also.hp < also.maxHp, far.hp === far.maxHp]).toEqual([true, true, true]);
+    expect(plants(a.game)).not.toContain(berry);
+    expect(a.state.get(3, UP, 0)).toBe(B.air);
+  });
+});
+
+describe('garden tuning', () => {
+  it('scales plant health and damage', () => {
+    const a = garden();
+    const knot = a.grown(rootknot, 2, 0);
+    a.game.changeSettings({ features: { [GARDEN]: { health: 200 } } });
+    expect([knot.hp, knot.maxHp]).toEqual([120, 120]);
+    a.game.changeSettings({ features: { [GARDEN]: { damage: 25 } } });
+    a.grown(pinchfern, -2, 0);
+    const c = a.mossling(-3, 0.5);
+    a.run(0.2);
+    expect(c.maxHp - c.hp).toBe(pinchfern.damage! / 4);
+  });
+
+  it('sends pests that leave players alone, and only with the mod on', () => {
+    const a = garden();
+    a.grown(rootknot, 2, 0);
+    a.game.message(a.player, 'garden:pests', {});
+    expect(a.game.entities.filter((e) => e.faction === 'hostile').length).toBeGreaterThan(0);
+    const off = garden({ on: false });
+    off.game.message(off.player, 'garden:pests', {});
+    expect(off.game.entities.filter((e) => e.faction === 'hostile')).toHaveLength(0);
   });
 });
