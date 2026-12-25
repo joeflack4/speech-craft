@@ -11,13 +11,14 @@ export function registerItemIcon(id: string, paint: IconPainter): void {
 }
 
 let atlas: HTMLCanvasElement | undefined;
+export const atlasCanvas = (): HTMLCanvasElement => (atlas ??= makeAtlas());
 export const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
 const WOOD = '#8a6236';
 
 export function itemIcon(id: string): HTMLCanvasElement {
   const item = itemDef(id);
   const paint = painters.get(id);
-  if (item?.block !== undefined && !paint) return blockIcon((atlas ??= makeAtlas()), item.block);
+  if (item?.block !== undefined && !paint) return blockIcon(atlasCanvas(), item.block);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 16;
   if (!item) return canvas;

@@ -4,6 +4,7 @@ import {
   ARROW, B, BLOCKS, KINDS, TOOL_MATERIALS, MIN_DRAW, RECHARGE, allItems, blockItem, bowShot, canOpen, itemDef, type ItemDef,
 } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
+import { blockCube, makeHand } from '../hand';
 import { css, itemIcon, registerItemIcon } from '../item-icons';
 import { para, settingControls, withInfo } from '../menu';
 import { CellLight } from '../light';
@@ -127,9 +128,7 @@ function model(id: string): THREE.Object3D | null {
   let object = made.get(id);
   if (!object) {
     if (cubed(item)) {
-      const def = BLOCKS[item.block!];
-      const faces = [def.side, def.side, def.top, def.bottom, def.side, def.side].map((color) => new THREE.MeshLambertMaterial({ color, userData: { shared: true } }));
-      object = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), faces);
+      object = blockCube(item.block!);
     } else {
       const { data } = itemIcon(id).getContext('2d')!.getImageData(0, 0, 16, 16);
       const solid = area(0, 0, 16, 16).filter(([x, y]) => data[(y * 16 + x) * 4 + 3] > 100);
@@ -205,6 +204,8 @@ const arm = new THREE.Group();
 const nocked = new THREE.Group();
 nocked.add(arrowModel(0.16));
 view.add(arm, nocked);
+/** Your own hand, made again for each world, as your colours come with your place in it. */
+let fist: THREE.Group | undefined;
 let swungAt = -Infinity;
 let leftHeld = false;
 /** When the bow started to be drawn, or 0. */
@@ -252,12 +253,18 @@ function poseOwn(game: ClientGame, dt: number): void {
     item?.scale.setScalar(0.19);
     nocked.position.set(0.045, -0.06, -0.34 + pull * 0.07);
   } else {
-    arm.position.set(0.19 - swing * 0.07, -0.13 - swing * 0.03, -0.29 - swing * 0.03);
+    arm.position.set(0.23 - swing * 0.09, -0.14 - swing * 0.03, -0.31 - swing * 0.03);
     arm.rotation.set(-swing * 1.1, 0, swing * 0.25);
     item?.rotation.set(0, solid ? 0.6 : Math.PI - 0.12, 0);
     item?.scale.setScalar(solid ? 0.11 : 0.17);
   }
   if (item) heldThings.get(id)?.own(arm, item);
+  if (!fist) view.add((fist = makeHand(game.me.id)));
+  // Under the thing it holds, and swinging with it. Empty, it rests in the corner.
+  fist.visible = !drawing && !heldThings.has(id);
+  const grip = !item ? [0.035, -0.005] : solid ? [0.022, -0.047] : [0.05, -0.055];
+  fist.position.set(arm.position.x + grip[0], arm.position.y + grip[1], arm.position.z - 0.005);
+  fist.rotation.copy(arm.rotation);
 }
 
 // ---------- other players ----------
@@ -299,6 +306,8 @@ registerClientFeature({
     game.scene.add(view);
     document.getElementById('hud')!.append(charge);
     shownBlock = -1;
+    if (fist) view.remove(fist);
+    fist = undefined;
   },
   settingsChanged() {
     shownBlock = -1;
