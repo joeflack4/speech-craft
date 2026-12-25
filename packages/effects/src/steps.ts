@@ -87,7 +87,7 @@ export async function choose(chain: DeciderChain, input: StepInput, menu: Menu, 
   const ask = async (question: Question) => (await chain.ask([question], input.text, input.context, trace, { stage: 'intent', step: input.step, ...at }))[menu.id] ?? NOTHING;
   const { question, short } = menuQuestion(menu, input);
   const answer = await ask(question);
-  return short && (answer.value === OTHER || answer.value === UNCLEAR || answer.probability < input.sure) ? ask(intentQuestion(menu, menu.options)) : answer;
+  return short && (answer.value === OTHER || answer.value === UNCLEAR || answer.probability < FITS) ? ask(intentQuestion(menu, menu.options)) : answer;
 }
 
 /** Every action in one list. */
@@ -171,16 +171,18 @@ async function askValues(chain: DeciderChain, input: StepInput, spec: ActionSpec
   const at = { stage: 'params' as const, step: input.step, ...(node === undefined ? {} : { node }), ...(hop === undefined ? {} : { hop }) };
   const answers = { ...known, ...(questions.length ? await chain.ask(questions, input.text, context, trace, at) : {}) };
   for (const { id } of also?.questions ?? []) if (answers[id]) also!.answers[id] = answers[id];
-  // Nothing on the short list fits: it may be one of those that can't be done now.
+  // Nothing on the short list fits well: it may be one of those that can't be done now, and those must not become another thing.
   const again = [...short].filter((name) => {
     const [a, p] = [answers[name], spec.params[name]!];
-    return !a || a.value === OTHER || (a.value === null ? p.kind === 'choice' && p.default === undefined : a.probability < LIKELY);
+    return !a || a.value === OTHER || (a.value === null ? p.kind === 'choice' && p.default === undefined : a.probability < FITS);
   });
   if (again.length) Object.assign(answers, await chain.ask(again.map((name) => valueQuestion(input, spec, name, true)!.question), input.text, context, trace, at));
   for (const name of again) if (answers[name]?.value === OTHER) delete answers[name];
   return answers;
 }
 
+/** Below this, an answer from a list with things left out is checked against the whole list. */
+const FITS = 0.7;
 /** Below this, a value is a guess, and the default is better. */
 const LIKELY = 0.4;
 const stated = (a: Answer | undefined): ParamValue | undefined => (a && a.value !== null && (typeof a.value === 'boolean' || a.probability >= LIKELY) ? a.value : undefined);

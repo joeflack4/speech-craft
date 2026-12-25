@@ -121,6 +121,11 @@ describe('leaving out what can\'t be done', () => {
     expect(lists[1]).toEqual(['house', 'tower', 'castle', 'bridge', 'wall', ...lists[1]!.slice(5)]);
     expect(d).toMatchObject({ kind: 'clarify', calls: [], limited: [{ action: 'build_structure', param: 'structure', option: 'castle', reason: 'you need 40 more stone' }] });
   });
+  it('looks at everything when the short list fits badly', async () => {
+    const m = model({ intent: [['build_structure', 0.9]], structure: [['house', 0.6], ['castle', 0.9]] });
+    const d = await agent('flat', [m.decider]).decide(turn('somewhere for a king to live', { limits }));
+    expect(d).toMatchObject({ calls: [], limited: [{ option: 'castle' }] });
+  });
   it('shows everything at once when something impossible is named', async () => {
     const m = model({ intent: [['build_structure', 0.9]], structure: [['castle', 0.9]] });
     await agent('flat', [m.decider]).decide(turn('build a castle', { limits }));

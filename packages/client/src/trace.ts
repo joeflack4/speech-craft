@@ -38,7 +38,7 @@ export function renderTrace(panel: HTMLElement, turn: { text: string; reply: str
     const said = [e.question ?? e.rule, short(e.answer)].filter(Boolean).join(' → ');
     row.append(
       el('td', `${e.stage ?? ''}${e.step !== undefined ? ` ${e.step + 1}` : ''}`),
-      el('td', `${e.hop !== undefined ? `${e.hop}. ` : ''}${e.node ?? ''}`),
+      el('td', `${e.hop !== undefined ? `${e.hop}. ` : ''}${(e.node ?? '').replace(/_/g, ' ')}`),
       el('td', decider, `who ${decider}`),
       el('td', [said, e.options && `${e.options.length} options`, e.note, e.unused && 'not needed'].filter(Boolean).join(' · ')),
       el('td', e.probability === undefined ? '' : `${Math.round(e.probability * 100)}%`),
