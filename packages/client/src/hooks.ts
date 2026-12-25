@@ -51,6 +51,8 @@ export interface ClientGame {
   readonly panelOpen: boolean;
   readonly menuOpen: boolean;
   closeMenu(): void;
+  /** Playing on the computer that runs the game. */
+  readonly host: boolean;
   /** The saved world we are in, or 'friend' when visiting someone else's. */
   readonly worldId: string;
 }
@@ -103,6 +105,8 @@ export interface MenuSection {
   title: string;
   /** Lower comes first. Below 0 goes at the top of the menu. Mods is 50 and Developer is 100. */
   order?: number;
+  /** Only for the player on the computer that hosts. */
+  host?: boolean;
   /** Fills the section. Called on entering a world and whenever its settings change. */
   render(root: HTMLElement, game: ClientGame): void;
 }

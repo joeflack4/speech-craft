@@ -35,10 +35,12 @@ function outline(cells: readonly number[]): THREE.Group {
     }
   }
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.22, depthWrite: false }));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.22, depthWrite: false, fog: false }));
   // Only where two faces meet at an angle, so walls and towers can be made out.
-  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, fog: false }));
   const edges = new THREE.Box3Helper(box, 0xffe28a);
+  // All of it shows, however short the view is.
+  (edges.material as THREE.LineBasicMaterial).fog = false;
   const group = new THREE.Group();
   group.add(mesh, lines, edges);
   return group;

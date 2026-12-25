@@ -3,8 +3,8 @@
  * is checked here, and nothing here does anything in creative.
  */
 import {
-  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, toolDrops,
-  type Edit, type ItemDef, type Vec3, isLeaves, isLog,
+  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, slabJoined, toolDrops,
+  type Edit, type ItemDef, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { dropBag, dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
@@ -108,6 +108,11 @@ const nearTrunk = (game: Game, [x, y, z]: Vec3) => {
   for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) if (isLog(game.getBlock(x + dx, y + dy, z + dz))) return true;
   return false;
 };
+
+type Mark = (game: Game, at: Vec3, drop: Stack) => Stack;
+const marks: Mark[] = [];
+/** For a block that gives back its item with something of its own on it, such as a hurt plant. */
+export const markDrops = (mark: Mark): void => { marks.push(mark); };
 
 /** What digging a block gives. Leaves sometimes turn into food instead, so placing them again is no food machine. */
 function drops(game: Game, at: Vec3, block: number, held?: ItemDef): { item: string; count: number }[] {
@@ -332,8 +337,10 @@ registerSystem({
     if (!survival(game)) return;
     const previous = game.getBlock(edit[0], edit[1], edit[2]);
     if (edit[3] === B.air) return dugLongEnough(game, player, edit);
-    if (!isBlockId(edit[3]) || !replaceable(previous) || !reaches(game, player, [edit[0], edit[1], edit[2]])) return false;
-    return heldItem(game, player)?.id === blockItem(edit[3]);
+    // A second slab makes a whole block: it is the slab that is used up.
+    const slab = slabJoined(previous, edit[3]);
+    if (!isBlockId(edit[3]) || !(slab || replaceable(previous)) || !reaches(game, player, [edit[0], edit[1], edit[2]])) return false;
+    return heldItem(game, player)?.id === (slab ?? blockItem(edit[3]));
   },
   edited(game, player, edit, previous) {
     if (!survival(game)) return;
@@ -347,7 +354,7 @@ registerSystem({
       const held = heldItem(game, player);
       let full = false;
       for (const drop of drops(game, [edit[0], edit[1], edit[2]], previous, held)) {
-        const left = addItem(bag, drop);
+        const left = addItem(bag, marks.reduce((stack, mark) => mark(game, [edit[0], edit[1], edit[2]], stack), drop));
         if (!left) continue;
         full = true;
         dropItem(game, [edit[0] + 0.5, edit[1] + 0.25, edit[2] + 0.5], left);

@@ -3,7 +3,7 @@
  * redo leave those placed since. They are noted as they are placed: the world alone can't tell them from restored land.
  */
 import {
-  B, CHUNK_SIZE, blockName, chunkIndex, closedForm, generateChunk, isSolid, looseTorches, type Edit, type GetBlock, type Vec3,
+  B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, blockName, chunkIndex, closedForm, generateChunk, holdsUp, isSolid, looseTorches, shapeId, type Edit, type GetBlock, type Vec3,
 } from '@speech-craft/shared';
 import type { Change, WorldObject } from './state';
 
@@ -74,6 +74,21 @@ export function guessHands(seed: number, gen: number, edits: readonly Edit[], wa
 export const inTheWayByHand = (block: number): string =>
   `Something built by hand is in the way (${blockName(block).toLowerCase()}), so I left everything as it was`;
 
+/** What the block at (x, y, z) held up and no longer does: torches, a door on it and ladders beside it. */
+function hung(get: GetBlock, [x, y, z]: Vec3): Vec3[] {
+  const now = get(x, y, z);
+  const out: Vec3[] = looseTorches(get, [x, y, z]);
+  const door = BLOCKS[get(x, y + 1, z)]?.shape;
+  if (door?.family === 'door' && !door.half && !holdsUp(now)) out.push([x, y + 1, z]);
+  if (!isSolid(now)) {
+    FACINGS.forEach((facing, i) => {
+      const [dx, dz] = FACING_DIR[facing];
+      if (get(x - dx, y, z - dz) === shapeId('ladder', i)) out.push([x - dx, y, z - dz]);
+    });
+  }
+  return out;
+}
+
 interface World { get: GetBlock; byHand(x: number, y: number, z: number): boolean; hands: Hands }
 
 /** The first hand-placed block these cells would replace, apart from those that belong to `own`. */
@@ -111,9 +126,9 @@ export function handLost(state: World, changes: readonly Change[], own?: WorldOb
   for (const [x, y, z, previous] of first.values()) {
     const now = state.get(x, y, z);
     if (closedForm(now) !== closedForm(previous) && theirs(x, y, z, previous)) return inTheWayByHand(previous);
-    // A torch of theirs that would fall off.
-    if (!isSolid(previous) || isSolid(now)) continue;
-    const loose = looseTorches(state.get, [x, y, z] as Vec3).find((p) => theirs(...p, state.get(...p)));
+    // Something of theirs that would fall down.
+    if (now === previous) continue;
+    const loose = hung(state.get, [x, y, z]).find((p) => theirs(...p, state.get(...p)));
     if (loose) return inTheWayByHand(state.get(...loose));
   }
   return null;

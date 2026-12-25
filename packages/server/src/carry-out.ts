@@ -2,7 +2,7 @@
 import type { ActionCall, Edit } from '@speech-craft/shared';
 import type { TurnContext } from './context';
 import { executeCalls, type ExecuteOutcome } from './executor';
-import { dropTorches } from './features/shaped-blocks';
+import { dropLoose } from './features/shaped-blocks';
 import { forgetFall } from './features/survival';
 import type { Game, GamePlayer } from './game';
 import { bagOf, sendBag } from './inventory';
@@ -13,8 +13,8 @@ export function carryOut(game: Game, player: GamePlayer, calls: readonly ActionC
   const { state } = game;
   const bag = game.settings.mode === 'survival' ? bagOf(game, player) : undefined;
   const outcome = executeCalls(state, calls, ctx, player.name, bag);
-  // Pip may have taken away what a torch was fixed to.
-  dropTorches(game, player, state.changedCells());
+  // Pip may have taken away what a door, a ladder or a torch was held by.
+  dropLoose(game, player, state.changedCells());
   const reveal = holdBack(state, outcome.stages, (edits: Edit[], source) => game.broadcast({ type: 'edits', edits, source }));
   if (bag) sendBag(game, player);
   if (outcome.timeChanged) game.broadcast({ type: 'time', time: state.time });

@@ -4,6 +4,7 @@ import { CHUNK_SIZE, HEIGHT, MAX_LIGHT, chunkKey, lightCost, lightFrom, lightInd
 import { litByCells, setLightSampler } from './light';
 import type { FromWorker, ToWorker } from './mesh.worker';
 import type { Layer, MeshData } from './mesher';
+import { tiled } from './tiled';
 
 const MAX_IN_FLIGHT = 4;
 
@@ -24,11 +25,11 @@ export class Chunks {
     map.colorSpace = THREE.SRGBColorSpace;
     const lit = { map, vertexColors: true };
     this.materials = {
-      solid: litByCells(new THREE.MeshLambertMaterial(lit)),
+      solid: tiled(litByCells(new THREE.MeshLambertMaterial(lit))),
       cutout: litByCells(new THREE.MeshLambertMaterial({ ...lit, alphaTest: 0.5, side: THREE.DoubleSide })),
-      water: litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide })),
-      glass: litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false })),
-      glow: new THREE.MeshBasicMaterial(lit),
+      water: tiled(litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide }))),
+      glass: tiled(litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false }))),
+      glow: tiled(new THREE.MeshBasicMaterial(lit)),
     };
     this.post({ type: 'init', seed, gen: world.gen, edits });
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.install(e.data);

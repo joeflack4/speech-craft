@@ -4,7 +4,7 @@ import {
   type Edit, type EntityChange, type EntityKind, type EntityState, type EntityView, type Faction, type PlayerInfo, type ServerMessage,
   type SettingValue, type Vec3, type Vitals, type World, type WorldEvent, type WorldSettings,
 } from '@speech-craft/shared';
-import { behaviours, clientMessages, systems, type HurtBy, type System } from './hooks';
+import { behaviours, clientMessages, hostMessages, systems, type HurtBy, type System } from './hooks';
 import { moveBody, type Body } from './physics';
 import type { GameState, WorldObject } from './state';
 
@@ -22,7 +22,11 @@ export interface GamePlayer extends PlayerInfo {
   vitals: Vitals;
   /** Came in with an invite code. */
   guest: boolean;
+  /** In a browser on another computer. */
+  away?: boolean;
 }
+/** On the computer that hosts the game. Only they have the Developer menu. */
+export const isHost = (player: GamePlayer): boolean => !player.guest && !player.away;
 
 export interface Entity extends EntityView, Body {
   readonly def: EntityKind;
@@ -336,6 +340,7 @@ export class Game {
   }
 
   message(player: GamePlayer, name: string, data: unknown): void {
+    if (hostMessages.has(name) && !isHost(player)) return;
     this.guard(name, () => clientMessages.get(name)?.(this, player, data));
     this.link.flushEdits();
   }

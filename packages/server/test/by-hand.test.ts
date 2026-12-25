@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { B, type ActionCall, type Vec3 } from '@speech-craft/shared';
+import { boxAt } from '../src/containers';
 import { addItem, countItems, newSlots, type Slots } from '../src/inventory';
 import { GameState, type WorldObject } from '../src/state';
 import { FLOOR, arena, plan, run, the } from './plans-kit';
@@ -110,6 +111,17 @@ describe('a field, and furniture', () => {
     expect(mine.length).toBeGreaterThan(3);
     on(state, 'add_door', obj);
     expect(gone(state, mine)).toBe(0);
+  });
+});
+
+describe('a change of material', () => {
+  it('keeps a chest they put inside, contents and all', () => {
+    const { state, obj } = withHouse();
+    const at = insideOf(state, obj);
+    place(state, [...at, B.chest]);
+    boxAt(state, 'chest', at).slots[0] = { item: 'log', count: 3 };
+    expect(on(state, 'recolor_object', obj, { material: 'brick' }).ok).toBe(true);
+    expect([state.get(...at), state.byHand(...at), boxAt(state, 'chest', at).slots[0]]).toEqual([B.chest, true, { item: 'log', count: 3 }]);
   });
 });
 
