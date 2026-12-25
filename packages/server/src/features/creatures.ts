@@ -2,8 +2,8 @@
  * Hostile creatures: when they appear and go, how they move and attack, and what they leave. All the numbers are in the
  * shared file. A raid or a mod uses `spawnCreature`, and `addTargets` to give them something else to go for.
  */
-import {
-  B, BLOCKS, CREATIVE_NIGHT, CREATURES, DUSTNIP, NIGHTS, SPORE, WORLD_LIMIT, DAY_SECONDS, creature, forwardFromYaw, isSolid,
+import { isWet,
+  calmAt, BLOCKS, CREATIVE_NIGHT, CREATURES, DUSTNIP, NIGHTS, SPORE, WORLD_LIMIT, DAY_SECONDS, creature, forwardFromYaw, isSolid,
   type Creature, type CreatureOptions, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { step, standAt, walkTo } from '../creature-path';
@@ -317,8 +317,8 @@ export function mayAppear(game: Game, kind: string, pos: Vec3): boolean {
   if (game.players.some((p) => Math.hypot(p.pos[0] - x, p.pos[1] - y, p.pos[2] - z) < NEAR)) return false;
   const floor = game.getBlock(Math.floor(x), Math.floor(y - 0.5), Math.floor(z));
   if (!isSolid(floor) || isLeaves(floor) || isLog(floor)) return false;
-  if (standAt(game, x, z, y, c) !== y || game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)) === B.water) return false;
-  return !inBuilding(game, pos) && isDark(game, pos) && game.players.every((p) => hidden(game, p, pos, c.height));
+  if (standAt(game, x, z, y, c) !== y || isWet(game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)))) return false;
+  return !calmAt(game.state.seed, game.state.gen, x, y, z) && !inBuilding(game, pos) && isDark(game, pos) && game.players.every((p) => hidden(game, p, pos, c.height));
 }
 
 /** A spot to try near a player: on the land above ground, or at about their height below it. */

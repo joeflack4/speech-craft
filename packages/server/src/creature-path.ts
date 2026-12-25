@@ -2,7 +2,7 @@
  * Getting somewhere on foot: straight there when the way is clear, otherwise a small path search over the blocks.
  * Creatures step up one block, drop at most three, swim, and never open doors.
  */
-import { B, bodyBumps, bumps, type Vec3 } from '@speech-craft/shared';
+import { isWet, bodyBumps, bumps, type Vec3 } from '@speech-craft/shared';
 import type { Entity, Game } from './game';
 import { SWIM_UP } from './physics';
 
@@ -21,7 +21,7 @@ const LOOK = 10;
 interface Size { width: number; height: number }
 
 const free = (game: Game, x: number, y: number, z: number, { width, height }: Size) => !bodyBumps(game.state.get, [x, y, z], width, height);
-const wet = (game: Game, x: number, y: number, z: number) => game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)) === B.water;
+const wet = (game: Game, x: number, y: number, z: number) => isWet(game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)));
 
 const swimming = (game: Game, x: number, y: number, z: number) => wet(game, x, y, z) || wet(game, x, y - 0.6, z);
 

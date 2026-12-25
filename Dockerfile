@@ -8,7 +8,7 @@ RUN npm ci && npm run build
 
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 DATA_DIR=/app/data
+ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 DATA_DIR=/app/data
 COPY --from=build /app/packages/server/dist ./packages/server/dist
 COPY --from=build /app/packages/client/dist ./packages/client/dist
 RUN mkdir -p /app/data && chown node:node /app/data

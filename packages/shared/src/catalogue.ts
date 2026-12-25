@@ -82,7 +82,7 @@ export const GROUPS: ActionGroup[] = [
   { id: 'craft', label: 'Craft an item', hint: 'Make a tool, weapon or other item for the bag from what the player carries', examples: ['make me a pickaxe', 'craft some torches'] },
   { id: 'fight', label: 'Fight or protect', hint: 'Attack creatures, defend the player, or stop fighting', examples: ['attack that mossling', 'protect me'] },
   { id: 'world', label: 'Change the whole world', hint: 'The time of day and the weather', examples: ['make it night', 'make it rain'] },
-  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, hand them a block, or bring or find an animal', examples: ['take me to the tower', 'give me glass'] },
+  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, hand them a block, bring or find an animal, or say where there is something to find', examples: ['take me to the tower', 'give me glass', 'is there anything to find here'] },
   { id: 'undo', label: 'Take back or bring back', hint: 'Undo or redo what the helper did last', examples: ['undo', 'I liked it better before'] },
 ];
 
@@ -105,12 +105,12 @@ export const CATALOGUE: ActionSpec[] = [
   },
   {
     id: 'plant_field', groups: ['nature', 'build'], title: 'Plant a field', done: 'I planted a field', minProbability: 0.55,
-    description: 'Till the ground and sow a field of crops to eat. Not flowers, trees or a flower garden.',
+    description: `Till the ground and sow a field of crops to eat, such as ${CROPS.map((c) => c.id).join(', ')}. Not flowers, trees or a flower garden.`,
     examples: ['plant a field here', 'sow a farm of crops'],
     params: { crop: { kind: 'choice', label: 'Crop', options: opts(['mixed', ...CROPS.map((c) => c.id)], { mixed: 'No crop was named' }), default: 'mixed' }, at },
   },
   {
-    id: 'move_object', groups: ['change'], title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
+    id: 'move_object', groups: ['change'], changes: { param: 'at', by: 'to' }, title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
     examples: ['move this tree', 'move the house over there'], params: { target, to: destination },
     done: 'I moved it',
   },
@@ -129,12 +129,12 @@ export const CATALOGUE: ActionSpec[] = [
     done: 'I made a copy',
   },
   {
-    id: 'recolor_object', groups: ['change'], title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
+    id: 'recolor_object', groups: ['change'], changes: { param: 'material', by: 'material' }, title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
     examples: ['make that house red', 'turn the tower into glass'],
     params: { target, material: { kind: 'choice', label: 'New material', options: opts(MATERIALS.filter((m) => m !== 'auto'), WORDS) } },
   },
   {
-    id: 'resize_object', groups: ['change'], title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
+    id: 'resize_object', groups: ['change'], changes: { param: 'size', by: 'change' }, title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
     examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']) } },
   },
   {

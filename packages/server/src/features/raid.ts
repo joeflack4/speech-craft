@@ -2,8 +2,8 @@
  * The enemy raid, started and stopped from the menu: waves of creatures come from outside and break what has been
  * built near the players, who chase them off. What is broken goes on a list (raid-damage.ts) and can all be put back.
  */
-import {
-  B, BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, partnerOf, entityKind, heightAt, looseTorches, unstick,
+import { isWet,
+  BLOCKS, MOSSLING, RAID_BADGE, RAID_MAX_BROKEN, RAID_WARNING, bumps, creature, partnerOf, entityKind, heightAt, looseTorches, unstick,
   waveKinds, waveSizes, type RaidOptions, type Vec3, isTilled, isLeaves,
 } from '@speech-craft/shared';
 import { standAt } from '../creature-path';
@@ -231,7 +231,7 @@ function entry(game: Game, raid: Raid, kind: string): Vec3 | undefined {
     const y = game.state.ground(Math.floor(x), Math.floor(z)) + 1;
     const pos: Vec3 = [x, y, z];
     if (Math.abs(y - player.pos[1]) > 10 || !away(pos) || game.state.world.placed(Math.floor(x), y - 1, Math.floor(z))) continue;
-    if (standAt(game, x, z, y, c) === y && game.getBlock(Math.floor(x), y, Math.floor(z)) !== B.water) return pos;
+    if (standAt(game, x, z, y, c) === y && !isWet(game.getBlock(Math.floor(x), y, Math.floor(z)))) return pos;
   }
   // Underground, or somewhere odd: any open spot nearby.
   for (let i = 0; i < 8; i++) {

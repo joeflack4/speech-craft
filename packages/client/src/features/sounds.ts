@@ -2,7 +2,7 @@
  * When each sound plays, worked out from what the game already knows: the server's messages, your own movement and the
  * mouse. It also shows on screen the warnings that come from out of view, so that nothing is told by sound alone.
  */
-import {
+import { isFlow, isWet,
   ARROW, B, BLOCKS, HEIGHT, PUFF, bookRecipes, creature, digSeconds, entityKind, grows, itemDef, knowsRecipe, plant, raycast, seaLevel,
   type ServerMessage, type Stack, type Vec3, unturned,
 } from '@speech-craft/shared';
@@ -34,7 +34,8 @@ function changed(game: ClientGame, edits: readonly (readonly [number, number, nu
   if (edits.length > 6) return;
   for (const [x, y, z, next] of edits) {
     const old = game.world.getBlock(x, y, z);
-    if (old === next || grows(old, next)) continue;
+    // Water running and drying makes no sound of its own.
+    if (old === next || grows(old, next) || isFlow(next) || (isFlow(old) && next === B.air)) continue;
     const key = `${x},${y},${z}`;
     if (own) mine.set(key, now());
     else if (now() - (mine.get(key) ?? -9) < 1.5) continue;
@@ -209,7 +210,7 @@ let digAt = 0;
 function move(game: ClientGame): void {
   const { player } = game;
   const pos: Vec3 = [...player.pos];
-  const water = blockAt(game, pos, 0.4) === B.water;
+  const water = isWet(blockAt(game, pos, 0.4));
   const step = last ? flat(last.pos, pos) : 0;
   const rise = last ? Math.abs(pos[1] - last.pos[1]) : 0;
   if (last && step < 2 && !player.flying && !game.me.vitals.dead) {
@@ -255,7 +256,7 @@ function waterNear(game: ClientGame): Vec3 | null {
   const [px, py, pz] = game.player.pos;
   for (let i = 0; i < 60; i++) {
     const at: Vec3 = [px + Math.random() * 14 - 7, py + Math.random() * 4 - 3, pz + Math.random() * 14 - 7];
-    if (blockAt(game, at) === B.water) return at;
+    if (isWet(blockAt(game, at))) return at;
   }
   return null;
 }

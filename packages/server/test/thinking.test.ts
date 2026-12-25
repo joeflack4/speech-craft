@@ -89,7 +89,7 @@ describe.each(STYLES.map((s) => s.id))('%s in the game', (style) => {
     expect(d.question).toMatch(/8 more ladder\. I can make \d+ ladders first\. Shall I\?$/);
     expect(d.calls).toEqual([]);
   });
-  it.each([['build a lighthouse', 'lighthouse', /white wool/], ['make a pond', 'pond', /sand/], ['give me glass', '', /collect blocks yourself/]])('says why not: %s', async (text, option, reason) => {
+  it.each([['build a lighthouse', 'lighthouse', /white wool/], ['make a pond', 'pond', /sand/], ['give me glass', 'glass', /^No glass just yet: .*collect blocks yourself/]])('says why not: %s', async (text, option, reason) => {
     const d = await ask('survival', text);
     expect(d).toMatchObject({ kind: 'clarify', calls: [], limited: [{ option }] });
     expect(d.question).toMatch(reason);

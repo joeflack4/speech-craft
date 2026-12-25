@@ -14,3 +14,5 @@
 .no-voice #mic, .no-voice #voicerow, .no-friends #joinfriend, .no-friends #invite { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #listening::before { animation: none; } }
 #forparents input[type=checkbox] { flex: none; }
+#forparents .key input { flex: 1; min-width: 0; }
+#forparents .key .controlrow { align-items: center; }

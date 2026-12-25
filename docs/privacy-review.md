@@ -25,10 +25,15 @@ How to read it:
 | The internet address of the computer that runs the game | The same services see it, as with any connection | Up to them |
 | Sound of a voice, with whisper | The computer that runs the game | Deleted as soon as it is text |
 | Sound of a voice, with the browser's speech service | The browser's maker, after a yes. That it leaves the computer is how these browsers are known to work; it can't be seen in our code | Up to them |
-| Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted. Sent to a model only if somebody types it to Pip |
+| Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted (a deleted world is kept until somebody removes it for good). Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
 | Position and builds | Other players; builds are in the save file | Builds until the world is deleted |
+| What "it" means to Pip: ids and kinds of the last things built, by player name, never words | The world's save file | Until the world is deleted |
+| Keys typed into the app | `keys.json` on the computer that runs the game, encrypted for that Windows user. Each goes only to its own service, and they are not passed on to other programs | Until removed |
+| Keys from a `.env` file or Windows variables | The same services, and the programs that the game starts (ffmpeg, whisper) get them too | As long as they are there |
 | Switches, and the yes | `parents.json`; the browser's own storage | Until changed |
+
+Invited friends use the host's keys once a grown-up at the host's computer has agreed. The server holds them to that, whatever their own page says.
 
 The text filters try to stop phone numbers, addresses, schools and full names before anything is sent. They [miss some](../packages/effects/README.md#how-well-it-does).
 
@@ -53,9 +58,9 @@ The Children's Online Privacy Protection Rule, 16 CFR Part 312, protects childre
 | A separate consent for disclosing to third parties, unless that is integral to the service. The FTC says that disclosing to train AI is not integral (312.5(a)(2)) | One yes covers all receivers. "No" keeps the game playable | **Lawyer:** are the model services helpers of ours, or third parties? The first needs written assurances, the second a consent of its own |
 | No asking for more than the activity needs (312.7) | Pip never asks for personal details, and replies that do are replaced | None known. Player names could suggest a made-up one |
 | Sound: a child's voice is personal information. No consent is needed if it is only used to answer the request, nothing else is collected with it, it isn't passed on, and it is deleted at once; the notice still has to mention it (312.5(c)(9)) | Whisper: this is what happens. Browser service: the sound is passed on | Guess: whisper fits. **Lawyer:** the browser's service |
-| Letting parents see and delete what was collected (312.6) | Nothing is held by us. On their own computer they can delete a world | No deletion of worlds in the game, and no way to reach what the services keep |
+| Letting parents see and delete what was collected (312.6) | Nothing is held by us. On their own computer they can delete a world | No way to reach what the services keep |
 | A written security programme, and written assurances from those who get the data (312.8) | HTTPS to the services, keys kept on the server, no accounts | Neither is written down. No agreements with the services |
-| A written retention policy; nothing kept for ever (312.10) | [The table above](#what-goes-where-code) | Not a policy yet. Names stay in saved worlds until those are deleted |
+| A written retention policy; nothing kept for ever (312.10) | [The table above](#what-goes-where-code) | Not a policy yet. Names stay in saved worlds until those are removed for good |
 
 ## European Union: GDPR
 

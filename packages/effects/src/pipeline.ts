@@ -3,13 +3,14 @@ import { DeciderChain, type AskContext, type Decider } from './decider.js';
 import { LlmDecider } from './deciders/llm.js';
 import { describeBriefly } from './describe.js';
 import { checkText, checkWithModel, refusal, type BlockReason, type GuardOptions } from './guard.js';
-import { SessionMemory } from './memory.js';
+import { SessionMemory, type Session } from './memory.js';
 import type { Persona } from './persona.js';
 import { writeReply } from './reply.js';
 import { reasonsFor, sayLimit } from './limits.js';
-import { isPlace, isWhere, mentions, type Mentioned } from './refs.js';
+import { findNear, isPlace, isWhere, mentions, type Mentioned } from './refs.js';
+import { aliasesOf, mainChoice, namedElsewhere } from './names.js';
 import { joinNames, segment } from './segment.js';
-import { clean, timesSaid, YES } from './words.js';
+import { clean, core, isRequest, REMARK, timesSaid, YES } from './words.js';
 import type { StepResult } from './steps.js';
 import { HOPS, styleOf } from './styles/index.js';
 import type { ActionCall, ActionGroup, ActionSpec, Decision, ExecResult, Limited, OnProgress, Reply, Thinking, TraceEntry, TurnEngine, TurnInput } from './types.js';
@@ -82,11 +83,13 @@ function withIt(context: AskContext, text: string, told: { text: string; calls: 
 }
 
 /** The same thing said twice in one message. Another house is another house, but one undo is enough, and gone is gone. */
-function sameAgain(a: ActionCall, b: ActionCall, spec: ActionSpec): boolean {
+function sameAgain(a: ActionCall, b: ActionCall, spec: ActionSpec, text: string): boolean {
   if (a.action !== b.action) return false;
   if (spec.readsAll) return true;
   const params = Object.entries(spec.params);
-  const once = params.every(([name, p]) => (p.kind === 'ref' ? !isWhere(name, p) : p.kind === 'choice' && !params.some(([, q]) => q.kind === 'ref')));
+  // "It's too big, make it small" is one change to one thing.
+  const oneThing = params.some(([name, p]) => p.kind === 'ref' && !isWhere(name, p)) && params.every(([name, p]) => p.kind !== 'ref' || !isWhere(name, p)) && !/\b(again|twice|even|more)\b/i.test(text);
+  const once = oneThing || params.every(([name, p]) => (p.kind === 'ref' ? !isWhere(name, p) : p.kind === 'choice' && !params.some(([, q]) => q.kind === 'ref')));
   return once && params.every(([name]) => a.params[name] === b.params[name]);
 }
 function takeOver(to: ActionCall, from: ActionCall, name: string): void {
@@ -133,7 +136,7 @@ export class LocalEngine implements TurnEngine {
     const guardTrace: TraceEntry[] = [];
     const [bad, planned] = await Promise.all([
       checkWithModel(this.checkers, persona, input.text, context, guard, guardTrace, this.options.sent),
-      this.plan(input, context, session.last?.call, client, onProgress),
+      this.plan(input, context, session, client, onProgress),
     ]);
     trace.push(...guardTrace, ...planned.trace);
     if (bad) return blocked(bad);
@@ -142,7 +145,9 @@ export class LocalEngine implements TurnEngine {
     return { ...decision, trace };
   }
 
-  private async plan(input: TurnInput, context: AskContext, lastCall: ActionCall | undefined, client: ChatClient | null, onProgress: OnProgress): Promise<Decision> {
+  private async plan(input: TurnInput, context: AskContext, session: Session, client: ChatClient | null, onProgress: OnProgress): Promise<Decision> {
+    const { recent } = session;
+    const lastCall = session.last?.call;
     const { actions, groups, thinking: usual, persona, memory, maxSteps, maxCalls, minProbability } = this.options;
     const { candidates } = input.context;
     const thinking = input.thinking ?? {};
@@ -169,39 +174,68 @@ export class LocalEngine implements TurnEngine {
     /** Each sentence and what came of it, for "it" in the ones after. */
     const told: { text: string; calls: ActionCall[] }[] = [];
     const knownIds = new Set(Object.values(lastCall?.params ?? {}).filter((v) => typeof v === 'string'));
+    /** What came of sentences that only say how things are. A request for the same thing counts instead. */
+    const fromRemarks = new Set<ActionCall>();
+    /** Where a sentence that only says how things are was about: "it's dark by the house". */
+    let remarked: ActionCall['near'];
+    /** What wasn't clear in sentences that asked for nothing: said only if there is nothing else to say. */
+    const remarks: string[] = [];
     for (const [step, text] of steps.entries()) {
       const index = calls.length - 1;
-      const last = index >= 0 ? { call: calls[index]!, index } : lastCall ? { call: lastCall } : undefined;
-      const changeable = last && actions.find((a) => a.id === last.call.action && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
+      const last = index >= 0 ? { call: calls[index]!, index } : lastCall ? { call: lastCall, ...(session.last?.object ? { object: session.last.object } : {}) } : undefined;
+      const remark = steps.length > 1 && REMARK.test(clean(text)) && !core(text, persona.name).asked;
+      const changeable = last && actions.find((a) => a.id === last.call.action && !a.changes && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
       const earlier = (refType: string) => earlierIn(told, refType, actions, candidates);
       const found = await style.decide(chain, {
         text, step, actions, groups, candidates, context: withIt(context, text, told, actions, candidates), earlier, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), ...(input.fixes ? { fixes: input.fixes } : {}), sure: minProbability, helper: persona.name,
         previous: (refType) => memory.previous(sessionOf(input), refType, candidates, input.history),
         ...(changeable ? { last } : {}),
+        ...(recent && index < 0 ? { recent } : {}),
         ...(index >= 0 ? { earlierCall: index } : {}),
       }, trace);
       const own: ActionCall[] = [];
       told.push({ text, calls: own });
+      /** A part that isn't done is named, so that nothing is left out without a word. */
+      const notDone = (question: string, always = false) => {
+        if (steps.length === 1 || always) questions.push(question);
+        else if (remark) remarks.push(question);
+        else questions.push(`I didn't do "${text.replace(/[\s.!?,]+$/, '')}" yet. ${question}`);
+      };
+      if (remark && !found.some((r) => r.kind === 'call')) remarked = findNear(text, candidates, undefined, undefined, aliasesOf(actions)) ?? remarked;
       for (const result of found) {
         trace.push({ stage: 'path', step, decider: 'code', answer: pathOf(result, actions) });
         if (result.kind === 'clarify') {
-          questions.push(result.question);
+          notDone(result.question, !!result.limited);
           if (result.limited) limited.push(result.limited);
         }
+        if (result.kind === 'chat' && steps.length > 1 && !remark && (isRequest(text, persona.name) || namedElsewhere(text, actions, ''))) notDone("I didn't understand that part. Can you say it another way?");
         if (result.kind !== 'call') continue;
         const checked = checkCall(result.call, actions, candidates, knownIds);
         if ('problem' in checked) {
           trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: checked.problem });
-          questions.push('Can you say that another way?');
+          notDone('Can you say that another way?');
           continue;
         }
         const { call } = checked;
+        const at = Object.entries(actions.find((a) => a.id === call.action)!.params).find(([, p]) => isPlace(p))?.[0];
+        // "It's gloomy by the tower, stick a lamp there": there is by the tower.
+        if (remarked && at && !call.near && (call.defaulted?.includes(at) || /\bthere\b/i.test(text))) call.near = remarked;
         if (result.replaces !== undefined) {
           calls[result.replaces] = call;
           continue;
         }
         const spec = actions.find((a) => a.id === call.action)!;
-        const same = calls.find((c) => sameAgain(c, call, spec));
+        if (remark) fromRemarks.add(call);
+        // "It's too dark, can we have a light": one light, not one for each sentence.
+        const main = mainChoice(spec)?.[0];
+        const before = remark || !main ? -1 : calls.findIndex((c) => fromRemarks.has(c) && c.action === call.action && (!!spec.changes || c.params[main] === call.params[main]));
+        if (before >= 0) {
+          call.near ??= calls[before]!.near;
+          calls[before] = call;
+          own.push(call);
+          continue;
+        }
+        const same = calls.find((c) => sameAgain(c, call, spec, input.text));
         if (same) {
           if (spec.readsAll) for (const name of Object.keys(spec.params)) if (same.defaulted?.includes(name) && !call.defaulted?.includes(name)) takeOver(same, call, name);
           trace.push({ stage: 'validate', step, decider: 'code', answer: 'dropped', note: 'said twice, so done once' });
@@ -224,13 +258,15 @@ export class LocalEngine implements TurnEngine {
     const fix = limited.length === 1 ? input.fixes?.[`${only!.action}.${only!.param}`]?.[only!.option] : undefined;
     if (fix && !calls.some((c) => c.action === fix.call.action)) {
       memory.offer(sessionOf(input), { action: fix.call.action, params: { ...fix.call.params } });
-      const at = questions.findIndex((q) => q.startsWith(sayLimit(only!.reason)));
+      const at = questions.findIndex((q) => q.includes(only!.reason.replace(/[.!\s]+$/, '')));
       questions[at] = `${questions[at]} I can ${fix.offer}. Shall I?`;
     }
 
+    if (!calls.length && !questions.length) questions.push(...remarks);
     const focus = this.focusOf(calls, input);
     // What can't be done is said before anything is asked.
-    const question = (limited.length ? [...new Set(questions)].filter((q) => limited.some((l) => q.startsWith(sayLimit(l.reason)))).slice(0, 2).join(' ') : questions[0]) ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
+    const gives = (q: string, l: Limited) => q.includes(l.reason.replace(/[.!\s]+$/, ''));
+    const question = (limited.length ? [...new Set(questions)].filter((q) => limited.some((l) => gives(q, l))).slice(0, 2).join(' ') : [...new Set(questions)].slice(0, 3).join(' ') || undefined) ?? (cut && calls.length ? 'That was a lot, so I started with the first part. What comes after that?' : undefined);
     return {
       kind: calls.length ? 'act' : question ? 'clarify' : 'chat',
       calls, trace, ...(focus ? { focus } : {}), ...(question ? { question } : {}), ...(limited.length ? { limited } : {}),

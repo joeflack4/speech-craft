@@ -1,0 +1,16 @@
+#worldtools { display: flex; gap: 8px; margin-top: 8px; }
+#worldtools button { flex: 1; font-size: 14px; padding: 5px 8px; }
+#worldtold { margin: 6px 0 0; font-size: 15px; color: #9fd8ff; }
+#worldtold:empty { display: none; }
+#worlddialog { z-index: 20; }
+#worlddialog p { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+#worlddialog h2 { overflow-wrap: anywhere; }
+#worlddialog form input:not(.sum input) { width: 100%; box-sizing: border-box; }
+#worlddialog .sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 0; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.08); font-size: 17px; }
+#worlddialog .sum input { width: 90px; }
+#worlddialog .wrong { flex-basis: 100%; margin: 8px 0 0; color: #ffb3c4; }
+#worlddialog .wrong:empty { display: none; }
+.deletedworld { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.deletedworld span { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
+.deletedworld small { display: block; }
+#worlddialog .big { display: block; width: 100%; margin-top: 10px; }
