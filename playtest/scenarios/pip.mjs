@@ -14,16 +14,10 @@ async function changed(game) {
     window.__first ??= now;
     return now.filter((b, i) => b !== window.__first[i]).length;
   }, [X, Y, Z]);
-  // A big build appears part by part over about a second, after Pip has answered.
-  await sleep(1000);
-  let last = -1;
-  for (let i = 0; i < 20; i++) {
-    const now = await tally();
-    if (now === last) return now;
-    last = now;
-    await sleep(600);
-  }
-  return last;
+  // A big build appears part by part after Pip has answered: wait until no more of it has come for a while.
+  await sleep(600);
+  await game.waitFor(() => performance.now() - window.__play.edited > 1500);
+  return tally();
 }
 const said = (answer) => `"${answer.reply}"`;
 

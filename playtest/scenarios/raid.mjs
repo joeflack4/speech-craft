@@ -50,10 +50,21 @@ export async function run() {
   }
   await game.need('The raid was won', () => window.__play.got.some((m) => m.name === 'raid:result' && m.data.outcome === 'won'), null, 10000);
 
-  await game.say('Repair everything');
   await game.page.waitForSelector('#panel:not([hidden])');
   await game.picture('result');
-  await game.page.getByRole('button', { name: 'Repair everything', exact: true }).click();
+  await game.page.locator('#panel').getByRole('button', { name: 'OK', exact: true }).click();
+  await game.waitFor(() => !!document.pointerLockElement);
+
+  // The fight may have led into the gap, and nothing is put back where somebody stands. Round the end of the wall.
+  await game.say('Back to the start, then repairing');
+  const { pos } = await game.state();
+  if (pos[2] < Z - 2.5) {
+    for (const spot of [[pos[0], Z - 6.5], [X - 6.5, Z - 6.5], [X - 6.5, Z - 1]]) await game.walkTo(spot, { near: 0.6, timeout: 8000 });
+  }
+  await game.walkTo([SPAWN[0], SPAWN[2]], { near: 0.8, timeout: 8000 });
+  await game.openMenu();
+  await game.menuButton('Repair everything');
+  await game.closeMenu();
   await game.need('The wall is whole again', (wall) => wall.every(([x, y, z, b]) => window.speechcraft.world.getBlock(x, y, z) === b), WALL, 8000);
   await game.aim([X + 0.5, Y, Z - 3.5]);
   await game.picture('repaired');

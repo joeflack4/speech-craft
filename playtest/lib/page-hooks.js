@@ -1,7 +1,7 @@
 // Runs in the game's page before anything of the game's does. Keeps what the game sends and hears, for waiting on.
 (() => {
   if (window.__play) return;
-  const play = (window.__play = { sent: { edit: 0 }, got: [] });
+  const play = (window.__play = { sent: { edit: 0 }, got: [], edited: 0 });
   // Pip never speaks aloud in a play test, in a real run too.
   if (window.speechSynthesis) speechSynthesis.speak = () => {};
   const heard = new WeakSet();
@@ -12,6 +12,7 @@
       this.addEventListener('message', (e) => {
         try {
           const msg = JSON.parse(e.data);
+          if (msg.type === 'edits') play.edited = performance.now();
           if (['agent_event', 'chat', 'feature', 'entity_damage', 'entity_remove', 'world_event', 'player_death'].includes(msg.type)) play.got.push(msg);
         } catch { /* not ours */ }
       });
