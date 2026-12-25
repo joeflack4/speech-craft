@@ -3,7 +3,7 @@
  * is checked here, and nothing here does anything in creative.
  */
 import {
-  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, toolDrops,
+  B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, slabJoined, toolDrops,
   type Edit, type ItemDef, type Vec3,
 } from '@speech-craft/shared';
 import { dropBag, dropItem } from '../dropped-items';
@@ -332,8 +332,10 @@ registerSystem({
     if (!survival(game)) return;
     const previous = game.getBlock(edit[0], edit[1], edit[2]);
     if (edit[3] === B.air) return dugLongEnough(game, player, edit);
-    if (!isBlockId(edit[3]) || !replaceable(previous) || !reaches(game, player, [edit[0], edit[1], edit[2]])) return false;
-    return heldItem(game, player)?.id === blockItem(edit[3]);
+    // A second slab makes a whole block: it is the slab that is used up.
+    const slab = slabJoined(previous, edit[3]);
+    if (!isBlockId(edit[3]) || !(slab || replaceable(previous)) || !reaches(game, player, [edit[0], edit[1], edit[2]])) return false;
+    return heldItem(game, player)?.id === (slab ?? blockItem(edit[3]));
   },
   edited(game, player, edit, previous) {
     if (!survival(game)) return;
