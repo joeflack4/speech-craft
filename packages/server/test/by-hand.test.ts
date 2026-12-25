@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { B, type ActionCall, type Vec3 } from '@speech-craft/shared';
 import { addItem, countItems, newSlots, type Slots } from '../src/inventory';
 import { GameState, type WorldObject } from '../src/state';
-import { FLOOR, arena, plan, run, the, view } from './plans-kit';
+import { FLOOR, arena, plan, run, the } from './plans-kit';
 
 type At = [number, number, number, number];
 /** As a player does it (game.edit). */

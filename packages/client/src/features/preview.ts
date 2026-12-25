@@ -18,7 +18,7 @@ const FACES: [number[], number[][]][] = [
   [[0, 0, 1], [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]]], [[0, 0, -1], [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]]],
 ];
 
-/** One mesh of only the faces on the outside, and the edges of the box round it all. */
+/** One mesh of only the faces on the outside, lines along its corners, and the edges of the box round it all. */
 function outline(cells: readonly number[]): THREE.Group {
   const solid = new Set<string>();
   for (let i = 0; i < cells.length; i += 3) solid.add(`${cells[i]},${cells[i + 1]},${cells[i + 2]}`);
@@ -35,10 +35,12 @@ function outline(cells: readonly number[]): THREE.Group {
     }
   }
   const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.3, depthWrite: false }));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.22, depthWrite: false }));
+  // Only where two faces meet at an angle, so walls and towers can be made out.
+  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
   const edges = new THREE.Box3Helper(box, 0xffe28a);
   const group = new THREE.Group();
-  group.add(mesh, edges);
+  group.add(mesh, lines, edges);
   return group;
 }
 
@@ -54,6 +56,8 @@ const yes = buttonControl('Yes (Y)', () => answer('yes'));
 const move = buttonControl('Move it here (G)', () => answer('move'));
 const no = buttonControl('No (N)', () => answer('no'));
 card.append(question, yes, move, no);
+// A button with the focus would be pressed again by Space, which is for jumping.
+card.onmousedown = (e) => e.preventDefault();
 
 function answer(what: What): void {
   const { player, world } = game;

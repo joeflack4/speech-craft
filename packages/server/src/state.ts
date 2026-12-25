@@ -392,7 +392,11 @@ export class GameState {
     state.lastObjectId = data.lastObjectId;
     state.lastBy = new Map(data.lastBy ?? []);
     for (const obj of data.objects ?? []) state.index(obj);
-    state.hands = data.hands ? new Hands(data.hands, data.handSeq) : guessHands(state.seed, state.gen, data.edits, (x, y, z, b) => !!state.ownerOf(x, y, z)?.cells.some((c) => c[0] === x && c[1] === y && c[2] === z && same(c[3], b)));
+    if (data.hands) state.hands = new Hands(data.hands, data.handSeq);
+    else {
+      const made = new Set([...state.objects.values()].flatMap((o) => o.cells.map(([x, y, z, b]) => `${x},${y},${z},${closedForm(b)}`)));
+      state.hands = guessHands(state.seed, state.gen, data.edits, (x, y, z, b) => made.has(`${x},${y},${z},${closedForm(b)}`));
+    }
     state.undoStack = data.undo ?? [];
     state.redoStack = data.redo ?? [];
     state.containers = data.containers ?? {};
