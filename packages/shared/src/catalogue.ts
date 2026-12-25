@@ -25,6 +25,8 @@ export const GIVE_BLOCKS = [
   // The blocks before the ores, so that "give me diamond" means the block.
   'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
   'coal_ore', 'iron_ore', 'diamond_ore', 'lanternstone_ore', 'breezestone_ore',
+  // Shaped blocks. Each name is the plain block, which is the item.
+  'door', 'ladder', 'wood_stairs', 'stone_stairs', 'wood_slab', 'stone_slab', 'fence', 'gate', 'trapdoor',
 ] as const;
 
 export type StructureId = (typeof STRUCTURES)[number];
@@ -41,6 +43,8 @@ const WORDS: Record<string, string> = {
   wood: 'wooden, planks', stone: 'cobblestone, rock',
   coal_block: 'coal', iron_block: 'iron', diamond_block: 'diamond', lanternstone_block: 'glowing crystal block', breezestone_block: 'pale stone',
   lanternstone_ore: 'lanternstone, glowing crystal', torch: 'torches',
+  door: 'doors', ladder: 'ladders', wood_stairs: 'stairs', stone_stairs: 'stone steps', wood_slab: 'slab', stone_slab: 'stone slab',
+  fence: 'fences', gate: 'gates', trapdoor: 'hatch',
 };
 
 const PLAN_WORDS: Record<string, string> = {
@@ -69,7 +73,7 @@ export const GROUPS: ActionGroup[] = [
 export const CATALOGUE: ActionSpec[] = [
   {
     id: 'build_structure', groups: ['build'], title: 'Build a structure', done: 'I built a {structure}', description: 'Construct one new building or man-made thing, such as a house or a single wall. Not lamp posts or street lights, and not a whole castle or village.',
-    examples: ['build me a house here', 'build a big stone tower over there'],
+    examples: ['build me a house here', 'build a big stone tower over there', 'stairs going up'],
     params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
   },
   {
@@ -114,7 +118,7 @@ export const CATALOGUE: ActionSpec[] = [
   },
   {
     id: 'add_door', groups: ['change', 'build'], title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
-    examples: ['add a door to the house', 'give that cabin a door'], params: { target },
+    examples: ['add a door to the house', 'give that cabin a door', 'put a door on it'], params: { target: { ...target, onto: 'door' } as ParamSpec },
   },
   {
     id: 'fill_area', groups: ['build', 'nature'], title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
@@ -136,7 +140,9 @@ export const CATALOGUE: ActionSpec[] = [
   },
   {
     id: 'give_block', groups: ['me'], title: 'Give a block', done: 'I gave you {block}', description: 'Put a kind of block in the player\u2019s hand.',
-    examples: ['give me glass'], params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS) } },
+    examples: ['give me glass', 'give me a door'],
+    // A door is quiet, so that "put a door on the house" isn't taken for wanting one in the hand.
+    params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS, WORDS).map((o) => (o.id === 'door' ? { ...o, quiet: true } : o)) } },
   },
   { id: 'undo_last', groups: ['undo'], title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
   { id: 'redo_last', groups: ['undo'], title: 'Redo', done: 'I brought it back', description: 'Redo what was just undone.', examples: ['redo'], params: {} },
