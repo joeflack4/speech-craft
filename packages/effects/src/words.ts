@@ -32,14 +32,27 @@ export function distance(a: string, b: string): number {
   return previous[b.length]!;
 }
 
+const OWN = new Set<string>();
+/** Words that the app itself uses. One of these is never a spelling mistake for another: a "storm" is no "store". */
+export function learn(texts: readonly string[]): void {
+  for (const w of texts.flatMap(words)) OWN.add(same(w));
+}
+
 /** 1 for the same word, a little less for "wooden" and "wood" or a typo in a long word, otherwise 0. */
 export function alike(a: string, b: string): number {
   if (a === b) return 1;
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   if (short.length >= 4 && long.startsWith(short) && /^(y|en|ed|er|ing|ish)$/.test(long.slice(short.length))) return 0.9;
-  // The first letter has to agree, or "stone" would be "phone".
-  if (short.length >= 5 && a[0] === b[0] && distance(a, b) <= (short.length >= 8 ? 2 : 1)) return 0.75;
+  // The first letter has to agree, or "stone" would be "phone". A word that the app itself uses is what it says.
+  if (!(OWN.has(a) && OWN.has(b)) && short.length >= 5 && a[0] === b[0] && distance(a, b) <= (short.length >= 8 ? 2 : 1)) return 0.75;
   return 0;
+}
+
+/** Like `alike`, and "towr" for "tower": for the name of something that is there, where there is little to mistake it for. */
+export function nearly(a: string, b: string): number {
+  const fits = alike(a, b);
+  if (fits || a.length < 4 || b.length !== a.length + 1 || a[0] !== b[0]) return fits;
+  return [...b].some((c, i) => /[aeiou]/.test(c) && b.slice(0, i) + b.slice(i + 1) === a) ? 0.75 : 0;
 }
 
 const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
@@ -52,7 +65,7 @@ export function statedNumber(text: string): number | null {
 }
 
 const VERB_CLASSES: Record<string, string> = {
-  construct: 'build', create: 'build', erect: 'build', make: 'build', put: 'add', place: 'add', plant: 'add', spawn: 'add', insert: 'add',
+  construct: 'build', create: 'build', erect: 'build', make: 'build', put: 'add', place: 'add', plant: 'add', spawn: 'add', insert: 'add', light: 'build',
   delete: 'remove', destroy: 'remove', erase: 'remove', demolish: 'remove', smash: 'remove', shift: 'move', relocate: 'move', drag: 'move', slide: 'move',
   revert: 'undo', turn: 'set', change: 'set', switch: 'set', give: 'add', draw: 'add',
 };
@@ -66,10 +79,14 @@ const phrases = (text: string) =>
     .replace(/\b(take (it|that|this) (away|down))\b/g, 'remove $2')
     .replace(/\b(take (it|that|this) back|put (it|that|this) back( how it was)?|go back|oops)\b/g, 'undo that')
     .replace(/\bbring (it|that|this) back\b/g, 'redo that')
-    .replace(/\bmake (it|this|that|the)\b/g, 'set $1');
+    .replace(/\btake (?!me\b|us\b)((?:the|that|this|my) \w+(?: \w+)?) (away|down)\b/g, 'remove $1')
+    .replace(/\bmake (it|this|that|the)\b/g, 'set $1')
+    // "Turn the house left" turns it round. "Turn the house purple" changes it.
+    .replace(/\bturn\b(?=(?: \w+){0,4} (?:left|right|around|round)\b)/g, 'rotate')
+    .replace(/\bturn(?= (?:it|(?:the|this|that|my) \w+)(?: please| now)?$)/g, 'rotate');
 export const verbOf = (word: string) => VERB_CLASSES[word] ?? word;
 
-const POLITE = /^(ok(ay)?|hey|hi|hello|well|so|now|then|also|and|please|pls|just|maybe|um+|uh+|er+|hmm+|first|after that)\b\s*/;
+const POLITE = /^(ok(ay)?|hey|hi|hello|well|so|now|then|also|and|please|pls|just|maybe|um+|uh+|er+|hmm+|first|next|finally|after that|(when|once) (you('ve| have| are|'re)|that('s| is)|it('s| is)) (done|finished)( (that|it|this))?|when you (do|did|finish) that)\b\s*/;
 const ASKING = /^((can|could|would|will) (you|we|i|u)( please)?( (have|get|see))?|i (want|need|wanna)( you)?( to( (have|see))?)?|i('d| would) (like|love)( you)?( to( (have|see))?)?|we (want|need)( you)?( to)?|let's( (have|get))?|how about|what about|help me( to)?|try to|go ahead and)\b\s*/;
 
 /** Takes "Hey Pip, could you please" off the front. `asked`: it was phrased as a wish. */
@@ -99,7 +116,7 @@ const MADE_OF = /\b(out of|made (?:out )?of|made from|using|with)\b/;
 
 /** Splits "a tower next to the pond out of wood" into what ("a tower out of wood"), where ("the pond") and whether it's a plain "to". */
 export function parts(text: string): { what: string; where: string; to: boolean } {
-  const t = clean(text);
+  const t = clean(text).replace(/\b(neer|nere|neir)\b/g, 'near').replace(/\bnex to\b/g, 'next to').replace(/\b(behine|behin|beind)\b/g, 'behind');
   const found = WHERE.exec(t);
   if (!found || found.index === 0) return { what: t, where: '', to: false };
   const after = t.slice(found.index + found[0].length);
@@ -114,6 +131,20 @@ export function parts(text: string): { what: string; where: string; to: boolean 
 export const BIGGER = /\b(bigger|larger|taller|higher|longer|wider|deeper|louder|faster)\b/;
 export const SMALLER = /\b(smaller|shorter|tinier|lower|narrower|shallower|quieter|slower)\b/;
 export const AGAIN = /\b(another( one)?|again|one more)\b/;
+/** A sentence that says how things are, and asks for nothing by itself. */
+export const REMARK = /^(it('s| is|s| must)|that('s| is|s)|there('s| is)|i('m| am|'ve| have| think| can't| cannot| can not| cant)|see|look|you know|because|so that|(the|my) \w+ (is|are)) /;
+/** It goes on about what was just made: "that's too big", "blue instead", "bigger". */
+export const carries = (text: string) => {
+  const said = clean(text);
+  return /\b(it|its|it's|that's|thats|instead)\b/.test(said) || (words(said).length <= 3 && (BIGGER.test(said) || SMALLER.test(said)));
+};
+/** It reads as something to do, not as a remark or a chat. */
+export function isRequest(text: string, name?: string): boolean {
+  const { text: rest, asked } = core(text, name);
+  const first = words(rest)[0] ?? '';
+  return !REFUSES.test(rest) && !REMARK.test(clean(text)) && (asked || /^(build|add|set|make|put|plant|remove|move|get|give|take|craft|bring|turn|rotate|copy|dig|grow|attack|fill|clear|a|an|some|another)$/.test(verbOf(first)) || /^(make|put|plant|craft|give|take|bring|turn|dig|grow|get)\b/.test(first));
+}
+
 /** How often to do it, in "undo twice" or "undo the last three things". */
 export function timesSaid(text: string): number {
   const t = clean(text);

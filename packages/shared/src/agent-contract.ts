@@ -23,6 +23,8 @@ export interface ActionSpec {
   minProbability?: number;
   /** The game reads the whole message for this one, such as a list of furniture, so one call does for all of it. */
   readsAll?: true;
+  /** It makes one change to a thing that stands: the parameter `param` of what made it, given in its own `by`. */
+  changes?: { param: string; by: string };
   /** It may come with `parts`, which the game checks itself. */
   takesParts?: true;
   /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */

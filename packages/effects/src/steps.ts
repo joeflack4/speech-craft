@@ -4,9 +4,10 @@ import { guess } from './deciders/rules.js';
 import { describeBriefly } from './describe.js';
 import { CHANGE_LAST, CHAT, OTHER, UNCLEAR } from './intents.js';
 import { blockedParam, hiddenOptions, isBlocked, reasonsFor, sayLimit } from './limits.js';
-import { findNear, isWhere, resolveRef, type Mentioned } from './refs.js';
+import { about, aliasesOf, mainChoice, namedElsewhere, namedOptions, places } from './names.js';
+import { findNear, isPlace, isWhere, resolveRef, type Mentioned } from './refs.js';
 import type { ActionCall, ActionGroup, ActionSpec, Candidate, Fix, Limited, Limits, ParamSpec, ParamValue, TraceEntry } from './types.js';
-import { AGAIN, BIGGER, content, core, SMALLER, statedNumber } from './words.js';
+import { AGAIN, BIGGER, carries, clean, content, core, leadVerb, parts, SMALLER, statedNumber, verbOf, words } from './words.js';
 
 export interface StepInput {
   text: string;
@@ -18,8 +19,10 @@ export interface StepInput {
   previous: (refType: string) => string | undefined;
   /** What the earlier sentences of this message were about, for a kind of thing. */
   earlier?: (refType: string) => Mentioned | undefined;
-  /** The call that "make it bigger" would change. `index`: it's from this same turn. */
-  last?: { call: ActionCall; index?: number };
+  /** The call that "make it bigger" would change. `index`: it's from this same turn. `object`: what it made. */
+  last?: { call: ActionCall; index?: number; object?: string };
+  /** The very last call of the message before. */
+  recent?: ActionCall;
   /** The index of the call before this one in the same turn, if there is one. */
   earlierCall?: number;
   sure: number;
@@ -53,7 +56,7 @@ const lastSpecOf = ({ last, actions }: StepInput) => last && actions.find((a) =>
 export function otherAnswers(input: StepInput): Option[] {
   const lastSpec = lastSpecOf(input);
   return [
-    ...(lastSpec ? [{ id: CHANGE_LAST, label: 'Change or repeat what was made last', hint: 'The message asks for a change to the last thing that was made, such as its size or what it is made of, or for another one like it. Not moving or removing it, and not making something else', examples: ['make it bigger', 'another one'], vocabulary: vocabulary(lastSpec) }] : []),
+    ...(lastSpec ? [{ id: CHANGE_LAST, label: 'Change or repeat what was made last', hint: 'The message asks for a change to the last thing that was made, such as its size or what it is made of, or for another one like it. Not removing it, and not making something else', examples: ['make it bigger', 'another one'], vocabulary: vocabulary(lastSpec) }] : []),
     { id: CHAT, label: 'Just talking', hint: 'A greeting, a question, thanks, an opinion, or asking not to do something. Nothing should change' },
     { id: UNCLEAR, label: 'Not clear', hint: 'It asks for something, but not clearly one of the other options' },
   ];
@@ -100,7 +103,10 @@ export const allActions = (input: StepInput): Menu => ({
   blocked: new Set(input.actions.filter((a) => isBlocked(input.limits, a)).map((a) => a.id)),
 });
 
-const limitedTo = (action: string, param: string, option: string, reason: string): StepResult => ({ kind: 'clarify', question: sayLimit(reason), limited: { action, param, option, reason } });
+const limitedTo = (action: string, param: string, option: string, reason: string, named?: string): StepResult => ({
+  // Where one reason goes for all of them, the one asked for is still named.
+  kind: 'clarify', question: named && !clean(reason).includes(clean(named)) ? `No ${lower(named)} just yet: ${reason.replace(/[.!\s]+$/, '')}.` : sayLimit(reason), limited: { action, param, option, reason },
+});
 
 export interface Extra {
   /** Answers that were asked for ahead of time, by parameter. */
@@ -111,24 +117,76 @@ export interface Extra {
   hop?: number;
 }
 
+/** Surer than this of a second choice, and a name of one of its own things settles it. */
+const PLAUSIBLE = 0.2;
+/** The model isn't sure, but one of the actions it has in mind has something that the message names. */
+function byName(input: StepInput, intent: Answer): ActionSpec | undefined {
+  const said = about(input.text);
+  const inMind = intent.ranked?.length ? intent.ranked : [{ value: String(intent.value), probability: intent.probability }];
+  for (const { value, probability } of inMind) {
+    const spec = probability >= PLAUSIBLE ? input.actions.find((a) => a.id === value) : undefined;
+    const main = spec && mainChoice(spec);
+    if (main && namedOptions(said, main[1]).length === 1) return spec;
+  }
+  return undefined;
+}
+
+/** "Bring it here", just after an animal was talked about: the action of that kind that starts with the same word. */
+function forRecent(input: StepInput, spec: ActionSpec): ActionSpec {
+  const said = core(input.text, input.helper).text;
+  if (!input.recent || !/\b(it|him|her|them)\b/.test(said)) return spec;
+  const thing = (a: ActionSpec | undefined) => Object.values(a?.params ?? {}).find((p) => p.kind === 'ref' && !isPlace(p)) as (ParamSpec & { kind: 'ref' }) | undefined;
+  const talked = thing(input.actions.find((a) => a.id === input.recent!.action))?.refType;
+  if (!talked || !thing(spec) || thing(spec)!.refType === talked) return spec;
+  const verb = verbOf(words(said)[0] ?? '');
+  return input.actions.find((a) => thing(a)?.refType === talked && a.examples.some((e) => leadVerb(e) === verb)) ?? spec;
+}
+
+/** After something was made, "instead" is about that, whatever was made of the message. */
+const insteadOf = (input: StepInput) => !!input.last && input.last.index === undefined && /\binstead\b/i.test(input.text);
+
+/** Only says where: "over by the tower instead". The tower is the place, not the thing. */
+const ONLY_WHERE = /^((over|down|up) )?(there|here|by|near|next to|beside|behind|in front of|on)\b/;
+
 /** Takes the answer to "what is wanted?" and does what comes next: talk, ask, change the last thing, or fill in the values. */
 export async function accept(chain: DeciderChain, input: StepInput, intent: Answer, trace: TraceEntry[], extra: Extra = {}): Promise<StepResult> {
   const { step, actions, last, limits } = input;
   const lastSpec = lastSpecOf(input);
+  // "Over there instead" names nothing new, so it's the last thing that's meant.
+  if (insteadOf(input) && last && lastSpec && places(lastSpec) && (ONLY_WHERE.test(core(input.text, input.helper).text)
+    || ((intent.value === CHAT || intent.value === UNCLEAR || intent.probability < input.sure) && !namedElsewhere(input.text, actions, lastSpec.id)))) {
+    return changeLast(chain, input, last, lastSpec, trace);
+  }
   if (intent.value === CHAT) return { kind: 'chat' };
   if (intent.value === CHANGE_LAST && last && lastSpec) {
     return intent.probability >= input.sure ? changeLast(chain, input, last, lastSpec, trace) : { kind: 'clarify', question: `Should I change what I just made? Tell me how, like "make it bigger".` };
   }
-  const spec = actions.find((a) => a.id === intent.value);
+  let spec = actions.find((a) => a.id === intent.value);
+  let named = false;
+  if (!spec || intent.probability < needed(input, spec)) {
+    const other = chain.hasModel ? byName(input, intent) : undefined; // The rules go by the names already.
+    if (other) {
+      [spec, named] = [other, true];
+      trace.push({ stage: 'intent', step, decider: 'code', answer: other.id, note: 'it names one of these' });
+    }
+  }
   if (!spec) return { kind: 'clarify', question: `I'm not sure what you'd like. ${describeBriefly(actions)}` };
-  if (intent.probability < needed(input, spec)) {
+  if (!named && intent.probability < needed(input, spec)) {
     trace.push({ stage: 'intent', step, decider: 'code', answer: UNCLEAR, note: `not sure enough about ${spec.id}` });
     return { kind: 'clarify', question: `Did you want me to ${lower(spec.title)}? Tell me a little more, like "${spec.examples[0] ?? spec.title}".` };
   }
+  // "Build a house and make it bigger": the house isn't there yet, so what was asked for is what changes.
+  if (spec.changes && spec.changes.param !== 'at' && last?.index !== undefined && lastSpec && places(lastSpec) && carries(input.text)) return changeLast(chain, input, last, lastSpec, trace);
+  spec = forRecent(input, spec);
   const param = blockedParam(limits, spec);
   if (param) {
     const reasons = Object.entries(reasonsFor(limits, spec.id, param));
-    if (new Set(reasons.map(([, why]) => why)).size === 1) return limitedTo(spec.id, param, '', reasons[0]![1]);
+    if (new Set(reasons.map(([, why]) => why)).size === 1) {
+      const p = spec.params[param] as ParamSpec & { kind: 'choice' };
+      const [one, more] = namedOptions(about(input.text), p);
+      const option = one && !more ? p.options.find((o) => o.id === one.option)! : undefined;
+      return limitedTo(spec.id, param, option?.id ?? '', reasons[0]![1], option?.label);
+    }
   }
   return fill(chain, input, spec, trace, extra);
 }
@@ -197,7 +255,7 @@ const closeCall = (among: readonly Candidate[]) => {
   return near !== undefined && next !== undefined && near > next * 0.6;
 };
 
-export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSpec, trace: TraceEntry[], more: Extra = {}): Promise<StepResult> {
+export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSpec, trace: TraceEntry[], more: Extra = {}, switched = false): Promise<StepResult> {
   const { text, step, candidates } = input;
   const note = (question: string, answer: unknown, how: string) => trace.push({ stage: 'params', step, decider: 'code', question, answer, note: how });
 
@@ -209,7 +267,9 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
   for (const [name, p] of Object.entries(spec.params)) {
     if (p.kind !== 'ref') continue;
     const fitting = candidates.filter((c) => c.refType === p.refType);
-    const found = resolveRef(name, p, text, candidates, input.previous(p.refType), input.helper, input.earlier?.(p.refType));
+    const found = resolveRef(name, p, text, candidates, input.previous(p.refType), input.helper, input.earlier?.(p.refType), {
+      aliases: aliasesOf(input.actions), carriesOn: carries(text), lone: !Object.values(spec.params).some(isPlace),
+    });
     if ('id' in found) {
       params[name] = found.id;
       note(name, found.id, found.how);
@@ -231,6 +291,27 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
   }
 
   const values = await askValues(chain, input, spec, new Set(), extra, trace, more);
+  // A name that is in the message counts, where the decider missed it.
+  const said = about(text);
+  for (const [name, p] of Object.entries(spec.params)) {
+    if (p.kind !== 'choice' || stated(values[name]) !== undefined || values[name]?.value === OTHER) continue;
+    const [one, other] = namedOptions(said, p);
+    if (one && !other) {
+      values[name] = { value: one.option, probability: 1 };
+      note(name, one.option, 'named in the message');
+    }
+  }
+  // "Put a fountain there" is no landscape feature: what is named belongs to another action.
+  const main = places(spec) && !switched ? mainChoice(spec) : undefined;
+  if (main) {
+    const [name, p] = main;
+    const value = stated(values[name]);
+    const elsewhere = namedOptions(said, p).some((n) => n.option === value) ? undefined : namedElsewhere(text, input.actions, spec.id);
+    if (elsewhere && (value === undefined || values[name]!.probability < FITS || elsewhere.all)) {
+      note(name, elsewhere.option, `that is for ${elsewhere.spec.id}`);
+      return fill(chain, input, elsewhere.spec, trace, { ...more, known: { [elsewhere.param]: { value: elsewhere.option, probability: 1 } } }, true);
+    }
+  }
   /** Impossible now, so say why instead of doing something else. */
   const limit = (name: string) => {
     const why = reasonsFor(input.limits, spec.id, name)[String(params[name])];
@@ -255,7 +336,9 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
       else if (unsure.has(name)) return { kind: 'clarify', question: 'Which one do you mean? Point at it and tell me again.' };
       else if (p.optional) params[name] = null;
       else {
-        const usual = candidates.find((c) => c.refType === p.refType && c.focused)?.id ?? input.previous(p.refType);
+        const pointed = candidates.find((c) => c.refType === p.refType && c.focused)?.id;
+        const before = input.previous(p.refType);
+        const usual = carries(text) && candidates.some((c) => c.id === before) ? before : pointed ?? before;
         if (!usual) return { kind: 'clarify', question: isWhere(name, p) ? 'Where should I do that? Point at a spot and tell me again.' : 'Which one do you mean? Point at it and tell me again.' };
         params[name] = usual;
       }
@@ -274,13 +357,43 @@ export async function fill(chain: DeciderChain, input: StepInput, spec: ActionSp
   const call: ActionCall = { action: spec.id, params, ...(defaulted.length ? { defaulted } : {}) };
   const place = Object.entries(spec.params).find(([name, p]) => isWhere(name, p));
   if (place && (defaulted.includes(place[0]) || params[place[0]] === null)) {
-    const near = findNear(text, candidates, input.previous('object'), input.earlierCall);
+    const near = findNear(text, candidates, input.previous('object'), input.earlierCall, aliasesOf(input.actions));
     if (near) {
       call.near = near;
       note('near', near, 'beside what the user named');
     }
   }
+  // "No, a castle instead": in place of what was just made.
+  const lastSpec = lastSpecOf(input);
+  if (insteadOf(input) && lastSpec && places(lastSpec) && places(spec)) {
+    const given = Object.fromEntries(Object.entries(params).filter(([name]) => !defaulted.includes(name)));
+    return { kind: 'call', call: spec.id === lastSpec.id ? inPlace(input, input.last!, spec, { ...input.last!.call.params, ...given }) : { ...call, amends: true } };
+  }
   return { kind: 'call', call };
+}
+
+/** The change to what was made before: the app's own action for it, or the same made again in its place. */
+function inPlace(input: StepInput, last: NonNullable<StepInput['last']>, spec: ActionSpec, params: ActionCall['params']): ActionCall {
+  const changed = Object.keys(spec.params).filter((name) => params[name] !== last.call.params[name]);
+  const [name] = changed;
+  if (changed.length === 1 && last.object && input.candidates.some((c) => c.id === last.object)) {
+    const p = spec.params[name!]!;
+    let value = params[name!];
+    // Where it's a matter of more and less, the change is one step up or down.
+    if (isOrdered(name!, p)) {
+      const rank = (v: ActionCall['params'][string]) => (p.kind === 'choice' ? p.options.findIndex((o) => o.id === v) : Number(v));
+      const by = rank(params[name!]!) - rank(last.call.params[name!]!);
+      value = by === 1 ? 'bigger' : by === -1 ? 'smaller' : null;
+    }
+    for (const action of input.actions) {
+      const { changes } = action;
+      if (!changes || changes.param !== name || value === null || value === undefined) continue;
+      const thing = Object.entries(action.params).find(([key, q]) => key !== changes.by && q.kind === 'ref' && !isPlace(q));
+      const by = action.params[changes.by];
+      if (thing && by && (by.kind !== 'choice' || by.options.some((o) => o.id === value))) return { action: action.id, params: { [thing[0]]: last.object, [changes.by]: value } };
+    }
+  }
+  return { action: spec.id, params, amends: true };
 }
 
 const possible = <T extends { id: string }>(options: T[], why: Record<string, string>) => { const left = options.filter((o) => !Object.hasOwn(why, o.id)); return left.length ? left : options; };
@@ -289,7 +402,7 @@ const isOrdered = (name: string, p: ParamSpec) =>
   p.kind === 'score' || (p.kind === 'choice' && (p.ordered ?? /\b(size|scale|height|length|width|depth|amount|speed)\b/i.test(`${name} ${p.label}`)));
 
 /** "Make it bigger", "make it stone", "another one". */
-async function changeLast(chain: DeciderChain, input: StepInput, last: { call: ActionCall; index?: number }, spec: ActionSpec, trace: TraceEntry[]): Promise<StepResult> {
+async function changeLast(chain: DeciderChain, input: StepInput, last: NonNullable<StepInput['last']>, spec: ActionSpec, trace: TraceEntry[]): Promise<StepResult> {
   const { step, candidates } = input;
   const said = core(input.text, input.helper).text;
   const params = { ...last.call.params };
@@ -316,12 +429,22 @@ async function changeLast(chain: DeciderChain, input: StepInput, last: { call: A
       trace.push({ stage: 'params', step, decider: 'code', question: name, answer: params[name], note: direction > 0 ? 'one more' : 'one less' });
     }
   }
-  const rest = content(said).filter((w) => !['large', 'small', 'set', 'build', 'add'].includes(w) && !BIGGER.test(w) && !SMALLER.test(w));
-  if (rest.length || !direction) {
+  const rest = content(said).filter((w) => !['large', 'small', 'set', 'build', 'add', 'instead'].includes(w) && !BIGGER.test(w) && !SMALLER.test(w));
+  if (!ONLY_WHERE.test(said) && (rest.length || !direction)) {
     const values = await askValues(chain, input, spec, compared, [], trace);
     for (const [name, p] of Object.entries(spec.params)) {
       const value = p.kind === 'ref' ? undefined : stated(values[name]);
       if (value !== undefined) params[name] = value;
+    }
+  }
+  // "Over there instead": another place for it.
+  if (!again && (/\binstead\b/i.test(said) || parts(said).where)) {
+    for (const [name, p] of Object.entries(spec.params)) {
+      if (p.kind !== 'ref' || !isPlace(p)) continue;
+      // As "it" there, so that "by the tower" reads as a place.
+      const found = resolveRef(name, p, `it ${core(input.text, input.helper).text.replace(/^(over|down|up) /, '')}`, candidates, undefined, input.helper, undefined, { aliases: aliasesOf(input.actions) });
+      const there = 'id' in found ? found.id : /\b(there|here)\b/i.test(said) ? candidates.find((c) => c.refType === p.refType && c.focused)?.id : undefined;
+      if (there) params[name] = there;
     }
   }
   // What replaces something that stands is partly paid for by it, so only the app can tell.
@@ -344,5 +467,5 @@ async function changeLast(chain: DeciderChain, input: StepInput, last: { call: A
   }
   return last.index !== undefined
     ? { kind: 'call', call: { ...last.call, params }, replaces: last.index }
-    : { kind: 'call', call: { action: spec.id, params, amends: true } };
+    : { kind: 'call', call: inPlace(input, last, spec, params) };
 }

@@ -1,5 +1,8 @@
 import type { Candidate, ParamSpec } from './types.js';
-import { alike, clean, content, core, parts, words } from './words.js';
+import { alike, clean, content, core, nearly, parts, words } from './words.js';
+
+/** `aliases`: other words for the things there are. `carriesOn`: it goes on about what was just made. `lone`: no place is asked for too. */
+export interface Hints { aliases?: ReadonlyMap<string, readonly string[]>; carriesOn?: boolean; lone?: boolean }
 
 export type RefAnswer =
   | { how: 'named' | 'pointed' | 'previous'; id: string }
@@ -53,28 +56,46 @@ export const isPlace = (param: ParamSpec) => param.kind === 'ref' && PLACE.test(
 /** "The house" of "the house you built, 21 blocks away". The rest isn't its name: "make it go away" isn't about a tree. */
 const nameOf = (label: string) => label.split(/,| (?:you|i|we|the \w+) (?:built|made|added)\b/i)[0]!;
 
-const score = (label: string, said: string[]) => {
+const score = (label: string, said: string[], aliases?: Hints['aliases']) => {
   const names = content(nameOf(label));
-  return names.length ? names.reduce((sum, n) => sum + Math.max(0, ...said.map((w) => alike(w, n))), 0) / Math.sqrt(names.length) : 0;
+  const fits = (n: string) => Math.max(0, ...said.map((w) => Math.max(nearly(w, n), ...(aliases?.get(n) ?? []).map((a) => alike(w, a) * 0.9))));
+  return names.length ? names.reduce((sum, n) => sum + fits(n), 0) / Math.sqrt(names.length) : 0;
 };
+
+/** "Behind me", by the words of the place's own label. */
+const BY_ME: [RegExp, RegExp][] = [
+  [/\bbehind (me|us)\b/, /\bbehind\b/], [/\bin front of (me|us)\b/, /\bin front\b/], [/\b(on|to) my left\b/, /\bleft\b/], [/\b(on|to) my right\b/, /\bright\b/],
+  [/\b((next to|near|by|beside|close to) (me|us)|where i('m| am) standing)\b/, /\bplayer stands\b/],
+];
+/** Words that stand for a thing without naming it: "that thing", "the one over there". */
+const VAGUE = /\b(it|him|her|them)\b|\b(that|this|the|those) (thing|one|guy|monster|creature|animal|beast)s?\b/;
 
 /** Works out "this tree", "it", "here" and "by the pond" without a model. */
 export function resolveRef(
   name: string, param: ParamSpec & { kind: 'ref' }, text: string, candidates: readonly Candidate[], previous: string | undefined, helper?: string, earlier?: Mentioned,
+  { aliases, carriesOn, lone }: Hints = {},
 ): RefAnswer {
   const fitting = candidates.filter((c) => c.refType === param.refType);
   const focused = fitting.find((c) => c.focused)?.id;
-  const place = isWhere(name, param);
   const { what, where } = parts(core(text, helper).text);
+  // "Which building" is a thing, unless it's said as a place: "in house" is no "where to".
+  const place = isPlace(param) || (isWhere(name, param) && where !== '');
   const asked = words(what);
-  const own = place ? where : asked.length > 1 ? asked.slice(1).join(' ') : what; // The verb names nothing.
-  const said = content(own);
-
   const all = clean(text);
+  // The verb names nothing. A first word that names something here is no verb: "howse made of glass".
+  const first = asked.length < 2 || fitting.some((c) => score(c.label, content(asked[0]!), aliases) > 0);
+  const own = place ? where : first ? what : asked.slice(1).join(' ');
+  const said = content(own || (place && /\bhome\b/.test(all) ? 'home' : ''));
+
+  if (isPlace(param)) {
+    const label = BY_ME.find(([asks]) => asks.test(all))?.[1];
+    const there = label && fitting.find((c) => label.test(c.label));
+    if (there) return { how: 'named', id: there.id };
+  }
   // "The tree by the river to here": the river only says which tree. But "there by the river" is the river.
   if (place && focused && /\bhere\b|\bto there\b/.test(all)) return { how: 'pointed', id: focused };
 
-  const ranked = fitting.map((c) => ({ c, points: score(c.label, said) })).filter((r) => r.points > 0).sort((a, b) => b.points - a.points);
+  const ranked = fitting.map((c) => ({ c, points: score(c.label, said, aliases) })).filter((r) => r.points > 0).sort((a, b) => b.points - a.points);
   if (ranked.length) {
     const top = ranked.filter((r) => r.points > ranked[0]!.points - 0.01).map((r) => r.c);
     const pick = top.length === 1 ? top[0] : top.find((c) => c.focused) ?? top.find((c) => c.id === previous);
@@ -95,9 +116,17 @@ export function resolveRef(
     if (!isPlace(param) && /\b(it|this|that)\b/.test(all)) return fromEarlier(earlier, fitting, previous) ?? { how: 'unstated' };
     return { how: 'unstated' };
   }
+  // "I want to go in the tower but it needs a door": named earlier in the same sentence.
+  const pronoun = lone ? /\b(it|its)\b/.exec(all) : null;
+  if (pronoun) {
+    const named = mentions(all.slice(0, pronoun.index), param.refType, candidates);
+    if (named && 'ids' in named && named.ids.length === 1) return { how: 'named', id: named.ids[0]! };
+  }
   // What the message named before comes before what is pointed at: "I don't like that tower. Make it go away."
   const before = /\b(this|that|these|those|it|them)\b/.test(what) || !said.length ? fromEarlier(earlier, fitting, previous) : null;
   if (before) return before;
+  // "That's too big", "blue instead": what was just made, not what happens to be pointed at.
+  if (carriesOn && previous && fitting.some((c) => c.id === previous)) return { how: 'previous', id: previous };
   if (/\b(this|that|these|those)\b/.test(what)) {
     const id = focused ?? previous;
     if (id) return { how: focused ? 'pointed' : 'previous', id };
@@ -106,11 +135,14 @@ export function resolveRef(
     const id = previous ?? focused;
     if (id) return { how: previous ? 'previous' : 'pointed', id };
   }
-  return asked.length > 1 && said.length ? { how: 'unknown', words: own } : { how: 'unstated' };
+  // "Which building", where no building was spoken of: the app picks one.
+  if (asked.length < 2 || !said.length || VAGUE.test(what) || (isWhere(name, param) && !isPlace(param))) return { how: 'unstated' };
+  const [, noun] = /\b(?:the|my|your|that|this|a|an) ([a-z]+)/.exec(what) ?? [];
+  return { how: 'unknown', words: noun ?? own };
 }
 
 /** "Next to the tree": the thing it should be beside, when that isn't a place the parameter can hold. */
-export function findNear(text: string, candidates: readonly Candidate[], previous: string | undefined, earlierCall: number | undefined): { call: number } | { candidate: string } | undefined {
+export function findNear(text: string, candidates: readonly Candidate[], previous: string | undefined, earlierCall: number | undefined, aliases?: Hints['aliases']): { call: number } | { candidate: string } | undefined {
   const { where, to } = parts(core(text).text);
   if (!where) return undefined;
   if (/^(it|that|this|them|this one|that one)$/.test(where)) {
@@ -120,7 +152,7 @@ export function findNear(text: string, candidates: readonly Candidate[], previou
     return id ? { candidate: id } : undefined;
   }
   const said = content(where);
-  const best = candidates.map((c) => ({ c, points: score(c.label, said) })).filter((r) => r.points > 0)
+  const best = candidates.map((c) => ({ c, points: score(c.label, said, aliases) })).filter((r) => r.points > 0)
     .sort((a, b) => b.points - a.points || Number(b.c.focused ?? false) - Number(a.c.focused ?? false) || (a.c.distance ?? Infinity) - (b.c.distance ?? Infinity))[0];
   return best && { candidate: best.c.id };
 }

@@ -1,6 +1,6 @@
 import type { Answer, AskContext, AskResult, Decider, Option, Question } from '../decider.js';
 import { CHANGE_LAST, CHAT, OTHER, RESERVED, UNCLEAR } from '../intents.js';
-import { AGAIN, alike, BIGGER, clean, content, core, leadVerb, parts, PLAIN_VERBS, REFUSES, same, SMALLER, statedNumber, verbOf, words } from '../words.js';
+import { AGAIN, alike, BIGGER, clean, content, core, leadVerb, parts, PLAIN_VERBS, REFUSES, same, SIZES, SMALLER, statedNumber, verbOf, words } from '../words.js';
 
 const TALK = /^(hi|hiya|hello|hey|yo|good (morning|evening|night|afternoon)|bye|goodbye|see you|thanks|thank you|thx|cool|wow|nice|awesome|great|yay|lol|haha+|yes|no|nope|yeah|ok|okay|sorry|i love you|you('re| are) )\b/;
 const QUESTION = /^(what|who|why|how|when|where|which|is|are|do|does|did|was|were|have you|tell me|knock)\b/;
@@ -97,7 +97,9 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
     scores[a.id] = requests ? points : points * 0.25;
   }
 
-  if (options.some((o) => o.id === CHANGE_LAST)) {
+  // "Make it snow" is something of its own, whatever was made before.
+  const own = actions.some((a) => a.examples?.some((e) => core(e).text === request && !/bigger|smaller/.test(e)));
+  if (!own && options.some((o) => o.id === CHANGE_LAST)) {
     const pointing = /\b(it|that|this|them|one|bigger|smaller|taller|again|another)\b/.test(request);
     const compares = BIGGER.test(request) || SMALLER.test(request);
     const change = options.find((o) => o.id === CHANGE_LAST)!;
@@ -143,7 +145,8 @@ function pick(options: Option[], said: string[]): Answer | null {
   for (const o of options) {
     if (o.id === OTHER) continue;
     const names = [...content(o.label), ...content(o.id.replace(/[_-]/g, ' '))];
-    const hints = content(o.hint ?? '');
+    // "Too big" is no "tall beacon": a size in a hint says nothing about which one is meant.
+    const hints = content(o.hint ?? '').filter((h) => !SIZES.has(h));
     const scored = said.map((w) => Math.max(0, ...names.map((n) => alike(w, n)), ...hints.map((h) => alike(w, h) * 0.8)));
     // Between equals, the one that more of the words fit: "diamond ore" is not just any ore.
     const hits = scored.filter((n) => n > 0).length;
