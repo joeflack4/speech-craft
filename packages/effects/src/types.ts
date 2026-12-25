@@ -89,6 +89,8 @@ export interface TurnInput {
   thinking?: Thinking;
   /** Whose memory to use ("it", "make it bigger"). The speaker by default. */
   sessionId?: string;
+  /** The app says it in its own words, so no model is asked to write any. */
+  plain?: true;
 }
 
 export type ParamValue = string | number | boolean | null;
