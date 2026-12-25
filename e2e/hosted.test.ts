@@ -1,0 +1,108 @@
+/** The game as a host runs it (docs/hosting.md), with made-up codes: friends with the invite code, and the owner. */
+import { B } from '@speech-craft/shared';
+import type { Browser, Page } from 'playwright-core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { REMOTE, Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+
+const INVITE = 'made-up-invite-code';
+const OWNER = 'made-up-owner-code-for-tests';
+
+let server: GameServer;
+let browser: Browser;
+let table: Table;
+
+beforeAll(async () => {
+  if (REMOTE) return;
+  server = await startGame({ HOSTED: '1', INVITE_CODE: INVITE, OWNER_CODE: OWNER });
+  browser = await launch();
+});
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+beforeEach(() => { table = new Table(browser); });
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail' || task.result?.errors?.length) await table.keep(task.name);
+  await table.clear();
+});
+
+const type = async (page: Page, code: string) => {
+  await page.fill('#entrycode', code);
+  await page.press('#entrycode', 'Enter');
+};
+const hotbar = ({ page }: Seat) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#hotbar .slot')].map((s) => s.title).filter((title) => title && title !== 'Empty'));
+const others = (seat: Seat, n: number) => expect.poll(() => othersCount(seat), { timeout: 30_000 }).toBe(n);
+
+/** The remote one has no made-up codes, and can't be restarted. */
+describe.skipIf(!!REMOTE)('a hosted game', () => {
+  it('lets friends in by the code only, and they see each other and what they build', async () => {
+    const ann = await table.open('Ann', server.url, async (page) => {
+      await page.locator('#entrycode').waitFor();
+      expect(await page.locator('#play').isVisible()).toBe(false);
+      await type(page, 'some-other-code');
+      await page.locator('#startproblem', { hasText: "isn't right" }).waitFor();
+      expect(await page.locator('#play').isVisible()).toBe(false);
+      await type(page, INVITE);
+    });
+    const ben = await table.open('Ben', server.url, (page) => type(page, INVITE));
+    for (const seat of [ann, ben]) { await seat.page.click('#play'); await joined(seat); }
+    await others(ann, 1);
+    await others(ben, 1);
+    const [x, y, z] = (await position(ann)).map(Math.floor);
+    const spot = [x + 2, y + 5, z];
+    await ann.page.evaluate(([a, b, c, block]) => (window as any).speechcraft.game.edit([a, b, c, block]), [...spot, B.planks]);
+    await expect.poll(() => blockAt(ben, spot), { timeout: 30_000 }).toBe(B.planks);
+  });
+
+  it('keeps a survival world and a bag over a restart, and a cut wire is mended', async () => {
+    const wire = await startWire(server.port);
+    try {
+      const cat = await table.open('Cat', wire.url, (page) => type(page, INVITE));
+      const { page } = cat;
+      // Cat runs this game, so may make a world.
+      await page.click('#owneropen');
+      await page.fill('#ownercode', OWNER);
+      await Promise.all([page.waitForEvent('load'), page.press('#ownercode', 'Enter')]);
+      await page.click('#newworld');
+      await page.fill('#newname', 'Kept');
+      await page.selectOption('#newmode', 'survival');
+      await page.click('#newcreate');
+      await page.locator('#worlds button', { hasText: 'Kept' }).waitFor();
+      if (await page.locator('#start').isVisible()) await page.click('#play');
+      await joined(cat);
+
+      const [x, y, z] = (await position(cat)).map(Math.floor);
+      // Digs the ground underfoot as a player does: in survival an edit alone is refused.
+      await page.evaluate(() => { (window as any).speechcraft.player.pitch = -1.55; });
+      await page.mouse.move(320, 200);
+      await page.mouse.down();
+      await expect.poll(() => hotbar(cat), { timeout: 30_000 }).not.toEqual([]);
+      await page.mouse.up();
+      const hole = [x, y - 1, z];
+      expect(await blockAt(cat, hole)).toBe(0);
+      const bag = await hotbar(cat);
+
+      wire.cut();
+      await page.waitForFunction(() => (window as any).speechcraft.connection !== 'in');
+      await joined(cat);
+      expect(await hotbar(cat)).toEqual(bag);
+
+      await server.restart();
+      await page.waitForFunction(() => (window as any).speechcraft?.connection !== 'in');
+      await joined(cat);
+      await expect.poll(() => hotbar(cat), { timeout: 30_000 }).toEqual(bag);
+      expect(await blockAt(cat, hole)).toBe(0);
+    } finally { wire.close(); }
+  });
+
+  it('lets somebody go who does nothing, and says why', async () => {
+    const brief = await startGame({ HOSTED: '1', INVITE_CODE: INVITE, OWNER_CODE: OWNER, IDLE_MINUTES: '0.1' });
+    try {
+      const dan = await table.open('Dan', brief.url, (page) => type(page, INVITE));
+      await dan.page.click('#play');
+      await joined(dan);
+      await dan.page.locator('#startproblem', { hasText: 'away for a while' }).waitFor({ timeout: 60_000 });
+      expect(await dan.page.locator('#play').isVisible()).toBe(true);
+    } finally { await brief.close(); }
+  });
+});

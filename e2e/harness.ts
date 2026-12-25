@@ -113,8 +113,8 @@ export class Table {
   readonly seats: Seat[] = [];
   constructor(private readonly browser: Browser) {}
 
-  /** Opens the title screen. */
-  async open(name: string, url: string): Promise<Seat> {
+  /** Opens the title screen. `door` gets past what a hosted game asks first. */
+  async open(name: string, url: string, door?: (page: Page) => Promise<void>): Promise<Seat> {
     const context = await this.browser.newContext({ viewport: { width: 640, height: 400 } });
     for (const content of STUBS) await context.addInitScript({ content });
     const page = await context.newPage();
@@ -131,6 +131,7 @@ export class Table {
         await page.press('#entrycode', 'Enter');
       }
     }
+    await door?.(page);
     await page.locator('#worlds button').first().waitFor();
     // The name of the character is the player's name.
     await page.click('#character');
