@@ -66,7 +66,10 @@ const WATER = `
 {
   ${APART}
   float top = abs(vFacing.y);
-  within = fract(within + top * vec2(drift * 0.045 + 0.07 * wave(vPlace.z * 0.3 + drift * 0.17), 0.08 * wave(vPlace.x * 0.22 + drift * 0.13)));
+  // Standing water stirs. Running water goes its way: its ripples lie across it, so that is up or down the picture.
+  float runs = abs(vRun.x);
+  within = fract(within + top * (1.0 - runs) * vec2(drift * 0.045 + 0.07 * wave(vPlace.z * 0.3 + drift * 0.17), 0.08 * wave(vPlace.x * 0.22 + drift * 0.13)));
+  within.y = fract(within.y - top * vRun.x * drift * 0.5 + (1.0 - top) * vRun.y * drift * 0.9);
   // Broad soft crests that wander over the water.
   float crest = wave(vPlace.x * 0.13 + vPlace.z * 0.07 + drift * 0.14) * wave(vPlace.z * 0.17 - vPlace.x * 0.05 - drift * 0.1);
   diffuseColor.rgb += vec3(0.05, 0.08, 0.09) * (top * max(0.0, crest * 1.5 - 0.5));
@@ -75,6 +78,20 @@ const WATER = `
   diffuseColor.rgb *= mix(vec3(1.0, 1.35, 1.12), vec3(0.85, 0.85, 1.0), deep);
   diffuseColor.a *= mix(1.0, mix(0.72, 1.28, deep), top);
   ${TOGETHER}
+}
+#endif
+`;
+
+/**
+ * Which way the water runs, from the mesher's `flow`: along the ground in x and z, and down (y below 0) where it falls.
+ * Where there is none, the attribute reads as 0, which is standing water. One way for each face, or the picture would
+ * stretch further and further as time went on.
+ */
+const RUN = `
+#ifdef FANCY
+{
+  float along = abs(flow.x) > abs(flow.z) ? flow.x : flow.z;
+  vRun = vec2(sign(along), flow.y < -0.25 ? 1.0 : 0.0);
 }
 #endif
 `;
@@ -99,11 +116,12 @@ export function surface<M extends THREE.Material>(material: M, kind: Surface = '
     const head = 'flat varying vec2 vTile;\nflat varying vec3 vWay;\nflat varying vec2 vMore;\nuniform float drift;\nuniform float sway;\n';
     let vertex = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvTile = floor(uv * ${ATLAS_COLS}.0);${kind === 'solid' ? SORT : ''}`);
     if (kind === 'cutout') vertex = vertex.replace('#include <begin_vertex>', `#include <begin_vertex>${BEND}`);
+    if (kind === 'water') vertex = `attribute vec3 flow;\nflat varying vec2 vRun;\n${vertex.replace('#include <begin_vertex>', `#include <begin_vertex>${RUN}`)}`;
     shader.vertexShader = head + vertex;
     // Materials that tiled.ts hasn't been at have no pictureAt yet.
     const fragment = shader.fragmentShader.replace('#include <map_fragment>', 'vec2 pictureAt = vMapUv;\n  diffuseColor *= texture2D(map, pictureAt);');
     const added = KEEP + (kind === 'solid' ? SOLID : kind === 'water' ? WATER : '');
-    shader.fragmentShader = head + WAVE + fragment.replace('diffuseColor *= texture2D(map, pictureAt);', `${added}diffuseColor *= texture2D(map, pictureAt);`);
+    shader.fragmentShader = head + (kind === 'water' ? 'flat varying vec2 vRun;\n' : '') + WAVE + fragment.replace('diffuseColor *= texture2D(map, pictureAt);', `${added}diffuseColor *= texture2D(map, pictureAt);`);
   };
   material.customProgramCacheKey = () => `surface ${kind} ${key}`;
   return material;
