@@ -7,4 +7,4 @@ registerEntityKind({ kind: TEST_CREATURE, name: 'Test puff', width: 0.8, height:
 registerFeatureSettings('test-creature', [
   { key: 'damage', label: 'Damage', type: 'number', min: 0, max: 20, step: 1, default: 2 },
   { key: 'chase', label: 'Chases players', type: 'toggle', default: true },
-]);
+], { host: true });

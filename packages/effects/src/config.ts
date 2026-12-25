@@ -48,6 +48,8 @@ export interface Backends {
   deciders: Decider[];
   client: ChatClient | null;
   service: AgentServiceClient | null;
+  /** The daily limits of the models that have a key, so that the app can show them. */
+  budgets: { jev?: DailyBudget; chat?: DailyBudget };
 }
 
 /** Builds what the variables ask for (see the README). What has no key is left out, and the rules are always last. */
@@ -76,7 +78,9 @@ export function backendsFromEnv(env: Env = loadEnv()): Backends {
     rules: () => null,
   };
   const deciders = [...new Set(wanted)].map((w) => made[w]!()).filter((d) => d !== null);
+  const jev = deciders.find((d) => d instanceof JevDecider);
   return {
+    budgets: { ...(jev ? { jev: jev.budget } : {}), ...(llm ? { chat: llm.budget } : {}) },
     deciders: [...deciders, new RulesDecider()],
     client: wantsReplies ? llm : null,
     service: env.AGENT_SERVICE_URL && env.AGENT_SERVICE_KEY ? new AgentServiceClient({ url: env.AGENT_SERVICE_URL, appKey: env.AGENT_SERVICE_KEY }) : null,

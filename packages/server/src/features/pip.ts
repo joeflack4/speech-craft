@@ -5,7 +5,7 @@
  */
 import {
   B, PIP_CRAFT_REACH, PIP_FIGHT, blockName, bookRecipes, catalogueFor, creature, itemDef, rayToEntity,
-  type ActionSpec, type Candidate, type Vec3,
+  type ActionSpec, type Candidate, type Vec3, unturned,
 } from '@speech-craft/shared';
 import { timeName, type TurnContext } from '../context';
 import type { Entity, Game, GamePlayer } from '../game';
@@ -150,7 +150,7 @@ function placesBy(game: Game, player: GamePlayer): Set<string> {
   for (let x = Math.floor(px - r); x <= px + r; x++) {
     for (let y = Math.floor(py - r); y <= py + r; y++) {
       for (let z = Math.floor(pz - r); z <= pz + r; z++) {
-        const place = BENCHES[game.getBlock(x, y, z)];
+        const place = BENCHES[unturned(game.getBlock(x, y, z))];
         if (place && Math.hypot(x + 0.5 - px, y - py, z + 0.5 - pz) <= r) found.add(place);
       }
     }

@@ -14,8 +14,8 @@ export const RAID_WARNING = 5;
 export const RAID_BADGE = 'raid_badge';
 
 export type RaidOptions = {
-  raiders: number; extra: number; waves: number; seconds: number; strength: number;
-  damage: boolean; toughness: number; atOnce: number; hunt: boolean;
+  raiders: number; extra: number; waves: number; seconds: number; health: number; attack: number;
+  damage: boolean; toughness: number; atOnce: number; hunt: boolean; near: number;
 };
 
 registerFeatureSettings('raid', [
@@ -23,12 +23,14 @@ registerFeatureSettings('raid', [
   { key: 'extra', label: 'More for each extra player', type: 'number', min: 0, max: 100, step: 10, default: 50, unit: '%' },
   { key: 'waves', label: 'Waves', type: 'number', min: 1, max: 5, step: 1, default: 3 },
   { key: 'seconds', label: 'Length', type: 'number', min: 30, max: 600, step: 30, default: 180, unit: 'seconds' },
-  { key: 'strength', label: 'Raider strength', type: 'number', min: 50, max: 200, step: 10, default: 100, unit: '%' },
+  { key: 'health', label: 'Raider health', type: 'number', min: 50, max: 200, step: 10, default: 100, unit: '%', was: 'strength' },
+  { key: 'attack', label: 'Raider damage', type: 'number', min: 50, max: 200, step: 10, default: 100, unit: '%', was: 'strength' },
   { key: 'atOnce', label: 'Most raiders at once', type: 'number', min: 3, max: RAID_MAX_AT_ONCE, step: 1, default: 16 },
   { key: 'damage', label: 'Raiders can damage buildings', type: 'toggle', default: true },
   { key: 'toughness', label: 'How tough blocks are', type: 'number', min: 2, max: 60, step: 2, default: 12 },
   { key: 'hunt', label: 'Raiders go after players (survival)', type: 'toggle', default: true },
-]);
+  { key: 'near', label: 'Raiders turn on a player within', type: 'number', min: 2, max: 24, step: 1, default: 8, unit: 'blocks' },
+], { host: true });
 
 registerItem({ id: RAID_BADGE, name: 'Brave Badge', colour: 0xffd76a });
 
@@ -41,12 +43,12 @@ export function waveSizes(options: Pick<RaidOptions, 'raiders' | 'extra' | 'wave
   return Array.from({ length: waves }, (_, w) => upTo(w + 1) - upTo(w));
 }
 
-/** Which creatures make up a wave: their strengths add up to about what the wave and the setting ask for. */
-export function waveKinds(size: number, wave: number, waves: number, strength: number): string[] {
-  let budget = size * (1.7 + 1.3 * (waves > 1 ? wave / (waves - 1) : 0)) * (strength / 100);
+/** Which creatures make up a wave: their strengths add up to about what the wave asks for. */
+export function waveKinds(size: number, wave: number, waves: number): string[] {
+  let budget = size * (1.7 + 1.3 * (waves > 1 ? wave / (waves - 1) : 0));
   const out: string[] = [];
-  // The last wave of a full-strength raid brings a big one.
-  if (wave === waves - 1 && waves > 1 && strength >= 100 && size >= 3) {
+  // The last wave brings a big one.
+  if (wave === waves - 1 && waves > 1 && size >= 3) {
     out.push(GRUMBLESTONE);
     budget -= CREATURES.find((c) => c.kind === GRUMBLESTONE)!.strength;
   }

@@ -3,7 +3,8 @@
  * Ids are handed out in ranges, so features built at the same time don't clash:
  *   0-20 the first blocks, 21-29 survival (21-25 are the torch's), 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
  *   80-99 farming (crop-table.ts),
- *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts), 200-215 the woods, grounds and plants of the newer lands.
+ *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts), 200-215 the woods, grounds and plants of the newer lands,
+ *   216-224 chests and furnaces facing other ways, 225-230 the leaves Pip makes for free.
  */
 import { FARM_BLOCKS } from './crop-table';
 import { FURNITURE_BLOCKS, type Furniture, type FurnitureKey } from './furniture-table';
@@ -29,6 +30,8 @@ export interface BlockDef {
   /** The item that places it, when several blocks share one, such as the directions of a door. */
   item?: string;
   shape?: Shape;
+  /** Chests and furnaces have a front. `front` indexes n, e, s, w; `base` is the block of the kind that faces south. */
+  box?: { base: number; front: number };
   /** A shaped block that is furniture. */
   furniture?: Furniture;
   /** The mod it belongs to. Hidden while that is off. */
@@ -78,6 +81,20 @@ function plant(id: number, key: string, name: string, colour: number): BlockDef 
   return def(id, key, name, colour, colour, colour, 'plant', { mod: 'garden', dig: { seconds: 0.6 } });
 }
 
+/** Looks like these leaves and counts as them, but gives none back: Pip builds with these in survival, for nothing. */
+function freed(id: number, real: BlockDef): BlockDef {
+  return { ...real, id, key: `${real.key}_free`, item: real.key, tile: real.id, dig: { seconds: 0.35, tool: 'shears', drops: [] } };
+}
+
+/** A chest or furnace, front to the south as in worlds saved before they had one, and then the other three ways. */
+function boxes(from: number, south: BlockDef): BlockDef[] {
+  const item = south.item ?? south.key;
+  return [
+    { ...south, box: { base: south.id, front: 2 } },
+    ...[0, 1, 3].map((front, i): BlockDef => ({ ...south, id: from + i, key: `${south.key}_${'nesw'[front]}`, item, tile: south.id, box: { base: south.id, front } })),
+  ];
+}
+
 /** Every block, in no special order. Look one up by id with `BLOCKS[id]`. */
 export const BLOCK_LIST: readonly BlockDef[] = [
   def(0, 'air', 'Air', 0x000000, 0x000000, 0x000000, 'air'),
@@ -112,9 +129,11 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   storage(38, 'lanternstone_block', 'Lanternstone Block', 0x9dffb4, 2),
   storage(39, 'breezestone_block', 'Breezestone Block', 0xd6e8fb, 1),
   def(50, 'workbench', 'Workbench', 0xd9a866, 0xb98350, 0x8a6236, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
-  def(51, 'furnace', 'Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
-  def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { item: 'furnace', dig: { seconds: 5, tool: 'pickaxe', tier: 1 } }),
-  def(53, 'chest', 'Chest', 0xc98a4b, 0xb0763f, 0x8a5a30, 'cube', { dig: { seconds: 2.5, tool: 'axe' } }),
+  ...boxes(219, def(51, 'furnace', 'Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1 } })),
+  ...boxes(222, def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { item: 'furnace', dig: { seconds: 5, tool: 'pickaxe', tier: 1 } })),
+  ...boxes(216, def(53, 'chest', 'Chest', 0xc98a4b, 0xb0763f, 0x8a5a30, 'cube', { dig: { seconds: 2.5, tool: 'axe' } })),
+  // Looks like leaves and counts as them, but gives none back: Pip builds with these in survival, for nothing.
+  freed(225, def(8, 'leaves', 'Leaves', 0x2f9a62, 0x2f9a62, 0x2f9a62, 'cube')),
   plant(70, 'dewcup', 'Dewcup', 0x5fd0b4),
   plant(71, 'breezebell', 'Breezebell', 0x8f9cff),
   plant(72, 'rootknot', 'Rootknot', 0x8a6a45),
@@ -139,6 +158,11 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   sprout(213, 'bluebell', 'Bluebell', 0x6f86e8),
   sprout(214, 'tulip', 'Tulip', 0xf0527a),
   sprout(215, 'seashell', 'Seashell', 0xf6c9b4),
+  freed(226, foliage(200, 'willow_leaves', 'Willow Leaves', 0x8db65a)),
+  freed(227, foliage(202, 'jungle_leaves', 'Jungle Leaves', 0x1f8f5f)),
+  freed(228, foliage(204, 'amber_leaves', 'Amber Leaves', 0xd9662f)),
+  freed(229, foliage(205, 'gold_leaves', 'Gold Leaves', 0xe8b32e)),
+  freed(230, foliage(206, 'pine_needles', 'Pine Needles', 0x2b6e68)),
 ];
 
 /** How today's blocks are dug. Newer blocks give `dig` in their own line above. */
@@ -163,13 +187,13 @@ for (const b of BLOCK_LIST) b.dig ??= DIG[b.key] ?? (b.key.startsWith('wool_') ?
 export const BLOCKS: Readonly<Record<number, BlockDef>> = Object.fromEntries(BLOCK_LIST.map((b) => [b.id, b]));
 
 export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Record<
-  | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'glass' | 'water' | 'brick' | 'snow'
+  | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'leaves_free' | `${'willow_leaves' | 'jungle_leaves' | 'amber_leaves' | 'gold_leaves' | 'pine_needles'}_free` | 'glass' | 'water' | 'brick' | 'snow'
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
   | 'willow_leaves' | 'jungle_log' | 'jungle_leaves' | 'amber_log' | 'amber_leaves' | 'gold_leaves' | 'pine_needles' | 'mud' | 'moss_grass' | 'litter'
   | 'fern' | 'toadstool' | 'reeds' | 'bluebell' | 'tulip' | 'seashell'
-  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily | FurnitureKey,
+  | 'workbench' | 'furnace' | 'furnace_lit' | 'chest' | `${'furnace' | 'furnace_lit' | 'chest'}_${'n' | 'e' | 'w'}` | 'dewcup' | 'breezebell' | 'rootknot' | 'syrupmoss' | 'pinchfern' | 'soil' | 'wet_soil' | 'sapling' | 'sapling_tall' | ShapeFamily | FurnitureKey,
   number
 >;
 
@@ -177,7 +201,7 @@ export const isBlockId = (id: unknown): id is number => typeof id === 'number' &
 export const isPlant = (id: number): boolean => BLOCKS[id]?.kind === 'plant';
 export const isCrop = (id: number): boolean => BLOCKS[id]?.kind === 'crop';
 const LOGS = new Set([B.log, B.jungle_log, B.amber_log]);
-const LEAVES = new Set([B.leaves, B.willow_leaves, B.jungle_leaves, B.amber_leaves, B.gold_leaves, B.pine_needles]);
+const LEAVES = new Set(BLOCK_LIST.filter((b) => b.id === B.leaves || /(_leaves|pine_needles|^leaves)(_free)?$/.test(b.key)).map((b) => b.id));
 export const isLog = (id: number): boolean => LOGS.has(id);
 export const isLeaves = (id: number): boolean => LEAVES.has(id);
 /** The flower and the other small plants that stand like it. */
@@ -185,8 +209,14 @@ export const isFlower = (id: number): boolean => BLOCKS[id]?.kind === 'flower';
 /** Ground that a hoe tills and seeds hide in. */
 export const isEarth = (id: number): boolean => id === B.grass || id === B.dirt || id === B.moss_grass || id === B.litter || id === B.mud;
 export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
+/** A chest or furnace whichever way it faces, as the one facing south. Other blocks as they are. */
+export const unturned = (id: number): number => BLOCKS[id]?.box?.base ?? id;
+/** The same chest or furnace with its front that way (0 to 3 for n, e, s, w). */
+export const turnedTo = (id: number, front: number): number => BLOCK_LIST.find((b) => b.box?.base === unturned(id) && b.box.front === front)?.id ?? id;
+/** The leaves that look like these and give none back. Other blocks as they are. */
+export const freeLeaf = (id: number): number => (LEAVES.has(id) ? BLOCK_LIST.find((b) => b.key === `${BLOCKS[id].key}_free`)?.id ?? id : id);
 /** Blocks that shine, drawn at full brightness. */
-export const glows = (id: number): boolean => id === B.lamp || id === B.floor_lamp || id === B.lanternstone_ore || id === B.lanternstone_block || id === B.furnace_lit;
+export const glows = (id: number): boolean => id === B.lamp || id === B.floor_lamp || id === B.lanternstone_ore || id === B.lanternstone_block || unturned(id) === B.furnace_lit;
 /** Blocks that completely hide the face behind them. */
 export const isOpaque = (id: number): boolean => BLOCKS[id]?.kind === 'cube' && id !== B.glass;
 export const blockName = (id: number): string => BLOCKS[id]?.name ?? 'Unknown';

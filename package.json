@@ -22,6 +22,9 @@
     "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop",
     "playtest": "node playtest/run.mjs"
   },
+  "overrides": {
+    "semver@~7.7.3": "~7.8.6"
+  },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "concurrently": "^10.0.0",

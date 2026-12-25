@@ -242,11 +242,11 @@ function entry(game: Game, raid: Raid, kind: string): Vec3 | undefined {
 }
 
 function arrivals(game: Game, raid: Raid): void {
-  const { atOnce } = options(game);
+  const { atOnce, health, attack, near } = options(game);
   while (raid.queue.length && raid.raiders.size < atOnce) {
     const pos = entry(game, raid, raid.queue[0]);
     if (!pos) return;
-    const entity = spawnCreature(game, raid.queue[0], pos, { stays: true, noDrops: true, leavesPlayers: !hunting(game) });
+    const entity = spawnCreature(game, raid.queue[0], pos, { stays: true, noDrops: true, leavesPlayers: !hunting(game), health: health / 100, attack: attack / 100, notice: near });
     if (!entity) return;
     raid.queue.shift();
     raid.spawned++;
@@ -259,7 +259,7 @@ function arrivals(game: Game, raid: Raid): void {
 function nextWave(game: Game, raid: Raid): void {
   const sizes = waveSizes(options(game), playerCount(game));
   const wave = raid.wave++;
-  const kinds = waveKinds(sizes[wave] ?? 0, wave, sizes.length, options(game).strength);
+  const kinds = waveKinds(sizes[wave] ?? 0, wave, sizes.length);
   // Throwers only throw at people: where people are left alone, others come instead.
   raid.queue.push(...(hunting(game) ? kinds : kinds.map((k) => (creature(k)!.throws ? MOSSLING : k))));
   raid.waveAt = game.clock;

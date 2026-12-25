@@ -1,6 +1,7 @@
 /** Draws the server's entities with smooth movement, a red flash when hit, and a small bow-out when beaten. */
 import * as THREE from 'three';
 import { entityKind, rayToEntity, type EntityChange, type EntityView, type Vec3 } from '@speech-craft/shared';
+import { Batch } from './batch';
 import { entityModels, type EntityModel } from './hooks';
 import { CellLight } from './light';
 
@@ -24,8 +25,11 @@ export class Entities {
   private readonly drawn = new Map<string, Drawn>();
   private leaving: { group: THREE.Group; model: EntityModel; left: number }[] = [];
   private time = 0;
+  private readonly batch: Batch;
 
-  constructor(private readonly scene: THREE.Scene) {}
+  constructor(private readonly scene: THREE.Scene) {
+    this.batch = new Batch(scene);
+  }
 
   add(view: EntityView): void {
     this.remove(view.id, false);
@@ -43,6 +47,7 @@ export class Entities {
       for (const m of Array.isArray(material) ? material : [material]) if (m instanceof THREE.MeshLambertMaterial) glows.push({ material: m, own: m.emissive.clone() });
     });
     this.scene.add(group);
+    this.batch.add(group);
     this.views.set(view.id, view);
     this.drawn.set(view.id, { view, group, model, light, flash: 0, speed: 0, glows });
   }
@@ -70,6 +75,7 @@ export class Entities {
 
   private discard(group: THREE.Group, model: EntityModel): void {
     this.scene.remove(group);
+    this.batch.remove(group);
     model.dispose?.();
     group.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -90,6 +96,9 @@ export class Entities {
     }
     return best;
   }
+
+  /** Call each frame once the camera is in place. */
+  draw(camera: THREE.Camera): void { this.batch.draw(camera); }
 
   update(dt: number): void {
     this.time += dt;

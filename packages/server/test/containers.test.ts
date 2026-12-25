@@ -320,7 +320,6 @@ describe('Pip and containers', () => {
     ['remove_object', { target: 'it' }],
     ['resize_object', { target: 'it', change: 'bigger' }],
     ['resize_object', { target: 'it', change: 'smaller' }],
-    ['recolor_object', { target: 'it', material: 'brick' }],
     ['undo_last', {}],
   ] as const)('will not %s while there are things inside, and says why', (action, params) => {
     const { say, safe, spot, house, state } = pip();

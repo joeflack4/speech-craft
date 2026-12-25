@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { B, FISH, FISHING, ROD, craftRecipe, defaultSettings, freshVitals, itemDef, smeltRecipe, type ServerMessage, type Vec3 } from '@speech-craft/shared';
+import { B, FISH, FISHING, ROD, craftRecipe, defaultSettings, freshVitals, itemDef, smeltRecipe, type ServerMessage } from '@speech-craft/shared';
 import '../src/features';
 import { spawnAnimal } from '../src/features/animals';
 import { fishingDice } from '../src/features/fishing';

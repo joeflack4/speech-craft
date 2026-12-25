@@ -4,7 +4,7 @@
  * can be made on its own. They are part of the land's first shape, so whatever a player changes there wins.
  */
 import { ground3, biome3 } from './biomes';
-import { B, isSolid } from './blocks';
+import { B, isSolid, turnedTo } from './blocks';
 import { CROPS } from './crop-table';
 import { BED_HEAD } from './furniture-table';
 import { hash } from './noise';
@@ -251,8 +251,9 @@ class Pad {
   fill(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, b: number): void {
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) this.set(x, y, z, b);
   }
-  chest(dx: number, dy: number, dz: number): void {
-    this.set(dx, dy, dz, B.chest);
+  /** `front` faces n, e, s or w, 0 to 3. */
+  chest(dx: number, dy: number, dz: number, front = 2): void {
+    this.set(dx, dy, dz, turnedTo(B.chest, front));
     this.chests.push([this.place.x + dx, this.place.y + dy, this.place.z + dz]);
   }
   built(): Built {
@@ -355,7 +356,7 @@ function ruins(pad: Pad, seed: number, p: Place): void {
   pad.fill(-1, 1, -1, 1, 1, -1, B.stone);
   for (const [x, z] of [[-3, 1], [2, 0], [3, -2], [0, 1], [-2, -2], [5, 4], [-5, -4]]) if (!pad.has(x, 1, z) || Math.abs(x) < 5) pad.set(x, 1, z, roll(x, 3, z) < 0.5 ? B.bluebell : B.flower);
   lampPost(pad, 2, -1);
-  if (roll(0, 5, 0) < 0.7) pad.chest(-3, 1, -2);
+  if (roll(0, 5, 0) < 0.7) pad.chest(-3, 1, -2, 1);
 }
 
 function mine(pad: Pad, seed: number, p: Place): void {
@@ -398,7 +399,7 @@ function mine(pad: Pad, seed: number, p: Place): void {
   set(end + 1, 2, -1, B.coal_ore);
   set(end + 1, 1, 1, B.coal_ore);
   set(end + 1, 2, 1, hash(seed + 530, p.x, p.z) < 0.5 ? B.iron_ore : B.coal_ore);
-  pad.chest(ax * end, 1, az * end);
+  pad.chest(ax * end, 1, az * end, back);
   set(end, 1, 1, B.planks);
   set(end, 2, 1, torch());
   set(end - 1, 1, -1, B.planks);
@@ -417,7 +418,7 @@ function room(pad: Pad, seed: number, p: Place): void {
   }
   pad.set(0, 5, 0, B.lamp);
   pad.set(-2, 1, -2, B.floor_lamp);
-  pad.chest(0, 1, 2);
+  pad.chest(0, 1, 2, 0);
   pad.set(1, 1, 2, B.table);
   pad.set(-1, 1, 2, B.planks);
   pad.set(-1, 2, 2, torch());
@@ -470,7 +471,7 @@ function house(pad: Pad, cx: number, cz: number, south: boolean, walls: number, 
   set(1, 1, 0, B[`rug_${cloth}`]);
   set(2, 3, -2, B.shelf);
   set(-2, 3, 2, B.clock);
-  if (chest) pad.chest(cx - 2, 1, cz + 2 * k);
+  if (chest) pad.chest(cx - 2, 1, cz + 2 * k, 1);
   set(-1, 1, 4, B.flower);
   set(1, 1, 4, B.tulip);
   set(0, 4, 4, shapeId('wood_slab', 0, 1));

@@ -88,6 +88,17 @@ describe('treasure', () => {
     expect(w.total()).toBe(count);
   });
 
+  it('is there whichever way the chest faces', () => {
+    for (const p of near.slice(0, 8)) {
+      for (const at of buildPlace(SEED, p).chests) {
+        const w = world();
+        w.player.pos = [at[0] + 0.5, at[1], at[2] + 1.5];
+        w.game.interact(w.player, { block: at });
+        expect(w.state.containers[`chest:${at}`]?.slots.some(Boolean), p.kind).toBe(true);
+      }
+    }
+  });
+
   it('is not made by moving, or by taking back what took the chest away', () => {
     const w = world();
     w.open();

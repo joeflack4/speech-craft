@@ -33,6 +33,8 @@ Everyone needs the game on their own computer, on the same Wi-Fi or network.
 
 Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
 
+The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
+
 ### Optional extras
 
 - **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
@@ -123,6 +125,10 @@ The sky lights everything under it. Closed rooms and caves are dark, and light f
 - **What shines:** torches, Glow Lamps (and Pip's campfire, which has one on top), lanternstone and a lit furnace.
 - **What lets light through:** glass, fences, gates, ladders, and open doors and trapdoors. Water and leaves dim it a little. Whole blocks, slabs, stairs and shut doors stop it.
 - **Brightness in the dark** (menu): lifts the darkest places, just for you. It does not change where creatures appear.
+
+## Slow computers
+
+**Detail** in the menu (**Esc**) can be **Low** (a softer picture, and less far unless you have set how far), **Normal**, or **Automatic**, the usual choice, which turns to Low and says so if the game stays slow. Creatures, plants, light and warnings look after you in all three. To measure speed: `npm run build`, then `npx tsx packages/client/bench/run.ts hills` (see the top of that file).
 
 ## Music
 
@@ -225,7 +231,9 @@ In survival, creatures come out at night, and at any time in dark places under g
 - The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
 - They never appear close by, in plain sight, near where you start, where a torch, lamp or other light is shining (a torch keeps them 9 steps away), or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
 - Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
-- **Peaceful** in the menu sends them all away. Creative worlds have none.
+- **Peaceful** in the menu sends them all away.
+- Creative worlds have none unless you switch on **Night creatures in creative** (menu, off by default). Those only wander about: they can't hurt you and break nothing. Peaceful wins over it, and a new creative world is peaceful.
+- **Developer > Creatures** turns them on or off, and sets how often they come, the most at once and how much damage they do.
 
 ## Enemy raid
 
@@ -238,7 +246,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 - **Repair everything** (in the menu and on the result) puts back what raiders broke, free, wherever nothing new has been built. It is saved with the world until you use it. Pip mends a damaged build before moving, changing, removing or undoing it.
 - Raiders leave nothing behind. Winning in survival gives each player a **Brave Badge**, which makes nothing, so raids are no way to farm things.
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
-- **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
+- **Developer > Raid** sets the number of raiders and waves, the length, the raiders' health and damage, how close before they turn on you, how tough blocks are, how many come at once, and whether buildings and players are targets.
 
 ## Pip as a helper
 
@@ -327,7 +335,7 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
 
-The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. A turn costs about $0.0002.
+The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. When Pip is without a model, players see a small sign and are told once in words; the host sees the day's calls under **Developer > Pip's daily limit**. A turn costs about $0.0002.
 
 ### Privacy
 

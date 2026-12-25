@@ -13,17 +13,25 @@ export interface WorldSettings {
 }
 export type SettingsPatch = { [K in keyof WorldSettings]?: Partial<WorldSettings[K]> };
 
-export type SettingField = { key: string; label: string } & (
+/** `was` is the key it was saved under before: an old value is read from there. */
+export type SettingField = { key: string; label: string; was?: string } & (
   | { type: 'number'; min: number; max: number; step: number; default: number; unit?: string }
   | { type: 'toggle'; default: boolean }
   | { type: 'choice'; options: { id: string; label: string }[]; default: string }
 );
 
 const fields = new Map<string, SettingField[]>();
+const forHost = new Set<string>();
 /** Declares a feature's settings. Only declared ones are accepted, and numbers are kept within their range. */
-export function registerFeatureSettings(feature: string, list: SettingField[]): void {
+export function registerFeatureSettings(feature: string, list: SettingField[], { host = false } = {}): void {
   if (fields.has(feature)) throw new Error(`Settings for "${feature}" are registered twice`);
   fields.set(feature, list);
+  if (host) forHost.add(feature);
+}
+/** A patch from somebody who isn't the host, without the tuning that is only in the host's Developer menu. */
+export function guestPatch(untrusted: unknown): unknown {
+  const patch = object(untrusted);
+  return { ...patch, features: Object.fromEntries(Object.entries(object(patch.features)).filter(([feature]) => !forHost.has(feature))) };
 }
 export const settingFields = (feature: string): readonly SettingField[] => fields.get(feature) ?? [];
 
@@ -65,7 +73,8 @@ export function patchSettings(current: WorldSettings, untrusted: unknown): World
   for (const [id, on] of Object.entries(object(patch.mods))) if (mods.has(id) && typeof on === 'boolean') next.mods[id] = on;
   for (const [feature, values] of Object.entries(object(patch.features))) {
     for (const field of fields.get(feature) ?? []) {
-      const value = valid(field, object(values)[field.key]);
+      const given = object(values);
+      const value = valid(field, given[field.key] ?? (field.was ? given[field.was] : undefined));
       if (value !== undefined) (next.features[feature] ??= {})[field.key] = value;
     }
   }

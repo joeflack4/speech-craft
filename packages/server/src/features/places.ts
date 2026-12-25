@@ -2,7 +2,7 @@
  * The places to find, in play: the treasure that goes into their chests the first time, and putting them on the map of
  * whoever comes by.
  */
-import { B, buildPlace, placesNear, hash, type Place, type Stack, type Vec3 } from '@speech-craft/shared';
+import { B, buildPlace, placesNear, hash, unturned, type Place, type Stack, type Vec3 } from '@speech-craft/shared';
 import { boxAt, chestCells } from '../containers';
 import type { Game, GamePlayer } from '../game';
 import { registerSystem } from '../hooks';
@@ -41,7 +41,7 @@ const opened = (game: Game) => game.data<{ opened: string[] }>('places', () => (
 /** Fills a place's chest the first time anyone lays a hand on it. */
 function fill(game: Game, at: Vec3): void {
   const { state } = game;
-  if (state.get(...at) !== B.chest) return;
+  if (unturned(state.get(...at)) !== B.chest) return;
   // A second chest set beside it makes a big one, which opens from either.
   for (const cell of chestCells(state, at)) {
     const key = String(cell);

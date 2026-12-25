@@ -48,10 +48,11 @@ async function main() {
     backgroundColor: '#87b9e8',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
-  const primary = screen.getPrimaryDisplay();
   const fullscreen = keepScreen(win, {
     file: path.join(app.getPath('userData'), 'window.json'),
-    areas: [primary, ...screen.getAllDisplays().filter((d) => d.id !== primary.id)].map((d) => d.workArea),
+    areas: screen.getAllDisplays().map((d) => d.workArea),
+    // Where the player is looking: the main screen can be a virtual one that nobody sees.
+    here: screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
     changed: (on) => { if (!win.isDestroyed()) win.webContents.send('fullscreen:changed', on); },
   });
   ipcMain.handle('fullscreen:get', (event) => event.sender === win.webContents && fullscreen.get());

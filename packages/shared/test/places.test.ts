@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  B, BLOCKS, HEIGHT, PLACE_CLEAR, PLACE_GEN, World, buildPlace, calmAt, findSpawn, firstCamp, generateChunk, heightAt, isSolid,
+  B, BLOCKS, HEIGHT, PLACE_CLEAR, PLACE_GEN, World, buildPlace, calmAt, findSpawn, firstCamp, generateChunk, heightAt, isSolid, unturned,
   placesNear, seaLevel, type Place, type Vec3,
 } from '@speech-craft/shared';
 
@@ -133,7 +133,7 @@ describe('places', () => {
         const { chests } = buildPlace(seed, place);
         expect(chests.length, kind).toBe(1);
         const [x, y, z] = chests[0];
-        expect(world(seed).getBlock(x, y, z)).toBe(B.chest);
+        expect(unturned(world(seed).getBlock(x, y, z))).toBe(B.chest);
         expect(solidUnder(world(seed).getBlock(x, y - 1, z))).toBe(true);
         expect(isSolid(world(seed).getBlock(x, y + 1, z))).toBe(false);
       }

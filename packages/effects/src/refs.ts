@@ -65,7 +65,9 @@ export function resolveRef(
   const fitting = candidates.filter((c) => c.refType === param.refType);
   const focused = fitting.find((c) => c.focused)?.id;
   const place = isWhere(name, param);
-  const { what, where } = parts(core(text, helper).text);
+  const split = parts(core(text, helper).text);
+  // In "put a door on it" the door is what to add, and "it" is what is meant.
+  const { what, where } = param.onto && split.where ? { what: `put ${split.where}`, where: '' } : split;
   const asked = words(what);
   const own = place ? where : asked.length > 1 ? asked.slice(1).join(' ') : what; // The verb names nothing.
   const said = content(own);
