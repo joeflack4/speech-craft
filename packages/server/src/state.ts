@@ -1,11 +1,12 @@
 /** Authoritative game state: the world, helper-built objects, undo history and the clock. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid, turnBlock,
   WEATHERS, type BuildArgs, type Edit, type Plan, type Vec3, type Weather, isLeaves,
 } from '@speech-craft/shared';
 import { Hands, guessHands, type Mark } from './by-hand';
+import { CAPS, trimHistory } from './caps';
 import { lift, putDown, type Box } from './containers';
 
 export interface Recipe { type: 'structure' | 'feature' | 'area' | 'plan'; kind: string; args: BuildArgs; shape?: string; plan?: Plan }
@@ -60,7 +61,6 @@ export const newTransaction = (by: string): Transaction => ({ by, changes: [], a
 export const isEmpty = (tx: Transaction) => !tx.changes.length && !tx.added.length && !tx.removed.length && !tx.time && !tx.weather;
 
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
-const MAX_HISTORY = 30;
 /** The same block, even if someone has since opened it. */
 const same = (a: number | undefined, b: number) => a !== undefined && closedForm(a) === closedForm(b);
 
@@ -316,8 +316,9 @@ export class GameState {
     for (const cell of tx.handMoved ?? []) this.hands.carried(cell);
     tx.seq = this.hands.seq;
     this.undoStack.push(tx);
-    if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
     this.redoStack = this.redoStack.filter((t) => t.by !== tx.by);
+    trimHistory(this.undoStack, this.redoStack);
+    for (const name of this.lastBy.keys()) { if (this.lastBy.size <= CAPS.names) break; this.lastBy.delete(name); }
     this.dirty = true;
   }
 
@@ -360,6 +361,7 @@ export class GameState {
     const [tx] = from.splice(i, 1);
     this.replay(tx, !redo, true);
     (redo ? this.undoStack : this.redoStack).push(tx);
+    trimHistory(this.undoStack, this.redoStack);
     this.dirty = true;
     return tx;
   }
@@ -373,18 +375,34 @@ export class GameState {
       version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: this.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
       lastBy: [...this.lastBy], edits: this.world.serializeEdits(), hands: this.hands.save(), handSeq: this.hands.seq, containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
-    writeFileSync(`${file}.tmp`, JSON.stringify(data));
+    writeFileSync(`${file}.tmp`, JSON.stringify(data), { flush: true });
+    // The save before this one is kept, to go back to if a disk or a crash spoils the new one.
+    try {
+      if (existsSync(file)) copyFileSync(file, `${file}.bak`);
+    } catch (err) {
+      // The new save matters more than the older copy.
+      console.error(`could not keep a copy of ${file}:`, (err as Error).message);
+    }
     renameSync(`${file}.tmp`, file);
     this.dirty = false;
   }
 
   static load(dir: string, defaultSeed: number): GameState {
-    let raw: string;
-    try {
-      raw = readFileSync(join(dir, 'world.json'), 'utf8');
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-      return new GameState(defaultSeed);
+    const file = join(dir, 'world.json');
+    const read = (path: string) => {
+      try {
+        return readFileSync(path, 'utf8');
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+        return undefined;
+      }
+    };
+    let raw = read(file);
+    if (raw === undefined) {
+      // Without this an empty world would start, and in time be saved over the copy.
+      raw = read(`${file}.bak`);
+      if (raw === undefined) return new GameState(defaultSeed);
+      console.error(`${file} is missing. The copy from the save before it was loaded.`);
     }
     const data = JSON.parse(raw); // a corrupt save should stop the server, not be silently overwritten
     // Saves from before there were versions keep the ground they were built on.

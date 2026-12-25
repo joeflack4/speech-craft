@@ -6,6 +6,8 @@ import type { Edit, Vec3 } from './types';
 
 export const chunkKey = (cx: number, cz: number): string => `${cx},${cz}`;
 const mod = (n: number, m: number) => ((n % m) + m) % m;
+/** Chunks kept ready. The oldest goes first, and is made again if it is looked at. */
+export const MAX_CHUNKS = 4096;
 
 /** World = seed + edit map. Chunks are generated lazily and cached. */
 export class World {
@@ -13,6 +15,8 @@ export class World {
   private edits = new Map<string, Map<number, number>>();
   // Most lookups hit the same chunk as the one before; skip building a key for those.
   private last?: { cx: number; cz: number; data: Uint8Array };
+  /** How many blocks differ from the land as it was made. */
+  editCount = 0;
 
   constructor(readonly seed: number, readonly gen = GENERATOR) {}
 
@@ -23,6 +27,10 @@ export class World {
       data = generateChunk(this.seed, cx, cz, this.gen);
       for (const [i, b] of this.edits.get(key) ?? []) data[i] = b;
       this.chunks.set(key, data);
+      if (this.chunks.size > MAX_CHUNKS) {
+        this.last = undefined;
+        this.chunks.delete(this.chunks.keys().next().value!);
+      }
     }
     return data;
   }
@@ -50,10 +58,16 @@ export class World {
     const i = chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE));
     let chunkEdits = this.edits.get(key);
     if (!chunkEdits) this.edits.set(key, (chunkEdits = new Map()));
+    if (!chunkEdits.has(i)) this.editCount++;
     chunkEdits.set(i, b);
     const data = this.chunks.get(key);
     if (data) data[i] = b;
     return true;
+  }
+
+  /** Whether the block here has ever been changed. */
+  edited(x: number, y: number, z: number): boolean {
+    return !!this.edits.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)))?.has(chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE)));
   }
 
   /** Whether a player or Pip put the block here, rather than the land. */
