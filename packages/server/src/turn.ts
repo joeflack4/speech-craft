@@ -3,7 +3,7 @@
  * a build made of parts gets its ground made ready again (plan-build.ts). It is all or nothing: a string says why not.
  */
 import {
-  B, BLOCKS, FACINGS, HEIGHT, closedForm, inTheWay, isCrop, isPlant, isSolid, turnBlock, turnColumn,
+  B, BLOCKS, FACINGS, HEIGHT, closedForm, inTheWay, isCrop, isFlower, isLeaves, isPlant, isSolid, turnBlock, turnColumn,
   type Edit, type Vec3,
 } from '@speech-craft/shared';
 import { boxKind } from './containers';
@@ -49,7 +49,7 @@ function noRoom(state: GameState, obj: WorldObject, blocks: readonly Edit[], own
     if (there === B.air || own.has(key([x, y, z]))) continue;
     const owner = state.ownerOf(x, y, z);
     const theirs = owner && owner.id !== obj.id && !['flowers', 'path', 'fill'].includes(owner.kind);
-    const byHand = y > obj.baseY && there !== b && ![B.water, B.flower, B.leaves].includes(there) && state.world.placed(x, y, z);
+    const byHand = y > obj.baseY && there !== b && there !== B.water && !isFlower(there) && !isLeaves(there) && state.world.placed(x, y, z);
     if (theirs || byHand || isPlant(there) || isCrop(there) || boxKind(there)) return `There isn't room to turn the ${obj.name}: ${theirs ? `the ${owner.name}` : 'something'} is in the way`;
   }
   const fresh = blocks.filter(([x, y, z, b]) => b !== B.air && state.get(x, y, z) !== b);
@@ -103,7 +103,7 @@ export function turnObject(
     if (!same && now !== B.air && !added.has(key([x, y, z]))) continue;
     if (!owner || owner.id === obj.id) own.add(key([x, y, z]));
     const b = same ? now : B.air;
-    if (b !== B.air && b !== B.water && b !== B.flower) {
+    if (b !== B.air && b !== B.water && !isFlower(b)) {
       const column = `${x},${z}`;
       if (y < (lowest.get(column)?.[1] ?? HEIGHT)) lowest.set(column, [x, y, z, b]);
     }

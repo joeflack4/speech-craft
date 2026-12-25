@@ -4,7 +4,7 @@
  */
 import {
   ANIMALS, ANIMAL_LIMITS, ANIMAL_SETTINGS, ANIMAL_TIMES, B, CROPS, PET_MODES, PET_NAME, animal, animalTitle, biomeAt, blockItem,
-  bodyBumps, cleanText, forwardFromYaw, isBlockId, itemDef, seedsOf, type Animal, type Candidate, type EntityState, type PetMode, type Vec3,
+  bodyBumps, cleanText, forwardFromYaw, isBlockId, itemDef, seedsOf, type Animal, type Candidate, type EntityState, type PetMode, type Vec3, isEarth,
 } from '@speech-craft/shared';
 import { standAt, walkTo } from '../creature-path';
 import { isNight } from '../darkness';
@@ -292,7 +292,7 @@ export function meadow(game: Game, x: number, z: number): { pos: Vec3; kinds: An
   const y = game.state.ground(bx, bz) + 1;
   const floor = game.getBlock(bx, y - 1, bz);
   const biome = biomeAt(game.state.seed, bx, bz, game.state.gen);
-  if (floor !== B.grass && floor !== B.snow && !(floor === B.sand && biome === 'desert')) return undefined;
+  if (floor !== B.snow && !(isEarth(floor) && floor !== B.dirt) && !(floor === B.sand && (biome === 'desert' || biome === 'coast'))) return undefined;
   const pos: Vec3 = [bx + 0.5, y, bz + 0.5];
   // Not on anything somebody made.
   if (game.state.world.placed(bx, y - 1, bz) || game.nearestStructure(pos, 3)) return undefined;

@@ -4,7 +4,7 @@
  */
 import {
   B, CROPS, FARM_LIMIT, HEIGHT, HOTBAR_SLOTS, IDLE_SECONDS, SAPLING, SAPLING_IN_LEAVES, SAPLING_SECONDS, SEED_IN_FLOWER,
-  SEED_IN_GRASS, WET_SPEED, blockDrops, cropOf, isCrop, isFarm, isSapling, isSown, isTilled, itemDef, seedsOf, treeShape,
+  SEED_IN_GRASS, WET_SPEED, blockDrops, cropOf, isCrop, isEarth, isFarm, isFlower, isLeaves, isSapling, isSown, isTilled, itemDef, seedsOf, treeShape,
   type Vec3,
 } from '@speech-craft/shared';
 import { dropItem } from '../dropped-items';
@@ -13,6 +13,7 @@ import { registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, sendBag } from '../inventory';
 import { wetAt } from '../water';
 import { heldSlot, wear } from './survival';
+import { rainedOn } from './weather';
 
 /** Every random choice comes from here, so that tests can settle them. */
 export const farmDice = { roll: () => Math.random() };
@@ -32,7 +33,7 @@ const farm = (game: Game) => game.scratch<Farm>('farming', () => ({ wait: 0, bea
 const survival = (game: Game) => game.settings.mode === 'survival';
 const hint = (game: Game, player: GamePlayer, text: string) => game.tell('survival:hint', text, player);
 /** Whether this can stand on that. */
-const holds = (block: number, under: number) => isTilled(under) || (isSapling(block) && (under === B.grass || under === B.dirt || under === B.snow));
+const holds = (block: number, under: number) => isTilled(under) || (isSapling(block) && (isEarth(under) || under === B.snow));
 
 function give(game: Game, player: GamePlayer, item: string): void {
   const left = addItem(bagOf(game, player), { item, count: 1 });
@@ -59,7 +60,7 @@ function growTree(game: Game, [x, y, z]: Vec3): boolean {
   const trunk = 4 + Math.floor(farmDice.roll() * 3);
   if (y + trunk >= HEIGHT) return false;
   const shape = treeShape(x, y - 1, z, trunk, 2);
-  const open = (b: number) => b === B.air || b === B.leaves || b === B.flower;
+  const open = (b: number) => b === B.air || isLeaves(b) || isFlower(b);
   const bodies = [...game.players, ...game.entities];
   const blocked = shape.some((t) => t.b === B.log && ((t.y !== y && !open(game.getBlock(t.x, t.y, t.z)))
     || bodies.some((e) => Math.abs(e.pos[0] - t.x - 0.5) < 0.8 && Math.abs(e.pos[2] - t.z - 0.5) < 0.8 && e.pos[1] < t.y + 1 && e.pos[1] + 1.8 > t.y)));
@@ -67,7 +68,7 @@ function growTree(game: Game, [x, y, z]: Vec3): boolean {
   game.setBlock(x, y, z, B.air);
   for (const t of shape) {
     const here = game.getBlock(t.x, t.y, t.z);
-    if (t.b === B.log || here === B.air || here === B.flower) game.setBlock(t.x, t.y, t.z, t.b);
+    if (t.b === B.log || here === B.air || isFlower(here)) game.setBlock(t.x, t.y, t.z, t.b);
   }
   return true;
 }
@@ -84,7 +85,7 @@ function growCrop(game: Game, f: Farm, key: string, at: Vec3, block: number): vo
     const seconds = crop?.seconds ?? SAPLING_SECONDS;
     f.growing.set(key, (waiting = { block, left: seconds * (0.7 + 0.6 * farmDice.roll()) }));
   }
-  const wet = under === B.wet_soil || (!isTilled(under) && wetAt(game.state.get, x, y - 1, z));
+  const wet = under === B.wet_soil || (!isTilled(under) && (wetAt(game.state.get, x, y - 1, z) || rainedOn(game, x, y - 1, z)));
   waiting.left -= BEAT * (wet ? WET_SPEED : 1);
   if (waiting.left > 0) return;
   f.growing.delete(key);
@@ -95,7 +96,7 @@ function growCrop(game: Game, f: Farm, key: string, at: Vec3, block: number): vo
 
 function tend(game: Game, f: Farm, key: string, [x, y, z]: Vec3, block: number): void {
   if ((((x + z) % WATER_BEATS) + WATER_BEATS) % WATER_BEATS === f.beat % WATER_BEATS) {
-    game.setBlock(x, y, z, wetAt(game.state.get, x, y, z) ? B.wet_soil : B.soil);
+    game.setBlock(x, y, z, wetAt(game.state.get, x, y, z) || rainedOn(game, x, y, z) ? B.wet_soil : B.soil);
   }
   const idle = isCrop(game.getBlock(x, y + 1, z)) ? 0 : (f.idle.get(key) ?? 0) + BEAT;
   if (idle < IDLE_SECONDS) { f.idle.set(key, idle); return; }
@@ -113,13 +114,13 @@ registerClientMessage('farming:till', (game, player, data) => {
   const eye = game.eyes(player);
   if (!stack || itemDef(stack.item)?.tool?.kind !== 'hoe' || Math.hypot(x + 0.5 - eye[0], y + 0.5 - eye[1], z + 0.5 - eye[2]) > TILL_REACH) return;
   const was = game.getBlock(x, y, z);
-  if (was !== B.grass && was !== B.dirt) return;
+  if (!isEarth(was)) return;
   if (game.getBlock(x, y + 1, z) !== B.air) { hint(game, player, 'Clear the top first.'); return; }
   if (game.state.farm.size >= FARM_LIMIT) { hint(game, player, "That's a big enough farm."); return; }
-  if (!game.setBlock(x, y, z, wetAt(game.state.get, x, y, z) ? B.wet_soil : B.soil)) return;
+  if (!game.setBlock(x, y, z, wetAt(game.state.get, x, y, z) || rainedOn(game, x, y, z) ? B.wet_soil : B.soil)) return;
   wear(game, player);
   sendBag(game, player);
-  if (was === B.grass) findSeeds(game, player, SEED_IN_GRASS);
+  if (was !== B.dirt) findSeeds(game, player, SEED_IN_GRASS);
 });
 
 registerSystem({
@@ -142,7 +143,7 @@ registerSystem({
   allowEdit(game, player, [x, y, z, block]) {
     const previous = game.getBlock(x, y, z);
     if (!isCrop(block) || block === previous) return;
-    if ((previous !== B.air && previous !== B.flower) || (survival(game) && !isSown(block))) return false;
+    if ((previous !== B.air && !isFlower(previous)) || (survival(game) && !isSown(block))) return false;
     if (!holds(block, game.getBlock(x, y - 1, z))) {
       hint(game, player, isSapling(block) ? 'Saplings grow on grass or dirt.' : 'Seeds go on tilled soil. Use a hoe first.');
       return false;
@@ -152,9 +153,9 @@ registerSystem({
   edited(game, player, [x, y, z, block], previous) {
     if (isTilled(previous) && !isTilled(block) && isCrop(game.getBlock(x, y + 1, z))) uproot(game, [x, y + 1, z]);
     if (!survival(game) || block !== B.air) return;
-    if (previous === B.grass) findSeeds(game, player, SEED_IN_GRASS);
-    else if (previous === B.flower) findSeeds(game, player, SEED_IN_FLOWER);
-    else if (previous === B.leaves && farmDice.roll() < SAPLING_IN_LEAVES) {
+    if (isEarth(previous) && previous !== B.dirt) findSeeds(game, player, SEED_IN_GRASS);
+    else if (isFlower(previous)) findSeeds(game, player, SEED_IN_FLOWER);
+    else if (isLeaves(previous) && farmDice.roll() < SAPLING_IN_LEAVES) {
       give(game, player, SAPLING);
       hint(game, player, 'You found a sapling!');
     }

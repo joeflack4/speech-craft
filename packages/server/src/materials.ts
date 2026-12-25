@@ -8,9 +8,9 @@ import type { Change, Transaction } from './state';
 
 export type Counts = Record<string, number>;
 
-const FREE = new Set(['air', 'water', 'leaves', 'flower', 'soil']);
+const FREE = new Set(['air', 'water', 'leaves', 'flower', 'soil', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles', 'fern', 'toadstool', 'reeds', 'bluebell', 'tulip', 'seashell']);
 /** Things that can't be collected as they are may be paid for with what you do get. */
-const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt' };
+const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt', moss_grass: 'dirt', litter: 'dirt' };
 
 /** The top of a door comes with the bottom. */
 const isTop = (block: number) => { const s = BLOCKS[block]?.shape; return s?.family === 'door' && s.half === 1; };

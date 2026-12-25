@@ -25,44 +25,64 @@ describe('generator 1, the one worlds were saved with', () => {
   });
 });
 
+describe('generator 2, as worlds were saved with it', () => {
+  // Taken before there was a generator 3: many chunks near and far of each seed, and where a player starts.
+  const stored: [number, string, number[]][] = [
+    [1, '4794733814b02b45a88fa01e19edd6a23b1c70552ab5fd856143d04c2a35595a', [34.5, 38, 34.5]],
+    [42, 'cb8728b7112f980ac5d9413e777b0ce0f2999dc734a65736d880e30687fc0fe6', [0.5, 36, 0.5]],
+    [1337, '4e6fca137925e49a9f1e236beeec766984bb2d95544b5dfd399671af62af7559', [30.5, 37, -29.5]],
+    [987654, '5d0ca0873a1232eae525cea441ea7c44161e9cf84f8768cceec42e3500437ccd', [22.5, 37, 9.5]],
+    [2024, '9d59c7836bd2fd56cc478acd2baeb16da09fadd66baff3afa245685b81ee9bca', [59.5, 35, 59.5]],
+  ];
+  it('makes the same ground, block for block', () => {
+    for (const [seed, hash, spawn] of stored) {
+      const all = createHash('sha256');
+      for (let x = -40; x <= 40; x += 8) for (let z = -40; z <= 40; z += 8) all.update(generateChunk(seed, x, z, 2));
+      for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) all.update(generateChunk(seed, x, z, 2));
+      expect(all.digest('hex')).toBe(hash);
+      expect(findSpawn(seed, 2)).toEqual(spawn);
+    }
+  });
+});
+
 describe('generator 2', () => {
   const SEEDS = [1, 42, 1337];
   /** A square of chunks, with a way to look at any block in it. */
   const area = (seed: number, size = 6) => {
-    const world = new World(seed);
+    const world = new World(seed, 2);
     const chunks = [];
     for (let cx = -size / 2; cx < size / 2; cx++) for (let cz = -size / 2; cz < size / 2; cz++) chunks.push({ cx, cz, data: world.chunk(cx, cz) });
     return { world, chunks };
   };
   const columns = (seed: number, run: (data: Uint8Array, lx: number, lz: number, x: number, z: number, h: number) => void) => {
     for (const { cx, cz, data } of area(seed).chunks) {
-      for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) run(data, lx, lz, cx * 16 + lx, cz * 16 + lz, heightAt(seed, cx * 16 + lx, cz * 16 + lz));
+      for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) run(data, lx, lz, cx * 16 + lx, cz * 16 + lz, heightAt(seed, cx * 16 + lx, cz * 16 + lz, 2));
     }
   };
 
   it('is the same every time, whatever was made before', () => {
-    const first = generateChunk(42, 3, -2);
-    generateChunk(42, 4, -2);
-    generateChunk(43, 3, -2);
-    expect(generateChunk(42, 3, -2)).toEqual(first);
-    expect(generateChunk(43, 3, -2)).not.toEqual(first);
+    const first = generateChunk(42, 3, -2, 2);
+    generateChunk(42, 4, -2, 2);
+    generateChunk(43, 3, -2, 2);
+    expect(generateChunk(42, 3, -2, 2)).toEqual(first);
+    expect(generateChunk(43, 3, -2, 2)).not.toEqual(first);
   });
 
   it('keeps the old landscape, only higher', () => {
-    for (let x = -200; x < 200; x += 7) expect(heightAt(42, x, x * 3)).toBe(heightAt(42, x, x * 3, 1) + seaLevel() - seaLevel(1));
+    for (let x = -200; x < 200; x += 7) expect(heightAt(42, x, x * 3, 2)).toBe(heightAt(42, x, x * 3, 1) + seaLevel(2) - seaLevel(1));
   });
 
   it('carves caves that carry on across chunk borders', () => {
     // Each block agrees with a rule that knows nothing about chunks.
-    const height = (x: number, z: number) => heightAt(7, x, z);
+    const height = (x: number, z: number) => heightAt(7, x, z, 2);
     let caves = 0;
     let wrong = 0;
     for (const [cx, cz] of [[0, 0], [1, 0], [0, 1], [-1, -1]]) {
-      const data = generateChunk(7, cx, cz);
+      const data = generateChunk(7, cx, cz, 2);
       for (let lx = 0; lx < 16; lx++) for (let lz = 0; lz < 16; lz++) {
         const [x, z] = [cx * 16 + lx, cz * 16 + lz];
         for (let y = 0; y <= height(x, z); y++) {
-          const cave = isCave(7, x, y, z, height, seaLevel());
+          const cave = isCave(7, x, y, z, height, seaLevel(2));
           if (cave) caves++;
           if (cave !== (data[chunkIndex(lx, y, lz)] === B.air)) wrong++;
         }
@@ -122,7 +142,7 @@ describe('generator 2', () => {
           if (!ORES.includes(b)) continue;
           count[b] = (count[b] ?? 0) + 1;
           range[b] = [Math.min(y, range[b]?.[0] ?? y), Math.max(y, range[b]?.[1] ?? y)];
-          if (b === B.breezestone_ore && h < seaLevel() + 8) notOnHills++;
+          if (b === B.breezestone_ore && h < seaLevel(2) + 8) notOnHills++;
           if (y > h - 4) buried++;
         }
       });
@@ -140,12 +160,12 @@ describe('generator 2', () => {
 
   it('never starts a player in or over a cave, for many seeds', () => {
     for (let seed = 0; seed < 60; seed++) {
-      const world = new World(seed * 7919);
-      const [x, y, z] = findSpawn(seed * 7919).map(Math.floor);
-      expect(heightAt(seed * 7919, x, z), `seed ${seed}`).toBe(y - 1);
+      const world = new World(seed * 7919, 2);
+      const [x, y, z] = findSpawn(seed * 7919, 2).map(Math.floor);
+      expect(heightAt(seed * 7919, x, z, 2), `seed ${seed}`).toBe(y - 1);
       let holes = 0;
       for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
-        const h = heightAt(seed * 7919, x + dx, z + dz);
+        const h = heightAt(seed * 7919, x + dx, z + dz, 2);
         for (let dy = 0; dy <= 5; dy++) if (world.getBlock(x + dx, h - dy, z + dz) === B.air) holes++;
       }
       expect(holes, `seed ${seed}`).toBe(0);
@@ -157,7 +177,7 @@ describe('generator 2', () => {
     let mouth: [number, number, number] | undefined;
     columns(seed, (data, lx, lz, x, z, h) => { if (!mouth && data[chunkIndex(lx, h, lz)] === B.air) mouth = [x, h, z]; });
     const [x, h, z] = mouth!;
-    const world = new World(seed);
+    const world = new World(seed, 2);
     expect(world.getBlock(x, h, z)).toBe(B.air);
     expect(world.groundY(x, z)).toBe(h);
     // Once somebody has dug or built there, what is really there counts.

@@ -20,7 +20,7 @@ export type Plan =
   | { ok: false; item: string; missing: Missing };
 
 /** Burned for the furnace, in this order. Never a whole block of coal. */
-const FUEL = ['coal', 'log', 'planks', 'stick'];
+const FUEL = ['coal', 'log', 'jungle_log', 'amber_log', 'planks', 'stick'];
 const unpacks = (r: CraftRecipe) => r.id.endsWith('_from_block');
 const recipesFor = (env: Env, item: string) => env.recipes.filter((r) => r.output.item === item).sort((a, b) => Number(unpacks(a)) - Number(unpacks(b)));
 
