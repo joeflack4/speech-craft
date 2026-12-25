@@ -44,7 +44,7 @@ const allCraftable = [...new Set([...items, ...bookRecipes({ mode: 'survival', p
 
 export const PIP_ACTIONS: ActionSpec[] = [
   {
-    id: 'attack', groups: ['fight'], clues: 'coming to get me, nasty thing, biting me, hurting me, chasing me, scaring me, attacking me, monster, monsters, baddies, leave me alone, get the mossling', title: 'Attack a creature', done: 'I am helping you fight',
+    id: 'attack', plainly: 'attack, fight, hit, get the, get that, get them, get those, protect, defend, help, kill, shoot, bash, chase, shoo, sort out, bite, biting, hurting, chasing, scaring, coming get, leave me alone', groups: ['fight'], clues: 'coming to get me, nasty thing, biting me, hurting me, chasing me, scaring me, attacking me, monster, monsters, baddies, leave me alone, get the mossling', title: 'Attack a creature', done: 'I am helping you fight',
     description: 'Fight a creature, or protect the player from creatures. Never for hitting builds, trees or people.',
     examples: ['attack that mossling', 'protect me', 'get them off me', 'fight the dustnip'],
     params: { target: { kind: 'ref', label: 'Which creature', refType: 'creature', optional: true } },
@@ -65,7 +65,7 @@ export const PIP_ACTIONS: ActionSpec[] = [
     },
   },
   {
-    id: 'pip_gear', groups: ['craft'], title: 'Give the helper something, or take it back', done: 'Okay', minProbability: 0.55,
+    id: 'pip_gear', toHelper: true, groups: ['craft'], title: 'Give the helper something, or take it back', done: 'Okay', minProbability: 0.55,
     description: "Hand the helper a sword, tool, armor or snack from the player's bag to carry, wear or eat, or ask for it back. Never for making new things or for giving the player blocks.",
     examples: ['carry this sword', 'wear the iron armor', 'hold this pickaxe', 'have something to eat'],
     params: {

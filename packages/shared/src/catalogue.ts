@@ -146,7 +146,7 @@ export const CATALOGUE: ActionSpec[] = [
     params: { target, direction: { kind: 'choice', label: 'Which way', options: opts(TURN_WAYS, TURN_WORDS), default: 'right' } },
   },
   {
-    id: 'remove_object', groups: ['change'], clues: "chuck in bin, in the bin, gone, go away, disappear, vanish, kaboom, bye bye, don't want anymore, don't need anymore, knock down, knock over, chop down, pull down, take away, throw away", title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
+    id: 'remove_object', plainly: "remove, delete, destroy, get rid, take away, take down, take out, knock down, knock over, chop down, tear down, pull down, erase, demolish, disappear, vanish, go away, kaboom, gone, bin, anymore, any more, bye bye, throw away", groups: ['change'], clues: "chuck in bin, in the bin, gone, go away, disappear, vanish, kaboom, bye bye, don't want anymore, don't need anymore, knock down, knock over, chop down, pull down, take away, throw away", title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
     examples: ['remove that', 'delete the tower'], params: { target },
   },
   {
@@ -175,7 +175,7 @@ export const CATALOGUE: ActionSpec[] = [
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, material, size, at },
   },
   {
-    id: 'clear_area', groups: ['nature'], clues: 'wish flat, be flat, make flat, nice and flat, bumpy', title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
+    id: 'clear_area', plainly: 'clear, flatten, empty, flat, smooth, get rid, remove, tidy', groups: ['nature'], clues: 'wish flat, be flat, make flat, nice and flat, bumpy', title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
     examples: ['clear this area', 'flatten the ground here'],
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, size, at },
   },

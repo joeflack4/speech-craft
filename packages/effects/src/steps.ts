@@ -11,6 +11,8 @@ import { AGAIN, BIGGER, carries, clean, content, core, leadVerb, parts, SMALLER,
 
 export interface StepInput {
   text: string;
+  /** Offline: words that were read as others, by what they were read as. */
+  guessed?: ReadonlyMap<string, string>;
   step: number;
   actions: readonly ActionSpec[];
   candidates: readonly Candidate[];

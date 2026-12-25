@@ -3,6 +3,8 @@
  * known by what it is for, a complaint about something that stands asks for a change, and two close readings are asked
  * about. The words it goes by are the catalogue's `clues`. It only picks from the catalogue, and `fill` does the rest.
  */
+import { ASKING_ABOUT, doubt, nameOf as naming, sought } from './careful.js';
+import { heard, stem, stems } from './clues.js';
 import type { DeciderChain } from './decider.js';
 import { ideas } from './describe.js';
 import { CHANGE_LAST, UNCLEAR } from './intents.js';
@@ -22,38 +24,13 @@ type Choice = ParamSpec & { kind: 'choice' };
 /** One thing the message may ask for. `told`: the words that say so. */
 interface Reading { spec: ActionSpec; param?: string; option?: string; points: number; told: string[] }
 
-/** Unlike `same`, "bigger" stays apart from "big": "a small house" asks for nothing to get smaller. */
-const stem = (word: string) => {
-  const w = word.length > 4 && word.endsWith('ies') ? `${word.slice(0, -3)}y` : word.length > 3 && /[^su]s$/.test(word) ? word.slice(0, -1) : word;
-  const cut = w.length > 4 ? w.replace(/(?:ing|ed)$/, '').replace(/([b-df-hj-np-tv-z])\1$/, '$1') : w;
-  return cut.length > 3 ? cut.replace(/e$/, '') : cut;
-};
-const stems = (text: string) => words(text).filter((w) => !/^(a|an|the|to|of|my|your|our)$/.test(w)).map(stem);
-
-const read = new Map<string, string[][]>();
-function phrasesOf(clues: string): string[][] {
-  let found = read.get(clues);
-  if (!found) read.set(clues, (found = clues.split(',').map(stems).filter((w) => w.length > 0)));
-  return found;
-}
-
-/** Which of the phrases are in what was said: all the words of one, with few others between them. */
-function heard(said: string[], clues: string | undefined): string[] {
-  const found = new Set<string>();
-  for (const wanted of phrasesOf(clues ?? '')) {
-    const near = wanted.every((w) => said.includes(w)) && said.some((_, from) => wanted.every((w) => said.slice(from, from + wanted.length + 3).includes(w)));
-    if (near) wanted.forEach((w) => found.add(w));
-  }
-  return [...found];
-}
-
 /** The start of a question that asks for nothing. "Can you" and "can there be" ask for something. */
 const QUESTION = /^(what(?! about)|why|how(?! about)|who|when|where|which|is|are(?! you able)|was|were|do(?! (a|an|some|another|that|it|this|the)\b)|does|did|has|have you|would you rather|can(?! (you|u|we|i|there|the|that|my|it)\b)|will(?! you\b))\b/;
 /** Somebody telling about themselves or what they think. */
 const TELLING = new RegExp(`^(${[
-  "i (like|love|think|know|saw|had|went|was|used to|have been|nearly|almost|dreamt?|remember|can't believe|don't like (maths|school)|am (\\d|six|seven|eight|nine))",
+  "i (wish i (had|was|were)|want to be (a|an)|would love to be|am going to be|am a|like|love|think|know|saw|had|went|was|used to|have been|nearly|almost|dreamt?|remember|can't believe|don't like (maths|school)|am (\\d|six|seven|eight|nine))",
   "i'm (so |very )?(happy|sad|\\d|six|seven|scared of)", '(my|our) (\\w+ )?\\w+ (says|said|is|are|has|was|likes|have)', 'we (built|went|saw|had|have a)', "(you|that's|that is|that was|it was|there was)",
-  'once upon', 'knock knock', 'when i (grow|was)', '(daddy|mummy|mum|dad|nan|grandma|grandpa|teacher) (is|has|says|said|went)', 'we are (doing|learning)', 'i (got|have|had|lost) (a|an|my)', 'i know (a|how)', '.* (at (my )?(school|home|work)|next door|in class|on holiday|on tv|yesterday)\\b', '(tell|sing|read) (me|us)', '\\w+ are (not )?real', '(good ?night|good ?bye|bye bye now|see you)',
+  'once upon', 'knock knock', 'when i (grow|was|am)', "i'm (going to be )?(a|an)", '(daddy|mummy|mum|dad|nan|grandma|grandpa|teacher) (is|has|says|said|went)', 'we are (doing|learning)', 'i (got|have|had|lost) (a|an|my)', 'i know (a|how)', '.* (at (my )?(school|home|work)|next door|in class|on holiday|on tv|yesterday)\\b', '(tell|sing|read) (me|us)', '\\w+ are (not )?real', '(good ?night|good ?bye|bye bye now|see you)',
 ].join('|')})\\b`);
 const REFUSAL = /^(please )?(don't|do not|never|no don't)\b|^i (don't|do not) want (a|an|any|to)\b/;
 const STARTS = /\b(can|could) (you|we|i)\b|\bi (want|need)\b|\b(make|build)\b/g;
@@ -195,8 +172,37 @@ export function takenUp(text: string, offered: readonly Offered[], yes: RegExp):
   return found.length === 1 && content(said).length <= content(found[0]!.name).length + 1 ? found[0] : undefined;
 }
 
-/** One sentence, understood without a model. What the chosen style makes of it counts where nothing here says better. */
+/** A clause that says what something is wanted for. It doesn't say what is wanted. */
+const PURPOSE = /\s+(so (that )?(i|we|they|he|she|it|you|(the|my) \w+)('m| \w+)? (can|could|will|would|may|might|don't|won't|am|are|be)\b|so i'm\b|because\b|cos\b).*$/;
+
+/** One sentence, understood without a model, with nothing done that isn't clearly meant. */
 export async function understand(chain: DeciderChain, style: Style, given: StepInput, trace: TraceEntry[]): Promise<Understood> {
+  const full = clean(given.text);
+  const head = full.replace(PURPOSE, '');
+  let found = await reading(chain, style, head === full ? given : { ...given, text: head }, trace);
+  let faint = false;
+  // Nothing but the purpose says what is meant: then it can only be asked about.
+  if (head !== full && !found.offered && found.results.every((r) => r.kind !== 'call')) [found, faint] = [await reading(chain, style, given, trace), true];
+  const offered = [...(found.offered ?? [])];
+  const results = found.results.map((result): StepResult => {
+    if (result.kind !== 'call') return result;
+    // What was just made, changed or made again, was judged when it was first asked for.
+    const { last } = given;
+    const main = (call: ActionCall) => Object.values(call.params)[0];
+    if (result.replaces !== undefined || result.call.amends || (last && !faint && result.call.action === last.call.action && main(result.call) === main(last.call))) return result;
+    const spec = given.actions.find((a) => a.id === result.call.action)!;
+    const why = doubt(result.call, given, faint ? full : clean(head)) ?? (faint ? { ask: `Do you want ${naming(spec, result.call)}?`, call: result.call, name: naming(spec, result.call) } : null);
+    if (!why) return result;
+    trace.push({ stage: 'validate', step: given.step, decider: 'code', answer: why === 'talk' ? 'chat' : 'asks', note: 'not sure enough to do it' });
+    if (why === 'talk') return { kind: 'chat' };
+    if (why.call) offered.push({ name: why.name!, call: why.call });
+    return { kind: 'clarify', question: why.ask };
+  });
+  return { results, ...(offered.length ? { offered } : {}) };
+}
+
+/** What a sentence reads as. What the chosen style makes of it counts where nothing here says better. What the chosen style makes of it counts where nothing here says better. */
+async function reading(chain: DeciderChain, style: Style, given: StepInput, trace: TraceEntry[]): Promise<Understood> {
   const full = clean(given.text);
   const text = asked(full);
   const input = text === full ? given : { ...given, text };
@@ -211,13 +217,15 @@ export async function understand(chain: DeciderChain, style: Style, given: StepI
   const spoken = standing(said, input);
   const stemmed = stems(text);
   if (REFUSAL.test(text) && !changes(said, text, input).some((r) => r.told.includes('anymor'))) return usual();
-  if (QUESTION.test(text) || (!core(text, input.helper).asked && QUESTION.test(said))) {
+  if (QUESTION.test(text) || ASKING_ABOUT.test(text) || (!core(text, input.helper).asked && QUESTION.test(said))) {
     // Only an action that is asked about in a question is done for one.
     const answers = input.actions.filter((a) => a.examples.some((e) => QUESTION.test(clean(e))) && heard(stemmed, a.clues).length);
     if (answers.length === 1) return { results: [await fill(chain, input, answers[0]!, trace)] };
     const found = await usual();
     const does = found.results.every((r) => r.kind === 'call' && input.actions.find((a) => a.id === r.call.action)!.examples.some((e) => QUESTION.test(clean(e))));
-    return does ? found : talk();
+    // "Where is my nuzzlet", with none about, still gets its answer.
+    const missed = found.results.every((r) => r.kind === 'clarify') && input.actions.some((a) => a.examples.some((e) => QUESTION.test(clean(e))) && sought(a, input, content(text)));
+    return does || missed ? found : talk();
   }
 
   // "Make it huge", "too tiny", "i wanted it red": about what was just made.
@@ -248,7 +256,7 @@ export async function understand(chain: DeciderChain, style: Style, given: StepI
 
   const found = await usual();
   // What can't be had is said, and a question about something particular stands. Neither is turned into something else.
-  if (found.results.some((r) => r.kind === 'clarify' && (r.limited || (!/\b(a|an|some|another) /.test(said) && !/^(I'm not sure|Did you want me to|Can you say|I didn't)/.test(r.question))))) return found;
+  if (found.results.some((r) => r.kind === 'clarify' && (r.limited || (!/\b(a|an|some|another) /.test(said) && !/^(I'm not sure|Did you want me to|Can you say|I didn't|Which \w+ would)/.test(r.question))))) return found;
   // Something to do to a thing is no wish for a new one: "remove the dragon" must not build a dragon. Nor where it was already asked which.
   const doing = /^(remove|delete|destroy|move|rotate|copy|undo|take|get rid|swing|knock|chop)\b/.test(said);
   const all = wishes(said, text, input, spoken);

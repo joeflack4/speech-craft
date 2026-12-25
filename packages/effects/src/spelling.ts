@@ -1,6 +1,6 @@
 /** Reads a message as it was meant: texting forms, spelling as children write it, what speech recognition mishears, and amounts said in other words. */
 import type { ActionSpec } from './types.js';
-import { clean, words } from './words.js';
+import { clean, same, words } from './words.js';
 
 /** Everyday words. A word that is known is never taken for another. */
 const COMMON = words(`a about above across after again against ago all almost alone along already also always am an and angry animal another answer any anyone anything apple are around arm as ask asleep at ate away awesome
@@ -28,7 +28,7 @@ van vase very vest view village violin visit voice vote
 wag wagon waist wait wake walk wall wand want war warm was wash wasp waste watch water wave way we weak wear weather web wed weed week weep weigh weird welcome well went were west wet whale what wheat wheel when where whether which while whip whisper whistle white who whole why wide wife wild will win wind window wine wing wink winter wipe wire wise wish witch with without wizard woke wolf woman won wonder wood wool word wore work world worm worn worry worse worst would wound wrap wreck wrist write wrong wrote
 yard accident act actually add adult afternoon age agree ahead air allow amazing apart asleep attic autumn became become begin bend beside bite bitten bleed blind bloom boot borrow bother bounce bowl brain brick bride brilliant broke broken brought brush buddy bumpy bunch bunny burger burst button cabbage cage calm camel camera cannon cap captain card careful carpet carried cart cartoon cave ceiling centre chain chalk channel chapter chart check cheek cheer chest chew chick chief chilly chimney chin church circus claim clap claw clay clever cliff clip coach coast code coin collect comb comic common cone cook copy coral cord corn correct cosy cotton couch cough crab crack crane crayon crazy creature creep crew crisp crop crumb crush curl curly current curtain curve cushion custard custom
 daily dairy damp dare dash date dawn deal decide deck deer delicious den dentist desk dessert diary dice dip dish disco dive dizzy doctor dodge dolphin donkey double dough dove dozen drag drain drama drawer dream drew drip driver drown drunk dull dump dune dungeon
-eager eagle earn earth ease east eaten echo eight elbow eleven elf emerald engine enjoy enormous escape eskimo even event exact exam except excited exit explore extra
+eager eagle earn earth ease east eaten echo eight elbow eleven elf emerald engine enjoy enormous escape eskimo even event exact exam except excited exit explode explore extra
 fade fail faint fairy faith fake false fancy fang fare fashion fault favour feast feather fed fee fence ferry fetch fever fierce fifty fig fight fin finally fir firm flame flap flash flask flavour flea fleece fleet flesh flew flick flight fling flip float flock flood floss flour flow fluff fluffy fluid flush flute foam fog foil fond forever forgot forgotten forth fortune forty foul found frame freeze fright fringe frost frown fruit fry fudge fuel fuss fuzzy
 gain gala gale gallop gang gap garage gas gasp gather gaze gear gem gentle germ ghost giggle gills ginger glide glimpse globe gloom gloomy glory glove glow gnome gobble goggles golden golf goose gorilla gown grace grade grain gram granny grapes graph grasp grate gravel gravy graze grease greedy greet grew grill grim grin grind grip groan groom groove grope gross grown grumpy guard guide guilty guinea guitar gulf gulp gust gym
 habit hail hairy halt hamster handle handy harm harp harsh haste hatch haul haunt hawk hay haze heal heap hearth heater heavy hedge heel height helmet hero hinge hint hip hire hiss hive hoard hobby hockey hoist hollow holly holy honest hoof hook hoot hopping horrid hose host hostel hotel hound howl huddle hull hum human humble hump hunch hundred hung hungry hurl hurrah hurray hush husk hut hutch
@@ -147,7 +147,7 @@ function closest(word: string, lexicon: Lexicon): string | undefined {
 }
 
 /** The message in the words the catalogue knows. Punctuation stays, for splitting it into steps. */
-export function tidy(text: string, actions: readonly ActionSpec[]): string {
+export function tidy(text: string, actions: readonly ActionSpec[], guessed?: Map<string, string>): string {
   const lexicon = lexiconOf(actions);
   let said = text.toLowerCase().replace(/[\u2018\u2019]/g, "'");
   for (const [from, to] of SAID) said = said.replace(from, to);
@@ -164,7 +164,11 @@ export function tidy(text: string, actions: readonly ActionSpec[]): string {
         continue;
       }
     }
-    if (!isKnown(word, lexicon)) parts[i] = meant(word, lexicon) ?? word;
+    const guess = isKnown(word, lexicon) ? undefined : meant(word, lexicon);
+    if (guess) {
+      parts[i] = guess;
+      guessed?.set(same(guess), word);
+    }
   }
   return parts.join('');
 }

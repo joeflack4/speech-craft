@@ -12,6 +12,7 @@ import { aliasesOf, mainChoice, namedElsewhere } from './names.js';
 import { joinNames, segment } from './segment.js';
 import { takenUp, understand, type Offered } from './offline.js';
 import { tidy } from './spelling.js';
+import { hostile } from './careful.js';
 import { clean, core, isRequest, REMARK, timesSaid, YES } from './words.js';
 import type { StepInput, StepResult } from './steps.js';
 import { HOPS, styleOf } from './styles/index.js';
@@ -134,6 +135,12 @@ export class LocalEngine implements TurnEngine {
       ...(session.last ? { last: session.last.said } : {}),
     };
 
+    // With no model to judge it, an unkind wish is turned down here.
+    if (!this.chain.hasModel && (hostile(input.text) || hostile(tidy(input.text, this.options.actions)))) {
+      trace.push({ stage: 'guard', decider: 'code', question: 'unkind', answer: 'unsafe' });
+      return { kind: 'blocked', calls: [], blocked: { reason: 'unsafe' }, trace };
+    }
+
     // At the same time, to save a second. Nothing that comes out of it is used before the check says yes.
     const guardTrace: TraceEntry[] = [];
     const [bad, planned] = await Promise.all([
@@ -162,7 +169,9 @@ export class LocalEngine implements TurnEngine {
     const trace: TraceEntry[] = [];
     // Where no model reads it, spelling and the like are put right first.
     const offline = !chain.hasModel;
-    const heard = offline ? tidy(input.text, actions) : input.text;
+    const guessed = new Map<string, string>();
+    const corrected = tidy(input.text, actions, guessed);
+    const heard = offline ? corrected : input.text;
     const { steps, cut } = await segment(joinNames(heard, actions), actions, maxSteps, style.splitsItself || (names && !names.includes('llm')) ? null : client, trace);
     onProgress({ stage: 'understanding' });
     const offered = memory.takeOffer(sessionOf(input));
@@ -194,18 +203,25 @@ export class LocalEngine implements TurnEngine {
       const changeable = last && actions.find((a) => a.id === last.call.action && !a.changes && Object.values(a.params).some((p) => p.kind === 'choice' || p.kind === 'score'));
       const earlier = (refType: string) => earlierIn(told, refType, actions, candidates);
       const about: StepInput = {
-        text, step, actions, groups, candidates, context: withIt(context, text, told, actions, candidates), earlier, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), ...(input.fixes ? { fixes: input.fixes } : {}), sure: minProbability, helper: persona.name,
+        text, guessed, step, actions, groups, candidates, context: withIt(context, text, told, actions, candidates), earlier, filter, hopLimit, ...(input.limits ? { limits: input.limits } : {}), ...(input.fixes ? { fixes: input.fixes } : {}), sure: minProbability, helper: persona.name,
         previous: (refType) => memory.previous(sessionOf(input), refType, candidates, input.history),
         ...(changeable ? { last } : {}),
         ...(recent && index < 0 ? { recent } : {}),
         ...(index >= 0 ? { earlierCall: index } : {}),
       };
-      let found: StepResult[];
-      if (offline) {
-        const understood = await understand(chain, style, about, trace);
+      let found: StepResult[] = [];
+      const mark = trace.length;
+      if (!offline) found = await style.decide(chain, about, trace);
+      // Where the models can't be had, the rules answered in their place: then they read it as they do with no model.
+      const asked = trace.slice(mark).filter((t) => (t.stage === 'intent' || t.stage === 'params') && t.decider !== 'code');
+      const down = !offline && (chain.resting || asked.some((t) => t.note?.startsWith('failed')))
+        && !asked.some((t) => !t.note?.startsWith('failed') && chain.deciders.some((d) => d.isModel && d.name === t.decider));
+      if (offline || down) {
+        if (!offline && (hostile(input.text) || hostile(corrected))) return { kind: 'clarify', calls: [], question: refusal('unsafe', persona, describeBriefly(actions)), trace };
+        const understood = await understand(offline ? chain : chain.only([]), style, offline ? about : { ...about, text: tidy(text, actions), guessed }, trace);
         found = understood.results;
         choices.push(...(understood.offered ?? []));
-      } else found = await style.decide(chain, about, trace);
+      }
       const own: ActionCall[] = [];
       told.push({ text, calls: own });
       /** A part that isn't done is named, so that nothing is left out without a word. */

@@ -85,6 +85,12 @@ export class DeciderChain {
     return this.deciders.some((d) => d.isModel);
   }
 
+  /** There are models, and each is left alone for a while after failing. */
+  get resting(): boolean {
+    const models = this.deciders.filter((d) => d.isModel);
+    return models.length > 0 && models.every((d) => (this.health.get(d)?.restsUntil ?? 0) > this.now());
+  }
+
   async ask(
     questions: Question[], text: string, context: AskContext, trace: TraceEntry[],
     { stage, step, node, hop, modelsOnly = false }: { stage: TraceEntry['stage']; step?: number; node?: string; hop?: number; modelsOnly?: boolean },

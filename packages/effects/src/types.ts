@@ -23,6 +23,10 @@ export interface ActionSpec {
   changes?: { param: string; by: string };
   /** It may come with `parts`, a list that the app checks itself. */
   takesParts?: true;
+  /** Offline, for what loses work or fights: phrases as in `clues`, one of which has to be there, or it's only asked about. */
+  plainly?: string;
+  /** Offline: the helper does it with the player's own things, so only when it is told to. */
+  toHelper?: true;
   /**
    * For the offline reader only, and never sent to a model: phrases split by commas, such as "too dark, ride swing". A phrase counts when
    * all its words are in a sentence, close together. On an option they say that it's wanted, on an action that the action is.

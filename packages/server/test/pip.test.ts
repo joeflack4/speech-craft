@@ -391,7 +391,7 @@ describe("the helper's own words", () => {
     expect(await say('protect me')).toEqual([['attack', undefined]]);
     expect(await say('Pip, stop fighting')).toEqual([['stop_fighting', undefined]]);
     expect(await say('leave it alone')).toEqual([['stop_fighting', undefined]]);
-    expect((await say('attack the house'))[0][1]).toMatch(/^foe:thing:/);
+    expect(await say('attack the house')).toEqual([]); // Offline, a fight is only ever with a creature.
     expect(await say('craft a stone sword')).toEqual([['craft_item', 'stone_sword']]);
     expect(await say('make me a pickaxe')).toEqual([['craft_item', 'pickaxe']]);
   });
