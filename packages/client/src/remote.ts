@@ -1,6 +1,7 @@
 /** Other players: little round explorer bots, one colour each, with name tags and smooth movement. */
 import * as THREE from 'three';
 import { hash, type PlayerInfo, type PlayerState, type Vec3 } from '@speech-craft/shared';
+import type { Caster } from './blobs';
 import { CellLight } from './light';
 import { textSprite } from './sprites';
 
@@ -110,6 +111,12 @@ export class Remotes {
   }
 
   get count(): number { return this.players.size; }
+
+  /** Who casts a soft shadow, and how wide. */
+  casters(into: Caster[]): Caster[] {
+    for (const [id, { group }] of this.players) if (!poses.has(id)) into.push([group.position.x, group.position.y, group.position.z, 0.45]);
+    return into;
+  }
 
   update(dt: number): void {
     const k = 1 - Math.exp(-12 * dt);

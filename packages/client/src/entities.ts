@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { entityKind, rayToEntity, type EntityChange, type EntityView, type Vec3 } from '@speech-craft/shared';
 import { Batch } from './batch';
+import type { Caster } from './blobs';
 import { entityModels, type EntityModel } from './hooks';
 import { CellLight } from './light';
 
@@ -83,6 +84,16 @@ export class Entities {
       if (!mesh.geometry?.userData.shared) mesh.geometry?.dispose();
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (!m?.userData.shared) m?.dispose();
     });
+  }
+
+  /** Who casts a soft shadow, and how wide. */
+  casters(into: Caster[]): Caster[] {
+    for (const { view, group } of this.drawn.values()) {
+      const kind = entityKind(view.kind);
+      if (!kind || kind.flies || kind.item || kind.planted) continue;
+      into.push([group.position.x, group.position.y, group.position.z, kind.width * 0.7]);
+    }
+    return into;
   }
 
   /** The entity under the crosshair, closer than `reach`. */
