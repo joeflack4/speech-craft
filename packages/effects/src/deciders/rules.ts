@@ -33,7 +33,11 @@ function leads(o: Option): Set<string> {
 }
 
 /** "Put a door on the house" and "add a door to the house" come to the same. "Give me a door" is something else. */
-const gist = (text: string) => [...new Set(content(core(text).text).map((w) => (w === 'give' ? w : verbOf(w))))].sort().join(' ');
+const gist = (text: string) => {
+  const rest = core(text).text;
+  const handed = /\bgive (me|us)\b/.test(rest);
+  return [...new Set(content(rest).map((w) => (handed && w === 'give' ? w : verbOf(w))))].sort().join(' ');
+};
 
 function intent(options: Option[], text: string, context: AskContext): Answer {
   const { text: request, asked } = core(text, context.helperName);
