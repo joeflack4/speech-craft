@@ -1,9 +1,9 @@
 /** Local speech-to-text with whisper.cpp: the copy that comes with the installed app, or one set up on this computer. */
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { peak, soundOf, wavOf } from './wav';
 
@@ -41,7 +41,7 @@ export function sttConfig(env: NodeJS.ProcessEnv = process.env): { bin: string; 
 
 const PREFIX = 'speechcraft-stt-';
 
-/** Recordings left behind by a game that was stopped in the middle. Newer ones may be another copy's. */
+/** Recordings that ffmpeg was working on when a game was stopped. Newer ones may be another copy's. */
 export async function sweepRecordings(dir = tmpdir(), olderThan = 10 * 60_000): Promise<void> {
   for (const name of await readdir(dir).catch(() => [])) {
     if (!name.startsWith(PREFIX)) continue;
@@ -68,25 +68,35 @@ export function transcribe(audio: Buffer, cfg: NonNullable<ReturnType<typeof stt
 }
 
 async function listen(audio: Buffer, cfg: NonNullable<ReturnType<typeof sttConfig>>): Promise<string> {
-  const sound = soundOf(audio);
+  // A page that couldn't make a WAV itself sends what it recorded.
+  const sound = soundOf(audio) ?? await converted(audio, cfg.ffmpeg);
   // Silence makes whisper invent words.
-  if (sound && peak(sound) < 200) return '';
+  if (peak(sound) < 200) return '';
+  // No paths in the command line: the program can't read a folder named in letters outside Windows' old code page,
+  // as a user name may be. It starts where the model is, and gets the recording through its input. With that it only
+  // prints the words if it has a name for output files, of which it writes none.
+  // No second tries (-nf): on a noisy recording they take many times as long, and did no better here.
+  const args = ['-m', basename(cfg.model), '-f', '-', '-of', 'unused', '-l', 'en', '-nt', '-np', '-nf', '-t', String(THREADS), '--prompt', PROMPT, ...(sound.length <= SHORT ? ['-ac', '768'] : [])];
+  const running = run(resolve(cfg.bin), args, { cwd: dirname(cfg.model), timeout: 60000, windowsHide: true });
+  // If it stops early, the error from the run says why.
+  running.child.stdin?.on('error', () => {}).end(wavOf(sound));
+  const words = (await running).stdout.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  // Noise can come out as a full stop on its own.
+  return /[a-z0-9]/i.test(words) ? words : '';
+}
+
+/** With ffmpeg, where there is one. It needs files. */
+async function converted(audio: Buffer, ffmpeg: string): Promise<Buffer> {
   const dir = await mkdtemp(join(tmpdir(), PREFIX));
   try {
+    const input = join(dir, 'input.bin');
     const wav = join(dir, 'audio.wav');
-    if (sound) await writeFile(wav, wavOf(sound));
-    else {
-      // A page that couldn't make a WAV itself: ffmpeg does, where there is one.
-      const input = join(dir, 'input.bin');
-      await writeFile(input, audio);
-      // Only allow reading the local file, whatever the upload claims to be.
-      await run(cfg.ffmpeg, ['-nostdin', '-y', '-protocol_whitelist', 'file', '-i', input, '-t', '30', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav], { timeout: 20000, windowsHide: true });
-    }
-    // Nothing from the player is in the command line: only our own file names.
-    const { stdout } = await run(cfg.bin, ['-m', cfg.model, '-f', wav, '-l', 'en', '-nt', '-np', '-t', String(THREADS), '--prompt', PROMPT, ...(sound && sound.length <= SHORT ? ['-ac', '768'] : [])], { cwd: dir, timeout: 30000, windowsHide: true });
-    const words = stdout.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    // Noise can come out as a full stop on its own.
-    return /[a-z0-9]/i.test(words) ? words : '';
+    await writeFile(input, audio);
+    // Only allow reading the local file, whatever the upload claims to be.
+    await run(ffmpeg, ['-nostdin', '-y', '-protocol_whitelist', 'file', '-i', input, '-t', '30', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav], { timeout: 20000, windowsHide: true });
+    const sound = soundOf(await readFile(wav));
+    if (!sound) throw new Error('ffmpeg made no sound file');
+    return sound;
   } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   }
