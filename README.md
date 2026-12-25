@@ -245,6 +245,26 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 "Undo" never takes back crafting or fighting. Pip says so, and asking again takes back the building before that.
 
+## Things to build
+
+Pip can build a house, cabin, tower, castle wall, bridge, fountain, well, robot statue, staircase, pyramid, igloo, treehouse, path, fenced pen, flower garden, campfire and lighthouse, and:
+
+| Say | What you get |
+| --- | --- |
+| "build a pirate ship" | a ship with sails, a gangway and a captain's cabin; it floats on water, and the bigger ones have a hold with a chest |
+| "build a rocket" | a rocket on its pad with a pilot's seat; the big ones have a launch tower |
+| "make a treasure cave" | a rocky mound with a way in, and a chest, gold and glowing crystals at the back |
+| "build a playground" | a slide, swings, a seesaw and a bench inside a fence |
+| "build a windmill" | a round tower with four sails |
+| "build a market stall" | striped awnings over tables of things to sell, up to three stalls |
+| "build a dinosaur", "make a dragon" | a long-necked dinosaur, or a sitting dragon with wings |
+| "build a maze" | a hedge maze with a chest to find |
+| "build a snowman" | three snowballs with a scarf, a hat and stick arms |
+
+Each comes in five sizes ("tiny" to "huge") and in other materials ("a brick windmill"). It can also add a waterfall, pond, river, hill, pit, tree, big tree, flowers, little forest, lamp post or rainbow.
+
+**Turning.** "Turn the house around", "turn it left", "turn it right" or "make it face me". Everything turns with it: doors, ladders, stairs, torches, furniture and chests with what is in them. To move and turn, say both: "move the boat over there and turn it". If there is no room, Pip says so and leaves it as it was.
+
 ## Big builds
 
 Ask for a whole place: "make a castle", "build a village here", "I want a farm", "make a harbour", "make a treehouse camp" or "build me a fortress". Pip says what is in it, and it goes up part by part. It is one thing: "undo", "move it", "make it bigger", "make it brick" and "add a door" act on all of it. The ground is levelled first, and what you built by hand, chests and plants are left alone. In survival the whole of it has to be in your bag. See [docs/plans.md](docs/plans.md).
@@ -381,7 +401,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - Light: a held torch does not light the way until it is put down, and Pip cannot place one. Pip's own lantern body always glows. A campfire Pip built before torches came, with red wool on top, hides its lamp: break the wool.
 - Doors, ladders, stairs, slabs, fences, gates and trapdoors come in wood (stairs and slabs in stone too). Two slabs don't join into one block, stairs don't turn corners, and creatures can't open doors or climb.
 - A door or ladder that Pip or a raid removes the support of stays where it is; only breaking the block by hand takes it down. Torches fall either way.
-- Moving things does not rotate them. Only things Pip built can be resized or recoloured.
+- Moving something keeps the way it faces; ask to turn it too. Without a model, "turn the house" with no way named can be taken for building one. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
 - The whole edit history of the world is sent to each joining player, which will slow down very large worlds.
 - Windows is the only platform tried. Touch screens are not supported.

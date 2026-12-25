@@ -7,6 +7,9 @@ import {
 } from '@speech-craft/shared';
 
 const STRUCTURE_WORDS: [RegExp, string][] = [
+  [/\b(pirates?|ship|boat)\b/, 'pirate_ship'], [/\b(rocket|space ?ship)\b/, 'rocket'], [/\b(treasure|cave)\b/, 'treasure_cave'],
+  [/\b(playground|slide|swings?|seesaw)\b/, 'playground'], [/\bwind ?mill\b/, 'windmill'], [/\b(market|stall|shop|store)\b/, 'market_stall'],
+  [/\b(dinosaur|dino)\b/, 'dinosaur'], [/\bdragon\b/, 'dragon'], [/\b(maze|labyrinth)\b/, 'maze'], [/\bsnow ?man\b/, 'snowman'],
   [/\btree ?house\b/, 'treehouse'], [/\blight ?house\b/, 'lighthouse'], [/\b(house|home|hut)\b/, 'house'], [/\bcabin\b/, 'cabin'],
   [/\btower\b/, 'tower'], [/\b(castle|wall)\b/, 'castle_wall'], [/\bbridge\b/, 'bridge'], [/\bfountain\b/, 'fountain'],
   [/\bwell\b/, 'well'], [/\b(statue|robot)\b/, 'statue'], [/\b(stair(case|s)?|steps)\b/, 'staircase'], [/\bpyramid\b/, 'pyramid'],
@@ -138,6 +141,12 @@ export class StubAgent implements Agent {
       if (verb === 'remove_object') return act(verb, { target: obj.id }, `Poof! Removing the ${obj.label}.`, obj.id);
       const { to, note } = this.destination(t, candidates, obj.id);
       return act(verb, { target: obj.id, to }, `${verb === 'move_object' ? 'Moving' : 'Copying'} the ${obj.label}${note}.`, obj.id);
+    }
+    if (/\b(rotate|spin)\b|\bface (me|this way)\b|\bturn\b.*\b(around|round|left|right)\b/.test(t) && !/\b(build|create|add|move)\b/.test(t)) {
+      const obj = this.pickObject(t, candidates);
+      if (!obj) return done('Which one? Point at it for me.', [], 'confused', 'place:crosshair', 'no-target');
+      const direction = /\bface\b/.test(t) ? 'toward_me' : /\b(around|round)\b/.test(t) ? 'around' : /\bleft\b/.test(t) ? 'left' : 'right';
+      return act('turn_object', { target: obj.id, direction }, `Turning the ${obj.label}.`, obj.id);
     }
     if (resize && refersBack && !/\b(build|create|add)\b/.test(t)) {
       const obj = this.pickObject(t, candidates);

@@ -1,6 +1,6 @@
 /** Validates the agent's calls against the catalogue and applies them to the world. */
 import {
-  B, BLOCKS, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
+  B, BLOCKS, blockItem, FACINGS, FACING_DIR, facingFromYaw, forwardFromYaw, generateArea, generateFeature, generateStructure, holdsUp,
   inTheWay, isReplaceable, isSolid, namedPieces, pieceItem, planFromChoices, PLANS, seaLevel, shapeId, validateCall,
   type ActionCall, type Plan, type PlanId, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
   type StructureId, type Vec3, type Wanted,
@@ -14,6 +14,7 @@ import { affords, settle, settleReplay } from './materials';
 import { besidePlan, buildPlan, movePlan, planArgs, planCells, planName } from './plan-build';
 import { mendChange, mendObject } from './raid-damage';
 import { bounds, newTransaction, type GameState, type Recipe, type Transaction, type WorldObject } from './state';
+import { quartersFor, saidWay, turnObject } from './turn';
 
 export const MAX_EDITS = 20_000;
 const blockIds: Record<string, number> = B;
@@ -288,6 +289,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     let stages: Vec3[][] = [];
     /** Survival: another size of the same plan that the bag would pay for. */
     let offer: (() => string) | undefined;
+    /** Done once the action is known to stay. */
+    let after: (() => void) | undefined;
     switch (v.action) {
       case 'build_structure': {
         const material = p.material as MaterialId;
@@ -369,6 +372,43 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (!copy) current.set(String(p.target), moved);
         state.lastBy.set(player, moved.id);
         ok(`I ${copy ? 'copied' : 'moved'} the ${target.name}${ref && ref.id !== target.id ? ` next to the ${ref.name}` : dest.note}`, { objectId: moved.id, position: centreOf(moved) });
+        break;
+      }
+      case 'turn_object': {
+        const target = object(p.target);
+        if (!target) { fail("I can't find that any more"); break; }
+        const way = saidWay(ctx.said ?? '') ?? String(p.direction);
+        const quarters = quartersFor(target, way, ctx.view.pos);
+        if (typeof quarters === 'string') { fail(quarters); break; }
+        // Chests and furnaces turn with it, contents and all.
+        lifted = lift(state, containersIn(state, target));
+        const own = new Set(target.cells.map(([x, y, z]) => String([x, y, z])));
+        const done = turnObject(state, target, quarters, player, step, ctx.view.pos, (r) => generate(state, r));
+        if (typeof done === 'string') { problem = done; fail(done); break; }
+        const { obj, shift } = done;
+        if (!lifted.every((l) => roomFor(state, shift(l.at)))) { problem = `There isn't room to turn the ${target.name} with what is inside`; fail(problem); break; }
+        putDown(state, lifted, shift);
+        step.carried = lifted.map((l) => [l.at, shift(l.at)]);
+        // A chest it was built with stays one of its blocks, still paid for.
+        const built = lifted.filter((l) => own.has(String(l.at)));
+        for (const l of built) {
+          const at = shift(l.at);
+          obj.cells = [...obj.cells.filter((c) => String(c.slice(0, 3)) !== String(at)), [...at, l.block]];
+          obj.replaced.push([...at, B.air]);
+        }
+        after = () => {
+          for (const l of built) {
+            const item = blockItem(l.block)!;
+            if (target.paid?.[item]) (obj.paid ??= {})[item] = Math.min(target.paid[item], (obj.paid[item] ?? 0) + 1);
+          }
+        };
+        state.addObject(obj, newTransaction(player));
+        lifted = [];
+        stages = done.stages;
+        current.set(String(p.target), obj);
+        state.lastBy.set(player, obj.id);
+        const which = { left: ' to the left', right: ' to the right', around: ' around', toward_me: ' to face you' }[way];
+        ok(`I turned the ${target.name}${which}`, { objectId: obj.id, position: centreOf(obj) });
         break;
       }
       case 'remove_object': {
@@ -524,6 +564,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       out.results[out.results.length - 1] = { action: call.action, ok: false, message: problem };
       continue;
     }
+    after?.();
     if (returned && result.ok) result.message += ' and put the spare blocks in your bag';
     out.stages.push(...stages);
     ctx.pip?.moved();
