@@ -14,6 +14,7 @@ import { useNameCheck } from './features/animals';
 import { fixesFor } from './build-limits';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
+import { findPlace, placeQuestion } from './features/find';
 import { pipTurn } from './features/pip';
 import { dropTorches } from './features/shaped-blocks';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
@@ -327,6 +328,22 @@ export async function startServer(options: ServerOptions = {}) {
         tellOthers(event);
         return;
       }
+      // So is "is there anything to find here?", from what the world says is there.
+      const wanted = !moderate(text) && placeQuestion(text);
+      if (wanted) {
+        const found = findPlace(room.game, player, wanted);
+        const reply = `${found.message}.`.replace(/([.!?])\.$/, '$1');
+        const event = {
+          type: 'agent_event' as const, requesterId: player.id, stage: 'result' as const, reply, emote: 'happy' as const,
+          focusPosition: found.position, results: [{ action: 'find_place', ...found }], trace: [],
+        };
+        tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+        note('user', player.name, text);
+        note('agent', PERSONA.name, reply);
+        send(player, event);
+        tellOthers(event);
+        return;
+      }
       const ctx = pipTurn(room.game, player, buildContext(state, view, player.name), text);
       // What was said to the offline helper never reaches a model later on.
       const before = history.filter((h) => (h.online || !online) && (!h.only || h.only === player.id)).slice(-12).map(({ role, speaker, text: words }) => ({ role, speaker, text: words }));
@@ -379,7 +396,7 @@ export async function startServer(options: ServerOptions = {}) {
       const failures = outcome.results.filter((r) => !r.ok).map((r) => `${r.message}.`);
       const allFailed = failures.length > 0 && failures.length === outcome.results.length;
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
-      const plans = outcome.results.filter((r) => r.ok && r.action === 'build_plan').map((r) => `${r.message}.`);
+      const plans = outcome.results.filter((r) => r.ok && (r.action === 'build_plan' || r.action === 'find_place')).map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
       const reply = twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
       const focus = ctx.candidates.find((c) => c.id === result.focus)?.meta?.position as Vec3 | undefined;

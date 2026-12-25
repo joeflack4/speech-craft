@@ -2,8 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { B, buildPlace, findSpawn, freshVitals, itemDef, placesNear, type ServerMessage, type Vec3 } from '@speech-craft/shared';
+import { createAgent, RulesDecider } from '@speech-craft/effects';
+import { B, FIND, buildPlace, catalogueFor, defaultSettings, findSpawn, freshVitals, itemDef, placesNear, type PlayerView, type ServerMessage, type TurnInput, type Vec3 } from '@speech-craft/shared';
 import '../src/features';
+import { StubAgent } from '../src/agent/stub-agent';
+import { buildContext } from '../src/context';
+import { executeCalls } from '../src/executor';
+import { findPlace, placeQuestion } from '../src/features/find';
+import { pipTurn } from '../src/features/pip';
 import { mayAppear } from '../src/features/creatures';
 import { treasure } from '../src/features/places';
 import { Game, type GamePlayer } from '../src/game';
@@ -124,5 +130,59 @@ describe('coming by a place', () => {
     w.run(3);
     expect(w.got<string>('survival:hint').filter((t) => t.startsWith(`Welcome to ${village.name}`))).toHaveLength(1);
     for (let dx = -14; dx <= 14; dx += 2) expect(mayAppear(w.game, 'mossling', [village.x + dx + 0.5, village.y + 1, village.z - 14.5])).toBe(false);
+  });
+});
+
+describe('asking Pip what there is to find', () => {
+  const view = (at: Vec3): PlayerView => ({ pos: at, yaw: 0, pitch: -0.3, hit: null });
+  const agents = () => [
+    createAgent({ actions: catalogueFor(defaultSettings()), deciders: [new RulesDecider()], client: null, engine: null, execute: () => ({ ok: true }) }),
+    new StubAgent({ name: 'Pip', description: '', scope: '' }),
+  ];
+  async function ask(which: number, text: string, w = world(new GameState(SEED), 'creative')) {
+    const ctx = pipTurn(w.game, w.player, buildContext(w.state, view(w.player.pos), 'Ana'), text);
+    const input: TurnInput = { text, speaker: 'Ana', sessionId: 's', history: [], context: { summary: ctx.summary, candidates: ctx.candidates } };
+    const said = await agents()[which].handle(input);
+    return executeCalls(w.state, said.calls, ctx, 'Ana').results;
+  }
+
+  it('knows the question however it is put, with no model', () => {
+    const asked: [string, string][] = [
+      ['is there anything to find here?', 'anything'], ['Pip, what can I explore?', 'anything'], ['anything to see around here', 'anything'],
+      ['where is the nearest village?', 'village'], ['are there any ruins nearby?', 'ruins'], ["where's the nearest mine", 'mine'],
+      ['is there treasure around here?', 'room'], ['find me a camp please', 'camp'],
+    ];
+    for (const [text, kind] of asked) expect(placeQuestion(text), text).toBe(kind);
+    for (const text of ['build me a village', 'where am I?', 'find my nuzzlet', 'where is the treasure cave I built', 'is there a door in my house', 'move the camp fire', 'take me to the village']) {
+      expect(placeQuestion(text), text).toBeNull();
+    }
+  });
+
+  it('is an action of its own too', async () => {
+    for (const text of ['is there anything to find here?', 'where is the nearest village?']) {
+      const [result] = await ask(1, text);
+      expect(result, text).toMatchObject({ action: 'find_place', ok: true });
+      expect(result.message).toMatch(/There is .+ (right here|to the (north|south|east|west|north-east|north-west|south-east|south-west), about \d+ blocks away)/);
+      if (text.includes('village')) expect(result.message).toContain('a village called');
+    }
+  });
+
+  it.each([0, 1])('is not mistaken for building one (agent %i)', async (which) => {
+    for (const text of ['build me a village', 'build a treasure cave here', 'where am I?']) {
+      expect((await ask(which, text)).map((r) => r.action), text).not.toContain('find_place');
+    }
+  });
+
+  it('names only what is near enough, and says so of an old land', () => {
+    const w = world();
+    for (const kind of ['village', 'ruins', 'camp', 'mine', 'room', 'anything']) {
+      const { message } = findPlace(w.game, w.player, kind);
+      const far = message.matchAll(/about (\d+) blocks/g);
+      for (const [, blocks] of far) expect(Number(blocks)).toBeLessThanOrEqual(FIND.reach + 25);
+    }
+    w.player.pos = [1e5, 40, 1e5];
+    expect(findPlace(w.game, w.player, 'anything').position === undefined).toBe(placesNear(SEED, 4, 1e5, 1e5, FIND.reach).length === 0);
+    const old = world(new GameState(SEED, 3));
+    expect(findPlace(old.game, old.player, 'village').message).toMatch(/older land/);
   });
 });
