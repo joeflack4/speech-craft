@@ -3,6 +3,7 @@
  * offline rules). The keyword stub is only for tests (AGENT=stub) or if the library cannot be loaded.
  */
 import { CATALOGUE, FEATURES, STRUCTURES, catalogueFor, type Agent, type AgentPersona, type WorldSettings } from '@speech-craft/shared';
+import { receivers } from '../parents';
 import { StubAgent } from './stub-agent';
 
 export const PERSONA: AgentPersona = {
@@ -50,41 +51,54 @@ function loadLibrary() {
 
 export interface Helper {
   agent: Agent;
+  /** The same helper with nothing but the rules on this computer. */
+  offline: Agent;
+  /** Who sees what is said to `agent`, in words. Empty without keys. */
+  online: string[];
   /** 'effects' or 'stub'. */
   kind: string;
   /** Who can decide, in order, such as ['jev', 'llm', 'rules']. */
   deciders: string[];
   /** The helper for a world's settings, which offers nothing of a mod that is off. */
-  for?(settings: WorldSettings): Agent;
+  for?(settings: WorldSettings, online: boolean): Agent;
 }
 
 export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = process.env): Promise<Helper> {
   const lib = env.AGENT === 'stub' ? null : await loadLibrary();
-  if (!lib) return { agent: new StubAgent(PERSONA), kind: 'stub', deciders: ['keywords'] };
+  if (!lib) { const stub = new StubAgent(PERSONA); return { agent: stub, offline: stub, online: [], kind: 'stub', deciders: ['keywords'] }; }
   const merged = { ...DAILY_LIMITS, ...(dataDir ? { EFFECTS_BUDGET_DIR: dataDir } : {}), ...set(env) };
   // Made once for each catalogue there is. They share the deciders, so the daily limits, and what was talked about.
   const { deciders, client, service } = lib.backendsFromEnv(merged);
-  const memory = new lib.SessionMemory();
+  // The offline ones have a memory of their own, so that nothing said to them reaches a model later.
+  const memory = { online: new lib.SessionMemory(), offline: new lib.SessionMemory() };
   const made = new Map<string, Agent>();
-  const offering = (actions: typeof CATALOGUE): Agent => {
-    const key = JSON.stringify(actions);
+  const offering = (actions: typeof CATALOGUE, online: boolean): Agent => {
+    const key = `${online} ${JSON.stringify(actions)}`;
     let agent = made.get(key);
     // The library's own persona for Pip already fits a children's building game.
-    if (!agent) made.set(key, (agent = lib.createAgent({ actions, persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, help: HELP, env: merged, deciders, client, engine: service, memory }) as Agent));
+    if (!agent) {
+      made.set(key, (agent = lib.createAgent({
+        actions, persona: { name: PERSONA.name, about: ABOUT.replace(/_/g, ' ') }, help: HELP, env: merged, guard: { requireModel: 'if_sent' },
+        ...(online ? { deciders, client, engine: service, memory: memory.online } : { deciders: [], client: null, engine: null, memory: memory.offline }),
+      }) as Agent));
+    }
     return agent;
   };
+  const names = deciders.map((d) => d.name);
   return {
-    agent: offering(CATALOGUE),
-    for: (settings) => offering(catalogueFor(settings)),
+    agent: offering(CATALOGUE, true),
+    offline: offering(CATALOGUE, false),
+    for: (settings, online) => offering(catalogueFor(settings), online),
+    online: receivers(names, client, merged),
     kind: 'effects',
-    deciders: deciders.map((d) => d.name),
+    deciders: names,
   };
 }
 
 export const makeAgent = async (dataDir?: string): Promise<Agent> => (await makeHelper(dataDir)).agent;
 
 /** Player chat and names are only hidden for rudeness, private details or worrying messages, not for being off topic. */
-const HIDE = new Set(['unsafe', 'private', 'care']);
+const HIDE = new Set(['unsafe', 'private', 'care', 'danger', 'stranger']);
 const FALLBACK = /\b(f+u+c+k+\w*|sh[i1]t\w*|b[i1]tch\w*|porn\w*|sex\w*|suicide|kill (yourself|myself))\b/i;
 
 export async function loadModeration(): Promise<Moderate> {

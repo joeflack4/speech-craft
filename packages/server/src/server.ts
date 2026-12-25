@@ -7,19 +7,21 @@ import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
   MAX_TEXT, PROTOCOL, findSpawn, freshVitals, parseClientMessage,
-  type Agent, type Decision, type Hosting, type PlayerInfo, type PlayerView, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
+  type Agent, type ClientMessage, type Decision, type Hosting, type PlayerInfo, type Safety, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { useNameCheck } from './features/animals';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
+import { dropTorches } from './features/shaped-blocks';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
 import { forgetFall } from './features/survival';
 import { bagOf, countItems, sendBag } from './inventory';
 import { limitsFor } from './limits';
+import { OFF, Parents, parentRoutes } from './parents';
 import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
@@ -32,6 +34,8 @@ export interface ServerOptions {
   clientDir?: string;
   seed?: number;
   agent?: Agent;
+  /** The helper for those whose words may not go to a model. By default `agent`. */
+  offlineAgent?: Agent;
   /** Where "Invite friends" listens. Tests use 127.0.0.1. */
   friendsHost?: string;
 }
@@ -45,6 +49,19 @@ interface Player extends GamePlayer {
   budget: number;
   budgetAt: number;
   hasState: boolean;
+  /** In a browser on another computer. */
+  away: boolean;
+}
+
+/** What was said to Pip and back. */
+interface Said {
+  role: 'user' | 'agent';
+  speaker: string;
+  text: string;
+  /** May go to a model with later messages: it did already. */
+  online: boolean;
+  /** Not for other players: only the one with this id gets it as context. */
+  only?: string;
 }
 
 /** A world that is open right now: its state and who is in it. */
@@ -54,7 +71,7 @@ interface Room {
   game: Game;
   spawn: Vec3;
   players: Map<string, Player>;
-  history: TurnInput['history'];
+  history: Said[];
   /** Helper requests still running. */
   working: number;
 }
@@ -95,7 +112,9 @@ export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
-  const helper: Helper = options.agent ? { agent: options.agent, kind: 'custom', deciders: [] } : await makeHelper(dataDir);
+  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [] } : await makeHelper(dataDir);
+  const parents = new Parents(dataDir);
+  const safety = (): Safety => ({ online: parents.switches.helper ? helper.online : [], chat: parents.switches.chat });
   const moderate = await loadModeration();
   useNameCheck(moderate);
   let nextPlayer = 1;
@@ -152,7 +171,15 @@ export async function startServer(options: ServerOptions = {}) {
   });
   app.use('/api/friends', (req, res, next) => { if (isLocal(req)) next(); else res.status(403).json({ message: 'Only the host can do this.' }); });
   app.get('/api/friends', (_req, res) => { res.set('Cache-Control', 'no-store').json(hosting()); });
+  parentRoutes(app, parents, helper.online, isLocal, () => {
+    for (const room of rooms.values()) {
+      broadcast(room, { type: 'safety', safety: safety() });
+      if (!parents.switches.friends) for (const p of room.players.values()) if (p.away) turnAway(p.ws, OFF.friendsHere);
+    }
+    if (!parents.switches.friends) uninvite();
+  });
   app.post('/api/friends', express.json({ limit: '2kb' }), async (req, res) => {
+    if (!parents.switches.friends) { res.status(403).json({ message: OFF.friends }); return; }
     const room = rooms.get(String(req.body?.world));
     if (!room?.players.size) { res.status(404).json({ message: 'Open the world first.' }); return; }
     try {
@@ -169,6 +196,7 @@ export async function startServer(options: ServerOptions = {}) {
     if (!cfg) { res.status(501).json({ error: 'stt_not_configured', message: 'Local speech-to-text is not set up on this server.' }); return; }
     if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ error: 'forbidden' }); return; }
     if (!Buffer.isBuffer(req.body) || !req.body.length) { res.status(400).json({ error: 'no_audio' }); return; }
+    if (!parents.switches.voice) { res.status(403).json({ error: 'voice_off', message: OFF.voice }); return; }
     if (sttRunning >= 2) { res.status(429).json({ error: 'busy', message: 'Still listening to someone else. Try again.' }); return; }
     sttRunning++;
     try {
@@ -186,8 +214,8 @@ export async function startServer(options: ServerOptions = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
   http.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url ?? '/', 'http://x');
-    if (url.pathname === '/ws' && sameOrigin(req.headers.origin, req.headers.host)) wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws));
-    else if (url.pathname === '/join' && isLocal(req)) wss.handleUpgrade(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? ''));
+    if (url.pathname === '/ws' && sameOrigin(req.headers.origin, req.headers.host)) wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, undefined, !isLocal(req)));
+    else if (url.pathname === '/join' && isLocal(req)) wss.handleUpgrade(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? '', parents));
     else rejectUpgrade(socket, '403 Forbidden');
   });
 
@@ -232,7 +260,7 @@ export async function startServer(options: ServerOptions = {}) {
     if (failure) throw failure;
     server.on('error', (err) => console.error('friends server:', err));
     const codes = await inviteCodes((server.address() as AddressInfo).port, key);
-    if (party || !room.players.size) { server.close(); return; } // changed while we were starting
+    if (party || !room.players.size || !parents.switches.friends) { server.close(); return; } // changed while we were starting
     party = { world: room.id, key, http: server, codes, sockets };
   }
 
@@ -252,8 +280,9 @@ export async function startServer(options: ServerOptions = {}) {
     const edits = room.state.drainEdits();
     if (edits.length) broadcast(room, { type: 'edits', edits, source });
   };
-  const remember = ({ history }: Room, role: 'user' | 'agent', speaker: string, text: string) => {
-    history.push({ role, speaker, text });
+  const turnAway = (ws: WebSocket, message: string) => { ws.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage)); ws.close(1008, 'refused'); };
+  const remember = ({ history }: Room, said: Said) => {
+    history.push(said);
     if (history.length > 30) history.shift();
   };
 
@@ -265,8 +294,12 @@ export async function startServer(options: ServerOptions = {}) {
     return name;
   }
 
-  async function handleAgent(room: Room, player: Player, text: string, view: PlayerView): Promise<void> {
+  async function handleAgent(room: Room, player: Player, { text, view, ...asked }: Extract<ClientMessage, { type: 'agent_request' }>): Promise<void> {
     const { state, history } = room;
+    const online = asked.online === true && parents.switches.helper && helper.online.length > 0;
+    const quiet = asked.quiet === true || !parents.switches.chat;
+    const note = (role: Said['role'], speaker: string, words: string) => remember(room, { role, speaker, text: words, online, ...(quiet ? { only: player.id } : {}) });
+    const tellOthers = (msg: ServerMessage) => { if (!quiet) broadcast(room, msg, player.id); };
     const now = Date.now();
     player.agentTimes = player.agentTimes.filter((t) => now - t < 60_000);
     if (player.agentBusy) { send(player, { type: 'error', message: `${PERSONA.name} is still working on your last request.` }); return; }
@@ -282,17 +315,21 @@ export async function startServer(options: ServerOptions = {}) {
       // "How do I make a pickaxe?" is answered from the recipe list, with no model.
       const known = !moderate(text) && recipeAnswer(text, room.game.settings, room.game.settings.mode === 'survival' ? countItems(bagOf(room.game, player)) : {});
       if (known) {
-        broadcast(room, { type: 'chat', role: 'user', from: player.name, text }, player.id);
-        remember(room, 'user', player.name, text);
-        remember(room, 'agent', PERSONA.name, known);
-        broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: known, emote: 'happy', results: [], trace: [] });
+        const event = { type: 'agent_event' as const, requesterId: player.id, stage: 'result' as const, reply: known, emote: 'happy' as const, results: [], trace: [] };
+        tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+        note('user', player.name, text);
+        note('agent', PERSONA.name, known);
+        send(player, event);
+        tellOthers(event);
         return;
       }
       const ctx = pipTurn(room.game, player, buildContext(state, view, player.name), text);
+      // What was said to the offline helper never reaches a model later on.
+      const before = history.filter((h) => (h.online || !online) && (!h.only || h.only === player.id)).slice(-12).map(({ role, speaker, text: words }) => ({ role, speaker, text: words }));
       // Nothing of a mod that is off here is offered.
-      const agent = helper.for?.(room.game.settings) ?? helper.agent;
+      const agent = helper.for?.(room.game.settings, online) ?? (online ? helper.agent : helper.offline);
       const input: TurnInput = {
-        text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: history.slice(-12),
+        text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: before,
         context: { summary: ctx.summary, candidates: ctx.candidates }, limits: limitsFor(room.game, player),
       };
       const twoStep = !!(agent.decide && agent.reply);
@@ -310,14 +347,16 @@ export async function startServer(options: ServerOptions = {}) {
 
       if (!decided.blocked) {
         if (!moderate(text)) {
-          broadcast(room, { type: 'chat', role: 'user', from: player.name, text }, player.id);
-          remember(room, 'user', player.name, text);
+          tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+          note('user', player.name, text);
         }
         const wait = lookedAt + LOOK_MS - Date.now();
         if (lookedAt && decided.calls.length && wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
       const bag = room.game.settings.mode === 'survival' ? bagOf(room.game, player) : undefined;
       const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
+      // Pip may have taken away what a torch was fixed to.
+      dropTorches(room.game, player, state.changedCells());
       flushEdits(room, 'agent');
       if (bag) sendBag(room.game, player);
       if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
@@ -345,8 +384,8 @@ export async function startServer(options: ServerOptions = {}) {
       // Refusals are between the helper and the person who asked. The decision trace is too.
       send(player, { ...event, trace: result.trace });
       if (!result.blocked) {
-        remember(room, 'agent', PERSONA.name, reply);
-        broadcast(room, { ...event, trace: [] }, player.id);
+        note('agent', PERSONA.name, reply);
+        tellOthers({ ...event, trace: [] });
       }
     } catch (err) {
       console.error('agent request failed:', err);
@@ -358,8 +397,9 @@ export async function startServer(options: ServerOptions = {}) {
     }
   }
 
-  /** `invitedTo` is the only world a guest can enter, whatever they ask for. */
-  function onConnection(ws: WebSocket, invitedTo?: string): void {
+  /** `invitedTo` is the only world a guest can enter, whatever they ask for. `away`: from a browser on another computer. */
+  function onConnection(ws: WebSocket, invitedTo?: string, away = false): void {
+    if (away && !parents.switches.friends) { turnAway(ws, OFF.friendsHere); return; }
     let player: Player | undefined;
     let room: Room;
     ws.on('error', () => ws.terminate());
@@ -382,13 +422,13 @@ export async function startServer(options: ServerOptions = {}) {
         const { state, players, spawn } = room;
         if (players.size >= MAX_PLAYERS) { refuse('That world is full.'); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false, guest: invitedTo !== undefined, vitals: freshVitals() };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: [], budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals() };
         players.set(id, player);
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
           type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
           edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
-          ...room.game.welcome(player),
+          ...room.game.welcome(player), safety: safety(),
         });
         broadcast(room, { type: 'player_join', player: info(player) }, id);
         broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
@@ -422,19 +462,21 @@ export async function startServer(options: ServerOptions = {}) {
         }
         case 'chat': {
           if (!spend()) break;
+          if (!parents.switches.chat) { send(player, { type: 'chat', role: 'system', from: 'game', text: OFF.chat }); break; }
           const reason = moderate(msg.text);
           if (!reason) { broadcast(room, { type: 'chat', role: 'user', from: player.name, text: msg.text }); break; }
           broadcast(room, { type: 'chat', role: 'system', from: 'game', text: HIDDEN }, player.id);
           send(player, {
             type: 'chat', role: 'system', from: 'game',
-            text: reason === 'care' ? 'That sounds hard. Please tell a grown-up you trust. You are not alone.'
+            text: reason === 'care' || reason === 'danger' ? 'That sounds hard. Please tell a grown-up you trust. You are not alone.'
+              : reason === 'stranger' ? "Please tell a grown-up you trust about this. I didn't send that."
               : reason === 'private' ? "Let's keep addresses, phone numbers and passwords secret. I didn't send that."
                 : "Let's keep it friendly! I didn't send that.",
           });
           break;
         }
         case 'agent_request':
-          void handleAgent(room, player, msg.text, msg.view);
+          void handleAgent(room, player, msg);
           break;
         case 'attack': if (spend()) room.game.attack(player, msg.id); break;
         case 'interact': if (spend()) room.game.interact(player, msg); flushEdits(room, 'player'); break;

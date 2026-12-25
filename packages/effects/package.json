@@ -16,7 +16,9 @@
     "predemo": "tsc -p tsconfig.json",
     "demo": "node demo/demo.ts",
     "precompare": "tsc -p tsconfig.json",
-    "compare": "node demo/compare.ts"
+    "compare": "node demo/compare.ts",
+    "presafety": "tsc -p tsconfig.json",
+    "safety": "node demo/safety.ts"
   },
   "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.3", "vitest": "^5.1.0" }
 }

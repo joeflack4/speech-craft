@@ -1,74 +1,74 @@
 /**
- * A simple darkening under the ground, until there is real light: a cell is dimmer the more blocks lie between it and the sky,
- * so one roof barely shows and a cave is dark. Lamps and lanternstone brighten what is near them.
+ * Light on screen. The levels (shared/src/light.ts) are baked into each mesh, or looked up for a thing that moves, and
+ * the shader puts them together: sky light dims what the sun and sky show, and block light adds a warm glow of its own.
+ * The time of day is all in the scene's lights, so night and day need no new meshes.
  */
-import { B, CHUNK_SIZE, HEIGHT, isOpaque } from '@speech-craft/shared';
+import * as THREE from 'three';
 
-/** Brightness by the number of blocks overhead. */
-const COVERED = [1, 0.91, 0.8, 0.68, 0.58, 0.5, 0.45, 0.42, 0.4];
-const WIDE = CHUNK_SIZE + 2;
+/** How much of a block's colour shows where there is no light at all. */
+const darkest = { value: 0.03 };
+/** The player's brightness setting, 0 to 1. */
+export function setBrightness(brightness: number): void { darkest.value = 0.012 + 0.2 * brightness * brightness; }
 
-/** The light a glowing block gives around it, worked out once. */
-function glow(block: number, strength: number, reach: number) {
-  const around: [number, number, number, number][] = [];
-  for (let y = -reach; y <= reach; y++) {
-    for (let z = -reach; z <= reach; z++) {
-      for (let x = -reach; x <= reach; x++) {
-        const lit = Math.min(1, strength - Math.hypot(x, y, z) / (reach + 2));
-        if (lit > COVERED[COVERED.length - 1]) around.push([x, y, z, lit]);
-      }
+const SHADER = `
+  float skyLevel = CELL.x * 15.0;
+  float lampLevel = CELL.y * 15.0;
+  float skyShare = pow(0.82, 15.0 - skyLevel) * min(skyLevel, 1.0);
+  float lampShare = pow(0.84, max(14.0 - lampLevel, 0.0)) * min(lampLevel, 1.0);
+  vec3 base = max((outgoingLight - totalEmissiveRadiance) * skyShare, diffuseColor.rgb * darkest);
+  // Lamps fill in what the sky leaves dark, so by day they change next to nothing.
+  outgoingLight = base + max(diffuseColor.rgb - base, 0.0) * vec3(0.85, 0.7, 0.5) * lampShare * FACE + totalEmissiveRadiance;
+`;
+
+/** A mesh has its faces shaded already. Things that move are shaded here, so that lamp light doesn't flatten them. */
+const UPRIGHT = '(0.8 + 0.2 * dot(normal, normalize(viewMatrix[1].xyz)))';
+
+/** Makes a lit material take the light of cells: from the mesh's `cellLight`, or the one level given. */
+export function litByCells<M extends THREE.Material>(material: M, level?: { value: THREE.Vector2 }): M {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.darkest = darkest;
+    let head = 'uniform float darkest;\n';
+    if (level) {
+      shader.uniforms.cellLevel = level;
+      head += 'uniform vec2 cellLevel;\n';
+    } else {
+      head += 'varying vec2 vCellLight;\n';
+      shader.vertexShader = `attribute vec2 cellLight;\nvarying vec2 vCellLight;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCellLight = cellLight;')}`;
     }
-  }
-  return { block, reach, around };
+    shader.fragmentShader = head + shader.fragmentShader.replace('#include <opaque_fragment>', `${SHADER.replace('FACE', level ? UPRIGHT : '1.0').replaceAll('CELL', level ? 'cellLevel' : 'vCellLight')}\n#include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => (level ? 'cell-level' : 'cell-mesh');
+  return material;
 }
-const GLOWS = [glow(B.lamp, 1.1, 5), glow(B.lanternstone_block, 1, 5), glow(B.lanternstone_ore, 0.8, 3), glow(B.furnace_lit, 0.8, 3)];
 
-/** Which blocks keep the sky out. Trees don't count, or every wood would be gloomy. */
-const COVERS = Uint8Array.from({ length: 256 }, (_, b) => (b !== B.leaves && b !== B.log && isOpaque(b) ? 1 : 0));
+/** Sky and block light at a place, 0 to 15, as the meshes show it. Chunks sets this once it is there. */
+let sample: (x: number, y: number, z: number) => readonly [number, number] = () => [15, 0];
+export function setLightSampler(from: typeof sample): void { sample = from; }
 
-/** `around` is the 3x3 chunks, centre fifth. The result takes chunk-local coordinates from one outside the chunk. */
-export function daylight(around: Uint8Array[]): (x: number, y: number, z: number) => number {
-  const level = new Float32Array(WIDE * WIDE * HEIGHT).fill(1);
-  const index = (x: number, y: number, z: number) => (y * WIDE + z + 1) * WIDE + x + 1;
-  let dim = false;
-  for (let z = -1; z <= CHUNK_SIZE; z++) {
-    for (let x = -1; x <= CHUNK_SIZE; x++) {
-      const data = around[(Math.floor(z / CHUNK_SIZE) + 1) * 3 + Math.floor(x / CHUNK_SIZE) + 1];
-      const column = ((z + CHUNK_SIZE) % CHUNK_SIZE) * CHUNK_SIZE + ((x + CHUNK_SIZE) % CHUNK_SIZE);
-      // Down to the first roof everything is in daylight already.
-      let y = HEIGHT - 1;
-      while (y >= 0 && !COVERS[data[y * CHUNK_SIZE * CHUNK_SIZE + column]]) y--;
-      let cover = 0;
-      for (; y >= 0; y--) {
-        const covers = COVERS[data[y * CHUNK_SIZE * CHUNK_SIZE + column]];
-        if (cover) level[index(x, y, z)] = COVERED[Math.min(cover, COVERED.length - 1)];
-        cover += covers;
-        // Under the top of the ground there is only shade if something here is hollow or clear.
-        if (cover && !covers) dim = true;
-      }
-    }
+/** The light on one thing that moves. */
+export class CellLight {
+  readonly level = { value: new THREE.Vector2(-1, -1) };
+
+  /** Follows the light where it is now, over a moment so that it doesn't jump. */
+  at(x: number, y: number, z: number, dt: number): void {
+    const [sky, lamp] = sample(Math.floor(x), Math.floor(y), Math.floor(z));
+    const now = this.level.value;
+    const k = now.x < 0 ? 1 : 1 - Math.exp(-10 * dt);
+    now.x += (sky / 15 - now.x) * k;
+    now.y += (lamp / 15 - now.y) * k;
   }
 
-  if (dim) {
-    around.forEach((data, chunk) => {
-      for (const { block, reach, around: cells } of GLOWS) {
-        for (let i = data.indexOf(block); i >= 0; i = data.indexOf(block, i + 1)) {
-          const lx = (i % CHUNK_SIZE) + ((chunk % 3) - 1) * CHUNK_SIZE;
-          const lz = (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE) + (Math.floor(chunk / 3) - 1) * CHUNK_SIZE;
-          const ly = Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE));
-          if (lx < -1 - reach || lx > CHUNK_SIZE + reach || lz < -1 - reach || lz > CHUNK_SIZE + reach) continue;
-          for (const [dx, dy, dz, lit] of cells) {
-            const x = lx + dx;
-            const y = ly + dy;
-            const z = lz + dz;
-            if (x < -1 || x > CHUNK_SIZE || z < -1 || z > CHUNK_SIZE || y < 0 || y >= HEIGHT) continue;
-            const at = index(x, y, z);
-            if (lit > level[at]) level[at] = lit;
-          }
-        }
-      }
+  /** Puts this light on everything under `root` that is shaded. Materials that others share are copied first. */
+  on(root: THREE.Object3D): void {
+    const own = (material: THREE.Material) => {
+      if (!(material instanceof THREE.MeshLambertMaterial) || material.userData.cell === this.level) return material;
+      const mine = material.userData.shared || material.userData.cell ? material.clone() : material;
+      mine.userData = { cell: this.level };
+      return litByCells(mine, this.level);
+    };
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.material) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
     });
   }
-
-  return (x, y, z) => (y < 0 || y >= HEIGHT ? 1 : level[index(x, y, z)]);
 }

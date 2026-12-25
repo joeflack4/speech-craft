@@ -70,7 +70,7 @@ for (const m of MATERIALS) {
   blockSounds[`step_${m}`] = sound(tap(0.7, 0.09, 0), { gap: 0.18, vary: 0.14 });
 }
 
-const WOODEN = /^(log|planks|workbench|chest|door|ladder|fence|gate|trapdoor|wood_)/;
+const WOODEN = /^(log|planks|workbench|chest|door|ladder|torch|fence|gate|trapdoor|wood_)/;
 const BY_KEY: [RegExp, Material][] = [
   [/^(grass|dirt|soil|wet_soil)$/, 'soil'], [/^(sand|snow)$/, 'sand'], [/^(leaves|flower)/, 'leaves'], [/^(glass|lamp|lanternstone|diamond_block)/, 'glass'],
   [/^wool_/, 'wool'], [/^iron_block/, 'metal'], [WOODEN, 'wood'],
