@@ -57,6 +57,14 @@ Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, groun
 
 On the client, `game.batch.add(object)` draws an object's plain boxes (and geometry marked `userData.shared`) together with the entities'; `remove` it when it goes. Other players' Pips use it (`client/src/other-pips.ts`).
 
+## Flowing water (`features/water.ts`, `server/src/water.ts`)
+
+`B.water` is a source. Ids 231-236 are water on the move: use `isWet(id)` for "any water" and `isFlow(id)` for the moving kind; `=== B.water` means a source only. Flowing water is never an edit. On the server, `state.get` counts it as air (for building, digging and undo) and `state.wet` and `game.getBlock` show it (for whatever moves or looks). It flows only into air, so every block holds it back. Sources that Pip stood up above a build's pools (`held`), such as a waterfall's sheet, never run. `state.set` and `state.commit` tell it what changed; code that changes blocks any other way must call `stir`. It is saved apart, as `flow` and `stirred` in `world.json`. The water mesh has a `flow` attribute, which way it runs at each corner (y below 0 where it falls), for a shader to use.
+
+## Looks
+
+`client/src/look.ts` says how fancy the picture is (`look.level`: `low`, `normal` or `high`) and whether **Less movement** is on (`look.calm`); put anything that costs much behind it, and nothing at all on Low. `surface.ts` adds to the chunk shaders: variants by place, rustling (High), swaying and moving water, all from the time and place. A new tile that looks the same any way up can join `TURN` there. `particles.ts` is the one pool of flying bits (`features/particles.ts` says when), `blobs.ts` the soft shadows, `dome.ts` and `clouds.ts` the sky.
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.

@@ -9,6 +9,7 @@ import {
   MAX_TEXT, PIP_WORDS, PROTOCOL, findSpawn, freshVitals, guestPatch, parseClientMessage, thinkingFrom,
   type Agent, type ClientMessage, type Decision, type Hosting, type PipState, type PlayerInfo, type Safety, type ServerMessage, type ThinkingOptions, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
+import { makeAccess } from './access';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { carryOut } from './carry-out';
 import { useNameCheck } from './features/animals';
@@ -16,7 +17,7 @@ import type { PipHealth } from './pip-health';
 import { fixesFor } from './build-limits';
 import { FULL, blockFull } from './caps';
 import { buildContext } from './context';
-import { AskLimit, BrowserCode, Guesses, browserAddresses, codeCookie, cookieCode, messageLimit, onlyHere, tryCode } from './door';
+import { AskLimit, BrowserCode, Guesses, browserAddresses, messageLimit, onlyHere } from './door';
 import { findPlace, placeQuestion } from './features/find';
 import { pipTurn } from './features/pip';
 import { FRIEND_PORTS, decodeInvite, encodeInvite, inviteCodes, newKey, relay } from './friends';
@@ -28,6 +29,7 @@ import { OFF, Parents, parentRoutes } from './parents';
 import { turnMemory } from './pip-memory';
 import { answerByWord, askFirst, dropPreview } from './preview';
 import { recipeAnswer } from './recipe-help';
+import { FULL_WORDS, readSettings } from './settings';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { worldRoutes } from './world-admin';
@@ -40,7 +42,7 @@ export interface ServerOptions {
   clientDir?: string;
   seed?: number;
   agent?: Agent;
-  /** Where the helper's keys and limits come from. By default the process's variables. */
+  /** Where the helper's keys, the kind of access and the limits come from. By default the process's variables. */
   env?: NodeJS.ProcessEnv;
   /** The helper for those whose words may not go to a model. By default `agent`. */
   offlineAgent?: Agent;
@@ -94,7 +96,6 @@ interface Room {
   unsaved?: Set<Player>;
 }
 
-const MAX_PLAYERS = 16;
 const AGENT_TIMEOUT = 60_000;
 /** Time for the helper to turn and look before the world changes. */
 const LOOK_MS = 600;
@@ -113,6 +114,7 @@ const MAX_WAITING = 128 * 1024 * 1024;
 const RESERVED = /^(__proto__|constructor|prototype)$/i;
 const CODE_PLEASE = 'Type the invite code first. Ask the person who runs the game for it.';
 const CODE_WRONG = "That code isn't right. Ask the person who runs the game.";
+const OWNER_WRONG = "That owner code isn't right.";
 const CODE_WAIT = 'Too many wrong codes. Wait a minute, then try again.';
 const BUSY = 'Too many are connected just now. Try again in a minute.';
 const ELSEWHERE = 'You joined again from somewhere else, so this window has stopped.';
@@ -125,17 +127,6 @@ function withTimeout<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
-function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
-  if (!origin) return true; // non-browser clients
-  try { return new URL(origin).host === host; } catch { return false; }
-}
-
-/** True for a page on this computer. The Host check stops a web site whose name points at 127.0.0.1. */
-function isLocal(req: IncomingMessage): boolean {
-  const from = req.socket.remoteAddress ?? '';
-  return /^(::1|(::ffff:)?127\.)/.test(from) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host ?? '') && sameOrigin(req.headers.origin, req.headers.host);
-}
-
 function rejectUpgrade(socket: Duplex, status: string): void {
   socket.on('error', () => {});
   socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -143,6 +134,7 @@ function rejectUpgrade(socket: Duplex, status: string): void {
 
 export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
+  const settings = readSettings(options.env);
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
   const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir, options.env);
@@ -185,15 +177,15 @@ export async function startServer(options: ServerOptions = {}) {
 
   const host = options.host ?? '127.0.0.1';
   /** What a browser on another computer has to type. The host can change it, and removing a player does. */
-  const browserCode = new BrowserCode(dataDir);
-  const guesses = new Guesses();
+  const browserCode = new BrowserCode(dataDir, settings.inviteCode);
+  const access = makeAccess(settings, parents, browserCode);
+  const isOwner = (req: IncomingMessage) => access.isOwner(req);
   /** A friend's key is short enough to find by trying, so the limit holds even for the right one. */
   const keyGuesses = new Guesses(30, 300);
-  /** A page on this computer, or one that has the code. */
-  const mayEnter = (req: IncomingMessage) => (isLocal(req) ? 'ok' : parents.switches.friends ? tryCode(guesses, cookieCode(req), browserCode) : 'off');
+  /** The owner, or one that has the code. */
   const needsCode: express.RequestHandler = (req, res, next) => {
-    if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ message: 'Not allowed.' }); return; }
-    const may = mayEnter(req);
+    if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
+    const may = access.mayEnter(req);
     if (may === 'ok') next();
     else res.status(may === 'wait' ? 429 : may === 'off' ? 403 : 401).json({ message: may === 'off' ? OFF.friendsHere : may === 'wait' ? CODE_WAIT : CODE_PLEASE });
   };
@@ -202,6 +194,7 @@ export async function startServer(options: ServerOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
+    if (settings.hosted) res.set('Strict-Transport-Security', 'max-age=31536000');
     res.set({
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
@@ -211,14 +204,28 @@ export async function startServer(options: ServerOptions = {}) {
     });
     next();
   });
-  app.get('/api/health', (_req, res) => { res.json({ ok: true, players: playerCount(), stt: sttConfig() !== null, agent: helper.kind, deciders: helper.deciders }); });
+  // At a host, anybody can ask: only the owner is told more than that it runs.
+  app.get('/api/health', (req, res) => { res.json(settings.hosted && !isOwner(req) ? { ok: true } : { ok: true, players: playerCount(), stt: sttConfig() !== null, agent: helper.kind, deciders: helper.deciders }); });
   app.post('/api/code', express.json({ limit: '1kb' }), (req, res) => {
-    if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ message: 'Not allowed.' }); return; }
-    if (!parents.switches.friends) { res.status(403).json({ message: OFF.friendsHere }); return; }
-    const given = typeof req.body?.code === 'string' ? req.body.code.slice(0, 40) : '';
-    const tried = tryCode(guesses, given, browserCode);
-    if (tried !== 'ok') { res.status(tried === 'wait' ? 429 : 401).json({ message: tried === 'wait' ? CODE_WAIT : CODE_WRONG }); return; }
-    res.set('Set-Cookie', codeCookie(given)).json({ ok: true });
+    if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
+    const given = typeof req.body?.code === 'string' ? req.body.code.slice(0, 60) : '';
+    const { may, cookie } = access.typedCode(given);
+    if (may === 'off') { res.status(403).json({ message: OFF.friendsHere }); return; }
+    if (!cookie) { res.status(may === 'wait' ? 429 : 401).json({ message: may === 'wait' ? CODE_WAIT : CODE_WRONG }); return; }
+    res.set('Set-Cookie', cookie).json({ ok: true });
+  });
+  app.get('/api/me', (req, res) => { res.set('Cache-Control', 'no-store').json(access.me(req)); });
+  // The owner code, where there is one: at a host.
+  app.post('/api/owner', express.json({ limit: '1kb' }), (req, res) => {
+    if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
+    const { may, cookie } = access.typedOwnerCode(typeof req.body?.code === 'string' ? req.body.code.slice(0, 200) : '');
+    if (cookie) res.set('Set-Cookie', cookie).json({ ok: true });
+    else if (may === 'none') res.status(404).json({ message: 'There is no owner code here.' });
+    else res.status(may === 'wait' ? 429 : 401).json({ message: may === 'wait' ? CODE_WAIT : OWNER_WRONG });
+  });
+  app.delete('/api/owner', (req, res) => {
+    if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
+    res.set('Set-Cookie', access.forgetOwner).json({ ok: true });
   });
   app.get('/api/worlds', needsCode, (_req, res) => {
     res.set('Cache-Control', 'no-store').json(worlds.list().map((w) => ({ ...w, players: rooms.get(w.id)?.players.size ?? 0 })));
@@ -244,14 +251,14 @@ export async function startServer(options: ServerOptions = {}) {
     rooms.delete(id);
     return true;
   };
-  worldRoutes(app, worlds, { isLocal, moderate, shut });
+  worldRoutes(app, worlds, { isLocal: isOwner, moderate, shut });
   app.get('/api/pip-usage', (req, res) => {
-    if (!isLocal(req)) { res.status(403).json({ message: 'Only the host can see this.' }); return; }
+    if (!isOwner(req)) { res.status(403).json({ message: 'Only the host can see this.' }); return; }
     res.set('Cache-Control', 'no-store').json(helper.health?.usage() ?? null);
   });
-  app.use('/api/friends', (req, res, next) => { if (isLocal(req)) next(); else res.status(403).json({ message: 'Only the host can do this.' }); });
-  app.get('/api/friends', (_req, res) => { res.set('Cache-Control', 'no-store').json(hosting()); });
-  parentRoutes(app, parents, helper.online, isLocal, () => {
+  app.use('/api/friends', (req, res, next) => { if (isOwner(req)) next(); else res.status(403).json({ message: 'Only the host can do this.' }); });
+  app.get('/api/friends', (req, res) => { res.set('Cache-Control', 'no-store').json(hosting(req)); });
+  parentRoutes(app, parents, helper.online, isOwner, () => {
     for (const room of rooms.values()) {
       broadcast(room, { type: 'safety', safety: safety() });
       if (!parents.switches.friends) for (const p of room.players.values()) if (p.away) turnAway(p.ws, OFF.friendsHere);
@@ -261,22 +268,28 @@ export async function startServer(options: ServerOptions = {}) {
   });
   app.post('/api/friends', express.json({ limit: '2kb' }), async (req, res) => {
     if (!parents.switches.friends) { res.status(403).json({ message: OFF.friends }); return; }
+    // No other port is reachable at a host. Friends use the link and the invite code.
+    if (settings.hosted) { res.status(404).json({ message: 'Here, friends open the link and type the invite code.' }); return; }
     const room = rooms.get(String(req.body?.world));
     if (!room?.players.size) { res.status(404).json({ message: 'Open the world first.' }); return; }
     try {
       await invite(room);
-      res.json(hosting());
+      res.json(hosting(req));
     } catch (err) {
       console.error('could not open the world to friends:', err);
       res.status(500).json({ message: "Couldn't open your world to the network." });
     }
   });
-  app.delete('/api/friends', (_req, res) => { uninvite(); res.json(hosting()); });
-  app.post('/api/friends/code', (_req, res) => { changeCode(); res.json(hosting()); });
+  app.delete('/api/friends', (req, res) => { uninvite(); res.json(hosting(req)); });
+  app.post('/api/friends/code', (req, res) => {
+    if (browserCode.fixed) { res.status(409).json({ message: 'The invite code is set where the game is hosted. Change it there.' }); return; }
+    changeCode();
+    res.json(hosting(req));
+  });
   app.post('/api/stt', needsCode, express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
     const cfg = sttConfig();
     if (!cfg) { res.status(501).json({ error: 'stt_not_configured', message: 'Local speech-to-text is not set up on this server.' }); return; }
-    if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ error: 'forbidden' }); return; }
+    if (!access.sameOrigin(req)) { res.status(403).json({ error: 'forbidden' }); return; }
     if (!Buffer.isBuffer(req.body) || !req.body.length) { res.status(400).json({ error: 'no_audio' }); return; }
     if (!parents.switches.voice) { res.status(403).json({ error: 'voice_off', message: OFF.voice }); return; }
     if (sttRunning >= 2) { res.status(429).json({ error: 'busy', message: 'Still listening to someone else. Try again.' }); return; }
@@ -290,7 +303,15 @@ export async function startServer(options: ServerOptions = {}) {
       sttRunning--;
     }
   });
-  if (options.clientDir && existsSync(join(options.clientDir, 'index.html'))) app.use(express.static(options.clientDir));
+  if (options.clientDir && existsSync(join(options.clientDir, 'index.html'))) {
+    app.use(express.static(options.clientDir, {
+      // The page is always fetched anew, so that a new version is seen. Its files have their contents in their names.
+      setHeaders: (res, path) => {
+        if (/[\\/]assets[\\/]/.test(path)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+        else if (path.endsWith('.html')) res.set('Cache-Control', 'no-store');
+      },
+    }));
+  }
   // Without this, a mistake in a request is answered with the program's insides.
   app.use((err: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(err.status ?? 500).json({ message: "That didn't work." });
@@ -322,18 +343,18 @@ export async function startServer(options: ServerOptions = {}) {
   http.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
     const url = urlOf(req);
-    if (url?.pathname === '/ws' && sameOrigin(req.headers.origin, req.headers.host)) {
+    if (url?.pathname === '/ws' && access.sameOrigin(req)) {
       accept(req, socket, head, (ws) => {
-        const may = mayEnter(req);
-        const from = isLocal(req) ? undefined : req.socket.remoteAddress ?? '';
+        const may = access.mayEnter(req);
+        const from = access.addressOf(req);
         if (may !== 'ok') turnAway(ws, may === 'off' ? OFF.friendsHere : may === 'wait' ? CODE_WAIT : CODE_PLEASE);
         else if (from !== undefined && !roomFor(from)) turnAway(ws, BUSY);
         else {
           if (from !== undefined) count(ws, from);
-          onConnection(ws, undefined, from);
+          onConnection(ws, { from, owner: isOwner(req) });
         }
       });
-    } else if (url?.pathname === '/join' && isLocal(req)) accept(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? '', parents));
+    } else if (url?.pathname === '/join' && !settings.hosted && isOwner(req)) accept(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? '', parents));
     else rejectUpgrade(socket, '403 Forbidden');
   });
   /** Ends what no longer answers, such as a computer that dropped off the Wi-Fi. */
@@ -346,10 +367,14 @@ export async function startServer(options: ServerOptions = {}) {
 
   // ---- friends ----
   let party: { world: string; key: number; http: Server; codes: Hosting['codes']; sockets: Set<WebSocket> } | undefined;
-  const hosting = (): Hosting => ({
-    world: party?.world ?? null, codes: party?.codes ?? [],
-    ...(!onlyHere(host) && parents.switches.friends ? { browser: { addresses: browserAddresses(host, (http.address() as AddressInfo).port), code: browserCode.code } } : {}),
-  });
+  const hosting = (req: IncomingMessage): Hosting => {
+    const here = access.publicAddress(req);
+    const addresses = here ? [here] : onlyHere(host) ? [] : browserAddresses(host, (http.address() as AddressInfo).port);
+    return {
+      world: party?.world ?? null, codes: party?.codes ?? [],
+      ...(addresses.length && parents.switches.friends ? { browser: { addresses, code: browserCode.code } } : {}),
+    };
+  };
 
   async function invite(room: Room): Promise<void> {
     if (party?.world === room.id) return;
@@ -370,7 +395,7 @@ export async function startServer(options: ServerOptions = {}) {
         sockets.add(ws);
         ws.on('close', () => sockets.delete(ws));
         count(ws, from);
-        onConnection(ws, room.id, from);
+        onConnection(ws, { from, owner: false, invitedTo: room.id });
       });
     });
     let failure: unknown;
@@ -597,7 +622,8 @@ export async function startServer(options: ServerOptions = {}) {
   function changeCode(): void {
     browserCode.renew();
     for (const ws of unnamed) ws.terminate();
-    if (!onlyHere(host)) console.log(`The new invite code for browsers is ${browserCode.code}`);
+    // Not at a host, where what is printed is kept.
+    if (!onlyHere(host) && !settings.hosted && !browserCode.fixed) console.log(`The new invite code for browsers is ${browserCode.code}`);
   }
 
   /** Stops a player's connection at once and takes them out. */
@@ -629,9 +655,20 @@ export async function startServer(options: ServerOptions = {}) {
     }
   }
 
-  /** `invitedTo` is the only world a guest can enter, whatever they ask for. `from`: the address of another computer. */
-  function onConnection(ws: WebSocket, invitedTo?: string, from?: string): void {
-    const away = from !== undefined && invitedTo === undefined;
+  /** There is no room: says so in a way the page understands, then in words. */
+  const full = (ws: WebSocket, message: string) => {
+    ws.send(JSON.stringify({ type: 'closing', why: 'full' } satisfies ServerMessage));
+    turnAway(ws, message);
+  };
+  const busyWorlds = (besides: string) => [...rooms.values()].filter((r) => r.players.size && r.id !== besides).length;
+
+  /**
+   * `invitedTo` is the only world a guest can enter, whatever they ask for. `from`: the address the limits count by,
+   * none for this computer itself. `owner`: runs the game.
+   */
+  function onConnection(ws: WebSocket, { invitedTo, from, owner }: { invitedTo?: string; from?: string; owner: boolean }): void {
+    // In a browser that isn't the owner's.
+    const away = !owner && invitedTo === undefined;
     const allowed = messageLimit();
     const silent = setTimeout(() => ws.terminate(), HELLO_MS);
     ws.on('close', () => clearTimeout(silent));
@@ -646,8 +683,23 @@ export async function startServer(options: ServerOptions = {}) {
         clearTimeout(silent);
         unnamed.delete(ws);
         const refuse = (message: string) => turnAway(ws, message);
+        // A page from another version would misread what it is sent.
+        if (msg.v !== undefined && msg.v !== PROTOCOL) {
+          ws.send(JSON.stringify({ type: 'reload' } satisfies ServerMessage));
+          ws.close(1000, 'reload');
+          return;
+        }
+        const wanted = invitedTo ?? msg.world ?? MAIN_WORLD;
+        // A game that comes back while its old connection still stands takes that one's place.
+        if (msg.session) {
+          for (const [where, old] of inSession(msg.session)) {
+            if (old.guest === (invitedTo !== undefined) && old.away === away) drop(where, old, { type: 'error', message: ELSEWHERE }, where.id === wanted);
+          }
+        }
+        if (playerCount() >= settings.maxPlayers) { full(ws, FULL_WORDS.players); return; }
+        if (busyWorlds(wanted) >= settings.maxWorldsOpen) { full(ws, FULL_WORDS.worlds); return; }
         try {
-          const found = openRoom(invitedTo ?? msg.world ?? MAIN_WORLD);
+          const found = openRoom(wanted);
           if (!found) { refuse('That world is not here any more.'); return; }
           room = found;
         } catch (err) {
@@ -657,20 +709,14 @@ export async function startServer(options: ServerOptions = {}) {
           return;
         }
         const { state, players, spawn } = room;
-        // A game that comes back while its old connection still stands takes that one's place.
-        if (msg.session) {
-          for (const [where, old] of inSession(msg.session)) {
-            if (old.guest === (invitedTo !== undefined) && old.away === away) drop(where, old, { type: 'error', message: ELSEWHERE }, where === room);
-          }
-        }
-        if (players.size >= MAX_PLAYERS) { refuse('That world is full.'); return; }
+        if (players.size >= settings.maxPerWorld) { full(ws, FULL_WORDS.world); return; }
         const id = `p${nextPlayer++}`;
         player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, from, budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals() };
         players.set(id, player);
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
           type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
-          edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
+          edits: [...state.world.serializeEdits(), ...state.world.flowCells()], players: [...players.values()].filter((p) => p.id !== id).map(info),
           ...room.game.welcome(player), safety: safety(), host: isHost(player),
         });
         broadcast(room, { type: 'player_join', player: info(player) }, id);
@@ -707,7 +753,7 @@ export async function startServer(options: ServerOptions = {}) {
           if (d <= 10 && !full && spend() && msg.y > 1 && room.game.edit(player, [msg.x, msg.y, msg.z, msg.block])) flushEdits(room, 'player');
           else {
             // Rejected: put the sender's copy back.
-            send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.get(msg.x, msg.y, msg.z)]], source: 'player' });
+            send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.wet(msg.x, msg.y, msg.z)]], source: 'player' });
           }
           break;
         }

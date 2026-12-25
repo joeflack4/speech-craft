@@ -8,6 +8,8 @@ export interface Settings {
   /** The player has moved that slider, so Low detail leaves it as it is. */
   distancePicked: boolean;
   detail: DetailChoice;
+  /** Less movement: nothing sways or drifts. Begins as the computer's reduced motion preference has it. */
+  calm: boolean;
   sensitivity: number;
   /** 0 to 1: how much can be seen where there is no light. */
   brightness: number;
@@ -40,7 +42,7 @@ export interface Settings {
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
-  name: '', renderDistance: 6, distancePicked: false, detail: 'auto', sensitivity: 1, brightness: 0.25, avatar: true, pipLook: 'lantern', pipFights: true, otherPips: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
+  name: '', renderDistance: 6, distancePicked: false, detail: 'auto', calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, sensitivity: 1, brightness: 0.25, avatar: true, pipLook: 'lantern', pipFights: true, otherPips: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
   music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 

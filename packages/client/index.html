@@ -44,7 +44,8 @@
       <div id="worlds" role="group" aria-labelledby="worldstitle"></div>
       <div id="worldbuttons">
         <button type="button" id="newworld" class="quiet">+ New world</button>
-        <button type="button" id="joinfriend" class="quiet">Join a friend</button>
+        <button type="button" id="joinfriend" class="quiet" hidden>Join a friend</button>
+        <button type="button" id="owneropen" class="quiet" hidden>I run this game</button>
       </div>
       <form id="newform" hidden>
         <input id="newname" maxlength="30" autocomplete="off" aria-label="Name of the new world" placeholder="Name your world" />
@@ -60,6 +61,11 @@
         <input id="joincode" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your friend's code" placeholder="Your friend's code" />
         <button type="submit">Join</button>
         <button type="button" id="joincancel" class="quiet">Cancel</button>
+      </form>
+      <form id="ownerform" hidden>
+        <input id="ownercode" type="password" maxlength="100" autocomplete="off" aria-label="Owner code" placeholder="Owner code" />
+        <button type="submit">Go in</button>
+        <button type="button" id="ownercancel" class="quiet">Cancel</button>
       </form>
       <form id="codeform" hidden>
         <p>Type the invite code. The person who runs the game has it.</p>

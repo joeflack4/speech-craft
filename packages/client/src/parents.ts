@@ -23,8 +23,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLEleme
   return made;
 };
 const list = (items: string[]) => { const ul = el('ul'); ul.append(...items.map((i) => el('li', i))); return ul; };
-/** True on the computer that runs the game. */
-export const isHere = () => ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 export class ForParents {
   info: ParentsInfo | null = null;

@@ -8,7 +8,7 @@ import type { Change, GameState, Transaction } from './state';
 
 export type Counts = Record<string, number>;
 
-const FREE = new Set(['air', 'water', 'leaves', 'flower', 'soil', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles', 'fern', 'toadstool', 'reeds', 'bluebell', 'tulip', 'seashell']);
+const FREE = new Set(['air', 'water_bucket', 'leaves', 'flower', 'soil', 'willow_leaves', 'jungle_leaves', 'amber_leaves', 'gold_leaves', 'pine_needles', 'fern', 'toadstool', 'reeds', 'bluebell', 'tulip', 'seashell']);
 /** Things that can't be collected as they are may be paid for with what you do get. */
 const ALSO: Record<string, string> = { stone: 'cobble', grass: 'dirt', moss_grass: 'dirt', litter: 'dirt' };
 

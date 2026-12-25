@@ -1,0 +1,165 @@
+/** Two or three real pages playing on one server: what each player sees of the others. */
+import { B } from '@speech-craft/shared';
+import type { Browser } from 'playwright-core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { REMOTE, Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+
+let server: GameServer;
+let browser: Browser;
+let table: Table;
+
+beforeAll(async () => {
+  server = await startGame();
+  browser = await launch();
+});
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+beforeEach(() => { table = new Table(browser); });
+// Before the pages close, so a failed test still has them for its screenshot.
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail' || task.result?.errors?.length) await table.keep(task.name);
+  await table.clear();
+});
+
+/** A spot in the air a few steps from a player, so a block there is new. */
+async function airNear(seat: Seat): Promise<number[]> {
+  const [x, y, z] = (await position(seat)).map(Math.floor);
+  for (let up = 3; up < 8; up++) if ((await blockAt(seat, [x + 2, y + up, z])) === B.air) return [x + 2, y + up, z];
+  throw new Error('no free spot');
+}
+
+const place = ({ page }: Seat, at: number[], block: number) => page.evaluate(([x, y, z, b]) => (window as any).speechcraft.game.edit([x, y, z, b]), [...at, block]);
+const sees = (seat: Seat, at: number[], block: number) => expect.poll(() => blockAt(seat, at), { timeout: 30_000 }).toBe(block);
+const hasOthers = (seat: Seat, n: number) => expect.poll(() => othersCount(seat), { timeout: 30_000 }).toBe(n);
+
+async function say({ page }: Seat, text: string): Promise<void> {
+  await page.keyboard.press('KeyT');
+  await page.fill('#chatinput', `/say ${text}`);
+  await page.press('#chatinput', 'Enter');
+}
+const hears = ({ page }: Seat, line: string) => page.locator('#log', { hasText: line }).waitFor();
+
+/** Flies up out of the way of hills and trees, then forward. */
+async function walk({ page }: Seat): Promise<void> {
+  const before = await position({ page } as Seat);
+  await page.keyboard.press('KeyF');
+  await page.keyboard.down('Space');
+  await page.waitForFunction((y) => (window as any).speechcraft.player.pos[1] > y + 6, before[1]);
+  await page.keyboard.up('Space');
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(([x, z]) => {
+    const [px, , pz] = (window as any).speechcraft.player.pos;
+    return Math.hypot(px - x, pz - z) > 4;
+  }, [before[0], before[2]]);
+  await page.keyboard.up('KeyW');
+}
+
+describe('playing together', () => {
+  it('a block one places, the other sees, and breaking it too', async () => {
+    const ann = await table.join('Ann', server.url);
+    const ben = await table.join('Ben', server.url);
+    await hasOthers(ann, 1);
+    const at = await airNear(ann);
+    await place(ann, at, B.brick);
+    await sees(ben, at, B.brick);
+    await place(ben, at, B.air);
+    await sees(ann, at, B.air);
+  });
+
+  it('chat reaches the other player', async () => {
+    const ann = await table.join('Ann', server.url);
+    const ben = await table.join('Ben', server.url);
+    await say(ann, 'hello from the other side');
+    await hears(ben, 'Ann: hello from the other side');
+    await say(ben, 'hi Ann');
+    await hears(ann, 'Ben: hi Ann');
+  });
+
+  it('a third joins late and sees everything', async () => {
+    const ann = await table.join('Ann', server.url);
+    const ben = await table.join('Ben', server.url);
+    const first = await airNear(ann);
+    await place(ann, first, B.brick);
+    const second = [first[0], first[1], first[2] + 1];
+    await place(ben, second, B.glass);
+    await sees(ann, second, B.glass);
+    const cat = await table.join('Cat', server.url);
+    await sees(cat, first, B.brick);
+    await sees(cat, second, B.glass);
+    await hasOthers(cat, 2);
+    await hasOthers(ann, 2);
+    await place(ann, first, B.air);
+    await place(ann, second, B.air);
+    await sees(cat, second, B.air);
+  });
+
+  it('when one walks, the other sees them move', async () => {
+    const ann = await table.join('Ann', server.url);
+    const ben = await table.join('Ben', server.url);
+    const drawn = () => ben.page.evaluate(() => (window as any).speechcraft.others.find((p: any) => p.name === 'Ann')?.pos as number[] | undefined);
+    await hasOthers(ben, 1);
+    const start = await position(ann);
+    await walk(ann);
+    const end = await position(ann);
+    expect(Math.hypot(end[0] - start[0], end[2] - start[2])).toBeGreaterThan(3);
+    await expect.poll(async () => {
+      const at = await drawn();
+      return at ? Math.hypot(at[0] - end[0], at[2] - end[2]) : Infinity;
+    }, { timeout: 30_000 }).toBeLessThan(0.5);
+  });
+
+  // A server of its own, with room for one. A remote one can't be filled on purpose.
+  it.skipIf(!!REMOTE)('a full server says so kindly', async () => {
+    const small = await startGame({ MAX_PLAYERS: '1' });
+    try {
+      await table.join('Ann', small.url);
+      const ben = await table.open('Ben', small.url);
+      await ben.page.click('#play');
+      await ben.page.locator('#startproblem', { hasText: 'The game is full just now. Try again in a little while!' }).waitFor();
+      expect(await ben.page.locator('#start').isVisible()).toBe(true);
+    } finally {
+      await table.clear();
+      await small.close();
+    }
+  });
+
+  // Needs coming back without a reload (issues 73 and 74).
+  it.skip('a page whose connection is cut comes back in the same place', async () => {
+    const wire = await startWire(server.port);
+    try {
+      const ann = await table.join('Ann', wire.url);
+      const ben = await table.join('Ben', server.url);
+      await walk(ann);
+      const before = await position(ann);
+      const id = await ann.page.evaluate(() => { (window as any).sameLoad = true; return (window as any).speechcraft.game.me.id; });
+      wire.cut();
+      const at = await airNear(ben);
+      await place(ben, at, B.brick);
+      await sees(ann, at, B.brick);
+      expect(await ann.page.evaluate(() => [(window as any).sameLoad, (window as any).speechcraft.game.me.id])).toEqual([true, id]);
+      const after = await position(ann);
+      expect(Math.hypot(after[0] - before[0], after[2] - before[2])).toBeLessThan(1);
+      await hasOthers(ben, 1);
+      await place(ben, at, B.air);
+    } finally { wire.close(); }
+  });
+
+  // Needs coming back without a reload (issues 73 and 74).
+  it.skip('after the server restarts, everyone comes back', async () => {
+    const ann = await table.join('Ann', server.url);
+    const ben = await table.join('Ben', server.url);
+    const at = await airNear(ann);
+    await place(ann, at, B.brick);
+    await sees(ben, at, B.brick);
+    await server.restart();
+    await joined(ann);
+    await joined(ben);
+    await hasOthers(ann, 1);
+    await hasOthers(ben, 1);
+    await sees(ann, at, B.brick);
+    await place(ben, at, B.air);
+    await sees(ann, at, B.air);
+  });
+});

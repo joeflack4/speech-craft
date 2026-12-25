@@ -1,6 +1,6 @@
 /** Boats on screen: what they look like, getting about in one, and putting down and picking up. */
 import * as THREE from 'three';
-import { B, BOAT, boatFits, isFlower, raycast, seatOf, type EntityView, type Vec3 } from '@speech-craft/shared';
+import { B, BOAT, boatFits, isFlower, isWet, raycast, seatOf, type EntityView, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, registerServerMessage, type ClientGame } from '../hooks';
 import { registerItemIcon } from '../item-icons';
 import { poses } from '../remote';
@@ -116,7 +116,7 @@ function ashore(game: ClientGame, [x, y, z]: Vec3): Vec3 {
       const [bx, bz] = [Math.floor(px), Math.floor(pz)];
       for (const by of [Math.floor(y) + 1, Math.floor(y), Math.floor(y) + 2]) {
         const floor = get(bx, by - 1, bz);
-        if (floor !== B.air && floor !== B.water && open(get(bx, by, bz)) && open(get(bx, by + 1, bz))) return [bx + 0.5, by, bz + 0.5];
+        if (floor !== B.air && !isWet(floor) && open(get(bx, by, bz)) && open(get(bx, by + 1, bz))) return [bx + 0.5, by, bz + 0.5];
       }
     }
   }
@@ -209,7 +209,7 @@ function frame(game: ClientGame, dt: number): void {
 /** Water under the crosshair, for putting a boat on. */
 function water(game: ClientGame): Vec3 | undefined {
   const hit = raycast(game.world, game.player.eye, game.player.direction, BOAT.reach - 0.5);
-  return hit && game.world.getBlock(...hit.block) === B.water ? hit.block : undefined;
+  return hit && isWet(game.world.getBlock(...hit.block)) ? hit.block : undefined;
 }
 const boatInHand = (game: ClientGame) => game.settings.mode === 'survival' && held(game)?.item === 'boat';
 

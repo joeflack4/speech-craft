@@ -131,9 +131,25 @@ The sky lights everything under it. Closed rooms and caves are dark, and light f
 - **What lets light through:** glass, fences, gates, ladders, and open doors and trapdoors. Water and leaves dim it a little. Whole blocks, slabs, stairs and shut doors stop it.
 - **Brightness in the dark** (menu): lifts the darkest places, just for you. It does not change where creatures appear.
 
+## Looks
+
+Puffy clouds drift over, the sun and moon are round, sunrise and sunset are warm, and rain brings a grey cover. Water stirs and darkens where it is deep, flowers sway, and small bits fly when you dig, build, splash, light a torch or ask Pip for something. All of it is drawn by the game itself.
+
+![A pink sunset with drifting clouds over willows and a pond](docs/screenshots/sunset.jpg)
+![Fluffkins and other creatures on a meadow, each with a soft shadow](docs/screenshots/meadow-friends.jpg)
+
+**Less movement** in the menu stops the swaying and drifting. It starts on if your computer asks programs to reduce motion.
+
 ## Slow computers
 
-**Detail** in the menu (**Esc**) can be **Low** (a softer picture, and less far unless you have set how far), **Normal**, or **Automatic**, the usual choice, which turns to Low and says so if the game stays slow. Creatures, plants, light and warnings look after you in all three. To measure speed: `npm run build`, then `npx tsx packages/client/bench/run.ts hills` (see the top of that file).
+**Detail** in the menu (**Esc**) can be:
+
+- **Low:** a plainer and softer picture, and less far unless you have set how far.
+- **Normal:** everything above.
+- **High:** also rustling leaves and real shadows from the sun. For a computer with strength to spare.
+- **Automatic**, the usual choice: Normal, turning to Low and saying so if the game stays slow. It never picks High.
+
+Creatures, plants, light and warnings look after you in all of them. To measure speed: `npm run build`, then `npx tsx packages/client/bench/run.ts hills` (see the top of that file).
 
 ## Music
 
@@ -436,8 +452,8 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds.
-- Tools: there is no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow.
+- Tools: other players see your tool and swing, but not an arrow on your bowstring.
+- Water spreads 5 blocks from where it stands and falls any height, but only near players, and only in new worlds unless "Water flows" is switched on. It washes nothing away, and boats don't drift with it.
 - Sounds: you don't hear other players' footsteps, digging or swings. A browser plays nothing until your first click or key press.
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.

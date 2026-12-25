@@ -17,10 +17,13 @@
     "start": "node packages/server/dist/server.cjs",
     "test": "npm run build -w @speech-craft/effects && vitest run && npm test -w @speech-craft/effects",
     "eval": "npm run build -w @speech-craft/effects && tsx packages/server/eval/run.ts",
-    "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "desktop": "npm run build && npm run start -w speech-craft-desktop",
     "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop",
-    "playtest": "node playtest/run.mjs"
+    "playtest": "node playtest/run.mjs",
+    "e2e": "npm run build && vitest run --config e2e/vitest.config.mts",
+    "soak": "npm run build -w @speech-craft/effects && tsx packages/bot/src/soak.ts",
+    "smoke": "tsx packages/bot/src/smoke.ts"
   },
   "overrides": {
     "semver@~7.7.3": "~7.8.6"

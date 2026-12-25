@@ -1,5 +1,5 @@
 /** Boats on the server: putting them down, getting in and out, checking each move, and picking them up again. */
-import { B, BOAT, boatFits, seatOf, type Vec3 } from '@speech-craft/shared';
+import { B, BOAT, boatFits, isWet, seatOf, type Vec3 } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from '../game';
 import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, copySlots, sendBag, takeItems } from '../inventory';
@@ -40,7 +40,7 @@ registerClientMessage('boats:place', (game, player, data) => {
   const at: Vec3 = [x + 0.5, y + BOAT.float, z + 0.5];
   const eyes = game.eyes(player);
   if (Math.hypot(at[0] - eyes[0], at[1] - eyes[1], at[2] - eyes[2]) > BOAT.reach) return;
-  if (game.getBlock(x, y, z) !== B.water || !boatFits(game.state.get, ...at)) return hint(game, player, 'A boat needs open water.');
+  if (!isWet(game.getBlock(x, y, z)) || !boatFits(game.state.wet, ...at)) return hint(game, player, 'A boat needs open water.');
   if (boats(game).some((e) => flat(e.pos, at) < 1.2 && Math.abs(e.pos[1] - at[1]) < 1)) return hint(game, player, 'There is a boat there already.');
   if (boats(game).length >= BOAT.limit) return hint(game, player, 'There are enough boats in this world. Pick one up to use it here.');
   const bag = survival(game) ? bagOf(game, player) : undefined;
@@ -65,10 +65,10 @@ function board(boat: Entity, game: Game, player: GamePlayer): void {
 
 /** Whether every point of the way is open water. A boat that has been built round may still get out. */
 function clear(game: Game, from: Vec3, to: Vec3): boolean {
-  if (!boatFits(game.state.get, ...from)) return boatFits(game.state.get, ...to);
+  if (!boatFits(game.state.wet, ...from)) return boatFits(game.state.wet, ...to);
   const steps = Math.ceil(flat(from, to) / 0.3) || 1;
   for (let i = 1; i <= steps; i++) {
-    if (!boatFits(game.state.get, from[0] + ((to[0] - from[0]) * i) / steps, from[1], from[2] + ((to[2] - from[2]) * i) / steps)) return false;
+    if (!boatFits(game.state.wet, from[0] + ((to[0] - from[0]) * i) / steps, from[1], from[2] + ((to[2] - from[2]) * i) / steps)) return false;
   }
   return true;
 }
@@ -107,6 +107,18 @@ registerClientMessage('boats:pickup', (game, player, data) => {
   game.despawn(boat);
 });
 
+/** When its water runs away, a boat comes down with it and rests on the ground; when water covers it, it comes up. */
+function settle(game: Game, boat: Entity): void {
+  const [x, y, z] = boat.pos;
+  const at = (h: number) => game.getBlock(Math.floor(x), h, Math.floor(z));
+  const feet = Math.floor(y);
+  const under = Math.floor(y - 0.5);
+  const to = isWet(at(feet)) && isWet(at(feet + 1)) ? y + 1 : isWet(at(under)) ? y : at(under) === B.air ? y - 1 : under + 1;
+  if (to === y || to < 1) return;
+  boat.pos = [x, to, z];
+  game.markDirty();
+}
+
 registerBehaviour(BOAT.kind, { interact: board });
 
 registerSystem({
@@ -116,6 +128,7 @@ registerSystem({
   tick(game) {
     const players = new Map(game.players.map((p) => [p.id, p]));
     for (const boat of boats(game)) {
+      if (game.state.flowOn) settle(game, boat);
       for (const seat of SEATS) {
         const id = boat.state[seat];
         if (!id) continue;

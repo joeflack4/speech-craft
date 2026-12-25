@@ -1,0 +1,154 @@
+# Puts the browser version on Google Cloud Run when main changes. See docs/hosting.md.
+# One small copy that sleeps when nobody plays. Sign-in is keyless: no Google key is stored in GitHub.
+# Until the GCP_* repository variables are set, the deploy job is skipped.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'desktop/**', 'playtest/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SERVICE: speech-craft
+  AGENT: stub # tests and the hosted Pip never call a model
+
+jobs:
+  # The same container Cloud Run will run: built, started, and asked a few questions.
+  container:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build and start the container
+        run: |
+          set -euo pipefail
+          docker build -t speech-craft .
+          docker run -d --name speech-craft -p 8080:8080 -e PORT=8080 -e AGENT=stub -e HOSTED=1 \
+            -e OWNER_CODE=made-up-owner-code-for-ci -e INVITE_CODE=made-up-invite-code-for-ci --memory 512m speech-craft
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8080/api/health && break || sleep 1; done
+          curl -fsS http://localhost:8080/api/health
+          curl -fsS http://localhost:8080/ | grep -i "<title>" > /dev/null
+          curl -fsS http://localhost:8080/robots.txt | grep -x "Disallow: /" > /dev/null
+          curl -fsSI http://localhost:8080/ | grep -i "content-security-policy" > /dev/null
+          ! curl -fsSI http://localhost:8080/ | grep -i "x-powered-by"
+          test "$(docker exec speech-craft id -u)" != "0"
+          docker stats --no-stream speech-craft
+      - name: It saves and stops cleanly when told to
+        run: |
+          set -euo pipefail
+          docker stop --time 10 speech-craft
+          test "$(docker inspect -f '{{.State.ExitCode}}' speech-craft)" = "0"
+      - if: always()
+        run: docker logs speech-craft || true
+
+  # The CI workflow (browser tests) must pass for this commit too, when the repo has one.
+  ci:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if ! gh api "repos/$REPO/contents/.github/workflows/ci.yml?ref=$SHA" --silent 2>/dev/null; then
+            echo "No ci.yml at this commit: nothing to wait for."; exit 0
+          fi
+          for i in $(seq 1 120); do
+            run="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
+            case "$run" in
+              "completed success") echo "CI passed."; exit 0 ;;
+              completed*) echo "::error::CI did not pass for this commit ($run)"; exit 1 ;;
+              # CI doesn't run for every commit (it may skip some paths). Give it 3 minutes to show up.
+              ""|"null null") if [ "$i" -gt 18 ]; then echo "CI has no run for this commit: not waiting."; exit 0; fi ;;
+            esac
+            sleep 10
+          done
+          echo "::error::CI was still running after 20 minutes"; exit 1
+
+  deploy:
+    needs: [container, ci]
+    if: vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    # One deploy at a time. A newer one waits, and already contains the older one's changes.
+    concurrency:
+      group: deploy-speech-craft
+      cancel-in-progress: false
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Keyless sign-in: GitHub's short-lived token is exchanged for Google credentials.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Deploy
+        env:
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+          BUILDER_SA: ${{ vars.GCP_BUILDER_SA }}
+          BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          set -euo pipefail
+          APP_URL="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
+          # Never more than one copy: the worlds live in its memory. It sleeps when nobody is connected.
+          # A connection may last an hour (3600 s); the page comes back by itself after that.
+          # No model keys: Pip uses his offline rules here (AGENT=stub) until issue 66 is settled.
+          # The limits (10 players, 3 worlds open, 6 in a world, 15 idle minutes) are the server's own hosted defaults.
+          gcloud run deploy "$SERVICE" --source . \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" \
+            --service-account "$RUNTIME_SA" --no-invoker-iam-check \
+            --min-instances 0 --max-instances 1 --concurrency 100 \
+            --cpu 1 --memory 512Mi --timeout 3600 \
+            --set-env-vars "NODE_ENV=production,APP_URL=$APP_URL,HOSTED=1,AGENT=stub,BACKUP_BUCKET=$BUCKET" \
+            --set-secrets "OWNER_CODE=speech-craft-owner-code:latest,INVITE_CODE=speech-craft-invite-code:latest,ALERT_NTFY_TOPIC=speech-craft-ntfy-topic:latest" \
+            --quiet
+          echo "APP_URL=$APP_URL" >> "$GITHUB_ENV"
+      - name: The live address answers
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 20); do curl -fsS "$APP_URL/api/health" && break || sleep 3; done
+          curl -fsS "$APP_URL/api/health"
+          curl -fsS "$APP_URL/robots.txt" | grep -x "Disallow: /" > /dev/null
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Two bot players meet on the live server
+        run: |
+          set -euo pipefail
+          if ! node -e "process.exit(require('./package.json').scripts.smoke ? 0 : 1)"; then echo "No smoke script yet."; exit 0; fi
+          INVITE_CODE="$(gcloud secrets versions access latest --secret speech-craft-invite-code --project "$PROJECT_ID")"
+          echo "::add-mask::$INVITE_CODE"
+          export INVITE_CODE SMOKE_URL="$APP_URL"
+          ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
+          npm run smoke

@@ -3,8 +3,9 @@
  * what the weather is; where it falls, and as what, is worked out here column by column, so nothing falls under a roof.
  */
 import * as THREE from 'three';
-import { B, HEIGHT, fallsAt, hash, keepsRainOut, type Weather } from '@speech-craft/shared';
+import { isWet, HEIGHT, fallsAt, hash, keepsRainOut, type Weather } from '@speech-craft/shared';
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
+import { look } from '../look';
 import { note, para, settingControls, toggleControl, withInfo } from '../menu';
 import { skyWeather } from '../sky';
 import { play, registerSound } from '../sounds';
@@ -174,7 +175,11 @@ function frame(game: ClientGame, dt: number): void {
   const since = now - flashAt;
   skyWeather.flash = since < 0.2 ? Math.max(0, since / 0.2) : Math.max(0, 1 - (since - 0.2) / 0.8);
   const { rain, snow, clouds } = scene;
-  rain.visible = snow.visible = clouds.visible = level > 0.005;
+  rain.visible = snow.visible = level > 0.005;
+  // Above Low the sky has clouds of its own, which thicken with the weather.
+  clouds.visible = rain.visible && look.level === 'low';
+  skyWeather.wet = level;
+  skyWeather.storm = storm;
   if (!rain.visible) { skyWeather.gloom = 0; return; }
 
   const [px, py, pz] = game.player.eye;
@@ -201,7 +206,7 @@ function frame(game: ClientGame, dt: number): void {
 
   if (now < soundAt || level < 0.05) return;
   soundAt = now + 1;
-  if (game.world.getBlock(Math.floor(px), Math.floor(py), Math.floor(pz)) === B.water) return;
+  if (isWet(game.world.getBlock(Math.floor(px), Math.floor(py), Math.floor(pz)))) return;
   // Rain is heard from the columns round you; snow makes no sound.
   let wet = 0;
   let open = 0;
@@ -226,7 +231,7 @@ registerClientFeature({
     }
     columns.clear();
     kind = 'clear';
-    level = storm = thunderAt = skyWeather.gloom = skyWeather.flash = 0;
+    level = storm = thunderAt = skyWeather.gloom = skyWeather.flash = skyWeather.wet = skyWeather.storm = 0;
     enteredAt = performance.now() / 1000;
   },
   message(game, msg) {

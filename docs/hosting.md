@@ -1,24 +1,122 @@
-# What a hosted version would need
+# Running Speech Craft at a host
 
-Speech Craft is made to run on your own computer and a network you trust. Nothing here makes certificates or opens anything to the internet. Before anyone puts it on a public address:
+Speech Craft is made for your own computer and a network you trust. It can also run at a host (one small server behind the host's HTTPS proxy, such as Cloud Run), for a few friends who have the link and the invite code.
+
+## The two kinds of access
+
+The server is one or the other from the moment it starts. `packages/server/src/access.ts` holds both; nothing else decides who somebody is.
+
+| | On this computer | At a host |
+|---|---|---|
+| When | the usual | `HOSTED=1`, or `K_SERVICE` is set (Cloud Run sets it) |
+| The owner | a page on the computer itself | whoever typed the owner code |
+| Friends | type the invite code, if the server listens on the network | type the invite code |
+| A request's address | the connection's | the last `X-Forwarded-For` hop, which the proxy wrote |
+| The code cookie | `HttpOnly; SameSite=Strict` | the same, and `Secure` |
+| Listens on | `127.0.0.1` unless `HOST` says otherwise | `0.0.0.0` unless `HOST` says otherwise |
+
+The owner has the grown-up switches, renaming and deleting worlds, Pip's usage, removing a player, and the world's own settings in play.
+
+At a host:
+
+- Nobody is "on this computer", even a request from the server itself.
+- The owner types the owner code at `POST /api/owner` with `{ "code": "..." }`. The answer sets a cookie (`HttpOnly; Secure; SameSite=Strict`, 30 days) that holds a mark made from the code, not the code. `DELETE /api/owner` takes it away. Thirty wrong tries in a minute and everybody waits; the right code still works.
+- Without `OWNER_CODE` there is no owner: nobody can change the switches.
+- The owner needs no invite code.
+- "Invite friends" opens no second port. `GET /api/friends` tells the owner the link and the invite code.
+- `Join a friend` (the relay to another computer's game) is not there.
+- `GET /api/health` says only `{ "ok": true }` to anybody but the owner.
+- The invite code is not printed, as a host keeps what is printed.
+
+`GET /api/me` answers `{ owner, hosted, needsCode }` for either kind, so the page never guesses from its address.
+
+## Settings
+
+All read once at the start, in `packages/server/src/settings.ts`. A value that can't be right stops the server with a message that doesn't repeat it.
+
+| Variable | Means | Usual at home | Usual at a host |
+|---|---|---|---|
+| `HOSTED` | `1` for a host | off | on when `K_SERVICE` is set |
+| `OWNER_CODE` | what the owner types; at least 8 characters; a secret | not used | none: no owner |
+| `INVITE_CODE` | fixes the invite code: 8 to 40 letters and digits (spaces and dashes don't count, capitals don't matter) | made and kept in the data folder | the same, so set it: the disk is wiped when the server sleeps |
+| `MAX_PLAYERS` | players in all worlds together | no limit | 10 |
+| `MAX_PLAYERS_PER_WORLD` | players in one world | 16 | 6 |
+| `MAX_WORLDS_OPEN` | worlds with somebody in them at once | no limit | 3 |
+| `PORT`, `HOST`, `DATA_DIR`, `CLIENT_DIR` | as before | | |
+
+Somebody who doesn't fit gets `{ type: 'closing', why: 'full' }`, then a kind sentence saying what to do, and the connection ends.
+
+With `INVITE_CODE` set, the code can't be changed from the game ("new code" answers 409), and removing a player doesn't keep them from coming back with it. Change the variable to do that.
+
+## What the page and the server agree on
+
+- `hello` carries `v`, the page's `PROTOCOL`. A page from another version gets `{ type: 'reload' }` and loads itself again.
+- The page itself is sent with `Cache-Control: no-store`; the files under `/assets` have their contents in their names and are kept for a year.
+- At a host every answer carries `Strict-Transport-Security`.
 
 ## HTTPS
 
-- Messages, including the invite code, are not encrypted. Anyone on the same network could read them.
-- Browsers only allow the microphone on `localhost` or HTTPS, so **voice does not work for players on other computers** until this is done.
-- A hosted version needs a real domain with a certificate from a public authority. The simplest way is to let the host do it: Cloud Run, or a reverse proxy such as Caddy, takes HTTPS and passes plain HTTP (and the WebSocket) to the server. The page already uses `wss` when it is loaded over `https`.
-- The app's **Join a friend** connects with plain `ws` to a private address. Over the internet it would need `wss` and a name in the code instead of an address.
-- A home network has no public name, so there is no good certificate for it. Self-signed ones make every browser warn, which teaches children to click past warnings.
+- The server speaks plain HTTP. The host's proxy takes HTTPS and passes HTTP and the WebSocket on; the page uses `wss` when it was loaded over `https`. The proxy must pass on the public `Host` name: requests whose `Origin` doesn't match it are refused.
+- Browsers only allow the microphone on `localhost` or HTTPS, so voice works for everybody at a host, and only on the computer itself at home.
+- Only one copy of the server may run: the worlds live in its memory.
 
-## Changes to the code
+## The copy on Cloud Run
 
-- Behind a proxy, "a page on this computer" must not be worked out from the address: the proxy may be on the same computer. Today a request only counts as local if the `Host` name is `localhost` too, so check that the proxy passes on the public name. Parent switches and the Developer menu then need another way to know the owner.
-- The invite code cookie needs `Secure`.
+One small server on Google Cloud Run, for Joe and his friends. It is invite-only and hidden from search engines (`robots.txt` disallows everything).
+
+- **Address:** `https://speech-craft-358109219573.us-central1.run.app`, or the short link `jf4.dev/speech-craft`. The first visit after a quiet spell takes a few seconds longer, while the server wakes.
+- **Size:** never more than one copy (the worlds live in its memory), 1 CPU, 512 MiB, none kept running. It stays awake while somebody is connected and sleeps about 15 minutes after the last player leaves. A connection lasts an hour at most; the page then comes back by itself.
+- **Pip:** offline rules only (`AGENT=stub`). No model keys are on the server, so nothing a player says goes to a model.
+- **Deploys:** `.github/workflows/deploy.yml`, on every push to `main` that touches the game. It runs the tests, builds the container and asks it a few questions, waits for the CI workflow on the same commit, deploys, and then has two bot players meet on the live server (`npm run smoke`). Sign-in to Google is keyless; no Google key is kept in GitHub. To deploy again by hand: `gh workflow run deploy.yml`. To undo: revert the commit and push.
+- **One-time setup:** `scripts/hosting-setup.sh` (the server's account, the bucket, the secrets), then the repository variables `GCP_*` and `BACKUP_BUCKET`.
+
+### Saves
+
+The server's disk is wiped whenever it sleeps, so `packages/server/src/backup.ts` keeps a copy of `DATA_DIR` in the storage bucket `speech-craft-saves-358109219573`:
+
+- When the server wakes, it fetches the folder before any world is read. If it can't, it doesn't start: an empty disk must never replace the kept world.
+- While it runs, changed files are copied up in the background (a moment after a save, and every 30 seconds), never on the game's beat. Half-written files are never copied.
+- When it is told to stop, it saves and copies once more. The host allows ten seconds for that.
+- The bucket keeps older copies of each file for 7 days. To go back to one, see `gcloud storage ls -a gs://speech-craft-saves-358109219573/data/`.
+
+Without `BACKUP_BUCKET` the saves stay on the server's disk only.
+
+### Telling the owner
+
+`packages/server/src/alerts.ts` sends one short push to the owner's phone through ntfy (the only outside address the server speaks to, besides Google's storage) when:
+
+- 8 or more players are on,
+- somebody is turned away because it is full,
+- more than 30 different visitors came in a day (UTC),
+- a save or a backup failed.
+
+At most one of each kind an hour. The words are fixed: no names, no addresses, nothing a player typed. Visitors are counted by a salted hash that is thrown away each day.
+
+### The codes
+
+Both codes and the phone topic are secrets in Secret Manager; nothing in the repository or the logs holds them. To see or change them (project `portfolio-demos-517703`):
+
+```sh
+gcloud secrets versions access latest --secret speech-craft-invite-code --project portfolio-demos-517703
+gcloud secrets versions access latest --secret speech-craft-owner-code --project portfolio-demos-517703
+# A new invite code: add a version, then deploy again so the server reads it.
+printf 'new-code-here' | gcloud secrets versions add speech-craft-invite-code --data-file=- --project portfolio-demos-517703
+```
+
+### More settings at this host
+
+| Variable | Means |
+|---|---|
+| `BACKUP_BUCKET` | the storage bucket for the saves |
+| `BACKUP_PREFIX` | a folder inside it (default `data/`) |
+| `ALERT_NTFY_TOPIC` | the ntfy topic for the owner's phone; a secret |
+
+### What it costs
+
+Cloud Run bills only while the server is awake: about 9 cents an hour of play for this size, less the monthly free allowance, so a few evenings a week stay within a few dollars a month. The bucket holds a few megabytes: cents a month. Joe's spend cap on Cloud Run applies.
+
+## Still to do before strangers
+
 - One code for everyone is not enough for strangers: accounts, or a code for each player, and bags tied to them rather than to names.
-- The right browser code always gets in, so it rests on the code being too long to guess. Behind a proxy every player seems to come from one address, so the limits by address (16 connections, 80 messages to Pip a minute, 30 wrong friends' keys) need the address the proxy passes on.
 - Model limits for each player or family, not one for the server.
-- Backups somewhere else than the server's disk.
-
-## The rest
-
-The [privacy review](privacy-review.md) lists what the law asks for before children's data is held on a server.
+- The [privacy review](privacy-review.md) lists what the law asks for before children's data is held on a server.
