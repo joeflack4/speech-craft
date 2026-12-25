@@ -11,7 +11,7 @@ export type PipLook = 'lantern' | 'friend';
 /** Pips further off than this are not drawn. */
 const SEEN = 64;
 
-interface Other { pip: Avatar; tag: THREE.Sprite; light: CellLight }
+interface Other { name: string; pip: Avatar; tag: THREE.Sprite; light: CellLight }
 
 const shapes = new Map<string, THREE.BufferGeometry>();
 /** Gives parts of the same shape one geometry, so that the batch draws them together. */
@@ -64,7 +64,9 @@ export class OtherPips {
   update(dt: number, scene: THREE.Scene, batch: Batch, world: World, from: Vec3, show: boolean, foe: (id: string) => { at: Vec3 } | null): void {
     const seen = (id: string) => {
       const at = people.get(id)?.group.position;
-      return show && this.looks.has(id) && !!at && Math.hypot(at.x - from[0], at.z - from[2]) <= SEEN;
+      const now = this.drawn.get(id);
+      // Somebody who is another character now has their name on their Pip changed too.
+      return show && this.looks.has(id) && !!at && (!now || now.name === people.get(id)!.name) && Math.hypot(at.x - from[0], at.z - from[2]) <= SEEN;
     };
     for (const id of [...this.drawn.keys()]) if (!seen(id)) this.drop(id, batch);
     for (const [id, look] of this.looks) {
@@ -78,7 +80,7 @@ export class OtherPips {
         batch.add(pip.root);
         const tag = textSprite(`${name}'s Pip`, 0.18);
         scene.add(tag);
-        this.drawn.set(id, (other = { pip, tag, light: new CellLight() }));
+        this.drawn.set(id, (other = { name, pip, tag, light: new CellLight() }));
       }
       const { pip, tag, light } = other;
       pip.look = look;

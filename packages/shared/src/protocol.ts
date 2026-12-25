@@ -1,6 +1,7 @@
 import type { CallResult, Emote } from './agent-contract';
 import { isBlockId } from './blocks';
 import type { Safety } from './parents';
+import { readLook, writeLook } from './person';
 import { HEIGHT } from './terrain';
 import type { EntityChange, EntityView, Vitals } from './entities';
 import type { Edit, Vec3 } from './types';
@@ -11,8 +12,8 @@ export const MAX_NAME = 20;
 export const DAY_SECONDS = 600;
 
 export interface PlayerState { pos: Vec3; yaw: number; pitch: number }
-/** `host`: plays on the computer that runs the game, so can't be removed. */
-export interface PlayerInfo extends PlayerState { id: string; name: string; host?: boolean }
+/** `host`: plays on the computer that runs the game, so can't be removed. `look` is written as in person.ts. */
+export interface PlayerInfo extends PlayerState { id: string; name: string; look?: string; host?: boolean }
 
 /** What the player is looking at when they talk to the helper. */
 export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent: Vec3 } | null }
@@ -23,7 +24,7 @@ export interface WorldInfo { id: string; name: string; lastPlayed: number }
 export interface DeletedWorld { id: string; name: string; deletedAt: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 37;
+export const PROTOCOL = 38;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }
@@ -53,8 +54,10 @@ export type ClientMessage =
    * coming back within `RESUME_MS` takes up the same player. `v` is the page's `PROTOCOL`: a page whose `v` is not the
    * server's is told to `reload`. A hello without `v` is let in.
    */
-  | { type: 'hello'; name: string; session?: string; world?: string; v?: number }
+  | { type: 'hello'; name: string; look?: string; session?: string; world?: string; v?: number }
   | ({ type: 'state' } & PlayerState)
+  /** Carry on as another character. A new name has its own bag, bed and pets, as if that player had joined here. */
+  | { type: 'character'; name: string; look: string }
   | { type: 'edit'; x: number; y: number; z: number; block: number }
   | { type: 'chat'; text: string }
   /** `online`: a grown-up has read the notice, so models may see this. `quiet`: other players may not. */
@@ -87,6 +90,8 @@ export type ServerMessage =
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }
+  /** Somebody is another character now. Sent to that player too, with the name they really got. */
+  | { type: 'character'; id: string; name: string; look: string }
   | { type: 'edits'; edits: Edit[]; source: 'player' | 'agent' }
   | { type: 'chat'; role: 'user' | 'agent' | 'system'; from: string; text: string }
   | AgentEvent
@@ -137,12 +142,15 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof m.name !== 'string') return null;
       return {
         type: 'hello', name: cleanText(m.name, MAX_NAME),
+        ...(typeof m.look === 'string' ? { look: writeLook(readLook(m.look)) } : {}),
         ...(typeof m.session === 'string' && /^[a-z0-9-]{8,40}$/i.test(m.session) ? { session: m.session } : {}),
         ...(typeof m.world === 'string' && /^[a-z0-9-]{1,40}$/i.test(m.world) ? { world: m.world } : {}),
         ...(Number.isInteger(m.v) && m.v >= 0 && m.v < 1e6 ? { v: m.v } : {}),
       };
     case 'state':
       return vec(m.pos) && num(m.yaw) && num(m.pitch) ? { type: 'state', pos: m.pos, yaw: m.yaw, pitch: m.pitch } : null;
+    case 'character':
+      return typeof m.name === 'string' ? { type: 'character', name: cleanText(m.name, MAX_NAME), look: writeLook(readLook(m.look)) } : null;
     case 'edit':
       return intVec([m.x, m.y, m.z]) && m.y > 0 && m.y < HEIGHT && isBlockId(m.block)
         ? { type: 'edit', x: m.x, y: m.y, z: m.z, block: m.block } : null;

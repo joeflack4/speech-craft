@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import {
-  B, BLOCKS, DAY_SECONDS, PROTOCOL, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
+  B, BLOCKS, DAY_SECONDS, PROTOCOL, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast, writeLook,
   type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Blobs, type Caster } from './blobs';
+import { Characters } from './characters';
 import { Chunks } from './chunks';
+import { Creator, characterButton } from './creator';
 import { DETAIL_CHOICES, SlowWatch, levelOf, pixelRatio, viewDistance } from './detail';
 import { Entities } from './entities';
 import './features';
@@ -48,6 +50,7 @@ const CONTROLS: [string, string][] = [
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const settings = loadSettings();
+const characters = new Characters(localStorage, settings.name);
 const atlas = makeAtlas();
 
 for (const el of document.querySelectorAll('.controls')) {
@@ -287,7 +290,7 @@ function hold(safety: Safety): void {
 // ---------- features ----------
 let panelClosed: (() => void) | undefined;
 const clientGame: ClientGame = {
-  get me() { return { id: myId, vitals: vitals.vitals }; },
+  get me() { return { id: myId, vitals: vitals.vitals, look: characters.look }; },
   get player() { return player; },
   get world() { return world; },
   scene,
@@ -486,7 +489,6 @@ function bindMenu(): void {
   const voiceBox = $<HTMLInputElement>('helpervoice');
   const brightness = $<HTMLInputElement>('brightness');
   const mode = $<HTMLSelectElement>('voicemode');
-  const name = $<HTMLInputElement>('name');
   distance.value = String(settings.renderDistance);
   $('distanceout').textContent = distance.value;
   sensitivity.value = String(settings.sensitivity);
@@ -504,7 +506,6 @@ function bindMenu(): void {
   showVoiceVolume();
   voiceVolume.oninput = () => { settings.voiceVolume = Number(voiceVolume.value) / 100; showVoiceVolume(); saveSettings(settings); };
   mode.value = settings.voiceMode;
-  name.value = $<HTMLInputElement>('startname').value = settings.name;
   distance.oninput = () => {
     settings.renderDistance = Number(distance.value);
     settings.distancePicked = true;
@@ -539,7 +540,6 @@ function bindMenu(): void {
   setPipOptions(settings, avatar);
   voiceBox.onchange = () => { settings.helperVoice = voiceBox.checked; if (!voiceBox.checked) hush(); saveSettings(settings); };
   mode.onchange = () => { settings.voiceMode = mode.value as typeof settings.voiceMode; saveSettings(settings); };
-  name.onchange = () => { settings.name = name.value.trim(); saveSettings(settings); };
   $<HTMLInputElement>('showtrace').checked = settings.showTrace;
   $('trace').hidden = !settings.showTrace;
   $('trace').replaceChildren('Ask Pip something to see how it decides.');
@@ -640,6 +640,14 @@ const handlers: Handlers = {
   },
   player_join(msg) { remotes.add(msg.player); others.set(msg.player.id, msg.player); friends.showPlayers([...others.values()]); },
   player_leave(msg) { remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); },
+  character({ id, name, look }) {
+    // Your own is drawn from your characters: this is only for the others.
+    const other = others.get(id);
+    if (!other) return;
+    others.set(id, { ...other, name, look });
+    remotes.change(id, name, look);
+    friends.showPlayers([...others.values()]);
+  },
   player_state(msg) { remotes.move(msg.id, msg); },
   edits(msg) { queueEdits(msg.edits, msg.source === 'agent'); },
   chat(msg) { addLog(msg.role, msg.from, msg.text); },
@@ -796,18 +804,18 @@ const net = new Net({
   },
 });
 
+/** Who the server is told we are. */
+const myself = () => ({ name: characters.current.name, look: writeLook(characters.look) });
+
 function connect(): void {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`;
-  net.connect(url, () => ({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world, v: PROTOCOL }));
+  net.connect(url, () => ({ type: 'hello', ...myself(), session: tabSession(), world: wantedWorld || title.world, v: PROTOCOL }));
 }
 
 /** Leaves the title screen for the picked world, or for a friend's. */
 function enter(code = '', worldToOpen = ''): void {
   friendCode = code;
   wantedWorld = worldToOpen;
-  settings.name = $<HTMLInputElement>('startname').value.trim();
-  $<HTMLInputElement>('name').value = settings.name;
-  saveSettings(settings);
   $('start').hidden = true;
   title.problem('');
   music.enterGame();
@@ -825,6 +833,12 @@ title.problem(sessionStorage.getItem(GOODBYE) ?? '');
 sessionStorage.removeItem(GOODBYE);
 
 bindMenu();
+const creator = new Creator(characters);
+const showMe = ['character', 'menucharacter'].map((id) => characterButton($(id), characters, creator));
+characters.changed = () => {
+  for (const show of showMe) show();
+  if (joined) send({ type: 'character', ...myself() });
+};
 drawHotbar();
 void whoAmI();
 // No ping on the computer that runs the game, or through a friend's game, where it would measure nothing.

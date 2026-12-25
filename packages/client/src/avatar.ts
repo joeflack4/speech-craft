@@ -1,5 +1,5 @@
 /**
- * "Pip": an original little lantern robot that hovers by the player, or a player-shaped friend that walks beside them.
+ * "Pip": an original little lantern robot that hovers by the player, or a friend shaped like a player that walks beside them.
  * Either looks at what it thinks you mean, emotes, and darts at creatures when it helps in a fight.
  */
 import * as THREE from 'three';
@@ -131,6 +131,7 @@ export class Avatar {
   strike(): void { this.struck = this.clock; }
 
   dispose(): void {
+    this.friend.person.dispose();
     this.scene.remove(this.zzz);
     for (const z of this.zzz.children as THREE.Sprite[]) { z.material.map?.dispose(); z.material.dispose(); }
     for (const part of [this.root, this.beam, this.sparkles, this.bolt, this.burst]) {

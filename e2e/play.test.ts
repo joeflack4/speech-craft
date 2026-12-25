@@ -110,6 +110,23 @@ describe('playing together', () => {
     }, { timeout: 30_000 }).toBeLessThan(0.5);
   });
 
+  it('another character picked in the menu is seen by the other at once', async () => {
+    const ann = await table.join('Ann', server.url);
+    const ben = await table.join('Ben', server.url);
+    await hasOthers(ben, 1);
+    const names = () => ben.page.evaluate(() => (window as any).speechcraft.others.map((p: any) => p.name));
+    await ann.page.evaluate(() => { document.getElementById('menu')!.hidden = false; });
+    await ann.page.click('#menucharacter');
+    await ann.page.click('#charnew');
+    await ann.page.fill('#charname', 'Wren');
+    await ann.page.press('#charname', 'Enter');
+    await expect.poll(names, { timeout: 15_000 }).toEqual(['Wren']);
+    await ann.page.click('.character:first-child');
+    await expect.poll(names, { timeout: 15_000 }).toEqual(['Ann']);
+    await ann.page.click('#charclose');
+    expect(await ann.page.evaluate(() => JSON.parse(localStorage.getItem('speech-craft-characters')!).list.length)).toBe(2);
+  });
+
   // A server of its own, with room for one. A remote one can't be filled on purpose.
   it.skipIf(!!REMOTE)('a full server says so kindly', async () => {
     const small = await startGame({ MAX_PLAYERS: '1' });

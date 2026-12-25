@@ -3,6 +3,7 @@ import type { MusicFrequency } from './music-scheduler';
 import type { VoiceMode } from './voice';
 
 export interface Settings {
+  /** From before there were characters: the first one is called this. */
   name: string;
   renderDistance: number;
   /** The player has moved that slider, so Low detail leaves it as it is. */

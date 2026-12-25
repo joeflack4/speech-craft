@@ -1,11 +1,19 @@
 /**
- * Pip as a player-shaped friend: the figure other players have, in lantern colours, walking about on the ground.
+ * Pip as a friend: a person as players are, in lantern colours, walking about on the ground.
  * This is all drawing: the server knows nothing of where Pip is.
  */
 import * as THREE from 'three';
-import { isWet, bodyBumps, type Vec3, type World } from '@speech-craft/shared';
-import { explorer } from './remote';
+import { isWet, bodyBumps, readLook, STARTER, type Look, type Vec3, type World } from '@speech-craft/shared';
+import { Person } from './person';
+import { coloursOf } from './person-shape';
 import { textSprite } from './sprites';
+
+/** Hair as bright as its light, and the dark blue of its lantern to wear. */
+const PIP_LOOK: Look = { ...readLook(''), hair: 1, eyes: 2, mouth: 0, cheeks: 0, outfit: 7, hat: 0 };
+const PIP_COLOURS = {
+  ...coloursOf(STARTER), skin: new THREE.Color(0xffe3bd), hair: new THREE.Color(0xffc845), eye: new THREE.Color(0xd98a1f),
+  main: new THREE.Color(0x3c4a6b), second: new THREE.Color(0xffd76a), shoes: new THREE.Color(0x3c4a6b),
+};
 
 const WIDTH = 0.5;
 const TALL = 1.3;
@@ -16,39 +24,50 @@ const LEFT_BEHIND = 12;
 const HOP_SECONDS = 0.45;
 
 export class PipFriend {
-  readonly figure = new THREE.Group();
-  readonly head: THREE.Group;
+  readonly person = new Person(PIP_LOOK, { name: 'pip', colours: PIP_COLOURS });
+  readonly figure = this.person.root;
+  readonly head = this.person.head;
   /** The name over its head. */
   readonly tag = textSprite('Pip', 0.24);
-  readonly hands: THREE.Mesh[];
-  readonly body: THREE.Group;
+  readonly hands = this.person.hands;
+  readonly body = this.person.body;
   private readonly pos: Vec3 = [0, 0, 0]; // feet
   private vy = 0;
   private onGround = false;
   private walking = false;
+  /** Something is in its right hand. */
+  armed = false;
+  private since = 0;
   private stuck = 0;
   private placed = false;
+  private readonly lamp = new THREE.Group();
   private hop?: { from: Vec3; age: number };
   private nextHop = 0;
   private clock = 0;
 
   /** `glow` is the lantern's own light, so that the two looks change colour together. */
   constructor(glow: THREE.Material) {
-    const { body, head, hands } = explorer({ suit: new THREE.Color(0xffd76a), accent: new THREE.Color(0x3c4a6b) });
-    this.head = head;
-    this.hands = hands;
-    this.body = body;
-    // A little lantern on top and a light on its chest.
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), glow);
-    lamp.position.y = 0.66;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.26), new THREE.MeshBasicMaterial({ color: 0x3c4a6b }));
-    cap.position.y = 0.79;
-    head.add(lamp, cap);
-    const heart = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.1), glow);
-    heart.position.set(0, 0.7, -0.23);
-    body.add(heart);
-    this.tag.position.y = 2.3;
-    this.figure.add(body, head, this.tag);
+    // A little lantern on top and a glowing heart.
+    const shell = new THREE.MeshBasicMaterial({ color: 0x3c4a6b });
+    const box = (w: number, h: number, d: number, material: THREE.Material, y: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.y = y;
+      this.lamp.add(mesh);
+    };
+    box(0.2, 0.19, 0.2, glow, 0.13);
+    box(0.27, 0.05, 0.27, shell, 0.02);
+    box(0.26, 0.05, 0.26, shell, 0.25);
+    box(0.05, 0.08, 0.05, shell, 0.3);
+    this.lamp.position.y = 0.43;
+    this.lamp.scale.setScalar(1.2);
+    this.head.add(this.lamp);
+    const outline = new THREE.Shape().moveTo(0, -0.075).bezierCurveTo(-0.12, 0.01, -0.075, 0.09, 0, 0.04).bezierCurveTo(0.075, 0.09, 0.12, 0.01, 0, -0.075);
+    const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: 0.03, bevelEnabled: false }), glow);
+    heart.position.set(0, 0.7, -0.232);
+    heart.scale.setScalar(1.3);
+    this.body.add(heart);
+    this.tag.position.y = 2.35;
+    this.figure.add(this.tag);
     this.figure.scale.setScalar(0.8);
   }
 
@@ -58,6 +77,7 @@ export class PipFriend {
   /** Walks toward `goal`, and writes where it is now into `out`. */
   walk(dt: number, world: World, goal: THREE.Vector3, feet: Vec3, speed: number, out: THREE.Vector3): void {
     this.clock += dt;
+    this.since = dt;
     const get = (x: number, y: number, z: number) => world.getBlock(x, y, z);
     const hits = (x: number, y: number, z: number) => bodyBumps(get, [x, y, z], WIDTH, TALL);
     const wet = (x: number, y: number, z: number) => isWet(world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)));
@@ -129,29 +149,39 @@ export class PipFriend {
     return undefined;
   }
 
+  /** With a helmet on, the lantern has to go. */
+  wear(armor: readonly string[]): void {
+    this.person.wear(armor);
+    this.lamp.visible = !armor.some((id) => id.endsWith('_helmet'));
+  }
+
   /** Arms and head. `point` raises an arm toward what is meant. */
   pose(mood: string, age: number, point: boolean, asleep = false): void {
     const t = this.clock;
     this.figure.rotation.z = 0;
-    this.tag.position.set(0, 2.3, 0);
+    this.tag.position.set(0, 2.35, 0);
+    if (!this.figure.visible) return;
+    const [left, right] = this.hands;
+    left.userData.busy = asleep || mood === 'excited';
+    right.userData.busy = left.userData.busy || point || this.armed;
+    this.person.live(this.since, { speed: this.walking ? 5 : 0, ...(asleep ? { pose: 'lie' as const } : {}) });
     if (asleep) {
       // Its name stays above it, though it lies on its side.
       this.tag.position.set(1.17, 0.26, 0);
       // Curled on its side, breathing slowly.
-      this.hands.forEach((h, i) => h.position.set(i ? 0.14 : -0.14, 0.72, -0.3));
+      this.hands.forEach((h, i) => h.position.set(i ? 0.1 : -0.1, 0.72, -0.26));
+      this.person.reach();
       this.figure.position.y = 0.3 + Math.sin(t * 1.4) * 0.02;
       this.figure.rotation.set(0, 0, 1.35);
-      this.head.rotation.set(-0.5, 0, -0.25);
+      this.head.rotation.set(-0.3, 0, -0.12);
       return;
     }
-    const swing = this.walking ? Math.sin(t * 11) * 0.16 : Math.sin(t * 2) * 0.02;
-    this.hands.forEach((h, i) => {
-      h.position.set(i ? 0.37 : -0.37, 0.64, i ? swing : -swing);
-      if (mood === 'excited') h.position.y = 1 + Math.sin(t * 14 + i * Math.PI) * 0.12;
-    });
-    if (point) this.hands[1].position.set(0.34, 1.02, -0.38);
+    if (mood === 'excited') this.hands.forEach((h, i) => h.position.set(i ? 0.42 : -0.42, 0.88 + Math.sin(t * 14 + i * Math.PI) * 0.1, -0.12));
+    else if (this.armed) right.position.set(0.29, 0.585, -0.17);
+    if (point) right.position.set(0.26, 0.86, -0.3);
+    this.person.reach();
     const hop = mood === 'excited' || mood === 'happy' ? Math.abs(Math.sin(age * 9)) * Math.max(0, 1 - age / 1.6) * 0.45 : 0;
-    this.figure.position.y = hop + (this.walking ? Math.abs(Math.sin(t * 11)) * 0.05 : 0);
+    this.figure.position.y = hop;
     this.figure.rotation.y = mood === 'excited' && age < 0.8 ? (age / 0.8) * Math.PI * 2 : 0;
     this.head.rotation.set(
       mood === 'sorry' ? -0.45 : mood === 'thinking' ? 0.2 : 0,

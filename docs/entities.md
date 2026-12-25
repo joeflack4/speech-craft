@@ -101,11 +101,19 @@ For anything that flies: arrows now, and thrown or shot things for other feature
 
 `TOOL_MATERIALS` and `KINDS` in the shared file make every tool. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
 
+## People
+
+A look is a pick from each list in `LOOK_PARTS` (`shared/src/person.ts`), written as a short text with one letter or digit for each part. Only add to the end of a list, or saved looks change. `readLook` makes the best of anything damaged, and `lookFor(id)` is the look of somebody who sent none.
+
+On the client, `person-shape.ts` makes the shape: everything somebody has on is one mesh, coloured by its corners, and each corner follows one bone. So a person is one draw call, and one more for lanternstone's lights and one for the name. `person.ts` moves it: `new Person(look)`, `live(dt, { speed, pose })` each frame, `hands` to put things in (set `userData.busy` on one you place yourself; the arm reaches for it), `head` and `body` to hang things on, `wear(itemIds)`, and `dispose()`. Those who look alike share a shape. `studio.ts` takes pictures of people for the bag and the menus. `remote.ts` has the other players: `figures`, `hands`, `people` and `poses`.
+
+`characters.ts` keeps up to five characters in the browser, and `creator.ts` is their window. `hello` carries the name and look; the message `character` changes them. The server's `change` (`connection.ts`) has a player with a new name leave and come in again where they stand, through `playerLeft` and `playerJoined`. So what a feature keeps by name must be put away in the first and taken out in the second.
+
 ## Armor and shield (`features/armor.ts`)
 
 `ARMOR_MATERIALS` and `ARMOR_PIECES` in the shared file make every piece; `item.armor` has its slot and share, and `usesOf(item)` how long anything lasts. The server keeps the four worn slots in the player's survival record (`wornOf`), and its `playerHurt` hook takes off `softened(amount, shield, armor)`. Causes in `UNARMORED` go past it, so give a new harm of that sort a name listed there. Only harm with a `from` can be blocked.
 
-On the client, `dress(figure, itemIds)` in `armor-art.ts` puts pieces on any `Figure` (`{ body, head }`, as `explorer` in `remote.ts` makes) and returns how to take them off. `heldThings` in `features/tools.ts` gives an item a shape and pose of its own, and `bagAddon` in `features/survival.ts` adds to the bag window.
+On the client, `person.wear(itemIds)` puts pieces on somebody (see [People](#people)), and `drawArmor` in `person-shape.ts` has their shapes. `heldThings` in `features/tools.ts` gives an item a shape and pose of its own, and `bagAddon` in `features/survival.ts` adds to the bag window.
 
 ## Hostile creatures (`features/creatures.ts`)
 

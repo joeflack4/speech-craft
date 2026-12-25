@@ -23,7 +23,7 @@ export async function run() {
   await host.enter();
   const friend = await host.join('Friend');
   await friend.say('Two players: the friend');
-  await friend.page.fill('#startname', 'Friend');
+  await friend.rename('Friend');
   await friend.enter();
   await host.need('The builder sees that the friend is there', () => window.speechcraft.stats().others === 1);
   await friend.need('The friend sees the builder', () => window.speechcraft.stats().others === 1);
@@ -52,7 +52,6 @@ export async function run() {
   await host.need('The builder is told the friend left', () => window.speechcraft.stats().others === 0, null, 10000);
   await sleep(500);
   await friend.say('Coming back');
-  await friend.page.fill('#startname', 'Friend');
   await friend.enter();
   await friend.need('The same bag', (before) => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.title).join(', ') === before, before, 8000);
   await friend.need('The tower is still there', (tower) => tower.every(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z) === 7), tower, 8000);

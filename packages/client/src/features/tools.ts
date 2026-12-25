@@ -1,7 +1,7 @@
 /** Tools on screen: their pictures, the thing in your hand and in other players', drawing the bow, and arrows. */
 import * as THREE from 'three';
 import {
-  ARROW, B, BLOCKS, KINDS, TOOL_MATERIALS, MIN_DRAW, RECHARGE, allItems, blockItem, bowShot, canOpen, itemDef, type ItemDef,
+  ARROW, B, BLOCKS, KINDS, TOOL_MATERIALS, MIN_DRAW, RECHARGE, allItems, blockItem, bowShot, canOpen, itemDef, writeLook, type ItemDef,
 } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { blockCube, makeHand } from '../hand';
@@ -204,8 +204,9 @@ const arm = new THREE.Group();
 const nocked = new THREE.Group();
 nocked.add(arrowModel(0.16));
 view.add(arm, nocked);
-/** Your own hand, made again for each world, as your colours come with your place in it. */
+/** Your own hand, made again when you are another character. */
 let fist: THREE.Group | undefined;
+let fistOf = '';
 let swungAt = -Infinity;
 let leftHeld = false;
 /** When the bow started to be drawn, or 0. */
@@ -259,7 +260,13 @@ function poseOwn(game: ClientGame, dt: number): void {
     item?.scale.setScalar(solid ? 0.11 : 0.17);
   }
   if (item) heldThings.get(id)?.own(arm, item);
-  if (!fist) view.add((fist = makeHand(game.me.id)));
+  const look = writeLook(game.me.look);
+  if (fistOf !== look) {
+    fist?.removeFromParent();
+    fistOf = look;
+    view.add((fist = makeHand(game.me.look)));
+  }
+  if (!fist) return;
   // Under the thing it holds, and swinging with it. Empty, it rests in the corner.
   fist.visible = !drawing && !heldThings.has(id);
   const grip = !item ? [0.035, -0.005] : solid ? [0.022, -0.047] : [0.05, -0.055];
@@ -283,15 +290,19 @@ function poseOthers(): void {
     const solid = cubed(itemDef(state.item));
     const drawn = state.act === 'draw';
     if (state.act === 'dig' && now - state.swungAt >= SWING) state.swungAt = now;
-    hand.rotation.x = -swingAngle(now - state.swungAt) * 1.2;
-    hand.position.set(drawn ? 0.34 : 0.4, drawn ? 0.8 : 0.64, drawn ? -0.32 : 0);
+    const swing = swingAngle(now - state.swungAt);
+    // An empty hand that does nothing swings along with the walking.
+    hand.userData.busy = !!item || swing > 0;
+    if (!hand.userData.busy) { hand.rotation.x = 0; continue; }
+    hand.rotation.x = -swing * 1.1;
+    hand.position.set(drawn ? 0.2 : 0.29 - swing * 0.07, (drawn ? 0.72 : 0.585) + swing * 0.14, (drawn ? -0.32 : -0.17) - swing * 0.12);
     if (!item) continue;
-    item.scale.setScalar(solid ? 0.45 : 0.65);
+    item.scale.setScalar(solid ? 0.4 : 0.62);
     // Flat pictures stand nearly upright, turned a little outward so they can be seen from the front too. A bow is upright.
     item.rotation.set(0, solid ? 0 : Math.PI / 2 - 0.85, solid ? 0 : drawn || state.item === 'bow' ? Math.PI / 4 : 0.5);
-    if (solid) item.position.set(0.05, 0, -0.16);
-    else if (state.item === 'bow') item.position.set(0.05, 0.05, -0.05);
-    else item.position.set(0.07, 0.28, -0.13);
+    if (solid) item.position.set(0.02, 0.04, -0.24);
+    else if (state.item === 'bow') item.position.set(0.02, 0.03, -0.08);
+    else item.position.set(0.05, 0.25, -0.12);
     heldThings.get(state.item)?.other(id, hand, item);
   }
 }
@@ -306,8 +317,6 @@ registerClientFeature({
     game.scene.add(view);
     document.getElementById('hud')!.append(charge);
     shownBlock = -1;
-    if (fist) view.remove(fist);
-    fist = undefined;
   },
   settingsChanged() {
     shownBlock = -1;

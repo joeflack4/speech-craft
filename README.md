@@ -3,7 +3,7 @@
 A small, original voxel sandbox where you change the world by talking to **Pip**, a lantern-robot helper who can also walk beside you as a friend.
 Point somewhere and say "build me a house here", "add a waterfall here" or "move this tree". For all ages, multiplayer, runs on your own computer.
 
-![Two players by a house and waterfall built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
+![Another player by a house built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
 
 More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/screenshots/decision-trace.jpg). Open questions: [docs/questions.md](docs/questions.md).
 
@@ -23,8 +23,19 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-On the title screen, pick a world or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. On the computer that runs the game, **Rename** and **Delete** are under the list. Delete asks a grown-up's sum, and the world moves to **Deleted worlds**, where **Bring back** returns it; only **Remove for good** there erases it. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
+On the title screen, pick your [character](#characters) and a world, or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. On the computer that runs the game, **Rename** and **Delete** are under the list. Delete asks a grown-up's sum, and the world moves to **Deleted worlds**, where **Bring back** returns it; only **Remove for good** there erases it. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
+
+### Characters
+
+**Characters**, on the title screen and in the menu (**Esc**), shows who you are. Make up to five, and swap whenever you like, also in the middle of a world: everybody sees the new look and name at once.
+
+![Making a character: a person turning on the left, choices on the right](docs/screenshots/characters.jpg)
+
+- Pick skin, eyes, mouth, hair, clothes, colours and extras such as glasses, hats, a scarf or hearing aids. **Surprise me** makes a look that goes together. Drag the picture to turn it.
+- The character's name is your name in the game.
+- **Each character has their own bag, bed, pets and map in every world,** because those are saved by name. Swapping puts one's things away and takes out the other's; nothing is lost, and swapping back returns them. A new name for a character starts with an empty bag, and the old name keeps the old one.
+- They are kept in this browser or app, not on the server.
 
 ### Play with friends
 
@@ -277,7 +288,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 **"It".** Pip remembers, for each player in each world, what "it" and the last thing were, also after the game has been closed. Only ids and kinds are saved, never what was said. If you have made nothing yet, say "it" and point at nothing, Pip takes the newest build close by and says which, but asks before removing what somebody else built.
 
-**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice, and others see the one you picked.
+**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a person, in lantern colours with a little lantern, a glowing heart and a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice, and others see the one you picked.
 
 **Fighting.** Pip joins in when you hit a creature or a creature hurts you, or when you ask: "attack that mossling", "protect me", "get them off me". "Stop fighting" or "leave it alone" stops it until you ask again.
 
@@ -467,7 +478,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - Food can't be cooked yet. Old worlds, made before caves, have no ores, so they have no iron or diamond.
 - A chest's picture is hidden if a block is right on top of it. Chests, furnaces and workbenches look the same from every side.
 - Copying a build leaves its chests and furnaces behind.
-- Survival bags are saved by player name, whatever the capitals. Without accounts, anyone who joins with your name gets your bag, and everyone called "Builder" shares one.
+- Bags, beds, pets and maps are saved by player name, which is your character's name, whatever the capitals. Without accounts, anyone who joins with your name gets your bag, and everyone called "Builder" shares one.
 - Falls and drowning are worked out from positions each player's own game reports, so a changed game can avoid them.
 - Light: a held torch does not light the way until it is put down, and Pip cannot place one. Pip's own lantern body always glows. A campfire Pip built before torches came, with red wool on top, hides its lamp: break the wool.
 - Doors, ladders, stairs, slabs, fences, gates and trapdoors come in wood (stairs and slabs in stone too). Two slabs don't join into one block, stairs don't turn corners, and creatures can't open doors or climb.
