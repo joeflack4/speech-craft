@@ -267,13 +267,13 @@ describe('plans made up from closed choices', () => {
 
   it('refuses nonsense', () => {
     for (const bad of [
-      undefined, 'a castle', [], [null], [{}], [{ part: 'dragon', place: 'centre' }], [choice('house', 'the moon' as never)],
+      undefined, 'a castle', [], [null], [{}], [{ part: 'unicorn', place: 'centre' }], [choice('house', 'the moon' as never)],
       [{ ...choice('house', 'centre'), size: 9 }], [{ ...choice('house', 'centre'), size: 1.5 }], [{ ...choice('house', 'centre'), material: 'lava' }],
       [choice('gate', 'centre')], [{ part: 'house', place: 'centre', x: 4000 }, { part: 'constructor', place: 'centre' }],
       Array.from({ length: 9 }, () => choice('house', 'around')),
     ]) expect(planFromChoices(bad).ok, JSON.stringify(bad)).toBe(false);
     const state = arena();
-    const out = run(state, { action: 'build_plan', params: {}, parts: [{ part: 'dragon', place: 'centre', size: 3, material: 'auto' }] });
+    const out = run(state, { action: 'build_plan', params: {}, parts: [{ part: 'unicorn', place: 'centre', size: 3, material: 'auto' }] });
     expect(out.results).toMatchObject([{ ok: false }]);
     expect(state.objects.size).toBe(0);
   });
