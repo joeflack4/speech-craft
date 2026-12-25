@@ -333,8 +333,8 @@ function plantList(): HTMLElement {
 
 registerModGuide(GARDEN, () => [
   para('**Defense plants guard your home.** Plant them around your house, and they fight creatures and raiders by themselves.'),
-  picture('plants.webp', 'From left to right: Dewcup, Breezebell, Rootknot, Syrupmoss and Pinchfern.'),
-  para('**In creative:** tick the box, close the menu and press **R**. Click a plant, then right click on grass, dirt, sand or snow. Planting costs glimmerdew, which comes in slowly, and faster from Dewcups. Now start an enemy raid and watch!'),
+  picture('plants.webp', 'From left to right: Dewcup, Breezebell, Rootknot, Syrupmoss, Pinchfern and Bangleberry.'),
+  para('**In creative:** tick the box, close the menu and press **R**. Click a plant in the tray, then right click on grass, dirt, sand or snow. Planting costs glimmerdew, and each plant makes you wait a few seconds for the next one. You get more drops as time goes by, and from Dewcups. Now start an enemy raid and watch!'),
   para(`**In survival:** plants cost **glimmerdew**. Dig up leaves, press **Tab** and turn ${LEAVES_PER_DEW} leaves into one drop. Make a **Dewcup** first, because it gathers more dew for you. Walk up to it to collect.`),
   picture('plants-recipes.webp', 'The plants in your recipe book.'),
   plantList(),
