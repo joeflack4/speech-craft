@@ -10,7 +10,7 @@ import type { TurnContext } from './context';
 import { plantField } from './field';
 import { described, piecesIn, planFurniture, type Want } from './furnish';
 import type { Slots } from './inventory';
-import { affords, settle, settleReplay } from './materials';
+import { affords, freeLeaves, settle, settleReplay } from './materials';
 import { besidePlan, buildPlan, movePlan, planArgs, planCells, planName } from './plan-build';
 import { mendChange, mendObject } from './raid-damage';
 import { bounds, newTransaction, type GameState, type Recipe, type Transaction, type WorldObject } from './state';
@@ -553,6 +553,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       out.results[out.results.length - 1] = { action: call.action, ok: false, message: problem };
       continue;
     }
+    if (bag) freeLeaves(state, step);
     if (returned && result.ok) result.message += ' and put the spare blocks in your bag';
     out.stages.push(...stages);
     ctx.pip?.moved();

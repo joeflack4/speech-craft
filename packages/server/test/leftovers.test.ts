@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  B, BLOCKS, BLOCK_LIST, MOSSLING, PLAN_IDS, STRUCTURES, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, placement, shapeId,
+  B, BLOCKS, BLOCK_LIST, MOSSLING, PLAN_IDS, STRUCTURES, blockDrops, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, isLeaves, itemDef, placement, shapeId,
   type ActionCall, type Edit, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { boxAt, boxKind, containersIn } from '../src/containers';
@@ -300,6 +300,55 @@ describe('a hurt plant', () => {
     game.tick();
     game.tick();
     expect(game.entities.find((e) => e.def.item)!.state).toMatchObject({ item: 'rootknot', used: 10 });
+  });
+});
+
+describe('leaves Pip builds for free', () => {
+  const view = { pos: [0.5, 41, 11.5] as Vec3, yaw: 0, pitch: 0, hit: { block: [0, 40, 0] as Vec3, adjacent: [0, 41, 0] as Vec3 } };
+  function pip() {
+    const a = arena('survival');
+    const run = (action: string, params: ActionCall['params']) => executeCalls(a.state, [{ action, params }], buildContext(a.state, view, 'Ana'), 'Ana', bagOf(a.game, a.player)).results[0];
+    const count = (block: number) => {
+      let n = 0;
+      for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) for (let y = 41; y < 60; y++) if (a.state.get(x, y, z) === block) n++;
+      return n;
+    };
+    /** A tree that grew by itself. */
+    const grown = () => {
+      for (let y = 41; y <= 44; y++) a.state.set(-6, y, -6, B.log);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) a.state.set(-6 + dx, 45, -6 + dz, B.leaves);
+    };
+    return { ...a, run, count, grown };
+  }
+  it('look and count as leaves, but give none', () => {
+    const { state, game, player, run, count, have } = pip();
+    expect(run('add_feature', { feature: 'tree', size: 3, at: 'place:crosshair' })).toMatchObject({ ok: false });
+    for (let i = 0; i < 2; i++) addItem(bagOf(game, player), { item: 'log', count: 64 });
+    expect(run('add_feature', { feature: 'tree', size: 3, at: 'place:crosshair' }).ok).toBe(true);
+    expect([count(B.leaves), count(B.leaves_free) > 10]).toEqual([0, true]);
+    for (const [x, y, z] of [...state.objects.values()][0].cells) {
+      if (state.get(x, y, z) !== B.leaves_free) continue;
+      expect(isLeaves(state.get(x, y, z))).toBe(true);
+      expect(blockDrops(B.leaves_free, itemDef('shears'))).toEqual([]);
+    }
+    const before = count(B.leaves_free);
+    expect(run('undo_last', {}).ok).toBe(true);
+    expect(count(B.leaves_free)).toBe(0);
+    expect(run('redo_last', {}).ok).toBe(true);
+    expect([count(B.leaves_free), count(B.leaves), have().leaves]).toEqual([before, 0, undefined]);
+  });
+  it('are not made from real ones that are only moved, but are from a copy', () => {
+    const { state, run, count, grown, game, player } = pip();
+    grown();
+    addItem(bagOf(game, player), { item: 'log', count: 64 });
+    const real = count(B.leaves);
+    const tree = () => buildContext(state, { ...view, pos: [-6, 41, 0], hit: { block: [-6, 42, -6], adjacent: [-6, 42, -5] } }, 'Ana');
+    const act = (action: string) => executeCalls(state, [{ action, params: { target: 'tree@-6,41,-6', to: 'place:crosshair' } }], { ...tree(), places: new Map([['place:crosshair', [6, 41, -6] as Vec3]]) }, 'Ana', bagOf(game, player)).results[0];
+    expect(act('copy_object').ok).toBe(true);
+    expect([count(B.leaves), count(B.leaves_free)]).toEqual([real, real]);
+    expect(run('undo_last', {}).ok).toBe(true);
+    expect(act('move_object').ok).toBe(true);
+    expect([count(B.leaves), count(B.leaves_free)]).toEqual([real, 0]);
   });
 });
 

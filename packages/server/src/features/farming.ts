@@ -5,7 +5,7 @@
 import {
   B, CROPS, FARM_LIMIT, HEIGHT, HOTBAR_SLOTS, IDLE_SECONDS, SAPLING, SAPLING_IN_LEAVES, SAPLING_SECONDS, SEED_IN_FLOWER,
   SEED_IN_GRASS, WET_SPEED, blockDrops, cropOf, isCrop, isFarm, isSapling, isSown, isTilled, itemDef, seedsOf, treeShape,
-  type Vec3,
+  type Vec3, isLeaves
 } from '@speech-craft/shared';
 import { dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
@@ -59,7 +59,7 @@ function growTree(game: Game, [x, y, z]: Vec3): boolean {
   const trunk = 4 + Math.floor(farmDice.roll() * 3);
   if (y + trunk >= HEIGHT) return false;
   const shape = treeShape(x, y - 1, z, trunk, 2);
-  const open = (b: number) => b === B.air || b === B.leaves || b === B.flower;
+  const open = (b: number) => b === B.air || isLeaves(b) || b === B.flower;
   const bodies = [...game.players, ...game.entities];
   const blocked = shape.some((t) => t.b === B.log && ((t.y !== y && !open(game.getBlock(t.x, t.y, t.z)))
     || bodies.some((e) => Math.abs(e.pos[0] - t.x - 0.5) < 0.8 && Math.abs(e.pos[2] - t.z - 0.5) < 0.8 && e.pos[1] < t.y + 1 && e.pos[1] + 1.8 > t.y)));

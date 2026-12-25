@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid,
-  type BuildArgs, type Edit, type Plan, type Vec3,
+  type BuildArgs, type Edit, type Plan, type Vec3, isLeaves
 } from '@speech-craft/shared';
 import { lift, putDown, type Box } from './containers';
 
@@ -174,7 +174,7 @@ export class GameState {
       if (y < 1 || y >= HEIGHT) continue;
       const prev = this.get(x, y, z);
       // A transplanted tree's leaves should not eat into hills or walls.
-      if (meta.natural && b === B.leaves && (isSolid(prev) || isShaped(prev))) continue;
+      if (meta.natural && isLeaves(b) && (isSolid(prev) || isShaped(prev))) continue;
       placed.push([x, y, z, b]);
       if (this.set(x, y, z, b, tx)) replaced.push([x, y, z, prev]);
     }

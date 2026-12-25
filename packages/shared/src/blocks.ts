@@ -3,7 +3,8 @@
  * Ids are handed out in ranges, so features built at the same time don't clash:
  *   0-20 the first blocks, 21-29 survival (21-25 are the torch's), 30-49 ores and materials, 50-69 blocks you use (workbench, chest), 70-79 the garden mod's plants,
  *   80-99 farming (crop-table.ts),
- *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts), 216-224 chests and furnaces facing other ways.
+ *   100-164 shaped blocks, 165-199 furniture (furniture-table.ts), 216-224 chests and furnaces facing other ways,
+ *   225 the leaves Pip makes for free.
  */
 import { FARM_BLOCKS } from './crop-table';
 import { FURNITURE_BLOCKS, type Furniture, type FurnitureKey } from './furniture-table';
@@ -111,6 +112,8 @@ export const BLOCK_LIST: readonly BlockDef[] = [
   ...boxes(219, def(51, 'furnace', 'Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { dig: { seconds: 5, tool: 'pickaxe', tier: 1 } })),
   ...boxes(222, def(52, 'furnace_lit', 'Lit Furnace', 0x9aa0b4, 0x8f97ab, 0x7d8092, 'cube', { item: 'furnace', dig: { seconds: 5, tool: 'pickaxe', tier: 1 } })),
   ...boxes(216, def(53, 'chest', 'Chest', 0xc98a4b, 0xb0763f, 0x8a5a30, 'cube', { dig: { seconds: 2.5, tool: 'axe' } })),
+  // Looks like leaves and counts as them, but gives none back: Pip builds with these in survival, for nothing.
+  def(225, 'leaves_free', 'Leaves', 0x2f9a62, 0x2f9a62, 0x2f9a62, 'cube', { item: 'leaves', tile: 8, dig: { seconds: 0.35, tool: 'shears', drops: [] } }),
   plant(70, 'dewcup', 'Dewcup', 0x5fd0b4),
   plant(71, 'breezebell', 'Breezebell', 0x8f9cff),
   plant(72, 'rootknot', 'Rootknot', 0x8a6a45),
@@ -143,7 +146,7 @@ for (const b of BLOCK_LIST) b.dig ??= DIG[b.key] ?? (b.key.startsWith('wool_') ?
 export const BLOCKS: Readonly<Record<number, BlockDef>> = Object.fromEntries(BLOCK_LIST.map((b) => [b.id, b]));
 
 export const B = Object.fromEntries(BLOCK_LIST.map((b) => [b.key, b.id])) as Record<
-  | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'glass' | 'water' | 'brick' | 'snow'
+  | 'air' | 'grass' | 'dirt' | 'stone' | 'cobble' | 'sand' | 'log' | 'planks' | 'leaves' | 'leaves_free' | 'glass' | 'water' | 'brick' | 'snow'
   | 'lamp' | 'wool_white' | 'wool_red' | 'wool_yellow' | 'wool_green' | 'wool_blue' | 'wool_purple' | 'flower'
   | 'coal_ore' | 'iron_ore' | 'diamond_ore' | 'lanternstone_ore' | 'breezestone_ore'
   | 'coal_block' | 'iron_block' | 'diamond_block' | 'lanternstone_block' | 'breezestone_block'
@@ -159,6 +162,7 @@ export const isSolid = (id: number): boolean => BLOCKS[id]?.kind === 'cube';
 export const unturned = (id: number): number => BLOCKS[id]?.box?.base ?? id;
 /** The same chest or furnace with its front that way (0 to 3 for n, e, s, w). */
 export const turnedTo = (id: number, front: number): number => BLOCK_LIST.find((b) => b.box?.base === unturned(id) && b.box.front === front)?.id ?? id;
+export const isLeaves = (id: number): boolean => id === B.leaves || id === B.leaves_free;
 /** Blocks that shine, drawn at full brightness. */
 export const glows = (id: number): boolean => id === B.lamp || id === B.floor_lamp || id === B.lanternstone_ore || id === B.lanternstone_block || unturned(id) === B.furnace_lit;
 /** Blocks that completely hide the face behind them. */

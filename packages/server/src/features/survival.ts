@@ -4,7 +4,7 @@
  */
 import {
   B, BLOCKS, EYE_HEIGHT, HEIGHT, HOTBAR_SLOTS, bodyBumps, blockItem, digSeconds, bookRecipes, isBlockId, itemDef, slabJoined, toolDrops,
-  type Edit, type ItemDef, type Stack, type Vec3,
+  type Edit, type ItemDef, type Stack, type Vec3, isLeaves
 } from '@speech-craft/shared';
 import { dropBag, dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
@@ -116,7 +116,7 @@ export const markDrops = (mark: Mark): void => { marks.push(mark); };
 
 /** What digging a block gives. Leaves sometimes turn into food instead, so placing them again is no food machine. */
 function drops(game: Game, at: Vec3, block: number, held?: ItemDef): { item: string; count: number }[] {
-  if (block === B.leaves && held?.tool?.kind !== 'shears') {
+  if (isLeaves(block) && held?.tool?.kind !== 'shears') {
     const roll = Math.random();
     if (roll < BERRIES) return [{ item: 'berries', count: 1 }];
     if (roll < BERRIES + APPLE && nearTrunk(game, at)) return [{ item: 'apple', count: 1 }];

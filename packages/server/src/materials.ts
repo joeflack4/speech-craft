@@ -2,9 +2,9 @@
  * Survival's rule for Pip: blocks come out of the bag, and go back only when something paid for is taken down, so none
  * are ever made from nothing. Water, leaves, flowers and tilling are free.
  */
-import { BLOCKS, blockItem, closedForm, itemDef, type Edit } from '@speech-craft/shared';
+import { B, BLOCKS, blockItem, closedForm, isLeaves, itemDef, type Edit } from '@speech-craft/shared';
 import { addItem, copySlots, countItems, takeItems, type Slots } from './inventory';
-import type { Change, Transaction } from './state';
+import type { Change, GameState, Transaction } from './state';
 
 export type Counts = Record<string, number>;
 
@@ -164,4 +164,29 @@ export function settleReplay(bag: Slots, tx: Transaction, backwards: boolean, ge
   if (problem) return problem;
   if (!tx.spent) tx.spent = Object.fromEntries(Object.entries(delta).map(([item, n]) => [item, backwards ? n : -n]));
   return null;
+}
+
+/**
+ * Leaves cost nothing, so those Pip puts down in survival give none back. Real ones that are only carried to another
+ * place stay real. Changes the world, the record of the step and what it built.
+ */
+export function freeLeaves(state: GameState, step: Transaction): void {
+  const cells = new Map<string, { was: number; last: Change }>();
+  for (const change of step.changes) {
+    const at = String(change.slice(0, 3));
+    cells.set(at, { was: cells.get(at)?.was ?? change[3], last: change });
+  }
+  let spare = [...cells.values()].filter(({ was, last: [x, y, z] }) => was === B.leaves && !isLeaves(state.get(x, y, z))).length;
+  const restored = new Set(step.restored);
+  const made = new Set<string>();
+  for (const [at, { was, last }] of cells) {
+    const [x, y, z, , next] = last;
+    if (was === B.leaves || next !== B.leaves || restored.has(last) || spare-- > 0) continue;
+    state.set(x, y, z, B.leaves_free);
+    last[4] = B.leaves_free;
+    made.add(at);
+  }
+  for (const obj of step.added) {
+    obj.cells = obj.cells.map(([x, y, z, b]): Edit => [x, y, z, b === B.leaves && made.has(String([x, y, z])) ? B.leaves_free : b]);
+  }
 }
