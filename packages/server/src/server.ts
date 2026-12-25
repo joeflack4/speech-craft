@@ -164,7 +164,7 @@ export async function startServer(options: ServerOptions = {}) {
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
       'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     });
     next();
   });
@@ -316,7 +316,8 @@ export async function startServer(options: ServerOptions = {}) {
 
   async function handleAgent(room: Room, player: Player, { text, view, ...asked }: Extract<ClientMessage, { type: 'agent_request' }>): Promise<void> {
     const { state, history } = room;
-    const online = asked.online === true && parents.switches.helper && helper.online.length > 0;
+    // The player's own page, the switch, and the grown-up at the computer that hosts must all say yes.
+    const online = asked.online === true && parents.switches.helper && parents.allows(helper.online);
     const quiet = asked.quiet === true || !parents.switches.chat;
     const note = (role: Said['role'], speaker: string, words: string) => remember(room, { role, speaker, text: words, online, ...(quiet ? { only: player.id } : {}) });
     const tellOthers = (msg: ServerMessage) => { if (!quiet) broadcast(room, msg, player.id); };

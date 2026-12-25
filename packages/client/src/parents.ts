@@ -1,6 +1,6 @@
 /** "For parents": the switches, behind a sum, and the notice about what leaves the computer. */
 import type { ParentsInfo, Safety, Switches } from '@speech-craft/shared';
-import { listOf, onlineHelper, pickVoice, readAgreed, type Agreed } from './consent';
+import { listOf, onlineHelper, pickVoice, readAgreed, SumGate, type Agreed } from './consent';
 import { registerMenuSection } from './hooks';
 import { drawKeys } from './keys';
 import { buttonControl, note, para, rowOf, toggleControl, withInfo } from './menu';
@@ -34,6 +34,7 @@ export class ForParents {
   private readonly overlay = el('div');
   private readonly card = el('div');
   private closed: (() => void) | undefined;
+  private loading: Promise<void> = Promise.resolve();
 
   /** `opened` lets go of the mouse, `left` is called when the page is back to what it was. */
   constructor(private readonly on: { opened(): void; left(): void }) {
@@ -52,7 +53,7 @@ export class ForParents {
       if (e.key === 'Escape') { e.preventDefault(); this.close(); }
     }, true);
     registerMenuSection({ id: 'parents', title: 'For parents', order: 90, render: (root) => { root.append(note('Switches, and what is sent to whom.'), buttonControl('Open', () => this.open())); } });
-    void this.load();
+    this.loading = this.load();
   }
 
   get isOpen(): boolean { return !this.overlay.hidden; }
@@ -60,16 +61,18 @@ export class ForParents {
   /** From the server, on entering a world and when a switch changes. */
   hold(safety: Safety): void {
     this.safety = safety;
-    void this.load();
+    this.loading = this.load();
   }
 
   /** May this message go to a model? Shows the notice the first time. Closing it without an answer sends nothing. */
   async mayGoOnline(): Promise<boolean> {
     const { online } = this.safety;
     const said = onlineHelper(this.agreed, online);
+    // The server has to have heard a yes before the words arrive.
+    if (said === 'yes') await this.loading;
     if (said !== 'ask') return said === 'yes';
     const yes = await this.ask('Before Pip goes online', helperNotice(online), 'Yes, use the online helper', 'No, keep it on this computer');
-    if (yes !== undefined) this.agree({ helper: { yes, to: listOf(online) } });
+    if (yes !== undefined) await this.answer(yes, online);
     return yes === true;
   }
 
@@ -136,8 +139,27 @@ export class ForParents {
   private async load(): Promise<void> {
     try {
       const res = await fetch('/api/parents');
-      if (res.ok) this.took(await res.json());
+      if (!res.ok) return;
+      this.took(await res.json());
+      // An answer given in this page that the server hasn't got, such as one from before it kept them.
+      if (this.agreed.helper && this.info!.agreed?.to !== this.agreed.helper.to) await this.tell();
     } catch { /* The page says so elsewhere when the server is gone. */ }
+  }
+
+  private answer(yes: boolean, online: string[]): Promise<void> {
+    this.agree({ helper: { yes, to: listOf(online) } });
+    return this.loading.then(() => this.tell());
+  }
+
+  /** On the computer that hosts, the server keeps the answer too, and holds guests to it. */
+  private async tell(): Promise<void> {
+    const { info, agreed: { helper } } = this;
+    // Only an answer about this computer's own helper, not one about a friend's.
+    if (!info?.canChange || !helper || helper.to !== listOf(info.online)) return;
+    try {
+      const res = await fetch('/api/parents', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agreed: helper }) });
+      if (res.ok) this.took(await res.json());
+    } catch { /* Then nothing goes online, and it is told again the next time. */ }
   }
 
   private took(info: ParentsInfo): void {
@@ -202,7 +224,10 @@ export class ForParents {
   private helperExtra(): HTMLElement[] {
     const { online } = this;
     if (!online.length) return this.info?.online.length ? [] : [note('No keys are set up, so Pip is not online anyway.')];
-    const row = toggleControl('I have read what is sent below, and agree (this browser)', onlineHelper(this.agreed, online) === 'yes', (yes) => this.agree({ helper: { yes, to: listOf(online) } }));
+    // Where this computer hosts, the answer on the server has to be a yes as well.
+    const { info } = this;
+    const held = info?.canChange && listOf(info.online) === listOf(online) && !(info.agreed?.yes && info.agreed.to === listOf(online));
+    const row = toggleControl('I have read what is sent below, and agree (this browser)', onlineHelper(this.agreed, online) === 'yes' && !held, (yes) => void this.answer(yes, online));
     row.querySelector('input')!.id = 'agree-helper';
     return [row];
   }
@@ -268,7 +293,9 @@ function speechNotice(): HTMLElement[] {
   ];
 }
 
-/** Something a small child can't do yet. A small hurdle, not a lock. */
+const gate = new SumGate();
+
+/** Something a small child can't do yet. A small hurdle, not a lock: wrong answers only make the next try wait. */
 function sum(label: string, right: () => void): HTMLFormElement {
   const form = el('form');
   form.className = 'sum';
@@ -285,14 +312,26 @@ function sum(label: string, right: () => void): HTMLFormElement {
   const draw = () => { question.textContent = `For a grown-up: ${a} × ${b} =`; };
   draw();
   text.append(question, input);
-  form.append(text, el('button', label), wrong);
+  const button = el('button', label);
+  form.append(text, button, wrong);
+  const wait = () => {
+    const left = Math.ceil(gate.left() / 1000);
+    const waited = input.disabled;
+    input.disabled = button.disabled = left > 0;
+    if (waited && !left) input.focus();
+    wrong.textContent = left ? `Not quite. Wait ${left} s, then try this one.` : wrong.textContent && 'Here is another one.';
+    if (left) setTimeout(() => { if (form.isConnected) wait(); }, 250);
+  };
+  if (gate.left()) queueMicrotask(wait);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (Number(input.value) === a * b && input.value.trim()) { right(); return; }
+    if (gate.left()) return;
+    if (Number(input.value) === a * b && input.value.trim()) { gate.right(); right(); return; }
     [a, b] = [digit(), digit()];
     input.value = '';
-    wrong.textContent = 'Not quite. Here is another one.';
     draw();
+    gate.wrong();
+    wait();
   });
   return form;
 }

@@ -30,15 +30,24 @@ function hasHfLogin(env) {
 async function openKeys({ file, safeStorage, environment, env }) {
   let stored = {};
   try { stored = { ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* none yet, or a broken file */ }
-  const available = await safeStorage.isAsyncEncryptionAvailable().catch(() => false);
+  let available = false;
+  // It may also throw at once, and the game has to start either way.
+  try { available = await safeStorage.isAsyncEncryptionAvailable(); } catch { /* then nothing is saved */ }
 
   const saved = {};
   for (const name of Object.values(NAMES)) {
     if (!available || typeof stored[name] !== 'string') continue;
     try {
-      saved[name] = (await safeStorage.decryptStringAsync(Buffer.from(stored[name], 'base64'))).result;
+      // The name is encrypted with the key, so that one saved as another is refused.
+      const { result } = await safeStorage.decryptStringAsync(Buffer.from(stored[name], 'base64'));
+      const key = result.startsWith(`${name}=`) ? result.slice(name.length + 1) : '';
+      if (!KEY.test(key)) throw new Error('damaged');
+      saved[name] = key;
     } catch { console.error(`The saved ${name} can't be read. It has to be entered again.`); }
   }
+  /** What the server started with, and goes on using until the game is closed. */
+  const used = new Set(Object.keys(saved));
+  const started = { ...env, ...saved };
 
   const elsewhere = {};
   for (const [id, name] of Object.entries(NAMES)) {
@@ -48,6 +57,7 @@ async function openKeys({ file, safeStorage, environment, env }) {
 
   /** Saved or removed since the server read them. */
   let restart = false;
+  const removed = new Set();
 
   /** What the page may know: whether each key is set, never the key. */
   const status = (problem) => ({
@@ -55,8 +65,11 @@ async function openKeys({ file, safeStorage, environment, env }) {
     restart,
     keys: Object.fromEntries(Object.entries(NAMES).map(([id, name]) => [id, {
       saved: name in stored,
-      unreadable: available && name in stored && !(name in saved),
+      unreadable: name in stored && !(name in saved),
       other: elsewhere[id],
+      ...(removed.has(name) ? { stillUsed: true } : {}),
+      // config.ts: LLM_API_KEY comes before the Hugging Face token.
+      ...(id === 'huggingface' && env.LLM_API_KEY ? { overridden: true } : {}),
     }])),
     ...(problem ? { problem } : {}),
   });
@@ -82,12 +95,13 @@ async function openKeys({ file, safeStorage, environment, env }) {
     if (!available) return status("This computer can't encrypt keys, so it wasn't saved.");
     let secret;
     try {
-      secret = (await safeStorage.encryptStringAsync(key)).toString('base64');
+      secret = (await safeStorage.encryptStringAsync(`${NAMES[id]}=${key}`)).toString('base64');
     } catch {
       return status("The key couldn't be encrypted, so it wasn't saved.");
     }
     if (!keep({ ...stored, [NAMES[id]]: secret })) return status("The key couldn't be saved.");
     saved[NAMES[id]] = key;
+    removed.delete(NAMES[id]);
     return status();
   }
 
@@ -96,10 +110,11 @@ async function openKeys({ file, safeStorage, environment, env }) {
     const { [NAMES[id]]: _gone, ...rest } = stored;
     if (!keep(rest)) return status("The key couldn't be removed.");
     delete saved[NAMES[id]];
+    if (used.has(NAMES[id])) removed.add(NAMES[id]);
     return status();
   }
 
-  return { env: { ...env, ...saved }, status, set, remove };
+  return { env: started, status, set, remove };
 }
 
 /** Only the game's own page, in the game's window, may ask. */

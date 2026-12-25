@@ -63,7 +63,8 @@ async function main() {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (event, url) => { if (!ours(url)) event.preventDefault(); });
+  // The page stays our own, also by way of a redirect.
+  for (const name of ['will-navigate', 'will-redirect']) win.webContents.on(name, (event, url) => { if (!ours(url)) event.preventDefault(); });
   await win.loadURL(origin);
 }
 

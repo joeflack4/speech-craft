@@ -11,6 +11,10 @@ export interface KeyState {
   saved: boolean;
   /** Saved, but it can't be decrypted. */
   unreadable: boolean;
+  /** Removed, but the game started with it. */
+  stillUsed?: boolean;
+  /** Another variable is used in its place (LLM_API_KEY). */
+  overridden?: boolean;
   /** Where else one comes from. */
   other: 'environment' | 'env-file' | 'hf-login' | null;
 }
@@ -36,11 +40,20 @@ declare global { interface Window { speechCraftKeys?: DesktopKeys } }
 const LABELS: [KeyId, string][] = [['typesafe', 'TypeSafe key (Jev)'], ['huggingface', 'Hugging Face token']];
 const FROM = { environment: "this computer's environment variables", 'env-file': 'a .env file', 'hf-login': 'the Hugging Face login on this computer' };
 
-export function keyText({ saved, unreadable, other }: KeyState): string {
-  if (unreadable) return "A key is saved here, but it can't be read. Enter it again.";
-  if (saved) return `Set: saved here.${other ? ` If you remove it, the one from ${FROM[other]} is used.` : ''}`;
-  if (other) return `Set: it comes from ${FROM[other]}. One that you save here is used instead.`;
-  return 'Not set.';
+export function keyText({ saved, unreadable, other, stillUsed, overridden }: KeyState, available: boolean): string {
+  const said = [];
+  if (unreadable) {
+    said.push(available ? "A key is saved here, but it can't be read, so it isn't used. Enter it again." : "A key is saved here, but this computer can't decrypt it, so it isn't used.");
+    if (other) said.push(`The one from ${FROM[other]} is used.`);
+  } else if (saved) {
+    said.push('Set: saved here.');
+    if (other) said.push(`If you remove it, the one from ${FROM[other]} is used.`);
+  } else {
+    said.push(other ? `Set: it comes from ${FROM[other]}. One that you save here is used instead.` : 'Not set.');
+    if (stillUsed) said.push('The old key is still in use until you close the game.');
+  }
+  if (overridden) said.push('LLM_API_KEY is set on this computer, and it is used instead of this token.');
+  return said.join(' ');
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLElementTagNameMap[K] => {
@@ -72,7 +85,8 @@ export function drawKeys(card: HTMLElement, desktop: DesktopKeys, back: () => vo
   };
   const ask = (answer: Promise<KeyStatus | null>) => { void answer.then(show, () => show(null)); };
 
-  function row(id: KeyId, label: string, { available, keys }: KeyStatus): HTMLElement {
+  function row(id: KeyId, label: string, status: KeyStatus): HTMLElement {
+    const { available, keys } = status;
     const form = el('form');
     form.className = 'key';
     form.id = `key-${id}`;
@@ -81,8 +95,15 @@ export function drawKeys(card: HTMLElement, desktop: DesktopKeys, back: () => vo
     input.setAttribute('aria-label', label);
     const save = el('button', keys[id].saved ? 'Replace' : 'Save');
     save.disabled = !available;
-    const remove = keys[id].saved ? [buttonControl('Remove', () => ask(desktop.remove(id)))] : [];
-    form.append(el('h3', label), el('p', keyText(keys[id])), rowOf(input, save, ...remove));
+    const controls = rowOf(input, save);
+    if (keys[id].saved) {
+      controls.append(buttonControl('Remove', () => {
+        const keep = buttonControl('Keep it', () => show(status));
+        controls.replaceChildren(el('span', 'Remove this key?'), buttonControl('Yes, remove', () => ask(desktop.remove(id))), keep);
+        keep.focus();
+      }));
+    }
+    form.append(el('h3', label), el('p', keyText(keys[id], available)), controls);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const key = input.value;

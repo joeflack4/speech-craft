@@ -1,9 +1,9 @@
-/** "For parents" on the server: keeps this computer's switches in parents.json, and holds visits to a friend to them as well. */
+/** "For parents" on the server: keeps this computer's switches and the answer to the notice in parents.json, and holds visits to a friend to them as well. */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { dirname, join } from 'node:path';
 import express, { type Express } from 'express';
-import { readSwitches, type ParentsInfo, type Safety, type ServerMessage, type Switches } from '@speech-craft/shared';
+import { listOf, readAnswer, readSwitches, type HelperAnswer, type ParentsInfo, type Safety, type ServerMessage, type Switches } from '@speech-craft/shared';
 import { sttConfig } from './stt';
 
 export const OFF = {
@@ -16,13 +16,16 @@ export const OFF = {
 export class Parents {
   readonly #file: string;
   switches: Switches;
+  agreed: HelperAnswer | undefined;
 
   constructor(dataDir: string) {
     this.#file = join(dataDir, 'parents.json');
     this.switches = readSwitches({});
     if (!existsSync(this.#file)) return;
     try {
-      this.switches = readSwitches(JSON.parse(readFileSync(this.#file, 'utf8')));
+      const saved = JSON.parse(readFileSync(this.#file, 'utf8'));
+      this.switches = readSwitches(saved);
+      this.agreed = readAnswer(saved?.agreed);
     } catch (err) {
       // Somebody had set them, so the careful side is off.
       this.switches = { helper: false, voice: false, chat: false, friends: false };
@@ -30,20 +33,29 @@ export class Parents {
     }
   }
 
+  /** Has the grown-up here agreed to the words going to all of these? */
+  allows(online: string[]): boolean {
+    return online.length > 0 && this.agreed?.yes === true && this.agreed.to === listOf(online);
+  }
+
   change(patch: unknown): void {
     const next = readSwitches(patch, this.switches);
+    const agreed = readAnswer((patch as { agreed?: unknown } | null)?.agreed) ?? this.agreed;
     mkdirSync(dirname(this.#file), { recursive: true });
-    writeFileSync(`${this.#file}.tmp`, JSON.stringify(next));
+    writeFileSync(`${this.#file}.tmp`, JSON.stringify({ ...next, agreed }));
     renameSync(`${this.#file}.tmp`, this.#file);
     this.switches = next;
+    this.agreed = agreed;
   }
 }
 
 /** `canChange`: is this a page on this computer? */
 export function parentRoutes(app: Express, parents: Parents, online: string[], canChange: (req: IncomingMessage) => boolean, changed: () => void): void {
-  const info = (req: IncomingMessage): ParentsInfo => ({ switches: parents.switches, canChange: canChange(req), online, localVoice: sttConfig() !== null });
+  const info = (req: IncomingMessage): ParentsInfo => ({
+    switches: parents.switches, canChange: canChange(req), online, localVoice: sttConfig() !== null, ...(canChange(req) ? { agreed: parents.agreed } : {}),
+  });
   app.get('/api/parents', (req, res) => { res.set('Cache-Control', 'no-store').json(info(req)); });
-  app.put('/api/parents', express.json({ limit: '1kb' }), (req, res) => {
+  app.put('/api/parents', express.json({ limit: '4kb' }), (req, res) => {
     if (!canChange(req)) { res.status(403).json({ message: 'Only the computer that runs the game can change this.' }); return; }
     try {
       parents.change(req.body);

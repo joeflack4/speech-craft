@@ -92,6 +92,39 @@ describe('desktop keys', () => {
     expect((await open()).status().keys.typesafe.saved).toBe(false);
   });
 
+  it('refuses a damaged entry, or one saved under another name, and lets the .env key count', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const env = { TYPESAFE_API_KEY: 'test-key-from-file', HF_TOKEN: 'test-key-from-file' };
+    const keys = await open();
+    await keys.set('typesafe', 'test-key-1');
+    await keys.set('huggingface', 'test-key-2');
+    const stored = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ TYPESAFE_API_KEY: stored.HF_TOKEN, HF_TOKEN: stored.TYPESAFE_API_KEY }));
+    const encrypted = async (text: string) => (await safe().encryptStringAsync(text)).toString('base64');
+    for (const damaged of [null, '', await encrypted(''), await encrypted('TYPESAFE_API_KEY='), await encrypted('test-key-1')]) {
+      if (damaged !== null) writeFileSync(file, JSON.stringify({ TYPESAFE_API_KEY: damaged, HF_TOKEN: damaged }));
+      const next = await open({ env });
+      expect([next.env.TYPESAFE_API_KEY, next.env.HF_TOKEN]).toEqual(['test-key-from-file', 'test-key-from-file']);
+      expect(next.status().keys.typesafe).toMatchObject({ saved: true, unreadable: true, other: 'env-file' });
+    }
+  });
+
+  it('starts when asking about encryption throws, and does not call a saved key usable', async () => {
+    await (await open()).set('typesafe', 'test-key-1');
+    const keys = await open({ safeStorage: { ...safe(), isAsyncEncryptionAvailable: () => { throw new Error('not ready'); } } });
+    expect(keys.status()).toMatchObject({ available: false, keys: { typesafe: { saved: true, unreadable: true } } });
+    expect(keys.env.TYPESAFE_API_KEY).toBeUndefined();
+    expect(keys.remove('typesafe').keys.typesafe).toEqual({ saved: false, unreadable: false, other: null });
+  });
+
+  it('says that a removed key is still in use, and when another variable wins', async () => {
+    await (await open()).set('huggingface', 'test-key-1');
+    const keys = await open({ env: { LLM_API_KEY: 'test-key-2' } });
+    expect(keys.status().keys.huggingface).toMatchObject({ saved: true, overridden: true });
+    expect(keys.remove('huggingface').keys.huggingface).toMatchObject({ saved: false, stillUsed: true });
+    expect((await keys.set('huggingface', 'test-key-3')).keys.huggingface).not.toHaveProperty('stillUsed');
+  });
+
   it('answers only the game\'s own page in the game\'s window', async () => {
     const handlers: Record<string, (...args: unknown[]) => unknown> = {};
     const win = { webContents: {} };
@@ -135,7 +168,7 @@ describe('desktop wiring', () => {
     mkdirSync(userData);
     mkdirSync(exeDir);
     writeFileSync(join(userData, '.env'), 'HF_TOKEN=test-key-from-file\n');
-    writeFileSync(join(userData, 'keys.json'), JSON.stringify({ TYPESAFE_API_KEY: (await safe().encryptStringAsync('test-key-1')).toString('base64') }));
+    writeFileSync(join(userData, 'keys.json'), JSON.stringify({ TYPESAFE_API_KEY: (await safe().encryptStringAsync('TYPESAFE_API_KEY=test-key-1')).toString('base64') }));
     // Not replaced as a whole: loadEnvFile writes to the real one.
     for (const name of ['TYPESAFE_API_KEY', 'HF_TOKEN', 'HF_TOKEN_PATH', 'SPEECH_CRAFT_ENV_FILE', 'PORTABLE_EXECUTABLE_DIR']) vi.stubEnv(name, undefined);
     vi.stubEnv('HF_HOME', hf);
@@ -146,7 +179,8 @@ describe('desktop wiring', () => {
     let served: { env: Record<string, string> } | undefined;
     let loaded: () => void;
     const shown = new Promise<void>((resolve) => { loaded = resolve; });
-    const contents = { on() {}, send() {}, setWindowOpenHandler() {} };
+    const moves: Record<string, (event: { preventDefault(): void }, url: string) => void> = {};
+    const contents = { on: (name: string, run: (typeof moves)[string]) => { moves[name] = run; }, send() {}, setWindowOpenHandler() {} };
     const electron = {
       app: { whenReady: async () => {}, getPath: (name: string) => (name === 'exe' ? join(exeDir, 'game.exe') : userData), on() {}, requestSingleInstanceLock: () => true, quit() {}, exit() {} },
       BrowserWindow: class {
@@ -179,6 +213,11 @@ describe('desktop wiring', () => {
     const status = await handled['keys:status'](page);
     expect(status.keys).toMatchObject({ typesafe: { saved: true }, huggingface: { saved: false, other: 'env-file' } });
     expect(JSON.stringify([status, logged])).not.toContain('test-key');
+
+    for (const name of ['will-navigate', 'will-redirect']) {
+      const stopped = ['http://127.0.0.1:1/', 'https://elsewhere/'].map((url) => { let no = false; moves[name]!({ preventDefault: () => { no = true; } }, url); return no; });
+      expect(stopped).toEqual([false, true]);
+    }
 
     require('../preload.cjs');
     const api = exposed.speechCraftKeys;
