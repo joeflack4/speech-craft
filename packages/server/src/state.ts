@@ -1,10 +1,11 @@
 /** Authoritative game state: the world, helper-built objects, undo history and the clock. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid, turnBlock,
   WEATHERS, type BuildArgs, type Edit, type Plan, type Vec3, type Weather, isLeaves,
 } from '@speech-craft/shared';
+import { CAPS, trimHistory } from './caps';
 import { lift, putDown, type Box } from './containers';
 
 export interface Recipe { type: 'structure' | 'feature' | 'area' | 'plan'; kind: string; args: BuildArgs; shape?: string; plan?: Plan }
@@ -54,7 +55,6 @@ export const newTransaction = (by: string): Transaction => ({ by, changes: [], a
 export const isEmpty = (tx: Transaction) => !tx.changes.length && !tx.added.length && !tx.removed.length && !tx.time && !tx.weather;
 
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
-const MAX_HISTORY = 30;
 /** The same block, even if someone has since opened it. */
 const same = (a: number | undefined, b: number) => a !== undefined && closedForm(a) === closedForm(b);
 
@@ -272,8 +272,9 @@ export class GameState {
   commit(tx: Transaction): void {
     if (isEmpty(tx)) return;
     this.undoStack.push(tx);
-    if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift();
     this.redoStack = this.redoStack.filter((t) => t.by !== tx.by);
+    trimHistory(this.undoStack, this.redoStack);
+    for (const name of this.lastBy.keys()) { if (this.lastBy.size <= CAPS.names) break; this.lastBy.delete(name); }
     this.dirty = true;
   }
 
@@ -310,6 +311,7 @@ export class GameState {
     const [tx] = from.splice(i, 1);
     this.replay(tx, !redo);
     (redo ? this.undoStack : this.redoStack).push(tx);
+    trimHistory(this.undoStack, this.redoStack);
     this.dirty = true;
     return tx;
   }
@@ -323,7 +325,9 @@ export class GameState {
       version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: this.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
       lastBy: [...this.lastBy], edits: this.world.serializeEdits(), containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
-    writeFileSync(`${file}.tmp`, JSON.stringify(data));
+    writeFileSync(`${file}.tmp`, JSON.stringify(data), { flush: true });
+    // The save before this one is kept, to go back to if a disk or a crash spoils the new one.
+    if (existsSync(file)) copyFileSync(file, `${file}.bak`);
     renameSync(`${file}.tmp`, file);
     this.dirty = false;
   }

@@ -1,5 +1,6 @@
 /** The list of worlds on the title screen: pick one to play, or make a new one. */
 import type { WorldInfo } from '@speech-craft/shared';
+import { askForCode } from './entry-code';
 import { saveSettings, type Settings } from './settings';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -44,7 +45,8 @@ export class Title {
   private async load(): Promise<void> {
     try {
       const res = await fetch('/api/worlds');
-      if (!res.ok) throw new Error(String(res.status));
+      if (res.status === 401 || res.status === 429) { askForCode((message) => this.problem(message), () => void this.load()); return; }
+      if (!res.ok) { this.problem((await res.json()).message); return; }
       this.worlds = await res.json();
     } catch {
       this.problem("Your worlds couldn't be listed. Reload to try again.");

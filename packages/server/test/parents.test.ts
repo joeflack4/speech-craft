@@ -94,7 +94,7 @@ describe('the switches on the server', () => {
   });
   it('friends off: no inviting, joining or playing from another computer', async () => {
     const { server, base, change } = await start();
-    const headers = { Host: 'my-pc:8080' };
+    const headers = { Host: 'my-pc:8080', Cookie: `speech-craft-code=${server.code.replace(/-/g, '')}` };
     const far = await join1(server.port, 'Far', { headers });
     const near = await join1(server.port, 'Near');
     await near.wait((m) => m.type === 'welcome');

@@ -19,4 +19,4 @@ Each has the default used for now.
 ## Running it
 8. Are the daily limits right (500 chat-model calls, 3000 Jev calls)? A turn uses about 1-2 and 3-5.
 9. Where should the portable app look for keys for other people? *Now: `%APPDATA%\Speech Craft\.env`. A settings screen would be friendlier.*
-10. Sharing with friends over the internet needs HTTPS and a password first. Worth doing next?
+10. Sharing with friends over the internet needs HTTPS and accounts first ([what it would need](hosting.md)). Worth doing next?

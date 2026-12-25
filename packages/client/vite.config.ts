@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-const target = `http://localhost:${process.env.PORT ?? 8080}`;
+const target = `http://127.0.0.1:${process.env.PORT ?? 8080}`;
 
 export default defineConfig({
   server: {
