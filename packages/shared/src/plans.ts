@@ -5,7 +5,7 @@
  */
 import { FEATURES, MATERIALS, STRUCTURES, type MaterialId, type PLAN_IDS } from './catalogue';
 
-export const BUILDING_PARTS = ['wall', 'corner_tower', 'gate', 'keep', 'floor', 'roof', 'moat', 'basin', 'pier', 'boat', 'tent'] as const;
+export const BUILDING_PARTS = ['wall', 'corner_tower', 'gate', 'keep', 'floor', 'roof', 'moat', 'basin', 'pier', 'boat', 'tent', 'barn'] as const;
 export const PART_IDS = [...BUILDING_PARTS, ...STRUCTURES, ...FEATURES] as const;
 /** Where a part goes, seen from where the player stands: "front" is the near side. */
 export const PLACES = [
@@ -49,7 +49,8 @@ export const PLANS: Record<PlanId, Plan> = {
     id: 'village', name: 'village', yard: [7, 9, 10, 12, 13],
     parts: [
       part('well', 'centre'), part('house', 'around', 2, { count: [3, 4, 5, 6, 7] }),
-      part('lamp_post', 'front', 2, { count: [2, 2, 2, 2, 2] }), part('flowers', 'outside_left', 2, { from: 2 }),
+      part('lamp_post', 'front', 2, { count: [2, 2, 2, 2, 2] }), part('flowers', 'front_left', 1, { from: 2 }),
+      part('flowers', 'front_right', 1, { from: 2 }), part('flowers', 'outside_left', 2, { from: 2 }),
       part('big_tree', 'outside_right', 2, { from: 3 }), part('garden', 'outside_back', 3, { from: 4 }),
     ],
   },
@@ -57,7 +58,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: 'farm', name: 'farm', yard: [6, 8, 9, 11, 12],
     parts: [
       part('house', 'back_left', 3), part('fence_pen', 'back_right', 3), part('garden', 'front_left', 3),
-      part('pond', 'front_right', 2), part('lamp_post', 'front', 2, { count: [2, 2, 2, 2, 2] }),
+      part('pond', 'front_right', 2), part('barn', 'back', 3, { from: 2 }), part('lamp_post', 'front', 2, { count: [2, 2, 2, 2, 2] }),
       part('tree', 'outside_left', 3, { from: 3 }), part('garden', 'outside_right', 2, { from: 4 }),
       part('campfire', 'centre', 1, { from: 5 }),
     ],
@@ -66,6 +67,7 @@ export const PLANS: Record<PlanId, Plan> = {
     id: 'harbour', name: 'harbour', yard: [7, 9, 10, 11, 12],
     parts: [
       part('house', 'left', 2), part('basin', 'right', 3), part('pier', 'on_top', 3), part('boat', 'on_top', 3),
+      part('pier', 'on_top', 2, { from: 3 }), part('boat', 'on_top', 2, { from: 4 }),
       part('lighthouse', 'back_left', 2), part('cabin', 'front_left', 2, { from: 3 }),
       part('lamp_post', 'front', 2, { count: [2, 2, 2, 2, 2] }), part('campfire', 'back', 1, { from: 4 }),
     ],
@@ -76,7 +78,7 @@ export const PLANS: Record<PlanId, Plan> = {
       part('campfire', 'centre', 3), part('treehouse', 'around', 2, { count: [2, 3, 3, 4, 4] }),
       part('tent', 'front_left', 3), part('tent', 'front_right', 3, { from: 2 }),
       part('big_tree', 'outside_back', 2, { from: 3 }), part('lamp_post', 'front', 2, { count: [2, 2, 2, 2, 2] }),
-      part('flowers', 'outside_left', 2, { from: 4 }),
+      part('flowers', 'outside_left', 2, { from: 2 }),
     ],
   },
   fortress: {

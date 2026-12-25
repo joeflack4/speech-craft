@@ -476,3 +476,21 @@ describe('asking for one', () => {
     });
   }
 });
+
+describe('"make it bigger" after asking for one', () => {
+  it('rebuilds it where it stands, as one thing', async () => {
+    const agent = createAgent({ actions: CATALOGUE, env: { EFFECTS_DECIDERS: 'rules', HF_TOKEN_PATH: '/nonexistent' }, client: null }) as Agent;
+    const state = arena();
+    const say = async (text: string) => {
+      const context = buildContext(state, view, 'Tess');
+      const { calls } = await agent.decide!({ text, speaker: 'Tess', sessionId: 'bigger', history: [], context });
+      return executeCalls(state, calls, context, 'Tess').results;
+    };
+    await say('make a castle');
+    const { id, center } = the(state);
+    expect(await say('make it bigger')).toMatchObject([{ ok: true }]);
+    expect(state.objects.size).toBe(1);
+    expect(the(state)).toMatchObject({ id, center });
+    expect(the(state).recipe!.args.size).toBeGreaterThan(3);
+  });
+});

@@ -85,7 +85,7 @@ const SPREAD: Partial<Record<PlaceId, PlaceId[]>> = {
   sides: ['left', 'right', 'back', 'front'],
 };
 const HOW_MANY: Partial<Record<PlaceId, number>> = { around: 4, row: 3, corners: 4, sides: 4 };
-const DOORED = new Set<PartId>(['house', 'cabin', 'tower', 'keep', 'pyramid', 'treehouse', 'fence_pen', 'igloo', 'tent', 'lighthouse']);
+const DOORED = new Set<PartId>(['house', 'cabin', 'tower', 'keep', 'pyramid', 'treehouse', 'fence_pen', 'igloo', 'tent', 'lighthouse', 'barn']);
 /** Room between parts to walk through. */
 const BETWEEN = 2;
 
@@ -212,17 +212,21 @@ export function layoutPlan(plan: Plan, size: number, material: MaterialId = 'aut
   }
   const inside = [...slots.values()].flat();
   const area = (p: Piece) => width(p) * depth(p);
-  let over = 0;
+  const over = new Map<PartId, number>();
   for (const p of wanted.filter((x) => x.place === 'on_top')) {
     if (p.part === 'pier' || p.part === 'boat') {
       const water = pieces.find((x) => x.part === 'basin' || x.part === 'pond');
       if (!water) continue;
       const made = measure(p.part, sizeOf(p), madeOf(p), water.q, {});
-      // Side by side in the water, from its near edge.
+      // Side by side in the water: piers from the near edge, boats out in the middle.
       const [fu, fw] = [[0, 1], [1, 0], [0, -1], [-1, 0]][water.q];
-      const side = (over++ % 2 ? 1 : -1) * 2;
+      const nth = over.get(p.part) ?? 0;
+      over.set(p.part, nth + 1);
       const along = (x: Piece) => (water.q % 2 ? width(x) : depth(x));
-      const back = p.part === 'pier' ? -Math.max(0, Math.floor((along(water) - along(made)) / 2)) : 1;
+      const half = Math.floor(((water.q % 2 ? depth(water) : width(water)) - 1) / 2);
+      // The first pier on the left and the first boat on the right, and the next ones between them.
+      const side = (p.part === 'pier' ? -1 : 1) * (nth ? -1 : 1) * Math.max(2, half - (nth ? 4 : 3));
+      const back = p.part === 'pier' ? -Math.max(0, Math.floor((along(water) - along(made)) / 2)) : nth ? -1 : 2;
       made.u = water.u + side * fw + back * fu;
       made.w = water.w - side * fu + back * fw;
       pieces.push({ ...made, extra: p.from !== undefined });
