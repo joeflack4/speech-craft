@@ -122,6 +122,8 @@ export class Chunks {
       g.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
       g.setAttribute('color', new THREE.BufferAttribute(data.colors, 3));
       g.setAttribute('cellLight', new THREE.BufferAttribute(data.light, 2));
+      // Which way the water runs at each corner, for its shader.
+      if (data.flow) g.setAttribute('flow', new THREE.BufferAttribute(data.flow, 3));
       g.setIndex(new THREE.BufferAttribute(data.indices, 1));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.materials[layer]);

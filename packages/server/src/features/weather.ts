@@ -17,7 +17,7 @@ export const weatherNow = (game: Game): Weather => (on(game) ? game.state.weathe
 
 /** Whether rain is falling on the block here. Snow waters nothing. */
 export function rainedOn(game: Game, x: number, y: number, z: number): boolean {
-  return weatherNow(game) !== 'clear' && skyOpen(game.state.get, x, y + 1, z) && fallsAt(game.state.seed, game.state.gen, x, z) === 'rain';
+  return weatherNow(game) !== 'clear' && skyOpen(game.state.wet, x, y + 1, z) && fallsAt(game.state.seed, game.state.gen, x, z) === 'rain';
 }
 
 function tell(game: Game, player?: GamePlayer): void {

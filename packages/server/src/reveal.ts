@@ -21,7 +21,7 @@ export function holdBack(state: GameState, stages: readonly Vec3[][], send: (edi
     const gap = Math.min(STEP_MS, TOTAL_MS / stages.length);
     stages.forEach((cells, i) => {
       // The first is Pip's, with its sound and the client's own spreading out. The parts after it are shown as they come.
-      const tell = () => send(cells.map(([x, y, z]): Edit => [x, y, z, state.get(x, y, z)]), i ? 'player' : 'agent');
+      const tell = () => send(cells.map(([x, y, z]): Edit => [x, y, z, state.wet(x, y, z)]), i ? 'player' : 'agent');
       if (i) setTimeout(tell, i * gap).unref(); else tell();
     });
   };

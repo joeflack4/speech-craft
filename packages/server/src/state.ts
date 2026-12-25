@@ -2,12 +2,13 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid, turnBlock,
-  WEATHERS, type BuildArgs, type Edit, type Plan, type Vec3, type Weather, isLeaves,
+  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, dry, isFlow, isFarm, isShaped, isSolid, turnBlock,
+  WEATHERS, type BuildArgs, type Edit, type Plan, type Vec3, type Weather, isLeaves, NEW_WORLD_WATER, defaultSettings, patchSettings,
 } from '@speech-craft/shared';
 import { Hands, guessHands, type Mark } from './by-hand';
 import { CAPS, trimHistory } from './caps';
 import { lift, putDown, type Box } from './containers';
+import { spread, stir } from './water';
 
 export interface Recipe { type: 'structure' | 'feature' | 'area' | 'plan'; kind: string; args: BuildArgs; shape?: string; plan?: Plan }
 
@@ -86,6 +87,13 @@ export class GameState {
   redoStack: Transaction[] = [];
   /** What is in each chest and furnace, by kind and position. */
   containers: Record<string, Box> = {};
+  /** Whether water flows here, which the menu decides (features/water.ts). */
+  flowOn = false;
+  /** Cells the water has yet to work out, and the tick they are due (water.ts). */
+  stirred = new Map<string, number>();
+  waterTick = 0;
+  /** While undo and redo put blocks back, the water is told once they are done. */
+  private replaying = false;
   /** Blocks raiders broke and nobody has put back, by position (raid-damage.ts). */
   broken = new Map<string, number>();
   nextObject = 1;
@@ -128,7 +136,10 @@ export class GameState {
     this.dirty = true;
   }
 
-  get = (x: number, y: number, z: number): number => this.world.getBlock(x, y, z);
+  /** The block, with flowing water counted as air: for building, digging and undo. */
+  get = (x: number, y: number, z: number): number => dry(this.world.getBlock(x, y, z));
+  /** The block with the flowing water in it: for everything that moves. */
+  wet = (x: number, y: number, z: number): number => this.world.getBlock(x, y, z);
   ground = (x: number, z: number): number => this.world.groundY(x, z);
 
   set(x: number, y: number, z: number, b: number, tx?: Transaction): boolean {
@@ -139,6 +150,16 @@ export class GameState {
     this.pending.set(key(x, y, z), [x, y, z, b]);
     if (isFarm(b)) this.farm.add(key(x, y, z)); else this.farm.delete(key(x, y, z));
     this.dirty = true;
+    if (!tx && !this.replaying) stir(this, [[x, y, z, prev, b]]);
+    return true;
+  }
+
+  /** Puts flowing water in a cell or takes it away. Not an edit: nothing records it for undo. */
+  flow(x: number, y: number, z: number, b: number): boolean {
+    if (!this.world.setFlow(x, y, z, b)) return false;
+    this.pending.set(key(x, y, z), [x, y, z, b]);
+    this.dirty = true;
+    spread(this, x, y, z);
     return true;
   }
 
@@ -320,10 +341,12 @@ export class GameState {
     trimHistory(this.undoStack, this.redoStack);
     for (const name of this.lastBy.keys()) { if (this.lastBy.size <= CAPS.names) break; this.lastBy.delete(name); }
     this.dirty = true;
+    stir(this, tx.changes, tx.added);
   }
 
   /** `keep`: leave what has been placed by hand since. */
   private replay(tx: Transaction, backwards: boolean, keep: boolean): void {
+    this.replaying = true;
     const changes = backwards ? [...tx.changes].reverse() : tx.changes;
     const since = (x: number, y: number, z: number) => keep && this.hands.since(x, y, z, this.get(x, y, z), tx.seq ?? 0);
     const carried = (tx.carried ?? []).filter((pair) => !since(...pair[backwards ? 1 : 0]));
@@ -343,6 +366,7 @@ export class GameState {
     }
     if (tx.time) this.setTime(tx.time[backwards ? 0 : 1]);
     if (tx.weather) this.setWeather(tx.weather[backwards ? 0 : 1]);
+    this.replaying = false;
   }
 
   /** Takes back a change that is not yet in the history. */
@@ -360,6 +384,7 @@ export class GameState {
     if (i < 0) return undefined;
     const [tx] = from.splice(i, 1);
     this.replay(tx, !redo, true);
+    stir(this, redo ? tx.changes : tx.changes.map(([x, y, z, prev, next]): Change => [x, y, z, next, prev]), redo ? tx.added : tx.removed);
     (redo ? this.undoStack : this.redoStack).push(tx);
     trimHistory(this.undoStack, this.redoStack);
     this.dirty = true;
@@ -373,7 +398,7 @@ export class GameState {
     const file = join(dir, 'world.json');
     const data = {
       version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: this.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
-      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), hands: this.hands.save(), handSeq: this.hands.seq, containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
+      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), flow: [...this.world.flowCells()], stirred: [...this.stirred.keys()], hands: this.hands.save(), handSeq: this.hands.seq, containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data), { flush: true });
     // The save before this one is kept, to go back to if a disk or a crash spoils the new one.
@@ -401,7 +426,11 @@ export class GameState {
     if (raw === undefined) {
       // Without this an empty world would start, and in time be saved over the copy.
       raw = read(`${file}.bak`);
-      if (raw === undefined) return new GameState(defaultSeed);
+      if (raw === undefined) {
+        const fresh = new GameState(defaultSeed);
+        fresh.extra = { settings: patchSettings(defaultSettings(), NEW_WORLD_WATER) };
+        return fresh;
+      }
       console.error(`${file} is missing. The copy from the save before it was loaded.`);
     }
     const data = JSON.parse(raw); // a corrupt save should stop the server, not be silently overwritten
@@ -409,6 +438,8 @@ export class GameState {
     const state = new GameState(data.seed, data.generator ?? 1);
     state.world.apply(data.edits);
     for (const [x, y, z, b] of data.edits) if (isFarm(b)) state.farm.add(key(x, y, z));
+    for (const [x, y, z, b] of data.flow ?? []) if (isFlow(b)) state.world.setFlow(x, y, z, b);
+    for (const at of data.stirred ?? []) state.stirred.set(at, 0);
     state.setTime(data.time ?? 0.35);
     if (WEATHERS.includes(data.weather?.kind)) state.weather = data.weather;
     state.nextObject = data.nextObject ?? 1;

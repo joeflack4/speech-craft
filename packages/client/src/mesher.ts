@@ -4,6 +4,7 @@ import {
   type Box, type GetBlock, type Shape, type World,
 } from '@speech-craft/shared';
 import { Greedy } from './greedy';
+import { waterShape } from './water-mesh';
 
 /** 256 tiles: block ids up to 239, then the extra pictures that some blocks need. */
 export const ATLAS_COLS = 16;
@@ -19,8 +20,8 @@ export const TILE_AMBER_TOP = 248;
 export const TILE_CHEST_SIDE = 249;
 export const TILE_FURNACE_SIDE = 250;
 
-/** `light` is sky light and block light for each corner, 0 to 1. */
-export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array }
+/** `light` is sky light and block light for each corner, 0 to 1. `flow`, for water only, is which way it runs at each corner. */
+export interface MeshData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; light: Float32Array; indices: Uint32Array; flow?: Float32Array }
 export type Layer = 'solid' | 'cutout' | 'water' | 'glass' | 'glow';
 export type ChunkMesh = Partial<Record<Layer, MeshData>>;
 const LAYERS: Layer[] = ['solid', 'cutout', 'water', 'glass', 'glow'];
@@ -80,9 +81,12 @@ class Builder {
   private c: number[] = [];
   private l: number[] = [];
   private i: number[] = [];
+  private f: number[] = [];
+
+  constructor(private readonly flows = false) {}
 
   /** `light` is sky then block light for each corner, 0 to 15. A number for `uv` is a joined face, for tiled.ts. */
-  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[], bends = false): void {
+  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[], flow?: V3[], bends = false): void {
     const base = this.p.length / 3;
     const col = tile % ATLAS_COLS;
     const row = Math.floor(tile / ATLAS_COLS);
@@ -100,6 +104,7 @@ class Builder {
       }
       this.c.push(shades[k], shades[k], shades[k]);
       this.l.push(light[k * 2] / 15, light[k * 2 + 1] / 15);
+      if (this.flows) this.f.push(...(flow?.[k] ?? [0, 0, 0]));
     }
     // Split along the diagonal that keeps the occlusion smooth.
     // Weighted by the light, so that its gradient is smooth too.
@@ -112,6 +117,7 @@ class Builder {
     return {
       positions: new Float32Array(this.p), normals: new Float32Array(this.n), uvs: new Float32Array(this.t),
       colors: new Float32Array(this.c), light: new Float32Array(this.l), indices: new Uint32Array(this.i),
+      ...(this.flows ? { flow: new Float32Array(this.f) } : {}),
     };
   }
 }
@@ -235,7 +241,7 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
     return around[(oz + 1) * 3 + ox + 1][chunkIndex(x - ox * CHUNK_SIZE, y, z - oz * CHUNK_SIZE)];
   };
 
-  const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(), glass: new Builder(), glow: new Builder() };
+  const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(true), glass: new Builder(), glow: new Builder() };
   const data = around[4];
   /** How dark the top of water is at a corner: the deeper the water round it, the darker. */
   const depthShade = (x: number, y: number, z: number): number => {
@@ -289,7 +295,7 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
               [wx + a[0], y + tall, wz + a[1]], [wx + c[0], y + tall, wz + c[1]],
             ];
             const l = seen(x, y, z);
-            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l), true);
+            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l), undefined, true);
           }
           continue;
         }
@@ -298,25 +304,37 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
           continue;
         }
 
-        const layer = kind === 'liquid' ? layers.water : b === B.glass ? layers.glass : glows(b) ? layers.glow : layers.solid;
-        const height = kind === 'liquid' && get(x, y + 1, z) !== B.water ? 0.86 : 1;
+        if (kind === 'liquid') {
+          const water = waterShape(get, b, x, y, z);
+          for (const [side, { n, corners }] of FACES.entries()) {
+            const face = water.face(n, corners);
+            if (!face) continue;
+            const l = seen(x + n[0], y + n[1], z + n[2]);
+            const lights = flatLight(l);
+            // The top of a source is shaded by how deep it is.
+            const shades = n[1] > 0 && b === B.water ? corners.map((c) => depthShade(x + c[0], y, z + c[2])) : [1, 1, 1, 1];
+            // Only a still surface lies flat enough to be joined.
+            if (join && b === B.water && n[1] > 0 && greedy.add(side, x, y, z, { layer: LAYERS.indexOf('water'), tile: faceTile(b, n), shades, lights })) continue;
+            layers.water.quad(face.at.map((p): V3 => [wx + p[0], y + p[1], wz + p[2]]), n, faceTile(b, n), face.uv, shades, lights, face.flow);
+          }
+          continue;
+        }
+
+        const layer = b === B.glass ? layers.glass : glows(b) ? layers.glow : layers.solid;
         const jitter = 0.94 + hash(5, wx, y, wz) * 0.1;
 
         for (const [side, { n, corners }] of FACES.entries()) {
           const nb = get(x + n[0], y + n[1], z + n[2]);
-          if (kind === 'liquid') {
-            if (nb === B.water || isOpaque(nb) || nb === B.glass) continue;
-          } else if (isOpaque(nb) || nb === b) continue;
+          if (isOpaque(nb) || nb === b) continue;
 
           const shades: number[] = [];
           const lights: number[] = [];
           const pos: V3[] = [];
           const uv: [number, number][] = [];
           for (const c of corners) {
-            pos.push([wx + c[0], y + c[1] * height, wz + c[2]]);
+            pos.push([wx + c[0], y + c[1], wz + c[2]]);
             uv.push(n[1] !== 0 ? [c[0], c[2]] : [n[0] !== 0 ? c[2] : c[0], c[1]]);
             if (glows(b)) { shades.push(1); lights.push(15, 15); continue; }
-            if (kind === 'liquid') { const l = seen(x + n[0], y + n[1], z + n[2]); shades.push(n[1] > 0 ? depthShade(x + c[0], y, z + c[2]) : 1); lights.push(l >> 4, l & 15); continue; }
             // Occlusion from the three cells touching this corner, in the layer outside the face.
             const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
             const [t1, t2] = [0, 1, 2].filter((a) => a !== axis);
@@ -344,10 +362,9 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
             shades.push([0.52, 0.68, 0.84, 1][ao] * shade);
             lights.push(sky / open, lamp / open);
           }
-          const own = kind !== 'liquid' && !glows(b);
-          // The sides of water are short of a whole block, so their picture can't be repeated.
-          if (join && (kind !== 'liquid' || n[1] > 0)) {
-            const to = LAYERS.indexOf(kind === 'liquid' ? 'water' : b === B.glass ? 'glass' : glows(b) ? 'glow' : 'solid');
+          const own = !glows(b);
+          if (join) {
+            const to = LAYERS.indexOf(b === B.glass ? 'glass' : glows(b) ? 'glow' : 'solid');
             if (greedy.add(side, x, y, z, { layer: to, tile: faceTile(b, n), shades, lights })) continue;
           }
           layer.quad(pos, n, faceTile(b, n), uv, own ? shades.map((v) => v * jitter) : shades, lights);

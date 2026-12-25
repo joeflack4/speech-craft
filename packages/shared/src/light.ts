@@ -8,7 +8,7 @@
  * - Air, glass, flowers, plants, torches, ladders, fences, gates and open doors and trapdoors let light through.
  * - Water and leaves dim it: getting into one costs 2, and sky light falling through loses 1 in each.
  */
-import { B, BLOCKS, turnedTo, isLeaves } from './blocks';
+import { isWet, B, BLOCKS, turnedTo, isLeaves } from './blocks';
 import { shapeId } from './shape-table';
 import { CHUNK_SIZE, HEIGHT } from './terrain';
 
@@ -30,7 +30,7 @@ const SHINES = Uint8Array.from({ length: 256 }, (_, b) => LIGHT_SOURCES[b] ?? 0)
 const COST = Uint8Array.from({ length: 256 }, (_, id) => {
   const block = BLOCKS[id];
   if (!block) return 1;
-  if (id === B.water || isLeaves(id)) return 2;
+  if (isWet(id) || isLeaves(id)) return 2;
   if (block.kind === 'cube') return id === B.glass ? 1 : 0;
   const s = block.shape;
   if (!s) return 1;

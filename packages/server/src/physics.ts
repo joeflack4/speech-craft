@@ -1,5 +1,5 @@
 /** Box movement through the voxel world for entities: gravity, walls, water, and stepping up one block. */
-import { B, bodyBumps, unstick, type Box, type GetBlock, type Vec3 } from '@speech-craft/shared';
+import { bodyBumps, deepWater, isWet, unstick, type Box, type GetBlock, type Vec3 } from '@speech-craft/shared';
 
 export type { GetBlock };
 export interface Body {
@@ -33,23 +33,25 @@ function slide(get: GetBlock, pos: Vec3, axis: 0 | 1 | 2, amount: number, width:
   return null;
 }
 
-export function moveBody(get: GetBlock, body: Body, width: number, height: number, dt: number): void {
+/** `drift` is what flowing water adds: it carries, but never climbs out onto a ledge. */
+export function moveBody(get: GetBlock, body: Body, width: number, height: number, dt: number, drift: readonly [number, number] = [0, 0]): void {
   const { pos, vel } = body;
   // If something was built around it, it climbs out on top.
   unstick(get, pos, width, height);
 
-  const inWater = get(Math.floor(pos[0]), Math.floor(pos[1] + height / 2), Math.floor(pos[2])) === B.water;
+  const inWater = deepWater(get(Math.floor(pos[0]), Math.floor(pos[1] + height / 2), Math.floor(pos[2])));
   vel[1] = inWater ? Math.min(vel[1] + 20 * dt, 2) : Math.max(vel[1] - 28 * dt, -50);
 
   // Bobbing at the surface counts too.
-  const afloat = inWater || get(Math.floor(pos[0]), Math.floor(pos[1]), Math.floor(pos[2])) === B.water;
+  const afloat = inWater || isWet(get(Math.floor(pos[0]), Math.floor(pos[1]), Math.floor(pos[2])));
 
   body.blocked = false;
   for (const axis of [0, 2] as const) {
-    const amount = vel[axis] * dt;
+    const amount = (vel[axis] + drift[axis / 2]) * dt;
     const start = pos[axis];
     const hit = amount ? slide(get, pos, axis, amount, width, height) : null;
-    if (!hit) continue;
+    // Only carried into it, not walking: it simply stops there.
+    if (!hit || !vel[axis]) continue;
     const up: Vec3 = [...pos];
     // Onto the top of what is in the way, if that is no more than a block up. A fence is higher. Swimmers float a little
     // lower than the surface, so from water they can scramble a bit further.

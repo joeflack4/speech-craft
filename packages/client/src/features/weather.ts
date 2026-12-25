@@ -3,7 +3,7 @@
  * what the weather is; where it falls, and as what, is worked out here column by column, so nothing falls under a roof.
  */
 import * as THREE from 'three';
-import { B, HEIGHT, fallsAt, hash, keepsRainOut, type Weather } from '@speech-craft/shared';
+import { isWet, HEIGHT, fallsAt, hash, keepsRainOut, type Weather } from '@speech-craft/shared';
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
 import { look } from '../look';
 import { note, para, settingControls, toggleControl, withInfo } from '../menu';
@@ -206,7 +206,7 @@ function frame(game: ClientGame, dt: number): void {
 
   if (now < soundAt || level < 0.05) return;
   soundAt = now + 1;
-  if (game.world.getBlock(Math.floor(px), Math.floor(py), Math.floor(pz)) === B.water) return;
+  if (isWet(game.world.getBlock(Math.floor(px), Math.floor(py), Math.floor(pz)))) return;
   // Rain is heard from the columns round you; snow makes no sound.
   let wet = 0;
   let open = 0;

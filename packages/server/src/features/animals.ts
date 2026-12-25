@@ -2,7 +2,7 @@
  * The friendly animals: how they wander, follow food, have babies, give things and keep a friend company, when a few
  * appear, and what Pip can do with them. The server decides all of it. The numbers are in the shared file.
  */
-import {
+import { isWet,
   ANIMALS, ANIMAL_LIMITS, ANIMAL_SETTINGS, ANIMAL_TIMES, B, CROPS, PET_MODES, PET_NAME, animal, animalTitle, biomeAt, blockItem,
   bodyBumps, cleanText, forwardFromYaw, isBlockId, itemDef, seedsOf, type Animal, type Candidate, type EntityState, type PetMode, type Vec3, isEarth,
 } from '@speech-craft/shared';
@@ -81,7 +81,7 @@ function eat(game: Game, player: GamePlayer): void {
 
 // ---------- moving ----------
 
-const wet = (game: Game, x: number, y: number, z: number) => [y, y - 0.5].some((up) => game.getBlock(Math.floor(x), Math.floor(up), Math.floor(z)) === B.water);
+const wet = (game: Game, x: number, y: number, z: number) => [y, y - 0.5].some((up) => isWet(game.getBlock(Math.floor(x), Math.floor(up), Math.floor(z))));
 
 /** Stops short of water and of any drop of more than a block. */
 function careful(game: Game, e: Entity): boolean {

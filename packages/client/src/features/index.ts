@@ -19,6 +19,7 @@ import './furniture';
 import './map';
 import './boats';
 import './fishing';
+import './water';
 import './preview';
 import './weather';
 import './pip';
