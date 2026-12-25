@@ -113,6 +113,10 @@ The sky lights everything under it. Closed rooms and caves are dark, and light f
 - **What lets light through:** glass, fences, gates, ladders, and open doors and trapdoors. Water and leaves dim it a little. Whole blocks, slabs, stairs and shut doors stop it.
 - **Brightness in the dark** (menu): lifts the darkest places, just for you. It does not change where creatures appear.
 
+## Slow computers
+
+**Detail** in the menu (**Esc**) can be **Low** (a softer picture, and less far unless you have set how far), **Normal**, or **Automatic**, the usual choice, which turns to Low and says so if the game stays slow. Creatures, plants, light and warnings look after you in all three. To measure speed: `npm run build`, then `npx tsx packages/client/bench/run.ts hills` (see the top of that file).
+
 ## Music
 
 - **Title screen:** plays straight away in the app, or after your first click in a browser. **Next tune** goes through the four title tunes and remembers your choice; **Mute** turns all music off.

@@ -5,6 +5,7 @@ import {
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Chunks } from './chunks';
+import { DETAIL_CHOICES, SlowWatch, pixelRatio, viewDistance } from './detail';
 import { Entities } from './entities';
 import './features';
 import { bindFullscreen } from './fullscreen';
@@ -12,7 +13,7 @@ import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
-import { drawMenuSections } from './menu';
+import { choiceControl, drawMenuSections, para, withInfo } from './menu';
 import { setBrightness } from './light';
 import { Music } from './music';
 import { Outline } from './outline';
@@ -46,12 +47,19 @@ for (const el of document.querySelectorAll('.controls')) {
 }
 
 const canvas = $<HTMLCanvasElement>('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+// Edge smoothing can only be chosen at the start.
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.detail !== 'low', powerPreference: 'high-performance' });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, 1, 0.08, 800);
 camera.rotation.order = 'YXZ';
+/** Automatic has found this computer slow. Kept until the page is left. */
+let slowed = false;
+const lowDetail = () => settings.detail === 'low' || (settings.detail === 'auto' && slowed);
+const slowWatch = new SlowWatch();
+/** True once the first view is all there, so loading isn't taken for slowness. */
+let viewed = false;
 const resize = () => {
+  renderer.setPixelRatio(pixelRatio(lowDetail(), devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -457,10 +465,20 @@ function bindMenu(): void {
   name.value = $<HTMLInputElement>('startname').value = settings.name;
   distance.oninput = () => {
     settings.renderDistance = Number(distance.value);
+    settings.distancePicked = true;
     $('distanceout').textContent = distance.value;
     applyDistance();
     saveSettings(settings);
   };
+  $('detailrow').replaceChildren(withInfo(choiceControl('Detail', settings.detail, DETAIL_CHOICES, (id) => {
+    settings.detail = id as typeof settings.detail;
+    saveSettings(settings);
+    applyDetail();
+  }), 'Detail', () => [
+    para('**Low** helps a slow computer: the picture is a bit softer, and you see less far unless you have chosen how far.'),
+    para('**Automatic** turns to Low by itself if the game stays slow, and tells you.'),
+    para('Creatures, plants, light and warnings are always there. Edges stop being smoothed the next time the game starts in Low.'),
+  ]));
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
   const look = $<HTMLSelectElement>('piplook');
@@ -487,8 +505,22 @@ function bindMenu(): void {
 }
 
 function applyDistance(): void {
-  sky.setDistance(settings.renderDistance);
-  if (chunks) chunks.distance = settings.renderDistance;
+  const distance = viewDistance(lowDetail(), settings.renderDistance, settings.distancePicked);
+  sky.setDistance(distance);
+  if (chunks) chunks.distance = distance;
+}
+
+function applyDetail(): void {
+  resize();
+  applyDistance();
+}
+
+function watchSpeed(now: number): void {
+  viewed ||= !!chunks && chunks.loaded > 0 && chunks.pending === 0;
+  if (!slowWatch.frame(now, settings.detail === 'auto' && viewed && document.visibilityState === 'visible')) return;
+  slowed = true;
+  applyDetail();
+  addLog('system', '', 'The game was slow, so I turned the detail down. You can change Detail in the menu (Esc).');
 }
 
 // ---------- network ----------
@@ -710,6 +742,7 @@ function frame(now: number): void {
   if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
   worstFrame = Math.max(worstFrame, elapsed * 1000);
   if (!player) { renderer.render(scene, camera); return; }
+  watchSpeed(now);
 
   // Catch up if frames are slow (for example a background tab), so builds never crawl.
   if (editQueue.length && now >= nextSlice) {
@@ -750,6 +783,7 @@ function frame(now: number): void {
     bubble.style.left = `${Math.max(170, Math.min(innerWidth - 170, x))}px`;
     bubble.style.top = `${Math.max(150, Math.min(innerHeight - 170, y))}px`;
   }
+  entities.draw(camera);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

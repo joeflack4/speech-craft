@@ -4,8 +4,11 @@ import { CHUNK_SIZE, HEIGHT, MAX_LIGHT, chunkKey, lightCost, lightFrom, lightInd
 import { litByCells, setLightSampler } from './light';
 import type { FromWorker, ToWorker } from './mesh.worker';
 import type { Layer, MeshData } from './mesher';
+import { tiled } from './tiled';
 
 const MAX_IN_FLIGHT = 4;
+/** The most chunks asked for between one frame and the next. */
+const MAX_PER_FRAME = 12;
 
 export class Chunks {
   private worker = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' });
@@ -16,6 +19,9 @@ export class Chunks {
   private inFlight = new Set<string>();
   private materials: Record<Layer, THREE.Material>;
   distance = 6;
+  /** Chunks still to load, nearest first, and how many more may be asked for this frame. */
+  private wanted: string[] = [];
+  private budget = 0;
 
   constructor(private scene: THREE.Scene, private world: World, atlas: HTMLCanvasElement, seed: number, edits: Edit[]) {
     const map = new THREE.CanvasTexture(atlas);
@@ -24,11 +30,11 @@ export class Chunks {
     map.colorSpace = THREE.SRGBColorSpace;
     const lit = { map, vertexColors: true };
     this.materials = {
-      solid: litByCells(new THREE.MeshLambertMaterial(lit)),
+      solid: tiled(litByCells(new THREE.MeshLambertMaterial(lit))),
       cutout: litByCells(new THREE.MeshLambertMaterial({ ...lit, alphaTest: 0.5, side: THREE.DoubleSide })),
-      water: litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide })),
-      glass: litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false })),
-      glow: new THREE.MeshBasicMaterial(lit),
+      water: tiled(litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide }))),
+      glass: tiled(litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false }))),
+      glow: tiled(new THREE.MeshBasicMaterial(lit)),
     };
     this.post({ type: 'init', seed, gen: world.gen, edits });
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.install(e.data);
@@ -103,6 +109,8 @@ export class Chunks {
   private install({ cx, cz, mesh, light }: FromWorker): void {
     const key = chunkKey(cx, cz);
     this.inFlight.delete(key);
+    // The next one straight away: waiting for a frame makes a slow computer slow to fill the view too.
+    this.fill();
     if (!mesh) return;
     this.lights.set(key, light!);
     this.remove(key);
@@ -140,6 +148,15 @@ export class Chunks {
     this.post({ type: 'mesh', cx, cz, ifLight });
   }
 
+  private fill(): void {
+    while (this.budget > 0 && this.inFlight.size < MAX_IN_FLIGHT && this.wanted.length) {
+      const key = this.wanted.shift()!;
+      if (this.meshes.has(key) || this.inFlight.has(key)) continue;
+      this.budget--;
+      this.request(key);
+    }
+  }
+
   update(x: number, z: number): void {
     const px = Math.floor(x / CHUNK_SIZE);
     const pz = Math.floor(z / CHUNK_SIZE);
@@ -153,10 +170,9 @@ export class Chunks {
         if (d <= r * r + r && !this.meshes.has(key) && !this.inFlight.has(key)) missing.push([d, key]);
       }
     }
-    for (const [, key] of missing.sort((a, b) => a[0] - b[0])) {
-      if (this.inFlight.size >= MAX_IN_FLIGHT) break;
-      this.request(key);
-    }
+    this.wanted = missing.sort((a, b) => a[0] - b[0]).map(([, key]) => key);
+    this.budget = MAX_PER_FRAME;
+    this.fill();
     for (const key of this.meshes.keys()) {
       const [cx, cz] = key.split(',').map(Number);
       if (Math.hypot(cx - px, cz - pz) > r + 2) {
