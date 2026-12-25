@@ -92,7 +92,10 @@ function intent(options: Option[], text: string, context: AskContext): Answer {
   }
 
   const talks = TALK.test(said) || TALK.test(request);
-  scores[CHAT] = REFUSES.test(request) || REFUSES.test(said) ? 12 : talks && !(known || asked) ? 5 : QUESTION.test(request) && !known ? 5 : !requests ? 1.5 : 0;
+  // "Stop fighting" reads like a refusal, but an app may have it as something to do.
+  const halt = actions.find((a) => a.examples?.some((e) => /^stop /.test(e) && `${request} `.startsWith(`${clean(e)} `)));
+  if (halt) scores[halt.id] = 12;
+  scores[CHAT] = halt ? 0 : REFUSES.test(request) || REFUSES.test(said) ? 12 : talks && !(known || asked) ? 5 : QUESTION.test(request) && !known ? 5 : !requests ? 1.5 : 0;
   scores[UNCLEAR] = 0.9;
 
   const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);

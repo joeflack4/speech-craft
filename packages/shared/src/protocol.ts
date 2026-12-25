@@ -1,5 +1,6 @@
 import type { CallResult, Emote } from './agent-contract';
 import { isBlockId } from './blocks';
+import type { Safety } from './parents';
 import { HEIGHT } from './terrain';
 import type { EntityChange, EntityView, Vitals } from './entities';
 import type { Edit, Vec3 } from './types';
@@ -19,7 +20,7 @@ export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent:
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 13;
+export const PROTOCOL = 22;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }
@@ -32,7 +33,8 @@ export type ClientMessage =
   | ({ type: 'state' } & PlayerState)
   | { type: 'edit'; x: number; y: number; z: number; block: number }
   | { type: 'chat'; text: string }
-  | { type: 'agent_request'; text: string; view: PlayerView }
+  /** `online`: a grown-up has read the notice, so models may see this. `quiet`: other players may not. */
+  | { type: 'agent_request'; text: string; view: PlayerView; online?: boolean; quiet?: boolean }
   | { type: 'attack'; id: string }
   /** The use button (right click) on an entity or a block. */
   | { type: 'interact'; id?: string; block?: Vec3 }
@@ -54,7 +56,7 @@ export type AgentEvent =
     };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[] }
+  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety }
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }
@@ -76,6 +78,8 @@ export type ServerMessage =
   | { type: 'player_death'; id: string; name: string; cause: string }
   | { type: 'player_respawn'; id: string }
   | { type: 'settings'; settings: WorldSettings }
+  /** A parent changed a switch. */
+  | { type: 'safety'; safety: Safety }
   | ({ type: 'world_event'; active: boolean } & WorldEvent)
   | { type: 'feature'; name: string; data?: unknown };
 
@@ -114,7 +118,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const v = m.view;
       if (!text(m.text, MAX_TEXT) || !v || !vec(v.pos) || !num(v.yaw) || !num(v.pitch)) return null;
       const hit = v.hit && intVec(v.hit.block) && intVec(v.hit.adjacent) ? { block: v.hit.block, adjacent: v.hit.adjacent } : null;
-      return { type: 'agent_request', text: cleanText(m.text), view: { pos: v.pos, yaw: v.yaw, pitch: v.pitch, hit } };
+      return {
+        type: 'agent_request', text: cleanText(m.text), view: { pos: v.pos, yaw: v.yaw, pitch: v.pitch, hit },
+        ...(m.online === true ? { online: true } : {}), ...(m.quiet === true ? { quiet: true } : {}),
+      };
     }
     case 'attack':
       return entityId(m.id) ? { type: 'attack', id: m.id } : null;

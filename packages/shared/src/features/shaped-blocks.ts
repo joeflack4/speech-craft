@@ -1,10 +1,11 @@
-/** Hand recipes for doors, ladders, stairs, slabs, fences, gates and trapdoors. */
+/** Hand recipes for doors, ladders, stairs, slabs, fences, gates, trapdoors and torches. */
 import { registerRecipe } from '../crafting';
 import { SHAPE_FAMILIES, type ShapeFamily } from '../shape-table';
 
 const make = (item: ShapeFamily, count: number, inputs: Record<string, number>) =>
   registerRecipe({ id: item, name: SHAPE_FAMILIES[item].name, inputs, output: { item, count } });
 
+make('torch', 4, { coal: 1, stick: 1 });
 make('door', 1, { planks: 4 });
 make('ladder', 3, { stick: 5 });
 make('wood_stairs', 2, { planks: 3 });

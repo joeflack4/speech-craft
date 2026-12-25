@@ -95,7 +95,7 @@ describe('the mod switched off, on and off again', () => {
 
   it('answers Pip from the real recipes, which only name things that exist', () => {
     const settings = { ...on, mode: 'survival' as const };
-    expect(recipeAnswer('how do I make a breezebell', settings)).toMatch(/^Breezebell: you need 3 glimmerdew, 2 sticks and 2 leaves\. Press E to make it\. Glimmerdew: you need 8 leaves\./);
+    expect(recipeAnswer('how do I make a breezebell', settings)).toMatch(/^Breezebell: you need 3 glimmerdew, 2 sticks and 2 leaves\. Press Tab to make it\. Glimmerdew: you need 8 leaves\./);
     for (const r of craftRecipes(GARDEN)) for (const item of [...Object.keys(r.inputs), r.output.item]) expect(itemDef(item), `${r.id} uses ${item}`).toBeDefined();
     for (const p of PLANTS) expect(craftRecipes(GARDEN).find((r) => r.output.item === p.item)!.inputs).toEqual(p.cost);
   });

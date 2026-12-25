@@ -23,7 +23,7 @@ function picker(game: ClientGame): HTMLElement {
   }
   const done = buttonControl('Done', () => game.closePanel());
   done.className = 'big';
-  root.append(heading, note('Click a block to hold it. Keys 1 to 9 pick the hotbar slot. E closes.'), grid, done);
+  root.append(heading, note('Click a block to hold it. Keys 1 to 9 pick the hotbar slot. Tab closes.'), grid, done);
   return root;
 }
 

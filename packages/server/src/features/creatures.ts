@@ -9,6 +9,7 @@ import {
 import { step, standAt, walkTo } from '../creature-path';
 import { isCovered, isDark, isNight, sunIsUp } from '../darkness';
 import { dropItem } from '../dropped-items';
+import { sneaking } from './armor';
 import type { Entity, Game, GamePlayer } from '../game';
 import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
 import { launch, registerProjectile } from '../projectiles';
@@ -128,9 +129,12 @@ export function chooseTarget(game: Game, e: Entity): Target | undefined {
     .filter(({ d, t }) => d <= range && t.alive() && !(t.player && mind.leavesPlayers))
     .sort((a, b) => a.d - b.d);
   for (const { t, d } of near) {
+    // Some armor makes a player harder to notice.
+    const quiet = t.player ? sneaking(game, t.player) : 1;
+    if (d > range * quiet) continue;
     const seen = sees(game, e, t);
     if (seen) mind.seenAt = e.age;
-    if (seen || d <= HEARD || (same(t, mind.target) && e.age - mind.seenAt < MEMORY)) return t;
+    if (seen || d <= HEARD * quiet || (same(t, mind.target) && e.age - mind.seenAt < MEMORY)) return t;
   }
   const old = mind.target;
   if (old?.alive() && e.age - mind.seenAt < MEMORY && flat(e.pos, old.pos) < SIGHT * 1.5) return old;
@@ -215,6 +219,8 @@ for (const c of CREATURES) {
   registerBehaviour(c.kind, {
     tick: think,
     hurt(e, game, _amount, by) {
+      // Pip's hits don't draw it, or put it off.
+      if (by.pip) return;
       const mind = mindOf(e);
       if (by.player && !mind.leavesPlayers) {
         mind.target = playerTarget(game, by.player);
@@ -255,7 +261,10 @@ function inBuilding(game: Game, [x, y, z]: Vec3): boolean {
   const [bx, by, bz] = [Math.floor(x), Math.floor(y), Math.floor(z)];
   const { world } = game.state;
   if (world.placed(bx, by - 1, bz)) return true;
-  for (let up = by; up < by + 16; up++) if (world.placed(bx, up, bz) && !['liquid', 'flower'].includes(BLOCKS[game.getBlock(bx, up, bz)]?.kind ?? '')) return true;
+  for (let up = by; up < by + 16; up++) {
+    const block = BLOCKS[game.getBlock(bx, up, bz)];
+    if (world.placed(bx, up, bz) && block && !['liquid', 'flower', 'crop'].includes(block.kind) && block.shape?.family !== 'torch') return true;
+  }
   return !!game.nearestStructure([x, y, z], 3);
 }
 

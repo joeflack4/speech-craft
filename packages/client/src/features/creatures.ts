@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CREATURES, DUSTNIP, GLUMCAP, GRUMBLESTONE, MOSSLING, SPORE, type EntityView } from '@speech-craft/shared';
 import { registerDeveloperSection, registerEntityModel, registerMenuSection, type EntityModel } from '../hooks';
 import { registerItemIcon } from '../item-icons';
-import { buttonControl, note, rowOf, toggleControl } from '../menu';
+import { buttonControl, note, para, rowOf, toggleControl, withInfo } from '../menu';
 
 type At = [number, number, number];
 /** Shaded like the world, and flashes when hit. */
@@ -218,8 +218,11 @@ registerMenuSection({
       return;
     }
     root.append(
-      toggleControl('Peaceful (no creatures)', game.settings.peaceful, (peaceful) => game.changeSettings({ peaceful })),
-      note(game.settings.peaceful ? 'Nothing will bother you.' : 'They come out at night and in dark caves. Lamps keep them from appearing nearby.'),
+      withInfo(toggleControl('Peaceful (no creatures)', game.settings.peaceful, (peaceful) => game.changeSettings({ peaceful })), 'Peaceful', () => [
+        para('**Peaceful on:** no creatures at all. Everything else about survival stays, such as hunger and digging.'),
+        para('**Peaceful off:** creatures come out at night and in dark caves. The first nights are gentle. A yellow **!** over one means it is about to attack, so step back!'),
+        para('**To stay safe:** torches and lamps keep them from appearing nearby, and they can\'t open doors. Left click hits them, and a sword or bow helps.'),
+      ]),
     );
   },
 });

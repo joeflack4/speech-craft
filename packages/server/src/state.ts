@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isShaped, isSolid,
+  B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isFarm, isShaped, isSolid,
   type BuildArgs, type Edit, type Plan, type Vec3,
 } from '@speech-craft/shared';
 import { lift, putDown, type Box } from './containers';
@@ -75,6 +75,8 @@ export class GameState {
   /** Blocks raiders broke and nobody has put back, by position (raid-damage.ts). */
   broken = new Map<string, number>();
   nextObject = 1;
+  /** Where crops and tilled soil are, so that growing needn't search the world. */
+  readonly farm = new Set<string>();
   lastObjectId?: string;
   /** The last thing the helper made or moved for each player, for "make it bigger". */
   lastBy = new Map<string, string>();
@@ -110,8 +112,14 @@ export class GameState {
     if (prev === b || !this.world.setBlock(x, y, z, b)) return false;
     tx?.changes.push([x, y, z, prev, b]);
     this.pending.set(key(x, y, z), [x, y, z, b]);
+    if (isFarm(b)) this.farm.add(key(x, y, z)); else this.farm.delete(key(x, y, z));
     this.dirty = true;
     return true;
+  }
+
+  /** The cells changed since the last drain. */
+  changedCells(): Vec3[] {
+    return [...this.pending.values()].map(([x, y, z]): Vec3 => [x, y, z]);
   }
 
   drainEdits(): Edit[] {
@@ -315,6 +323,7 @@ export class GameState {
     // Saves from before there were versions keep the ground they were built on.
     const state = new GameState(data.seed, data.generator ?? 1);
     state.world.apply(data.edits);
+    for (const [x, y, z, b] of data.edits) if (isFarm(b)) state.farm.add(key(x, y, z));
     state.setTime(data.time ?? 0.35);
     state.nextObject = data.nextObject ?? 1;
     state.lastObjectId = data.lastObjectId;

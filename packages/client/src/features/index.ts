@@ -8,6 +8,12 @@ import './raid';
 import './survival';
 import './dropped-items';
 import './tools';
+import './armor';
+import './farming';
 import './block-picker';
 // After the two above, so that E closes a chest without opening something else.
 import './containers';
+import './pip';
+import './lantern';
+// Last, so that it sees what the others did with the mouse.
+import './sounds';

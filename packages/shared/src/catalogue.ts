@@ -1,3 +1,4 @@
+import { CROPS } from './crop-table';
 import type { ActionCall, ActionGroup, ActionSpec, Candidate, ChoiceOption, ParamSpec } from './agent-contract';
 
 const opts = (ids: readonly string[], hints: Record<string, string> = {}): ChoiceOption[] =>
@@ -20,7 +21,7 @@ export const SHAPES = ['flat_square', 'cube', 'circle'] as const;
 export const TIMES = ['morning', 'noon', 'sunset', 'night'] as const;
 export const GIVE_BLOCKS = [
   'grass', 'dirt', 'stone', 'cobble', 'sand', 'log', 'planks', 'leaves', 'glass', 'water', 'brick', 'snow', 'lamp',
-  'wool_white', 'wool_red', 'wool_yellow', 'wool_green', 'wool_blue', 'wool_purple', 'flower',
+  'wool_white', 'wool_red', 'wool_yellow', 'wool_green', 'wool_blue', 'wool_purple', 'flower', 'torch',
   // The blocks before the ores, so that "give me diamond" means the block.
   'coal_block', 'iron_block', 'diamond_block', 'lanternstone_block', 'breezestone_block',
   'coal_ore', 'iron_ore', 'diamond_ore', 'lanternstone_ore', 'breezestone_ore',
@@ -39,7 +40,7 @@ const WORDS: Record<string, string> = {
   wool_white: 'white', wool_red: 'red', wool_yellow: 'yellow', wool_green: 'green', wool_blue: 'blue', wool_purple: 'purple',
   wood: 'wooden, planks', stone: 'cobblestone, rock',
   coal_block: 'coal', iron_block: 'iron', diamond_block: 'diamond', lanternstone_block: 'glowing crystal block', breezestone_block: 'pale stone',
-  lanternstone_ore: 'lanternstone, glowing crystal',
+  lanternstone_ore: 'lanternstone, glowing crystal', torch: 'torches',
 };
 
 const PLAN_WORDS: Record<string, string> = {
@@ -81,6 +82,12 @@ export const CATALOGUE: ActionSpec[] = [
     id: 'add_feature', groups: ['build', 'nature'], title: 'Add a landscape feature', done: 'I added a {feature}', description: 'Add nature or scenery: water, hills, holes, plants, lamp posts and street lights, rainbow.',
     examples: ['add a waterfall here', 'put a lamp post by the house', 'plant a big tree', 'make a pond'],
     params: { feature: { kind: 'choice', label: 'Feature', options: opts(FEATURES, WORDS) }, size, at },
+  },
+  {
+    id: 'plant_field', groups: ['nature', 'build'], title: 'Plant a field', done: 'I planted a field', minProbability: 0.55,
+    description: 'Till the ground and sow a field of crops to eat. Not flowers, trees or a flower garden.',
+    examples: ['plant a field here', 'sow a farm of crops'],
+    params: { crop: { kind: 'choice', label: 'Crop', options: opts(['mixed', ...CROPS.map((c) => c.id)], { mixed: 'No crop was named' }), default: 'mixed' }, at },
   },
   {
     id: 'move_object', groups: ['change'], title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',

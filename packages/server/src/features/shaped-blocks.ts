@@ -1,6 +1,6 @@
-/** Doors are placed, broken and opened as one; gates and trapdoors open; things fall when what holds them goes. */
+/** Doors are placed, broken and opened as one; gates and trapdoors open; doors, ladders and torches fall when what holds them goes. */
 import {
-  B, BLOCKS, FACINGS, FACING_DIR, HEIGHT, canOpen, closedForm, doorPartner, holdsUp, inTheWay, isShaped, isSolid, shapeId,
+  B, BLOCKS, FACINGS, FACING_DIR, HEIGHT, canOpen, closedForm, doorPartner, holdsUp, inTheWay, isShaped, isSolid, looseTorches, shapeId,
   toggled, whyNot, type Edit, type Vec3,
 } from '@speech-craft/shared';
 import { dropItem } from '../dropped-items';
@@ -16,8 +16,19 @@ function give(game: Game, player: GamePlayer, item: string, [x, y, z]: Vec3): vo
   sendBag(game, player);
 }
 
-/** After the block at (x, y, z) changed, takes away the doors standing on it and the ladders hanging on it. */
+/** Takes down the torches left without a floor or a wall by changes to these cells. The player gets them. */
+export function dropTorches(game: Game, player: GamePlayer, cells: readonly Vec3[]): void {
+  for (const cell of cells) {
+    for (const at of looseTorches(game.state.get, cell)) {
+      game.setBlock(...at, B.air);
+      give(game, player, 'torch', at);
+    }
+  }
+}
+
+/** After the block at (x, y, z) changed, takes away what stood on it or hung on it. */
 function fall(game: Game, player: GamePlayer, [x, y, z]: Vec3): void {
+  dropTorches(game, player, [[x, y, z]]);
   const now = game.getBlock(x, y, z);
   const above = game.getBlock(x, y + 1, z);
   const door = BLOCKS[above]?.shape;

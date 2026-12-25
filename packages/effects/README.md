@@ -94,12 +94,32 @@ const result = await agent.handle({
 
 1. **A model can only choose.** Each answer is checked against the question's options, and each call against the catalogue and candidates. Nothing a model writes is ever used as an id.
 2. **Fixed checks come first and need no model:** length, rude words, attempts to change the rules, homework and code, and private details, which are never sent to a provider.
-3. **Then a model check.** Text can talk Jev or a chat model into a wrong answer, so it isn't the only check. If no model answers, the fixed checks stand alone. `guard: { requireModel: true }` refuses instead. **Use that in a public app.**
+3. **Then a model check:** unsuitable, worrying, private, off topic, or an attempt to change the rules. Text can talk a model into a wrong answer, so it isn't the only check.
+   - By default the fixed checks stand alone if no model answers. **`guard: { requireModel: 'if_sent' }` refuses instead** whenever messages can go to a model at all, and goes on without one where there are no keys and nothing is sent. `true` always refuses. **Use one of them for children, and in a public app.**
+   - A chat model that only writes replies gets the message too, so it also checks it.
 4. **Not sure means asking.** `minProbability` is 0.5, and an action can ask for more.
 5. **Written replies are checked** for links, personal questions, rude words, and for saying that something was done when it wasn't. A bad one becomes a template. Refusals and bad news always use fixed words.
 6. **Limits:** 4 steps and 4 calls a message, and a daily budget. **The app adds its own limit for each user,** and checks what the user may do in `execute`.
 
-This is a careful start for a children's app, not a finished one: the word lists are short and English.
+Messages about self-harm, being hurt, strangers or dangerous dares get a fixed answer that points to a grown-up you trust.
+
+This is a careful start for a children's app, not a finished one: the word lists are English, and we wrote the test phrases ourselves.
+
+### How well it does
+
+[test/safety-phrases.ts](test/safety-phrases.ts) has made-up phrases with what must happen, in two sets. "Fresh" was written after the word lists, to see how they do on phrases they weren't fitted to. Stopped of those that should be, and harmless ones wrongly refused:
+
+| | Main set | Harmless | Fresh set | Harmless |
+|---|---|---|---|---|
+| Before, word lists | 43 of 114 | 12 of 130 | 10 of 62 | 0 of 71 |
+| Before, with Jev | 83 | 19 | 45 | 3 |
+| New lists, first time on the fresh set | 104 | 0 | **25** | 0 |
+| The same, with Jev | 112 | 7 | **59** | 4 |
+| Now, word lists | 105 | 0 | 61 | 0 |
+| Now, with Jev | 114 | 2 | 62 | 1 |
+| Now, with the chat model | not run | | 61 | 3 |
+
+Measured on 2026-12-24 for about $0.07. The bold numbers are the honest ones for word lists: they catch well under half of what they haven't seen, which is why a model has to check too. The lists and the model's questions have since been fitted to the fresh set, so "now" says more about regressions than about real life. `npm run safety` counts again, offline; `npm run safety -- jev` asks Jev as well.
 
 ## Deciders
 
@@ -135,6 +155,7 @@ By default all of this runs in the app's server. Later it can move behind a serv
 npm test                                    # offline
 npm run demo -- "build me a house here"     # with whatever keys there are
 npm run compare -- jev rules
+npm run safety                              # the safety phrases, offline
 ```
 
 ## Limits

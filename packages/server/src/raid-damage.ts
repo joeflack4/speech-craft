@@ -2,7 +2,7 @@
  * The blocks raiders broke, kept in the saved world until they are put back. A raid only ever moves a block from the
  * world to this list and repair moves it back, so nothing is lost and no items come from nothing.
  */
-import { B, BLOCKS, closedForm, inTheWay, type Edit, type Vec3 } from '@speech-craft/shared';
+import { B, BLOCKS, closedForm, inTheWay, torchHeld, type Edit, type Vec3 } from '@speech-craft/shared';
 import type { GameState, Transaction, WorldObject } from './state';
 
 export const cellKey = (x: number, y: number, z: number): string => `${x},${y},${z}`;
@@ -39,6 +39,8 @@ export function mend(state: GameState, want: (at: Vec3, block: number) => boolea
       if (half !== undefined) cells.push([...cellOf(other), half]);
     }
     for (const [x, y, z] of cells) done.add(cellKey(x, y, z));
+    // A torch waits until there is something to hold it again.
+    if (shape?.family === 'torch' && !torchHeld(state.get, at, block)) { left++; continue; }
     if (cells.some(([x, y, z]) => state.get(x, y, z) !== B.air) || bodies.some((b) => inTheWay(state.get, cells, b.pos, b.width, b.height))) {
       left += cells.length;
       continue;

@@ -44,7 +44,7 @@ export function launch(game: Game, kind: string, from: Vec3, velocity: Vec3, sho
 /** The first block in the way, by its real shape: an open door has a gap. Water, flowers and plants let it through. */
 function wall(game: Game, from: Vec3, dir: Vec3, length: number): { distance: number; block: Vec3 } | null {
   const solid = {
-    getBlock: (x: number, y: number, z: number) => { const id = game.getBlock(x, y, z); return ['flower', 'plant'].includes(BLOCKS[id]?.kind ?? '') ? B.air : id; },
+    getBlock: (x: number, y: number, z: number) => { const id = game.getBlock(x, y, z); return ['flower', 'plant', 'crop'].includes(BLOCKS[id]?.kind ?? '') ? B.air : id; },
   } as World;
   const hit = raycast(solid, from, dir, length, false);
   if (!hit) return null;

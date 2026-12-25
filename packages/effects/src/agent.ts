@@ -49,6 +49,7 @@ export function createAgent(options: AgentOptions): Agent {
     client: options.client === undefined ? fromEnv!.client : options.client,
     ...(options.help ? { help: options.help } : {}),
     guard: options.guard ?? {},
+    sent: (options.engine === undefined ? fromEnv!.service : options.engine) !== null,
     memory: options.memory ?? new SessionMemory(),
     maxSteps: options.maxSteps ?? 4,
     maxCalls,

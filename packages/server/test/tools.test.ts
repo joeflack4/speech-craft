@@ -3,13 +3,15 @@ import {
   ARROW, B, BOW_USES, TEST_CREATURE, freshVitals, itemDef, shapeId, toggled, type ServerMessage, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
+import { farmDice } from '../src/features/farming';
 import { Game, type GamePlayer } from '../src/game';
 import { addItem, bagOf, countItems } from '../src/inventory';
 import { MAX_PROJECTILES, launch } from '../src/projectiles';
 import { GameState } from '../src/state';
 
 let now = 1_000_000;
-beforeEach(() => { vi.spyOn(Date, 'now').mockImplementation(() => now); });
+// No seeds or saplings turn up by chance while digging here.
+beforeEach(() => { vi.spyOn(Date, 'now').mockImplementation(() => now); farmDice.roll = () => 0.99; });
 afterEach(() => { vi.restoreAllMocks(); });
 
 const FLOOR = 40;

@@ -5,7 +5,8 @@ import {
 } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { css, itemIcon, registerItemIcon } from '../item-icons';
-import { note, settingControls } from '../menu';
+import { para, settingControls, withInfo } from '../menu';
+import { CellLight } from '../light';
 import { hands } from '../remote';
 import { bagCount, held, select, usableBlocks } from './survival';
 import './tools.css';
@@ -38,6 +39,12 @@ const SHAPES: Record<string, { grip: number; head: Dots; light: Dots }> = {
     grip: 9,
     head: [...area(11, 2, 3, 3), ...area(10, 3, 3, 3), [14, 1], [13, 1], [14, 2], [9, 4], [9, 5], [11, 6], [10, 6]],
     light: [[11, 2], [12, 2], [13, 1], [10, 3], [9, 4]],
+  },
+  // A flat blade turned down from the end of a long stick.
+  hoe: {
+    grip: 11,
+    head: [...area(6, 2, 7, 2), ...area(6, 4, 3, 2), ...area(6, 6, 2, 1), [13, 2], [13, 3]],
+    light: line(6, 2, 1, 0, 6),
   },
   sword: {
     grip: 4,
@@ -102,23 +109,31 @@ registerItemIcon('arrow', (ctx) => {
 // ---------- things in hands ----------
 
 /** Whether it is held as a little cube. Shaped blocks look better as their picture. */
-const cubed = (item: ItemDef | undefined) => item?.block !== undefined && !['shape', 'plant'].includes(BLOCKS[item.block].kind);
+const cubed = (item: ItemDef | undefined) => item?.block !== undefined && !['shape', 'plant', 'crop'].includes(BLOCKS[item.block].kind);
 const made = new Map<string, THREE.Object3D>();
+/** An item with a solid shape and a way of being held that are its own, such as a shield. */
+export const heldThings = new Map<string, {
+  make(): THREE.Object3D;
+  own(arm: THREE.Group, item: THREE.Object3D): void;
+  other(id: string, hand: THREE.Group, item: THREE.Object3D): void;
+}>();
 
 /** An item as a solid thing about one block across: a cube for a block, and otherwise its picture made thick. */
 function model(id: string): THREE.Object3D | null {
   const item = itemDef(id);
   if (!item) return null;
+  const own = heldThings.get(id);
+  if (own) return own.make();
   let object = made.get(id);
   if (!object) {
     if (cubed(item)) {
       const def = BLOCKS[item.block!];
-      const faces = [def.side, def.side, def.top, def.bottom, def.side, def.side].map((color) => new THREE.MeshLambertMaterial({ color }));
+      const faces = [def.side, def.side, def.top, def.bottom, def.side, def.side].map((color) => new THREE.MeshLambertMaterial({ color, userData: { shared: true } }));
       object = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), faces);
     } else {
       const { data } = itemIcon(id).getContext('2d')!.getImageData(0, 0, 16, 16);
       const solid = area(0, 0, 16, 16).filter(([x, y]) => data[(y * 16 + x) * 4 + 3] > 100);
-      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1 / 16, 1 / 16, 1 / 12), new THREE.MeshLambertMaterial(), solid.length);
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1 / 16, 1 / 16, 1 / 12), new THREE.MeshLambertMaterial({ userData: { shared: true } }), solid.length);
       const at = new THREE.Matrix4();
       const colour = new THREE.Color();
       solid.forEach(([x, y], i) => {
@@ -142,6 +157,11 @@ const seconds = () => performance.now() / 1000;
 function holding(group: THREE.Group, id: string): THREE.Object3D | null {
   if (group.userData.item !== id) {
     group.userData.item = id;
+    // Copies made to light it go with it.
+    group.traverse((o) => {
+      const material = (o as THREE.Mesh).material;
+      for (const m of Array.isArray(material) ? material : [material]) if (m?.userData.cell) m.dispose();
+    });
     group.clear();
     const object = id ? model(id) : null;
     if (object) group.add(object);
@@ -179,6 +199,7 @@ registerEntityModel(ARROW, (entity) => {
 
 // Your own hand sits just in front of the camera, nearer than any wall can be.
 const view = new THREE.Group();
+const viewLight = new CellLight();
 view.rotation.order = 'YXZ';
 const arm = new THREE.Group();
 const nocked = new THREE.Group();
@@ -209,13 +230,15 @@ function cancelDraw(game: ClientGame): void {
   game.tell('tools:act', { act: '' });
 }
 
-function poseOwn(game: ClientGame): void {
+function poseOwn(game: ClientGame, dt: number): void {
   const now = seconds();
   const id = survival(game) ? held(game)?.item ?? '' : (game.heldBlock !== B.air && blockItem(game.heldBlock)) || '';
   view.visible = !game.me.vitals.dead;
   view.position.set(...game.player.eye);
   view.rotation.set(game.player.pitch, game.player.yaw, 0);
   const item = holding(arm, id);
+  viewLight.at(...game.player.eye, dt);
+  viewLight.on(view);
   if (leftHeld && now - swungAt >= SWING) swungAt = now;
   const swing = swingAngle(now - swungAt);
   const solid = cubed(itemDef(id));
@@ -234,6 +257,7 @@ function poseOwn(game: ClientGame): void {
     item?.rotation.set(0, solid ? 0.6 : Math.PI - 0.12, 0);
     item?.scale.setScalar(solid ? 0.11 : 0.17);
   }
+  if (item) heldThings.get(id)?.own(arm, item);
 }
 
 // ---------- other players ----------
@@ -261,6 +285,7 @@ function poseOthers(): void {
     if (solid) item.position.set(0.05, 0, -0.16);
     else if (state.item === 'bow') item.position.set(0.05, 0.05, -0.05);
     else item.position.set(0.07, 0.28, -0.13);
+    heldThings.get(state.item)?.other(id, hand, item);
   }
 }
 
@@ -280,7 +305,7 @@ registerClientFeature({
     drawing = 0;
     act = '';
   },
-  frame(game) {
+  frame(game, dt) {
     const playing = !game.menuOpen && !game.panelOpen && !game.me.vitals.dead;
     if (!playing) leftHeld = false;
     if (survival(game)) {
@@ -292,7 +317,7 @@ registerClientFeature({
       shownBlock = game.heldBlock;
       game.tell('tools:show', { block: shownBlock });
     }
-    poseOwn(game);
+    poseOwn(game, dt);
     poseOthers();
     const ready = drawing ? bowShot(seconds() - drawing).power : (seconds() - hitAt) / RECHARGE;
     charge.hidden = !survival(game) || (!drawing && ready >= 1);
@@ -337,6 +362,9 @@ registerClientFeature({
 registerMenuSection({
   id: 'tools', title: 'Tools', order: 20,
   render(root, game) {
-    root.append(...settingControls(game, 'tools'), note('In survival, tools slowly wear out and break. Turn this off for younger players.'));
+    root.append(...settingControls(game, 'tools').map((control) => withInfo(control, 'tools that wear out', () => [
+      para('**On:** in survival, each tool and weapon lasts for a number of uses and then breaks. A bar under it shows how much is left, and you get a warning before it breaks. Better materials last longer.'),
+      para('**Off:** tools last forever. Good for younger players.'),
+    ])));
   },
 });
