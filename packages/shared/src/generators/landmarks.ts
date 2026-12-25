@@ -588,8 +588,8 @@ const snowman: Gen = (c) => {
     limb(c, [s * middle, y2, 0], [s * (middle + big), y2 + (s > 0 ? big : 1), 0], 0.5, 0.5, B.log);
     c.set(s * (middle + big), y2 + (s > 0 ? big : 1) + 1, 0, B.fence);
   }
-  disc(head + 1, (u, w) => c.set(u, y3 + head + 1, w, hat));
-  for (let v = 2; v <= head + 2; v++) disc(Math.max(1, head - 1), (u, w) => c.set(u, y3 + head + v, w, v === 2 ? scarf : hat));
+  disc(head + 1, (u, w) => c.set(u, y3 + head, w, hat));
+  for (let v = 1; v <= head + 1; v++) disc(Math.max(1, head - 1), (u, w) => c.set(u, y3 + head + v, w, v === 1 ? scarf : hat));
 };
 
 export const LANDMARKS = {
