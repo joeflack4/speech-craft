@@ -168,7 +168,7 @@ export class Table {
 export const joined = async ({ page }: Seat): Promise<void> => {
   await page.waitForFunction(() => {
     const game = (window as any).speechcraft;
-    return !!game?.world && !!game.player && !!game.game.me.id && document.getElementById('start')!.hidden;
+    return game?.connection === 'in' && !!game.world && !!game.player && document.getElementById('start')!.hidden;
   });
 };
 

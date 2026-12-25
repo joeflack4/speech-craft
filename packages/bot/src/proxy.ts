@@ -12,13 +12,22 @@ export interface Link {
 export async function startProxy(port: number, { delayMs = 0, jitterMs = 0 } = {}) {
   const links: Link[] = [];
   const sockets = new Set<Socket>();
-  /** Passes bytes on late, and always in the order they came. */
+  /**
+   * Passes bytes on late, and always in the order they came. One queue and one timer for each direction: a timer for
+   * each piece could let a later one overtake, which would swap whole messages.
+   */
   const pass = (from: Socket, to: Socket) => {
-    let last = 0;
+    const queue: { at: number; act: () => void }[] = [];
+    let timer: NodeJS.Timeout | undefined;
+    const drain = () => {
+      timer = undefined;
+      while (queue.length && queue[0].at <= Date.now()) queue.shift()!.act();
+      if (queue.length) timer = setTimeout(drain, queue[0].at - Date.now());
+    };
     const send = (act: () => void) => {
       if (!delayMs && !jitterMs) { act(); return; }
-      last = Math.max(last, Date.now() + delayMs + Math.random() * jitterMs);
-      setTimeout(act, last - Date.now());
+      queue.push({ at: Math.max(queue.at(-1)?.at ?? 0, Date.now() + delayMs + Math.random() * jitterMs), act });
+      timer ??= setTimeout(drain, queue[0].at - Date.now());
     };
     from.on('data', (data) => send(() => { if (!to.destroyed) to.write(data); }));
     from.on('end', () => send(() => to.end()));
