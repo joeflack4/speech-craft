@@ -10,7 +10,7 @@ import '../src/features';
 import { boxAt } from '../src/containers';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
-import { chooseTarget, dice } from '../src/features/creatures';
+import { chooseTarget, dice, setTarget } from '../src/features/creatures';
 import { plantAt } from '../src/features/garden';
 import { drops } from '../src/dropped-items';
 import { breakable, repair, startRaid, stopRaid } from '../src/features/raid';
@@ -573,5 +573,46 @@ describe('with the garden mod on', () => {
     expect(w.game.edit(w.ana, [4, UP + 1, -8, dewcup.block])).toBe(true);
     expect(repair(w.game)).toEqual({ fixed: 0, left: 1 });
     expect(plantAt(w.game, [4, UP + 1, -8])).toBeDefined();
+  });
+});
+
+describe('raid settings for the raiders themselves', () => {
+  const first = (values: Record<string, number>) => {
+    const w = world();
+    w.options(values);
+    expect(startRaid(w.game)).toBe(true);
+    w.run(6);
+    return { ...w, raider: w.raiders()[0] };
+  };
+
+  it('multiply their health', () => {
+    const { raider } = first({ health: 200 });
+    expect(raider.maxHp).toBe(creature(raider.kind)!.hp * 2);
+    expect(raider.hp).toBe(raider.maxHp);
+  });
+
+  it('multiply what their blows do', () => {
+    for (const [hits, times] of [[100, 1], [300, 3]]) {
+      const w = first({ hits });
+      w.wall();
+      const harm = vi.spyOn(w.game, 'damagePlayer');
+      const { raider } = w;
+      raider.pos = [w.ana.pos[0] + 1, UP, w.ana.pos[2]];
+      w.run(4);
+      const blows = harm.mock.calls.filter((c) => c[2] === `a ${creature(raider.kind)!.name.toLowerCase()}`);
+      expect(blows.length).toBeGreaterThan(0);
+      expect(blows[0][1]).toBe(creature(raider.kind)!.damage * times);
+    }
+  });
+
+  it('set how close a player must be before they are turned on', () => {
+    for (const [notice, turns] of [[3, false], [12, true]] as const) {
+      const w = first({ notice });
+      const cells = w.wall(-20);
+      const { raider } = w;
+      raider.pos = [w.ana.pos[0], UP, w.ana.pos[2] - 6];
+      setTarget(raider, cells[3]);
+      expect(chooseTarget(w.game, raider)?.player === w.ana).toBe(turns);
+    }
   });
 });

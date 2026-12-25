@@ -75,6 +75,11 @@ export interface SpawnOptions {
   noDrops?: boolean;
   /** Never goes for players or hurts them. */
   leavesPlayers?: boolean;
+  /** Times the usual health and damage. */
+  health?: number;
+  damage?: number;
+  /** How close a player must be to take it off its way to its target. */
+  notice?: number;
 }
 interface Mind {
   /** Appeared by itself, so it counts toward the limits and goes by itself. */
@@ -82,6 +87,8 @@ interface Mind {
   stays: boolean;
   noDrops: boolean;
   leavesPlayers?: boolean;
+  damage?: number;
+  notice?: number;
   goal?: Target;
   target?: Target;
   seenAt: number;
@@ -97,12 +104,15 @@ const mindOf = (e: Entity): Mind => (e.memory.mind ??= { natural: false, stays: 
 /** Makes a creature of a kind. Undefined if the kind isn't one or the world is full. */
 export function spawnCreature(game: Game, kind: string, pos: Vec3, options: SpawnOptions = {}): Entity | undefined {
   if (!creature(kind)) return undefined;
-  const e = game.spawn(kind, pos, { yaw: options.yaw });
+  const maxHp = Math.max(1, Math.round(creature(kind)!.hp * (options.health ?? 1)));
+  const e = game.spawn(kind, pos, { yaw: options.yaw, maxHp });
   if (!e) return undefined;
   const mind = mindOf(e);
   mind.stays = options.stays === true;
   mind.noDrops = options.noDrops === true;
   mind.leavesPlayers = options.leavesPlayers === true;
+  mind.damage = options.damage;
+  mind.notice = options.notice;
   setTarget(e, options.target);
   return e;
 }
@@ -120,18 +130,22 @@ const chest = (t: Target): Vec3 => [t.pos[0], t.pos[1] + t.height * 0.8, t.pos[2
 const sees = (game: Game, e: Entity, t: Target) => game.canSee(game.eyes(e), chest(t));
 const same = (a: Target, b?: Target) => !!b && (a.player ? a.player === b.player : a.entity ? a.entity === b.entity : a === b);
 
+/** What a blow or a spore of this one does. */
+const hits = (e: Entity, c: Creature) => Math.max(1, Math.round(c.damage * (mindOf(e).damage ?? 1)));
+
 /** The one place that decides what a creature goes for. */
 export function chooseTarget(game: Game, e: Entity): Target | undefined {
   const mind = mindOf(e);
-  const range = mind.goal?.alive() ? DISTRACTED : SIGHT;
+  const busy = !!mind.goal?.alive();
+  const range = (t: Target) => (!busy ? SIGHT : t.player ? mind.notice ?? DISTRACTED : DISTRACTED);
   const near = providers.flatMap((provide) => provide(game, e))
     .map((t) => ({ t, d: Math.hypot(...t.pos.map((v, i) => v - e.pos[i])) }))
-    .filter(({ d, t }) => d <= range && t.alive() && !(t.player && mind.leavesPlayers))
+    .filter(({ d, t }) => d <= range(t) && t.alive() && !(t.player && mind.leavesPlayers))
     .sort((a, b) => a.d - b.d);
   for (const { t, d } of near) {
     // Some armor makes a player harder to notice.
     const quiet = t.player ? sneaking(game, t.player) : 1;
-    if (d > range * quiet) continue;
+    if (d > range(t) * quiet) continue;
     const seen = sees(game, e, t);
     if (seen) mind.seenAt = e.age;
     if (seen || d <= HEARD * quiet || (same(t, mind.target) && e.age - mind.seenAt < MEMORY)) return t;
@@ -151,12 +165,12 @@ function throwSpore(game: Game, e: Entity, c: Creature, t: Target): void {
   const { speed, gravity } = c.throws!;
   const time = Math.max(0.3, flat(from, to) / speed);
   const vel: Vec3 = [(to[0] - from[0]) / time, (to[1] - from[1]) / time + (gravity * (time + 1 / 15)) / 2, (to[2] - from[2]) / time];
-  launch(game, SPORE, from, vel, { damage: c.damage, by: { entity: e, cause: `a ${c.name.toLowerCase()}` }, gravity, hurtsPlayers: !mindOf(e).leavesPlayers, spares: 'hostile', flySeconds: 3, stuckSeconds: 0.6 });
+  launch(game, SPORE, from, vel, { damage: hits(e, c), by: { entity: e, cause: `a ${c.name.toLowerCase()}` }, gravity, hurtsPlayers: !mindOf(e).leavesPlayers, spares: 'hostile', flySeconds: 3, stuckSeconds: 0.6 });
 }
 
 function strike(game: Game, e: Entity, c: Creature, t: Target): void {
   if (c.throws) throwSpore(game, e, c, t);
-  else if (gap(e, t) <= c.reach + 0.6 && level(e, t) && sees(game, e, t)) t.hurt(game, c.damage, `a ${c.name.toLowerCase()}`, [...e.pos]);
+  else if (gap(e, t) <= c.reach + 0.6 && level(e, t) && sees(game, e, t)) t.hurt(game, hits(e, c), `a ${c.name.toLowerCase()}`, [...e.pos]);
 }
 
 function wander(game: Game, e: Entity, mind: Mind): void {

@@ -16,6 +16,7 @@ export const RAID_BADGE = 'raid_badge';
 export type RaidOptions = {
   raiders: number; extra: number; waves: number; seconds: number; strength: number;
   damage: boolean; toughness: number; atOnce: number; hunt: boolean;
+  health: number; hits: number; notice: number;
 };
 
 registerFeatureSettings('raid', [
@@ -24,10 +25,13 @@ registerFeatureSettings('raid', [
   { key: 'waves', label: 'Waves', type: 'number', min: 1, max: 5, step: 1, default: 3 },
   { key: 'seconds', label: 'Length', type: 'number', min: 30, max: 600, step: 30, default: 180, unit: 'seconds' },
   { key: 'strength', label: 'Raider strength', type: 'number', min: 50, max: 200, step: 10, default: 100, unit: '%' },
+  { key: 'health', label: 'Raider health', type: 'number', min: 50, max: 300, step: 10, default: 100, unit: '%' },
+  { key: 'hits', label: 'Raider damage', type: 'number', min: 50, max: 300, step: 10, default: 100, unit: '%' },
   { key: 'atOnce', label: 'Most raiders at once', type: 'number', min: 3, max: RAID_MAX_AT_ONCE, step: 1, default: 16 },
   { key: 'damage', label: 'Raiders can damage buildings', type: 'toggle', default: true },
   { key: 'toughness', label: 'How tough blocks are', type: 'number', min: 2, max: 60, step: 2, default: 12 },
   { key: 'hunt', label: 'Raiders go after players (survival)', type: 'toggle', default: true },
+  { key: 'notice', label: 'How close you are when they turn on you (survival)', type: 'number', min: 2, max: 24, step: 1, default: 8, unit: 'blocks' },
 ]);
 
 registerItem({ id: RAID_BADGE, name: 'Brave Badge', colour: 0xffd76a });

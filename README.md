@@ -227,7 +227,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 - **Repair everything** (in the menu and on the result) puts back what raiders broke, free, wherever nothing new has been built. It is saved with the world until you use it. Pip mends a damaged build before moving, changing, removing or undoing it.
 - Raiders leave nothing behind. Winning in survival gives each player a **Brave Badge**, which makes nothing, so raids are no way to farm things.
 - It works in creative too, where raiders only go for buildings. A raid needs **Peaceful** off; the button can switch it off just for the raid.
-- **Developer > Raid** sets the number of raiders and waves, the length, their strength, how tough blocks are, how many come at once, and whether buildings and players are targets.
+- **Developer > Raid** sets the number of raiders and waves, the length, their strength, health and damage, how close a player must be before they turn on them, how tough blocks are, how many come at once, and whether buildings and players are targets.
 
 ## Pip as a helper
 

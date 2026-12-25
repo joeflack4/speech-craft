@@ -246,7 +246,10 @@ function arrivals(game: Game, raid: Raid): void {
   while (raid.queue.length && raid.raiders.size < atOnce) {
     const pos = entry(game, raid, raid.queue[0]);
     if (!pos) return;
-    const entity = spawnCreature(game, raid.queue[0], pos, { stays: true, noDrops: true, leavesPlayers: !hunting(game) });
+    const { health, hits, notice } = options(game);
+    const entity = spawnCreature(game, raid.queue[0], pos, {
+      stays: true, noDrops: true, leavesPlayers: !hunting(game), health: health / 100, damage: hits / 100, notice,
+    });
     if (!entity) return;
     raid.queue.shift();
     raid.spawned++;
