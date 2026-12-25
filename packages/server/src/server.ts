@@ -14,7 +14,7 @@ import { useNameCheck } from './features/animals';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
-import { dropTorches } from './features/shaped-blocks';
+import { dropLoose } from './features/shaped-blocks';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, type GamePlayer } from './game';
@@ -359,8 +359,8 @@ export async function startServer(options: ServerOptions = {}) {
       }
       const bag = room.game.settings.mode === 'survival' ? bagOf(room.game, player) : undefined;
       const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
-      // Pip may have taken away what a torch was fixed to.
-      dropTorches(room.game, player, state.changedCells());
+      // Pip may have taken away what a door, a ladder or a torch was held by.
+      dropLoose(room.game, player, state.changedCells());
       reveal = holdBack(state, outcome.stages, (edits, source) => broadcast(room, { type: 'edits', edits, source }));
       if (bag) sendBag(room.game, player);
       if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
