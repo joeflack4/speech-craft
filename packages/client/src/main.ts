@@ -8,6 +8,7 @@ import { Chunks } from './chunks';
 import { DETAIL_CHOICES, SlowWatch, pixelRatio, viewDistance } from './detail';
 import { Entities } from './entities';
 import './features';
+import { weatherDetail } from './features/weather';
 import { bindFullscreen } from './fullscreen';
 import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
@@ -60,6 +61,7 @@ const slowWatch = new SlowWatch();
 /** True once the first view is all there, so loading isn't taken for slowness. */
 let viewed = false;
 const resize = () => {
+  weatherDetail.low = lowDetail();
   renderer.setPixelRatio(pixelRatio(lowDetail(), devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
