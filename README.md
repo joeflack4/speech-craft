@@ -53,7 +53,7 @@ npm start               # then open http://localhost:8080 in Chrome or Edge
 
 Only this computer can open it. Ctrl+C stops it. This world is saved separately from the app's.
 
-**To let others on your network play,** start it with `HOST=0.0.0.0` (in `.env`, or `$env:HOST='0.0.0.0'; npm start` in PowerShell). It prints the address and an invite code, which the host also sees in the menu (**Esc**). They open the address and type the code. After 30 wrong codes in a minute it stops listening to codes for a while. The code is new each time the server starts, and when somebody is removed. Messages are not encrypted, so only do this on a network you trust. Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those players yet ([what hosting would need](docs/hosting.md)).
+**To let others on your network play,** start it with `HOST=0.0.0.0` (in `.env`, or `$env:HOST='0.0.0.0'; npm start` in PowerShell). It prints the address and an invite code, which the host also sees in the menu (**Esc**). They open the address and type the code. The code is long, stays the same after a restart (it is kept in `browser-code.json` in `DATA_DIR`), and changes when somebody is removed or the host clicks **New code** in the menu. After 30 wrong codes in a minute, wrong ones are told to wait; the right one still gets in. Messages are not encrypted, so only do this on a network you trust. Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those players yet ([what hosting would need](docs/hosting.md)).
 
 **If you played this way before:** the server used to be open to the whole network with no code. Now you must set `HOST=0.0.0.0`, and players need the code. If your `.env` already says `HOST=0.0.0.0`, only the code is new for them.
 
@@ -394,7 +394,7 @@ Each limit is far past what play reaches. Nothing somebody built is thrown away 
 | Players whose bag is remembered by name | 200. A name with an empty bag makes way for a new one |
 | Things from players' bags on the ground | 500. Past that, you keep your bag |
 
-Saves are written to a new file first and then put in place. The save before is kept as `world.json.bak`: if `world.json` is ever damaged, move it aside and rename the copy.
+Saves are written to a new file first and then put in place. The save before is kept as `world.json.bak`. If `world.json` is missing, the copy is loaded; if it is damaged, move it aside and the copy is used. If a save fails, the host is told in the game, and again when saving works.
 
 ## Settings (environment variables, or a `.env` file)
 

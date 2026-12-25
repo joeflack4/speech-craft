@@ -377,18 +377,32 @@ export class GameState {
     };
     writeFileSync(`${file}.tmp`, JSON.stringify(data), { flush: true });
     // The save before this one is kept, to go back to if a disk or a crash spoils the new one.
-    if (existsSync(file)) copyFileSync(file, `${file}.bak`);
+    try {
+      if (existsSync(file)) copyFileSync(file, `${file}.bak`);
+    } catch (err) {
+      // The new save matters more than the older copy.
+      console.error(`could not keep a copy of ${file}:`, (err as Error).message);
+    }
     renameSync(`${file}.tmp`, file);
     this.dirty = false;
   }
 
   static load(dir: string, defaultSeed: number): GameState {
-    let raw: string;
-    try {
-      raw = readFileSync(join(dir, 'world.json'), 'utf8');
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-      return new GameState(defaultSeed);
+    const file = join(dir, 'world.json');
+    const read = (path: string) => {
+      try {
+        return readFileSync(path, 'utf8');
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+        return undefined;
+      }
+    };
+    let raw = read(file);
+    if (raw === undefined) {
+      // Without this an empty world would start, and in time be saved over the copy.
+      raw = read(`${file}.bak`);
+      if (raw === undefined) return new GameState(defaultSeed);
+      console.error(`${file} is missing. The copy from the save before it was loaded.`);
     }
     const data = JSON.parse(raw); // a corrupt save should stop the server, not be silently overwritten
     // Saves from before there were versions keep the ground they were built on.

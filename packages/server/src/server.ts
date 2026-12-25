@@ -16,7 +16,7 @@ import type { PipHealth } from './pip-health';
 import { fixesFor } from './build-limits';
 import { FULL, blockFull } from './caps';
 import { buildContext } from './context';
-import { Guesses, browserAddresses, codeCookie, cookieCode, messageLimit, newCode, onlyHere, tryCode } from './door';
+import { AskLimit, BrowserCode, Guesses, browserAddresses, codeCookie, cookieCode, messageLimit, onlyHere, tryCode } from './door';
 import { findPlace, placeQuestion } from './features/find';
 import { pipTurn } from './features/pip';
 import { FRIEND_PORTS, decodeInvite, encodeInvite, inviteCodes, newKey, relay } from './friends';
@@ -46,6 +46,8 @@ export interface ServerOptions {
   health?: PipHealth;
   /** Where "Invite friends" listens. Tests use 127.0.0.1. */
   friendsHost?: string;
+  /** How often each connection is asked whether it is still there. */
+  pingMs?: number;
 }
 
 interface Player extends GamePlayer {
@@ -53,7 +55,8 @@ interface Player extends GamePlayer {
   /** Whose memory the helper uses for "it". */
   session: string;
   agentBusy: boolean;
-  agentTimes: number[];
+  /** The address of another computer, or undefined for this one. */
+  from?: string;
   budget: number;
   budgetAt: number;
   hasState: boolean;
@@ -85,15 +88,21 @@ interface Room {
   history: Said[];
   /** Helper requests still running. */
   working: number;
+  /** The last save didn't work, and who has been told. */
+  unsaved?: Set<Player>;
 }
 
 const MAX_PLAYERS = 16;
-const AGENT_PER_MINUTE = 20;
 const AGENT_TIMEOUT = 60_000;
 /** Time for the helper to turn and look before the world changes. */
 const LOOK_MS = 600;
 const HIDDEN = "(Pip hid a message. Let's keep it friendly!)";
+/** From other computers, together and from one address. The host's own computer has no limit. */
 const MAX_CONNECTIONS = 64;
+const PER_ADDRESS = 16;
+/** How long one that is turned away has to go. */
+const TURNED_AWAY_MS = 1000;
+const PING_MS = 30_000;
 /** A connection that says nothing for this long is closed. */
 const HELLO_MS = 20_000;
 /** Somebody this far behind on what was sent to them is let go. */
@@ -103,6 +112,10 @@ const RESERVED = /^(__proto__|constructor|prototype)$/i;
 const CODE_PLEASE = 'Type the invite code first. Ask the person who runs the game for it.';
 const CODE_WRONG = "That code isn't right. Ask the person who runs the game.";
 const CODE_WAIT = 'Too many wrong codes. Wait a minute, then try again.';
+const BUSY = 'Too many are connected just now. Try again in a minute.';
+const ELSEWHERE = 'You joined again from somewhere else, so this window has stopped.';
+const NOT_SAVED = "I can't save your world just now. Keep the game open, and ask a grown-up to check that the computer has room.";
+const SAVED_AGAIN = 'Your world is saved again.';
 
 function withTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
@@ -169,19 +182,20 @@ export async function startServer(options: ServerOptions = {}) {
   }
 
   const host = options.host ?? '127.0.0.1';
-  /** What a browser on another computer has to type. A new one each time the server starts, and when a player is removed. */
-  let code = newCode();
+  /** What a browser on another computer has to type. The host can change it, and removing a player does. */
+  const browserCode = new BrowserCode(dataDir);
   const guesses = new Guesses();
+  /** A friend's key is short enough to find by trying, so the limit holds even for the right one. */
+  const keyGuesses = new Guesses(30, 300);
   /** A page on this computer, or one that has the code. */
-  const mayEnter = (req: IncomingMessage) => (isLocal(req) ? 'ok' : parents.switches.friends ? tryCode(guesses, cookieCode(req), code) : 'off');
+  const mayEnter = (req: IncomingMessage) => (isLocal(req) ? 'ok' : parents.switches.friends ? tryCode(guesses, cookieCode(req), browserCode) : 'off');
   const needsCode: express.RequestHandler = (req, res, next) => {
     if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ message: 'Not allowed.' }); return; }
     const may = mayEnter(req);
     if (may === 'ok') next();
     else res.status(may === 'wait' ? 429 : may === 'off' ? 403 : 401).json({ message: may === 'off' ? OFF.friendsHere : may === 'wait' ? CODE_WAIT : CODE_PLEASE });
   };
-  /** Times of each far player's messages to Pip, by address, so that joining again doesn't start over. */
-  const asked = new Map<string, number[]>();
+  const asks = new AskLimit();
 
   const app = express();
   app.disable('x-powered-by');
@@ -200,7 +214,7 @@ export async function startServer(options: ServerOptions = {}) {
     if (!sameOrigin(req.headers.origin, req.headers.host)) { res.status(403).json({ message: 'Not allowed.' }); return; }
     if (!parents.switches.friends) { res.status(403).json({ message: OFF.friendsHere }); return; }
     const given = typeof req.body?.code === 'string' ? req.body.code.slice(0, 40) : '';
-    const tried = tryCode(guesses, given, code);
+    const tried = tryCode(guesses, given, browserCode);
     if (tried !== 'ok') { res.status(tried === 'wait' ? 429 : 401).json({ message: tried === 'wait' ? CODE_WAIT : CODE_WRONG }); return; }
     res.set('Set-Cookie', codeCookie(given)).json({ ok: true });
   });
@@ -245,6 +259,7 @@ export async function startServer(options: ServerOptions = {}) {
     }
   });
   app.delete('/api/friends', (_req, res) => { uninvite(); res.json(hosting()); });
+  app.post('/api/friends/code', (_req, res) => { changeCode(); res.json(hosting()); });
   app.post('/api/stt', needsCode, express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '8mb' }), async (req, res) => {
     const cfg = sttConfig();
     if (!cfg) { res.status(501).json({ error: 'stt_not_configured', message: 'Local speech-to-text is not set up on this server.' }); return; }
@@ -273,24 +288,54 @@ export async function startServer(options: ServerOptions = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024, perMessageDeflate: { threshold: 64 * 1024, serverNoContextTakeover: true, clientNoContextTakeover: true, zlibDeflateOptions: { level: 1 } } });
   /** Null for an address that can't be read. */
   const urlOf = (req: IncomingMessage) => URL.parse(req.url ?? '/', 'http://x');
+  /** Connections from other computers, with their addresses, and those of them that haven't said hello. */
+  const others = new Map<WebSocket, string>();
+  const unnamed = new Set<WebSocket>();
+  /** Those that were pinged and haven't been heard from since. */
+  const unheard = new WeakSet<WebSocket>();
+  const roomFor = (from: string) => others.size < MAX_CONNECTIONS && [...others.values()].filter((a) => a === from).length < PER_ADDRESS;
+  /** Every socket hears its errors from the start: an error that nobody listens for would end the program. */
+  const accept = (req: IncomingMessage, socket: Duplex, head: Buffer, use: (ws: WebSocket) => void) => wss.handleUpgrade(req, socket, head, (ws) => {
+    ws.on('error', () => ws.terminate());
+    ws.on('pong', () => unheard.delete(ws));
+    ws.on('message', () => unheard.delete(ws));
+    use(ws);
+  });
+  const count = (ws: WebSocket, from: string) => {
+    others.set(ws, from);
+    unnamed.add(ws);
+    ws.on('close', () => { others.delete(ws); unnamed.delete(ws); });
+  };
   http.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => socket.destroy());
     const url = urlOf(req);
-    if (!url || wss.clients.size >= MAX_CONNECTIONS) rejectUpgrade(socket, '403 Forbidden');
-    else if (url.pathname === '/ws' && sameOrigin(req.headers.origin, req.headers.host)) {
-      wss.handleUpgrade(req, socket, head, (ws) => {
+    if (url?.pathname === '/ws' && sameOrigin(req.headers.origin, req.headers.host)) {
+      accept(req, socket, head, (ws) => {
         const may = mayEnter(req);
-        if (may === 'ok') onConnection(ws, undefined, isLocal(req) ? undefined : req.socket.remoteAddress ?? '');
-        else turnAway(ws, may === 'off' ? OFF.friendsHere : may === 'wait' ? CODE_WAIT : CODE_PLEASE);
+        const from = isLocal(req) ? undefined : req.socket.remoteAddress ?? '';
+        if (may !== 'ok') turnAway(ws, may === 'off' ? OFF.friendsHere : may === 'wait' ? CODE_WAIT : CODE_PLEASE);
+        else if (from !== undefined && !roomFor(from)) turnAway(ws, BUSY);
+        else {
+          if (from !== undefined) count(ws, from);
+          onConnection(ws, undefined, from);
+        }
       });
-    } else if (url.pathname === '/join' && isLocal(req)) wss.handleUpgrade(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? '', parents));
+    } else if (url?.pathname === '/join' && isLocal(req)) accept(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? '', parents));
     else rejectUpgrade(socket, '403 Forbidden');
   });
+  /** Ends what no longer answers, such as a computer that dropped off the Wi-Fi. */
+  const pinger = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (unheard.has(ws)) ws.terminate();
+      else if (ws.readyState === ws.OPEN) { unheard.add(ws); ws.ping(); }
+    }
+  }, options.pingMs ?? PING_MS);
 
   // ---- friends ----
   let party: { world: string; key: number; http: Server; codes: Hosting['codes']; sockets: Set<WebSocket> } | undefined;
   const hosting = (): Hosting => ({
     world: party?.world ?? null, codes: party?.codes ?? [],
-    ...(!onlyHere(host) && parents.switches.friends ? { browser: { addresses: browserAddresses(host, (http.address() as AddressInfo).port), code } } : {}),
+    ...(!onlyHere(host) && parents.switches.friends ? { browser: { addresses: browserAddresses(host, (http.address() as AddressInfo).port), code: browserCode.code } } : {}),
   });
 
   async function invite(room: Room): Promise<void> {
@@ -300,16 +345,19 @@ export async function startServer(options: ServerOptions = {}) {
     const server = createServer((_req, res) => { res.writeHead(404).end(); });
     const sockets = new Set<WebSocket>();
     server.on('upgrade', (req, socket, head) => {
+      socket.on('error', () => socket.destroy());
       const url = urlOf(req);
+      const from = req.socket.remoteAddress ?? '';
       // Browsers always send an Origin; a friend's game never does.
-      if (url?.pathname !== '/friend' || req.headers.origin || party?.http !== server || wss.clients.size >= MAX_CONNECTIONS) { rejectUpgrade(socket, '403 Forbidden'); return; }
-      if (guesses.tooMany) { rejectUpgrade(socket, '429 Too Many Requests'); return; }
-      if (url.searchParams.get('key') !== String(party.key)) { guesses.miss(); rejectUpgrade(socket, '401 Unauthorized'); return; }
+      if (url?.pathname !== '/friend' || req.headers.origin || party?.http !== server || !roomFor(from)) { rejectUpgrade(socket, '403 Forbidden'); return; }
+      if (keyGuesses.tooMany(from)) { rejectUpgrade(socket, '429 Too Many Requests'); return; }
+      if (url.searchParams.get('key') !== String(party.key)) { keyGuesses.miss(from); rejectUpgrade(socket, '401 Unauthorized'); return; }
       if (url.searchParams.get('v') !== String(PROTOCOL)) { rejectUpgrade(socket, '426 Upgrade Required'); return; }
-      wss.handleUpgrade(req, socket, head, (ws) => {
+      accept(req, socket, head, (ws) => {
         sockets.add(ws);
         ws.on('close', () => sockets.delete(ws));
-        onConnection(ws, room.id, req.socket.remoteAddress);
+        count(ws, from);
+        onConnection(ws, room.id, from);
       });
     });
     let failure: unknown;
@@ -351,7 +399,12 @@ export async function startServer(options: ServerOptions = {}) {
     const edits = room.state.drainEdits();
     if (edits.length) broadcast(room, { type: 'edits', edits, source });
   };
-  const turnAway = (ws: WebSocket, message: string) => { ws.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage)); ws.close(1008, 'refused'); };
+  const turnAway = (ws: WebSocket, message: string) => {
+    ws.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
+    ws.close(1008, 'refused');
+    const gone = setTimeout(() => ws.terminate(), TURNED_AWAY_MS);
+    ws.on('close', () => clearTimeout(gone));
+  };
   const remember = ({ history }: Room, said: Said) => {
     history.push(said);
     if (history.length > 30) history.shift();
@@ -372,13 +425,10 @@ export async function startServer(options: ServerOptions = {}) {
     const quiet = asked.quiet === true || !parents.switches.chat;
     const note = (role: Said['role'], speaker: string, words: string) => remember(room, { role, speaker, text: words, online, ...(quiet ? { only: player.id } : {}) });
     const tellOthers = (msg: ServerMessage) => { if (!quiet) broadcast(room, msg, player.id); };
-    const now = Date.now();
-    player.agentTimes.splice(0, player.agentTimes.length, ...player.agentTimes.filter((t) => now - t < 60_000));
     if (player.agentBusy) { send(player, { type: 'error', message: `${PERSONA.name} is still working on your last request.` }); return; }
-    if (player.agentTimes.length >= AGENT_PER_MINUTE) { send(player, { type: 'error', message: 'Slow down a little! Try again in a minute.' }); return; }
+    if (!asks.take(player.session, player.from)) { send(player, { type: 'error', message: 'Slow down a little! Try again in a minute.' }); return; }
     player.agentBusy = true;
     room.working++;
-    player.agentTimes.push(now);
     // The speaker sees their own words at once. Others only after the checks have passed.
     send(player, { type: 'chat', role: 'user', from: player.name, text });
     const thinking = (detail?: string) => broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'thinking', detail });
@@ -512,31 +562,51 @@ export async function startServer(options: ServerOptions = {}) {
     }
   }
 
-  function leave(room: Room, player: Player): void {
+  /** `replaced`: the same game is coming straight back, so an invitation stays. */
+  function leave(room: Room, player: Player, replaced = false): void {
     if (!room.players.delete(player.id)) return;
     room.game.left(player);
     broadcast(room, { type: 'player_leave', id: player.id });
     broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} left.` });
     if (!room.players.size) save(room);
     // When the host goes, so does the invitation.
-    if (party?.world === room.id && ![...room.players.values()].some(isHost)) uninvite();
+    if (!replaced && party?.world === room.id && ![...room.players.values()].some(isHost)) uninvite();
   }
+
+  /** A new code for browsers. Whoever is still at the door with the old one has to go. */
+  function changeCode(): void {
+    browserCode.renew();
+    for (const ws of unnamed) ws.terminate();
+    if (!onlyHere(host)) console.log(`The new invite code for browsers is ${browserCode.code}`);
+  }
+
+  /** Stops a player's connection at once and takes them out. */
+  function drop(room: Room, player: Player, tell: ServerMessage, replaced = false): void {
+    send(player, tell);
+    player.ws.removeAllListeners('message');
+    player.ws.close(1000, 'gone');
+    const gone = setTimeout(() => player.ws.terminate(), TURNED_AWAY_MS);
+    player.ws.on('close', () => clearTimeout(gone));
+    leave(room, player, replaced);
+  }
+  /** Everybody in every world whose game is this session. */
+  const inSession = (session: string) => [...rooms.values()].flatMap((room) => [...room.players.values()].filter((p) => p.session === session).map((p) => [room, p] as const));
 
   /** Ends a player's visit, and makes new codes so that the old ones don't let them back. Others stay. */
   function remove(room: Room, id: string): void {
     const target = room.players.get(id);
     if (!target || isHost(target)) return;
-    code = newCode();
+    changeCode();
     if (party) {
       const key = (party.key = newKey());
       party.codes = party.codes.map((c) => ({ network: c.network, code: encodeInvite({ ...decodeInvite(c.code)!, key }) }));
     }
-    if (!onlyHere(host)) console.log(`A player was removed. The new code for browsers is ${code}`);
-    target.removed = true;
-    send(target, { type: 'removed' });
-    target.ws.removeAllListeners('message');
-    target.ws.close(1000, 'removed');
-    leave(room, target);
+    // With their other windows.
+    for (const [where, player] of inSession(target.session)) {
+      if (isHost(player)) continue;
+      player.removed = true;
+      drop(where, player, { type: 'removed' });
+    }
   }
 
   /** `invitedTo` is the only world a guest can enter, whatever they ask for. `from`: the address of another computer. */
@@ -547,7 +617,6 @@ export async function startServer(options: ServerOptions = {}) {
     ws.on('close', () => clearTimeout(silent));
     let player: Player | undefined;
     let room: Room;
-    ws.on('error', () => ws.terminate());
     ws.on('message', (data) => {
       if (!allowed()) return;
       const msg = parseClientMessage(data.toString());
@@ -555,7 +624,8 @@ export async function startServer(options: ServerOptions = {}) {
       if (!player) {
         if (msg.type !== 'hello') return;
         clearTimeout(silent);
-        const refuse = (message: string) => { ws.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage)); ws.close(1008, 'refused'); };
+        unnamed.delete(ws);
+        const refuse = (message: string) => turnAway(ws, message);
         try {
           const found = openRoom(invitedTo ?? msg.world ?? MAIN_WORLD);
           if (!found) { refuse('That world is not here any more.'); return; }
@@ -567,9 +637,15 @@ export async function startServer(options: ServerOptions = {}) {
           return;
         }
         const { state, players, spawn } = room;
+        // A game that comes back while its old connection still stands takes that one's place.
+        if (msg.session) {
+          for (const [where, old] of inSession(msg.session)) {
+            if (old.guest === (invitedTo !== undefined) && old.away === away) drop(where, old, { type: 'error', message: ELSEWHERE }, true);
+          }
+        }
         if (players.size >= MAX_PLAYERS) { refuse('That world is full.'); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, agentTimes: from === undefined ? [] : (asked.get(from) ?? asked.set(from, []).get(from)!), budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals() };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, from, budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals() };
         players.set(id, player);
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
@@ -580,6 +656,7 @@ export async function startServer(options: ServerOptions = {}) {
         broadcast(room, { type: 'player_join', player: info(player) }, id);
         broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
         room.game.joined(player);
+        if (isHost(player) && room.unsaved) tellUnsaved(room);
         if (room.game.settings.mode === 'survival' && !remembered(room.game, player)) send(player, { type: 'chat', role: 'system', from: 'game', text: FULL.names });
         if (pipState().mode !== 'full') room.game.tell('pip:state', pipState(), player);
         return;
@@ -643,9 +720,29 @@ export async function startServer(options: ServerOptions = {}) {
     ws.on('close', () => { if (player) leave(room, player); });
   }
 
+  const tellHost = (player: Player, text: string) => send(player, { type: 'chat', role: 'system', from: 'game', text });
+  /** Once for each host. */
+  function tellUnsaved(room: Room): void {
+    for (const p of room.players.values()) {
+      if (!isHost(p) || room.unsaved!.has(p)) continue;
+      room.unsaved!.add(p);
+      tellHost(p, NOT_SAVED);
+    }
+  }
+
   function save(room: Room): void {
     if (!room.state.dirty) return;
-    try { worlds.save(room.id, room.state); } catch (err) { console.error('autosave failed:', err); }
+    try {
+      worlds.save(room.id, room.state);
+    } catch (err) {
+      console.error('autosave failed:', err);
+      room.unsaved ??= new Set();
+      tellUnsaved(room);
+      return;
+    }
+    if (!room.unsaved) return;
+    room.unsaved = undefined;
+    for (const p of room.players.values()) if (isHost(p)) tellHost(p, SAVED_AGAIN);
   }
   const saveAll = () => {
     for (const room of rooms.values()) {
@@ -667,11 +764,14 @@ export async function startServer(options: ServerOptions = {}) {
     port: (http.address() as AddressInfo).port,
     address: (http.address() as AddressInfo).address,
     /** For browsers on other computers, and where they go if they may come. */
-    get code() { return code; },
+    get code() { return browserCode.code; },
+    /** Writes out what has changed, as the timer does. */
+    saveAll,
     addresses: onlyHere(host) ? [] : browserAddresses(host, (http.address() as AddressInfo).port),
     async close(): Promise<void> {
       clearInterval(autosave);
       clearInterval(ticker);
+      clearInterval(pinger);
       uninvite();
       for (const client of wss.clients) client.terminate();
       wss.close();

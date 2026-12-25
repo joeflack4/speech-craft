@@ -15,7 +15,7 @@ Speech Craft is made to run on your own computer and a network you trust. Nothin
 - Behind a proxy, "a page on this computer" must not be worked out from the address: the proxy may be on the same computer. Today a request only counts as local if the `Host` name is `localhost` too, so check that the proxy passes on the public name. Parent switches and the Developer menu then need another way to know the owner.
 - The invite code cookie needs `Secure`.
 - One code for everyone is not enough for strangers: accounts, or a code for each player, and bags tied to them rather than to names.
-- The limit of 30 wrong codes a minute is shared, so one guesser can keep everybody out for a minute. Count by address.
+- The right browser code always gets in, so it rests on the code being too long to guess. Behind a proxy every player seems to come from one address, so the limits by address (16 connections, 80 messages to Pip a minute, 30 wrong friends' keys) need the address the proxy passes on.
 - Model limits for each player or family, not one for the server.
 - Backups somewhere else than the server's disk.
 

@@ -15,6 +15,8 @@ export class Friends {
   constructor(private readonly remove: (id: string) => void) {
     $('invite').onclick = () => void this.ask('POST');
     $('uninvite').onclick = () => void this.ask('DELETE');
+    // Those playing stay; the old code lets nobody else in.
+    $('newcode').onclick = () => void this.ask('POST', '/api/friends/code');
   }
 
   /** Called on entering a world. Players in a browser on another computer can't invite, so they don't see this. */
@@ -60,13 +62,13 @@ export class Friends {
     }));
   }
 
-  private async ask(method: 'GET' | 'POST' | 'DELETE'): Promise<void> {
+  private async ask(method: 'GET' | 'POST' | 'DELETE', path = '/api/friends'): Promise<void> {
     const button = $<HTMLButtonElement>('invite');
     button.disabled = true;
     $('friendproblem').textContent = '';
     try {
-      const res = await fetch('/api/friends', {
-        method, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ world: this.world }) } : {}),
+      const res = await fetch(path, {
+        method, ...(method === 'POST' && path === '/api/friends' ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ world: this.world }) } : {}),
       });
       const answer = await res.json();
       if (res.ok) this.hosting = answer;

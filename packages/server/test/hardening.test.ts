@@ -91,12 +91,13 @@ describe('the browser version', () => {
     expect((await play(server.port, 'Far', '/ws', far)).welcome).toMatchObject({ host: false });
   });
 
-  it('stops answering after many wrong codes, even with the right one', async () => {
+  it('stops answering wrong codes after many, and still lets the right one in', async () => {
     const { server } = await start();
     const type = (code: string) => call(server.port, '/api/code', FAR, JSON.stringify({ code }));
     for (let i = 0; i < 30; i++) expect((await type('0000-0000-0000')).status).toBe(401);
-    expect((await type(server.code)).status).toBe(429);
-    expect((await call(server.port, '/api/worlds', cookie(server.code))).status).toBe(429);
+    expect((await type('0000-0000-0000')).status).toBe(429);
+    expect((await type(server.code)).status).toBe(200);
+    expect((await call(server.port, '/api/worlds', cookie(server.code))).status).toBe(200);
   });
 });
 
