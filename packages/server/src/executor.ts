@@ -66,6 +66,7 @@ function generateClear(state: GameState, recipe: Recipe, ctx: TurnContext): { ce
 }
 
 const centreOf = (o: WorldObject): Vec3 => [o.center[0] + 0.5, (o.min[1] + o.max[1]) / 2, o.center[1] + 0.5];
+const an = (what: string) => `${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what}`;
 const label = (s: string) => s.replace('wool_', '').replace(/_/g, ' ');
 
 type Box = { min: Vec3; max: Vec3 };
@@ -348,7 +349,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       state.lastBy.set(player, obj.id);
       const size = ['tiny ', 'small ', '', 'big ', 'huge '][recipe.args.size - 1];
       const what = `${size}${name}`;
-      ok(replaced ? `I rebuilt it as a ${what}` : `I built a ${what}${ref ? ` next to the ${ref.name}` : ''}`, { objectId: obj.id, position: centreOf(obj) });
+      ok(replaced ? `I rebuilt it as ${an(what)}` : `I built ${an(what)}${ref ? ` next to the ${ref.name}` : ''}`, { objectId: obj.id, position: centreOf(obj) });
     };
     const spotFor = (id: unknown): Vec3 => (call.near && !ref && 'candidate' in call.near ? place(call.near.candidate) : undefined) ?? place(id)!;
 
@@ -418,7 +419,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
           for (let size = wanted.size - 1; size >= 1; size--) {
             if (!affords(bag, planCells(state, ctx, plan, { ...wanted, size }), state.get)) continue;
             const word = size === 1 ? 'tiny ' : size === 2 ? 'small ' : '';
-            return `. I do have enough for a ${word}one: ask me to "build a ${word}${planName(plan, wanted.material)}"`;
+            return `. I do have enough for ${an(`${word}one`)}: ask me to "build ${an(`${word}${planName(plan, wanted.material)}`)}"`;
           }
           return '';
         };

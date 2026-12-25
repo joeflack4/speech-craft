@@ -32,7 +32,9 @@ export async function run() {
   await game.closeMenu();
 
   await game.say('Planting');
-  for (const [name, dx, dz] of [['Breezebell', -2, -3], ['Breezebell', 2, -3], ['Rootknot', 0, -3]]) {
+  for (const [name, dx, dz] of [['Breezebell', -2, -3], ['Rootknot', 0, -3], ['Breezebell', 2, -3]]) {
+    // The same plant can be put down again after a short wait.
+    if (dx === 2) await sleep(5500);
     await choose(game, name);
     await take(game, name);
     await putOn(game, [X + dx, Y - 1, Z + dz], `A ${name} is planted`);
