@@ -72,6 +72,10 @@ export class Game {
   say(text) {
     console.log(`  ${this.name ? `[${this.name}] ` : ''}${text.replace(/\n/g, ' | ')}`);
     this.strip = text;
+    return this.caption(text);
+  }
+
+  caption(text) {
     return this.page.evaluate((t) => {
       let strip = document.getElementById('playtest');
       if (!strip) {
@@ -92,7 +96,8 @@ export class Game {
       return c?.player && c.stats().chunks > 0 && c.stats().pending === 0;
     }, null, { timeout: 45000 });
     await this.waitFor(() => window.speechcraft.player.onGround || window.speechcraft.player.flying);
-    if (this.strip) await this.say(this.strip);
+    // A reload took the strip away.
+    if (this.strip) await this.caption(this.strip);
   }
 
   /** Waits until `fn` is true in the page. */
