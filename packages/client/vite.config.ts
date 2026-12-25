@@ -6,7 +6,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': target,
+      // Not the shorthand, which changes the Host: the server takes only its own page for the host's.
+      '/api': { target },
       '/ws': { target, ws: true },
     },
   },
