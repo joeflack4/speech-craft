@@ -11,6 +11,18 @@ export interface Session {
   offer?: { call: ActionCall; at: number };
 }
 
+/** What is worth keeping over a restart: ids and kinds, never anything that was said. */
+export interface Kept {
+  /** The id of the thing "it" means. */
+  it?: string;
+  /** The last call, for "make it bigger". */
+  last?: ActionCall;
+}
+
+const ID = /^[\w:@.,-]{1,60}$/;
+/** Anything longer isn't kept. */
+const MAX_KEPT = 600;
+
 export interface MemoryOptions {
   maxSessions?: number;
   /** Messages kept for each session, for apps that send no history. */
@@ -81,6 +93,35 @@ export class SessionMemory {
   say(id: string, ...entries: HistoryEntry[]): void {
     const session = this.get(id);
     session.history = [...session.history, ...entries].slice(-(this.options.maxHistory ?? 12));
+  }
+
+  keep(id: string): Kept {
+    const session = this.sessions.get(id);
+    const it = session?.refs.object?.id;
+    const call = session?.last?.call;
+    const kept: Kept = it && ID.test(it) ? { it } : {};
+    const plain = (v: unknown) => (typeof v === 'string' ? ID.test(v) : v === null || typeof v === 'number' || typeof v === 'boolean');
+    if (call && ID.test(call.action) && Object.entries(call.params).every(([name, v]) => ID.test(name) && plain(v))) {
+      const last: ActionCall = { action: call.action, params: { ...call.params }, ...(call.defaulted ? { defaulted: call.defaulted.filter((n) => Object.hasOwn(call.params, n)) } : {}) };
+      if (JSON.stringify(last).length <= MAX_KEPT) kept.last = last;
+    }
+    return kept;
+  }
+
+  /** Puts back what was kept, for a session that has nothing yet. */
+  restore(id: string, { it, last }: Kept): void {
+    if (this.sessions.has(id) || (!it && !last)) return;
+    const session = this.get(id);
+    if (it) session.refs.object = { id: it, at: this.now() };
+    if (last) session.last = { call: structuredClone(last), said: [last.action, ...Object.values(last.params).filter((v) => v !== null)].join(' ').replace(/_/g, ' ') };
+  }
+
+  /** For one turn: "it" means this, unless it already means something. Call what comes back to take it away again. */
+  lend(id: string, refType: string, ref: string): () => void {
+    const { refs } = this.get(id);
+    if (refs[refType]) return () => {};
+    const lent = (refs[refType] = { id: ref, at: this.now() });
+    return () => { if (refs[refType] === lent) delete refs[refType]; };
   }
 
   private now(): number {
