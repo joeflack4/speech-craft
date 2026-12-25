@@ -118,12 +118,12 @@ describe('a chat model', () => {
   });
   it('is not asked after its daily budget, and nobody is told', async () => {
     const f = chat({ reply: 'Hey!', emote: 'happy' });
-    const agent = createAgent({ actions: VOXEL_ACTIONS, deciders: [], client: new ChatClient({ apiKey: 'k', fetch: f, budget: new DailyBudget({ maxCallsPerDay: 1 }) }), engine: null });
+    const agent = createAgent({ actions: VOXEL_ACTIONS, deciders: [], client: new ChatClient({ apiKey: 'k', fetch: f, budget: new DailyBudget({ maxCallsPerDay: 2 }) }), engine: null }); // The check and the reply.
     expect((await agent.handle(turn('hello'))).reply).toBe('Hey!');
     const second = await agent.handle(turn('hello'));
     expect(second.reply).toMatch(/^Hi, I'm Pip!/);
     expect(second.reply).not.toMatch(/budget|limit/);
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(f).toHaveBeenCalledTimes(2);
   });
   it('splits only into the user\'s own words', async () => {
     const run = async (steps: string[]) => (await talking({ steps, reply: 'Okay!' }).handle(turn('I would like a lovely house for me plus a pond for the ducks after that'))).trace.find((t) => t.stage === 'segment' && t.answer)!;

@@ -192,7 +192,7 @@ describe('safety', () => {
     const guard: Decider = { name: 'g', isModel: true, ask: async (qs) => ({ answers: Object.fromEntries(qs.map((q) => [q.id, q.kind === 'yesno' ? { value: true, probability: 0.95 } : { value: 'build_structure', probability: 1 }])) }) };
     let ran = 0;
     const result = await offline({ deciders: [guard], execute: () => { ran++; } }).handle(turn('build a house here'));
-    expect(result).toMatchObject({ calls: [], blocked: { reason: 'unsafe' } });
+    expect(result).toMatchObject({ calls: [], blocked: { reason: 'care' } }); // The most serious of them.
     expect(ran).toBe(0);
   });
   it('can insist on a model check', async () => {

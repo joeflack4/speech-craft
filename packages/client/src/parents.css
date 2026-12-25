@@ -1,0 +1,16 @@
+#forparents { z-index: 20; }
+#forparents p, #forparents li { font-size: 16px; line-height: 1.45; }
+#forparents label { flex-wrap: nowrap; }
+#parentsopen { margin-top: 10px; }
+#forparents ul { margin: 6px 0; padding-left: 22px; }
+#forparents .sum { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.08); font-size: 17px; }
+#forparents .sum input { width: 90px; }
+#forparents .wrong { flex-basis: 100%; margin: 0; color: #ffb3c4; }
+#forparents a { color: #9fd8ff; }
+#forparents .under { margin-left: 30px; }
+#listening { top: 54px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-radius: 14px; background: #b3183f; font-size: 20px; font-weight: 700; pointer-events: none; }
+#listening::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: #fff; animation: breathe 0.9s ease-in-out infinite alternate; }
+#listening small { display: block; font-weight: 400; font-size: 14px; }
+.no-voice #mic, .no-voice #voicerow, .no-friends #joinfriend, .no-friends #invite { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #listening::before { animation: none; } }
+#forparents input[type=checkbox] { flex: none; }

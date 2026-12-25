@@ -152,6 +152,7 @@ export interface Decision {
   trace: TraceEntry[];
 }
 
+/** `option` is empty if the same goes for all of them. */
 export interface Limited { action: string; param: string; option: string; reason: string }
 
 export interface Reply {

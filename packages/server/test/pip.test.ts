@@ -144,7 +144,7 @@ describe('fighting beside the player', () => {
     expect(bob.vitals.hp).toBe(bob.vitals.maxHp);
     const turn = a.turn('attack Bob');
     expect(turn.candidates).toContainEqual({ id: 'foe:player:p2', refType: 'creature', label: 'Bob, a player' });
-    expect(a.attack('foe:player:p2')).toMatchObject({ ok: false, message: 'Bob is a friend! I only fight creatures' });
+    expect(turn.pip!.act('attack', { target: 'foe:player:p2' })).toMatchObject({ ok: false, message: 'Bob is a friend! I only fight creatures' });
   });
 
   it('refuses kindly to hit a build, which is only on the list when fighting is spoken of', () => {

@@ -125,7 +125,7 @@ export async function accept(chain: DeciderChain, input: StepInput, intent: Answ
   const param = blockedParam(limits, spec);
   if (param) {
     const reasons = Object.entries(reasonsFor(limits, spec.id, param));
-    if (new Set(reasons.map(([, why]) => why)).size === 1) return limitedTo(spec.id, param, reasons[0]![0], reasons[0]![1]);
+    if (new Set(reasons.map(([, why]) => why)).size === 1) return limitedTo(spec.id, param, '', reasons[0]![1]);
   }
   return fill(chain, input, spec, trace, extra);
 }

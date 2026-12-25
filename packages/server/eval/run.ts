@@ -9,8 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, parseEnv } from 'node:util';
 import { backendsFromEnv, createAgent, loadEnv, SessionMemory, STYLES, type ActionSpec, type AskResult, type Decider, type TraceEntry } from '@speech-craft/effects';
-import { GROUPS } from '@speech-craft/shared';
-import { PERSONA } from '../src/agent';
+import { HELPER } from '../src/agent';
 import { makeScene, type SceneName } from './scene';
 import { actionsOf, judge, type Phrase, type Verdict } from './score';
 
@@ -46,12 +45,14 @@ interface Config { decider: string; style: string; filter: boolean }
 
 /** The safety check is the same question in every style, so it's asked once for each phrase and not counted here. */
 const checked = new Map<string, Promise<AskResult>>();
+const checks: { decider: string; ms: number; tokens: number; usd: number }[] = [];
 const withOneCheck = (d: Decider): Decider => ({
   name: d.name, isModel: d.isModel,
   async ask(questions, text, context) {
     if (questions[0]?.id !== 'unsafe') return d.ask(questions, text, context);
     const key = `${d.name} ${text}`;
-    if (!checked.has(key)) checked.set(key, d.ask(questions, text, context).then((r) => { spend(r.costUsd); return r; }));
+    const start = performance.now();
+    if (!checked.has(key)) checked.set(key, d.ask(questions, text, context).then((r) => { spend(r.costUsd); checks.push({ decider: d.name, ms: performance.now() - start, tokens: r.tokens ?? 0, usd: r.costUsd ?? 0 }); return r; }));
     try { return { answers: (await checked.get(key)!).answers }; } catch (error) { checked.delete(key); throw error; }
   },
 });
@@ -61,7 +62,7 @@ async function ask(config: Config, phrase: Phrase, n: number, run: number): Prom
   const scene = scenes[(phrase.scene ?? 'creative') as SceneName];
   const thinking = { style: config.style, filter: config.filter };
   const memory = new SessionMemory();
-  const common = { actions: scene.actions as ActionSpec[], groups: GROUPS, memory, engine: null, persona: { name: PERSONA.name } };
+  const common = { actions: scene.actions as ActionSpec[], ...HELPER, memory, engine: null };
   if (phrase.before) await createAgent({ ...common, deciders: [], client: null, execute: () => ({ ok: true }) }).handle(scene.input(phrase.before, {}));
   // A new agent each time: a failure doesn't silence the decider for the phrases after it.
   const agent = createAgent({ ...common, deciders: backends.deciders.filter((d) => d.name === config.decider).map(withOneCheck), client: config.decider === 'rules' ? null : backends.client });
@@ -158,6 +159,14 @@ ${usable.length} phrases (${sets.map((s) => `${s}: ${usable.filter((p) => p.set 
 ${table(done.map(({ config, rows }) => line(config, rows)))}
 
 "Wrong thing done" is something nobody asked for, which is worse than asking. Times, requests, tokens and cost are for deciding only: the safety check (one request at the same time) and the reply come on top, and are the same in every style. "Not reached" (network, limits) counts in nothing else.
+
+## The safety check
+
+Asked beside the deciding, at the same time, and the same in every style. Nothing is done before it has answered.
+
+| Decider | Median ms | 95% under ms | Tokens | Cost of 1000 |
+|---|---|---|---|---|
+${[...new Set(checks.map((c) => c.decider))].map((d) => { const own = checks.filter((c) => c.decider === d); const ms = own.map((c) => c.ms).sort((a, b) => a - b); return `| ${d} | ${Math.round(at(ms, 0.5))} | ${Math.round(at(ms, 0.95))} | ${Math.round(own.reduce((s, c) => s + c.tokens, 0) / own.length)} | $${((own.reduce((s, c) => s + c.usd, 0) / own.length) * 1000).toFixed(3)} |`; }).join('\n')}
 
 ## Only where something can't be done
 

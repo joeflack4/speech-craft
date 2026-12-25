@@ -3,9 +3,12 @@
 Each has the default used for now.
 
 ## Safety and privacy
-1. With keys set, typed and spoken requests go to TypeSafe and Hugging Face. Is that fine for a children's game, or should there be a parent switch? *Now: on whenever keys are present; noted in the README.*
-2. In Chrome and Edge, browser speech recognition sends audio online. Should voice default to local whisper? *Now: browser first, local as a menu choice; the desktop app is always local.*
-3. Should the helper refuse to act when no model can check a message (`requireModel`)? *Now: no, the fixed checks stand alone. Turn it on before any public release.*
+1. ~~Is it fine that requests go to TypeSafe and Hugging Face, or should there be a parent switch?~~ **Done:** "For parents" has a switch, and nothing is sent before a grown-up has said yes to a notice. Still open: **TypeSafe's privacy policy says its services aren't for under-18s.** Ask them, or use another model for children? See the [privacy review](privacy-review.md).
+2. ~~Should voice default to local whisper?~~ **Done:** local first; the browser's service only after a yes.
+3. ~~Should the helper refuse when no model can check a message?~~ **Done:** yes, whenever messages can go to a model. Without keys, Pip goes on with the offline rules.
+11. The yes in the notice is behind a sum, like the switches. Right, or should a child be able to agree alone? *Now: a sum; "No" needs none.*
+12. All four switches start on. Should chat and friends start off for new installs? *Now: on, because joining needs a code and rude or private chat is hidden. The UK Children's Code would lean to off.*
+13. Should whisper come with the installer, so that voice works without setting anything up?
 
 ## Play
 4. Should "undo" be able to undo another player's helper builds? *Now: only your own.*

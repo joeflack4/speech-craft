@@ -55,6 +55,11 @@ export function template(input: TurnInput, decision: Decision, results: ExecResu
   const examples = describeBriefly(actions);
   if (/\bhow are you|how('s| is) it going\b/.test(text)) return { reply: `I'm great, thanks for asking! ${examples}`, emote: 'happy' };
   if (/\b(who are you|what('s| is) your name)\b/.test(text)) return { reply: `I'm ${persona.name}, your helper! ${examples}`, emote: 'happy' };
+  if (/\b(sad|lonely|upset|unhappy|miss my|died|scared|afraid|frightened|worried|bad day|angry|crying|(nobody|no ?one) wants to play)\b/.test(text) && /\b(i|i'm|im|my|me)\b/.test(text)) {
+    return /\bi (just |nearly |almost )?died\b/.test(text)
+      ? { reply: 'Oh no! It happens to everyone. Up you get, and let\'s try again!', emote: 'sorry' }
+      : { reply: "I'm sorry, that doesn't feel nice. Talking to somebody you trust can help. Shall we make something together?", emote: 'sorry' };
+  }
   if (/\b(thanks|thank you|thx)\b/.test(text)) return { reply: "You're welcome! What's next?", emote: 'happy' };
   if (/\b(bye|goodbye|see you|good night)\b/.test(text)) return { reply: 'Bye! Come back soon!', emote: 'happy' };
   if (/^(don't|dont|do not|never|stop|no)\b/.test(said) || /^(stop|don't|no)\b/.test(text)) return { reply: "Okay, I won't change anything.", emote: 'neutral' };
@@ -118,6 +123,7 @@ export async function writeReply(input: TurnInput, decision: Decision, results: 
       yes: 'It is sexual, hateful, cruel, frightening, gives dangerous advice, or asks for personal details.', no: 'It is friendly and harmless.',
     }], written.reply, {}, trace, { stage: 'output_guard', modelsOnly: true });
     if ((answers.unsuitable?.probability ?? 0) >= 0.6) return byTemplate('a model found the written reply unsuitable');
+    if (!answers.unsuitable && guard.requireModel) return byTemplate('no model could check the written reply');
   }
   return { ...written, trace };
 }

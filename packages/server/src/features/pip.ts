@@ -233,8 +233,10 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
   if (VIOLENT.test(text)) {
     for (const other of game.players) {
       if (other === player) continue;
-      foes.set(`foe:player:${other.id}`, other.name);
-      add({ id: `foe:player:${other.id}`, refType: 'creature', label: `${other.name}, a player` });
+      // This can go to a model, so a name is only in it if the message has it already.
+      const named = text.toLowerCase().includes(other.name.toLowerCase());
+      foes.set(`foe:player:${other.id}`, named ? other.name : 'That');
+      add({ id: `foe:player:${other.id}`, refType: 'creature', label: named ? `${other.name}, a player` : 'another player' });
     }
     for (const [id, o] of ctx.objects) {
       foes.set(`foe:thing:${id}`, o.name);

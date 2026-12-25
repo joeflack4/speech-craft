@@ -1,5 +1,6 @@
 import type { ChatClient } from './chat.js';
 import { DeciderChain, type AskContext, type Decider } from './decider.js';
+import { LlmDecider } from './deciders/llm.js';
 import { describeBriefly } from './describe.js';
 import { checkText, checkWithModel, refusal, type BlockReason, type GuardOptions } from './guard.js';
 import { SessionMemory } from './memory.js';
@@ -24,6 +25,8 @@ export interface PipelineOptions {
   /** Writes replies and helps to split requests. Null: templates and rules only. */
   client: ChatClient | null;
   guard: GuardOptions;
+  /** Messages also go to a service outside this process. */
+  sent?: boolean;
   /** The answer to "what can you do?". */
   help?: string;
   memory: SessionMemory;
@@ -52,8 +55,11 @@ export const sessionOf = (input: TurnInput) => input.sessionId ?? input.speaker;
 /** The agent, running inside the app's own server. */
 export class LocalEngine implements TurnEngine {
   private readonly chain: DeciderChain;
+  /** Who checks messages. Where the chat model only writes replies, it still gets the message, so it checks it too. */
+  private readonly checkers: DeciderChain;
   constructor(private readonly options: PipelineOptions) {
     this.chain = new DeciderChain(options.deciders);
+    this.checkers = this.chain.hasModel || !options.client ? this.chain : new DeciderChain([new LlmDecider(options.client)]);
   }
 
   async decide(given: TurnInput, onProgress: OnProgress = () => {}): Promise<Decision> {
@@ -82,7 +88,7 @@ export class LocalEngine implements TurnEngine {
     // At the same time, to save a second. Nothing that comes out of it is used before the check says yes.
     const guardTrace: TraceEntry[] = [];
     const [bad, planned] = await Promise.all([
-      checkWithModel(this.chain, persona, input.text, context, guard, guardTrace),
+      checkWithModel(this.checkers, persona, input.text, context, guard, guardTrace, this.options.sent),
       this.plan(input, context, session.last?.call, client, onProgress),
     ]);
     trace.push(...guardTrace, ...planned.trace);
@@ -181,7 +187,7 @@ export class LocalEngine implements TurnEngine {
     if (decision.kind === 'blocked') {
       const reason = (decision.blocked?.reason ?? 'off_topic') as BlockReason;
       // Not kept in the history: a refused text shouldn't reach a model with the next message.
-      return { reply: refusal(reason, persona, describeBriefly(actions)), emote: reason === 'care' ? 'sorry' : reason === 'empty' ? 'confused' : 'neutral', trace: [{ stage: 'reply', decider: 'template', note: `refused: ${reason}` }] };
+      return { reply: refusal(reason, persona, describeBriefly(actions)), emote: ['care', 'danger', 'stranger', 'unchecked'].includes(reason) ? 'sorry' : reason === 'empty' ? 'confused' : 'neutral', trace: [{ stage: 'reply', decider: 'template', note: `refused: ${reason}` }] };
     }
     const { help } = this.options;
     const reply = await writeReply(input, decision, results, { actions, persona, chain: this.chain, client, guard, ...(help ? { help } : {}) });
