@@ -16,6 +16,7 @@ import { drawMenuSections } from './menu';
 import { setBrightness } from './light';
 import { Music } from './music';
 import { Outline } from './outline';
+import { capture, LookFilter } from './pointer';
 import { Player } from './player';
 import { Remotes } from './remote';
 import { ForParents, isHere } from './parents';
@@ -202,9 +203,11 @@ const panelOpen = () => !$('panel').hidden;
 const dead = () => vitals.vitals.dead;
 const playing = () => joined && !menuOpen() && $('start').hidden && !chatOpen() && !panelOpen() && !dead() && !parents.isOpen;
 
+const look = new LookFilter();
+
 function lock(): void {
   // Refused in some embedded browsers; keyboard controls still work there.
-  try { void Promise.resolve(canvas.requestPointerLock()).catch(() => {}); } catch { /* ignore */ }
+  capture(canvas, (mode) => look.start(mode));
 }
 
 /** True when we let go of the mouse ourselves, so that is not taken as "open the menu". */
@@ -237,10 +240,19 @@ $('chatform').addEventListener('submit', (e) => {
   closeChat(!parents.isOpen);
 });
 
-function setMenu(open: boolean): void {
+/**
+ * Set when Esc closed something. The browser lets go of the mouse again when Esc comes up, which used to open
+ * the menu straight away, so the mouse is captured once the key is up instead.
+ */
+let captureOnEscUp = false;
+/** When that Esc came up. Losing the mouse right after it is the same key press, not a new wish for the menu. */
+let escUpAt = -Infinity;
+
+function setMenu(open: boolean, byEsc = false): void {
   keys.clear();
   $('menu').hidden = !open;
   if (open) release();
+  else if (byEsc) captureOnEscUp = true;
   else if (!panelOpen()) lock();
 }
 
@@ -293,13 +305,14 @@ const clientGame: ClientGame = {
     panelClosed = onClose;
     release();
   },
-  closePanel() {
+  closePanel(byEsc = false) {
     if (!panelOpen()) return;
     $('panel').hidden = true;
     const closed = panelClosed;
     panelClosed = undefined;
     closed?.();
-    if (!dead() && !menuOpen()) lock();
+    if (byEsc) captureOnEscUp = true;
+    else if (!dead() && !menuOpen()) lock();
   },
 };
 
@@ -349,9 +362,9 @@ const codeOf = (e: KeyboardEvent): string => (e.code === 'Tab' ? 'KeyE' : e.code
 
 addEventListener('keydown', (e) => {
   if (!joined || !$('start').hidden || dead()) return;
-  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true))) e.preventDefault(); return; }
-  if (chatOpen()) { if (e.key === 'Escape') closeChat(false); return; }
-  if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false); return; }
+  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(true); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true))) e.preventDefault(); return; }
+  if (chatOpen()) { if (e.key === 'Escape') { closeChat(false); captureOnEscUp = true; } return; }
+  if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false, e.key === 'Escape'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
   if (e.code === 'Slash') { e.preventDefault(); openChat(); chatInput.value = '/'; return; }
@@ -373,6 +386,12 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
+  if (e.key === 'Escape' && captureOnEscUp) {
+    captureOnEscUp = false;
+    // A moment later: the browser may still be dealing with this same Esc, and would let go of the mouse again.
+    escUpAt = performance.now();
+    setTimeout(() => { if (playing() && document.pointerLockElement !== canvas) lock(); }, 90);
+  }
   if (e.code === 'KeyV') voice.stop();
   if (playing()) each((f) => f.key?.(clientGame, codeOf(e), false));
 });
@@ -381,8 +400,9 @@ addEventListener('blur', () => { keys.clear(); voice.stop(); });
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas) return;
   const k = 0.0023 * settings.sensitivity;
-  player.yaw -= e.movementX * k;
-  player.pitch = Math.max(-1.55, Math.min(1.55, player.pitch - e.movementY * k));
+  const [dx, dy] = look.take(e.movementX, e.movementY, innerWidth, innerHeight);
+  player.yaw -= dx * k;
+  player.pitch = Math.max(-1.55, Math.min(1.55, player.pitch - dy * k));
 });
 
 function localEdit(x: number, y: number, z: number, block: number): void {
@@ -424,7 +444,7 @@ document.addEventListener('pointerlockchange', () => {
   // Esc releases the mouse; treat that as "open the menu" unless we released it for chat.
   // The flag matters because this event can arrive before the chat box has taken focus.
   if (locked) releasing = false;
-  else if (hadLock && !releasing && playing()) setMenu(true);
+  else if (hadLock && !releasing && playing() && performance.now() - escUpAt > 400) setMenu(true);
   hadLock = locked;
 });
 

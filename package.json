@@ -18,11 +18,13 @@
     "test": "npm run build -w @speech-craft/effects && vitest run && npm test -w @speech-craft/effects",
     "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present",
     "desktop": "npm run build && npm run start -w speech-craft-desktop",
-    "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop"
+    "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop",
+    "playtest": "node playtest/run.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "concurrently": "^10.0.0",
+    "playwright-core": "^1.66.1",
     "tsx": "^4.23.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.0"
