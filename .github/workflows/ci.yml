@@ -1,0 +1,40 @@
+# Every test, on each push and pull request.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # so a deploy can wait for it
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AGENT: stub
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the container
+        run: docker build -t speech-craft:ci .
+      - name: The container starts and answers /api/health
+        run: |
+          docker run -d --name speech-craft -p 8080:8080 -e AGENT=stub speech-craft:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/api/health; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Container log
+        if: failure()
+        run: docker logs speech-craft || true
