@@ -7,6 +7,14 @@ const byAddress = (): Me => ({ owner: typeof location !== 'undefined' && ['local
 /** The last answer. Ask with `whoAmI` where it matters that there has been one. */
 export const me: Me = byAddress();
 let asked: Promise<Me> | undefined;
+/** Whether the server has answered `/api/me`. One that does can also take a player up again. */
+export let newServer = false;
+
+/** Asked afresh, such as after the server restarted. */
+export function askAgain(): Promise<Me> {
+  asked = undefined;
+  return whoAmI();
+}
 
 export function whoAmI(): Promise<Me> {
   return (asked ??= (async () => {
@@ -14,6 +22,7 @@ export function whoAmI(): Promise<Me> {
       const res = await fetch('/api/me');
       if (res.ok) {
         const { owner, hosted, needsCode } = (await res.json()) as Me;
+        newServer = true;
         return Object.assign(me, { owner: owner === true, hosted: hosted === true, needsCode: needsCode === true });
       }
     } catch { /* The server is away: ask again next time. */ }
