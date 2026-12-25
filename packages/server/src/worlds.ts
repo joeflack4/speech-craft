@@ -47,6 +47,8 @@ export class Worlds {
   private read(id: string): Saved | undefined {
     try {
       const saved = this.load(this.dir(id));
+      // At a host the first world came with the game. One saved under the old stand-in name takes the new one.
+      if (id === MAIN_WORLD && !saved.maker && saved.name === 'My world') saved.name = this.mainName;
       return saved.deleted ? undefined : saved;
     } catch {
       return id === MAIN_WORLD ? { name: this.mainName, created: 0, lastPlayed: 0 } : undefined;

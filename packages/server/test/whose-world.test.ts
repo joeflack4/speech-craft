@@ -1,5 +1,5 @@
 /** Whose world is whose: the ones that came with the game, the ones a player made, and other players'. */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -121,6 +121,13 @@ describe('at a host', () => {
     // A friend still can.
     const friend = await browser(port);
     expect((await friend.ask('POST', '/api/worlds', { name: 'Friend world', by: 'x'.repeat(200) })).body.by).toHaveLength(24);
+  });
+
+  it('a first world saved as "My world" before this is the Starter world there', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'speechcraft-whose-'));
+    writeFileSync(join(dataDir, 'info.json'), JSON.stringify({ name: 'My world', created: 1, lastPlayed: 2 }));
+    const { port } = await hosted(dataDir);
+    expect((await (await browser(port)).worlds())[0]).toMatchObject({ id: 'main', name: 'Starter world', kind: 'made' });
   });
 
   it('says how many are playing in each world', async () => {
