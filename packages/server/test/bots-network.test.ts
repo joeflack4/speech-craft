@@ -42,7 +42,7 @@ describe('a bad network', () => {
       if (n === 20) proxy.links[0].cut();
       await new Promise((r) => setTimeout(r, 10));
     }
-    await bo.next('player_leave', (m) => m.id === ana.id);
+    // The server keeps Ana's place for a while (issue 73), so nobody is told that she left.
     await settle([bo]);
     const back = await ana.comeBack(port);
     ends.push(() => back.ws.terminate());
@@ -80,8 +80,7 @@ describe('a bad network', () => {
   });
 });
 
-// The server does not hold a place open yet. Take out `.skip` when it does (issue 73).
-describe.skip('coming back after a cut (waiting for issue 73)', () => {
+describe('coming back after a cut', () => {
   it('within 30 s is the same player, and the others see nothing', async () => {
     const { port } = await start();
     const ana = await join_(port, { name: 'Ana' });

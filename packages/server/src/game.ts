@@ -24,6 +24,8 @@ export interface GamePlayer extends PlayerInfo {
   guest: boolean;
   /** In a browser on another computer. */
   away?: boolean;
+  /** Their connection dropped and their place is kept for a moment. Nothing hurts them meanwhile. */
+  gone?: boolean;
 }
 /** On the computer that hosts the game. Only they have the Developer menu. */
 export const isHost = (player: GamePlayer): boolean => !player.guest && !player.away;
@@ -114,7 +116,7 @@ export class Game {
 
   /** Hurts a player. `from` shoves them away from that point. Returns whether it did anything. */
   damagePlayer(player: GamePlayer, amount: number, cause: string, from?: Vec3): boolean {
-    if (player.vitals.dead || !(amount > 0) || this.clock < (this.safeUntil.get(player) ?? -1)) return false;
+    if (player.gone || player.vitals.dead || !(amount > 0) || this.clock < (this.safeUntil.get(player) ?? -1)) return false;
     let real = amount;
     this.each((s) => { real = s.playerHurt?.(this, player, real, cause, from) ?? real; });
     if (!(real > 0)) return false;

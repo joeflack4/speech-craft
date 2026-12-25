@@ -1,7 +1,7 @@
 /** One connection: getting in as a player, and what each of their messages does. */
 import type { Server } from 'node:http';
 import type { WebSocket } from 'ws';
-import { PROTOCOL, freshVitals, guestPatch, parseClientMessage, type ServerMessage, type Vec3 } from '@speech-craft/shared';
+import { PROTOCOL, RESUME_MS, freshVitals, guestPatch, parseClientMessage, type ClosingWhy, type ServerMessage, type Vec3 } from '@speech-craft/shared';
 import type { Access } from './access';
 import { PERSONA, type Moderate } from './agent';
 import { FULL, blockFull } from './caps';
@@ -13,7 +13,7 @@ import { remembered } from './inventory';
 import { OFF, type Parents } from './parents';
 import type { Party } from './party';
 import type { AgentRequest, PipStatus } from './pip-turn';
-import type { Player, Room, Rooms } from './rooms';
+import { TURNED_AWAY_MS, type Player, type Room, type Rooms } from './rooms';
 import { FULL_WORDS, type Settings } from './settings';
 import { rejectUpgrade, turnAway, urlOf, type Sockets } from './sockets';
 import { MAIN_WORLD } from './worlds';
@@ -40,6 +40,8 @@ export interface ConnectionDeps {
   hooks: HostingHooks;
   /** What the game listens on. */
   host: string;
+  /** How long a player whose connection dropped is kept. */
+  resumeMs?: number;
   party(): Party;
   handleAgent(room: Room, player: Player, msg: AgentRequest): Promise<void>;
 }
@@ -54,8 +56,63 @@ export interface Visitor {
   owner: boolean;
 }
 
-export function makeConnections({ settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, host, party, handleAgent }: ConnectionDeps) {
+/** How often those who do nothing are looked for. */
+const IDLE_CHECK_MS = 15_000;
+/** How long the connections get to hear that the server is stopping. */
+const GOODBYE_MS = 300;
+
+export function makeConnections({ settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, host, resumeMs = RESUME_MS, party, handleAgent }: ConnectionDeps) {
   let nextPlayer = 1;
+  let stopping = false;
+  /** Players whose connection dropped, and when their place is given up. */
+  const held = new Map<Player, NodeJS.Timeout>();
+
+  /** Keeps a place for a player whose connection was cut. The others see them stand still. */
+  function hold(room: Room, player: Player): void {
+    player.gone = true;
+    held.set(player, setTimeout(() => { held.delete(player); rooms.leave(room, player); }, resumeMs));
+  }
+  /** Ends a player's stay at once, whether they are connected or only kept. */
+  function end(room: Room, player: Player, tell: ServerMessage, replaced = false): void {
+    const kept = held.get(player);
+    if (kept === undefined) { rooms.drop(room, player, tell, replaced); return; }
+    clearTimeout(kept);
+    held.delete(player);
+    rooms.leave(room, player, replaced);
+  }
+  const closing = (player: Player, why: ClosingWhy) => rooms.send(player, { type: 'closing', why });
+
+  const idleMs = settings.idleMinutes * 60_000;
+  const idler = idleMs > 0 ? setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.all()) {
+      for (const player of [...room.players.values()]) {
+        if (held.has(player) || now - player.activeAt < idleMs) continue;
+        closing(player, 'idle');
+        rooms.drop(room, player, { type: 'error', message: FULL_WORDS.idle });
+      }
+    }
+  }, Math.min(IDLE_CHECK_MS, idleMs)) : undefined;
+
+  /** Before the server stops: everybody is told, and nobody's place is kept. */
+  async function stop(): Promise<void> {
+    stopping = true;
+    clearInterval(idler);
+    const told: Promise<void>[] = [];
+    for (const room of rooms.all()) {
+      for (const player of [...room.players.values()]) {
+        const { ws } = player;
+        if (held.has(player) || ws.readyState !== ws.OPEN) { end(room, player, { type: 'closing', why: 'restart' }); continue; }
+        closing(player, 'restart');
+        told.push(new Promise((resolve) => ws.once('close', () => resolve())));
+        ws.close(1001, 'restart');
+      }
+    }
+    if (!told.length) return;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([Promise.all(told), new Promise((resolve) => { timer = setTimeout(resolve, GOODBYE_MS); })]);
+    clearTimeout(timer);
+  }
 
   /** There is no room: says so in a way the page understands, then in words. */
   const full = (ws: WebSocket, message: string) => {
@@ -95,6 +152,18 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
     }
   }
 
+  /** Everything a page needs to show the world. `resumed`: it is the player it was before. */
+  function welcome(room: Room, player: Player, resumed: boolean): void {
+    const { state, players, spawn } = room;
+    rooms.send(player, {
+      type: 'welcome', id: player.id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
+      edits: [...state.world.serializeEdits(), ...state.world.flowCells()], players: [...players.values()].filter((p) => p !== player).map((p) => rooms.info(p)),
+      ...room.game.welcome(player), safety: pip.safety(), host: isHost(player), ...(resumed ? { resumed: true } : {}),
+    });
+    if (isHost(player)) rooms.tellUnsaved(room);
+    if (pip.state().mode !== 'full') room.game.tell('pip:state', pip.state(), player);
+  }
+
   function connect(ws: WebSocket, { invitedTo, from, owner }: Visitor): void {
     // In a browser that isn't the owner's.
     const away = !owner && invitedTo === undefined;
@@ -119,11 +188,33 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
           return;
         }
         const wanted = invitedTo ?? msg.world ?? MAIN_WORLD;
-        // A game that comes back while its old connection still stands takes that one's place.
+        // The same game coming back takes up its player again: after a cut, or while its old connection still stands.
+        let back: readonly [Room, Player] | undefined;
         if (msg.session) {
           for (const [where, old] of rooms.inSession(msg.session)) {
-            if (old.guest === (invitedTo !== undefined) && old.away === away) rooms.drop(where, old, { type: 'error', message: ELSEWHERE }, where.id === wanted);
+            if (old.guest !== (invitedTo !== undefined) || old.away !== away) continue;
+            if (!back && where.id === wanted && !old.removed && resumeMs > 0) back = [where, old];
+            else end(where, old, { type: 'error', message: ELSEWHERE }, where.id === wanted);
           }
+        }
+        if (back) {
+          [room, player] = back;
+          const before = player.ws;
+          clearTimeout(held.get(player));
+          held.delete(player);
+          if (before.readyState === before.OPEN) {
+            // Another window, or a connection that hasn't noticed it is dead.
+            before.send(JSON.stringify({ type: 'error', message: ELSEWHERE } satisfies ServerMessage));
+            before.removeAllListeners('message');
+            before.close(1000, 'gone');
+            const gone = setTimeout(() => before.terminate(), TURNED_AWAY_MS);
+            before.on('close', () => clearTimeout(gone));
+          }
+          Object.assign(player, { ws, from, gone: false, activeAt: Date.now() });
+          welcome(room, player, true);
+          // What they missed of the others and of the world, as for somebody new. Nobody else is told anything.
+          room.game.joined(player);
+          return;
         }
         if (rooms.count() >= settings.maxPlayers) { full(ws, FULL_WORDS.players); return; }
         if (rooms.busy(wanted) >= settings.maxWorldsOpen) { full(ws, FULL_WORDS.worlds); return; }
@@ -137,22 +228,16 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
           refuse("That world couldn't be opened. Its save file may be damaged.");
           return;
         }
-        const { state, players, spawn } = room;
+        const { players, spawn } = room;
         if (players.size >= settings.maxPerWorld) { full(ws, FULL_WORDS.world); return; }
         const id = `p${nextPlayer++}`;
-        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, from, budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals() };
+        player = { id, session: msg.session ?? id, name: uniqueName(room, msg.name), pos: [...spawn] as Vec3, yaw: 0, pitch: 0, ws, agentBusy: false, from, budget: 40, budgetAt: Date.now(), hasState: false, away, guest: invitedTo !== undefined, vitals: freshVitals(), activeAt: Date.now() };
         rooms.joined(room, player);
-        rooms.send(player, {
-          type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
-          edits: [...state.world.serializeEdits(), ...state.world.flowCells()], players: [...players.values()].filter((p) => p.id !== id).map((p) => rooms.info(p)),
-          ...room.game.welcome(player), safety: pip.safety(), host: isHost(player),
-        });
+        welcome(room, player, false);
         rooms.broadcast(room, { type: 'player_join', player: rooms.info(player) }, id);
         rooms.broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
         room.game.joined(player);
-        if (isHost(player)) rooms.tellUnsaved(room);
         if (room.game.settings.mode === 'survival' && !remembered(room.game, player)) rooms.send(player, { type: 'chat', role: 'system', from: 'game', text: FULL.names });
-        if (pip.state().mode !== 'full') room.game.tell('pip:state', pip.state(), player);
         return;
       }
       // Token bucket for edits and chat.
@@ -164,6 +249,8 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
         player!.budget--;
         return true;
       };
+      // Standing still is not doing anything.
+      if (msg.type !== 'state' || msg.yaw !== player.yaw || msg.pitch !== player.pitch || msg.pos.some((n, i) => n !== player!.pos[i])) player.activeAt = Date.now();
       switch (msg.type) {
         case 'state':
           // Someone who is out of health stays where they fell.
@@ -211,7 +298,14 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
         case 'feature': if (spend()) room.game.message(player, msg.name, msg.data); break;
       }
     });
-    ws.on('close', () => { if (player) rooms.leave(room, player); });
+    ws.on('close', (code) => {
+      // Not ours any more: another connection took the player up, or they were taken out.
+      if (!player || player.ws !== ws || room.players.get(player.id) !== player) return;
+      // A page that says goodbye has left. One that is cut off (1006: it never said so) may come back, if it can say who it was.
+      const cut = code === 1006;
+      if (cut && !stopping && resumeMs > 0 && player.session !== player.id && !player.removed) hold(room, player);
+      else rooms.leave(room, player);
+    });
   }
 
   /** Takes the game's connections from the web server: the page's own, and the way out to a friend's game. */
@@ -235,5 +329,5 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
     });
   }
 
-  return { connect, attach, changeCode };
+  return { connect, attach, changeCode, stop };
 }

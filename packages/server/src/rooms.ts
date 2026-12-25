@@ -21,6 +21,8 @@ export interface Player extends GamePlayer {
   removed?: boolean;
   /** When they were last told the world is full. */
   toldFull?: number;
+  /** When they last did anything. */
+  activeAt: number;
 }
 
 /** What was said to Pip and back. */

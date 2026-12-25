@@ -37,6 +37,8 @@ export interface ServerOptions {
   friendsHost?: string;
   /** How often each connection is asked whether it is still there. */
   pingMs?: number;
+  /** How long a player whose connection dropped is kept for coming back. By default `RESUME_MS`. */
+  resumeMs?: number;
   /** What a hosted version wants to hear about: players, saves, those turned away. Each is cheap and never throws. */
   hosting?: HostingHooks;
 }
@@ -59,7 +61,7 @@ export async function startServer(options: ServerOptions = {}) {
   const access = makeAccess(settings, parents, browserCode);
   const sockets = new Sockets(options.pingMs);
   const connections = makeConnections({
-    settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, host,
+    settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, host, resumeMs: options.resumeMs,
     party: () => party,
     handleAgent: makePipTurn({ rooms, parents, helper, pip, moderate }),
   });
@@ -92,6 +94,7 @@ export async function startServer(options: ServerOptions = {}) {
     async close(): Promise<void> {
       clearInterval(autosave);
       clearInterval(ticker);
+      await connections.stop();
       party.uninvite();
       sockets.close();
       http.closeAllConnections();
