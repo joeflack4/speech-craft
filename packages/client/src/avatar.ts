@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { lanternLight, lanternSwell } from './lantern';
 import { PIP_FIGHT, type Emote, type Vec3, type World } from '@speech-craft/shared';
 import { PipFriend } from './pip-friend';
+import { textSprite } from './sprites';
 import type { Settings } from './settings';
 
 /** Seconds a strike is seen for, and the dart that goes with it. */
@@ -43,6 +44,11 @@ export class Avatar {
   private ring: THREE.Mesh;
   private question: THREE.Group;
   private hands: THREE.Mesh[] = [];
+  private zzz = new THREE.Group();
+  /** Out of hearts: it curls up by its player. */
+  asleep = false;
+  /** While it can get hurt, it stands further out in a fight, to draw creatures away. */
+  brave = false;
   private beam: THREE.Mesh;
   private sparkles = new THREE.Group();
   private marks = new THREE.Group(); // what a mood adds around the head
@@ -110,17 +116,23 @@ export class Avatar {
     beamGeometry.rotateX(Math.PI / 2);
     this.beam = new THREE.Mesh(beamGeometry, basic(0xfff2a8, { transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     for (let i = 0; i < 24; i++) this.sparkles.add(cube(0.09, 0.09, 0.09, basic(i % 2 ? 0xfff2a8 : 0xffffff, { transparent: true })));
-    this.root.visible = this.beam.visible = this.sparkles.visible = false; // until the first update
-    scene.add(this.root, this.beam, this.sparkles, this.bolt, this.burst);
+    for (let i = 0; i < 3; i++) this.zzz.add(textSprite('z', 0.2 + i * 0.07, '#cfe6ff', 'rgba(0,0,0,0)'));
+    this.root.visible = this.beam.visible = this.sparkles.visible = this.zzz.visible = false; // until the first update
+    scene.add(this.root, this.beam, this.sparkles, this.bolt, this.burst, this.zzz);
   }
 
   /** For another player's Pip, which gets a name of its own. */
   unnamed(): void { this.friend.tag.visible = false; }
 
+  /** The parts that things are put on, for each look. */
+  get parts() { return { lantern: this.body, hands: this.hands, friend: this.friend }; }
+
   /** A hit on what it is fighting. */
   strike(): void { this.struck = this.clock; }
 
   dispose(): void {
+    this.scene.remove(this.zzz);
+    for (const z of this.zzz.children as THREE.Sprite[]) { z.material.map?.dispose(); z.material.dispose(); }
     for (const part of [this.root, this.beam, this.sparkles, this.bolt, this.burst]) {
       this.scene.remove(part);
       part.traverse((o) => {
@@ -164,15 +176,19 @@ export class Avatar {
     const home = eye.clone().addScaledVector(forward, walks ? 4.2 : 2.7).addScaledVector(right, walks ? 1.5 : 1.6);
     home.y -= 0.25;
     let target = home;
-    const foe = this.fighting && new THREE.Vector3(...this.fighting.at);
+    const foe = !this.asleep && this.fighting ? new THREE.Vector3(...this.fighting.at) : null;
     const acting = !foe && this.focus && mood !== 'thinking' && mood !== 'listening';
-    if (foe) {
+    if (this.asleep) {
+      target = eye.clone().addScaledVector(forward, 3).addScaledVector(right, walks ? 0.4 : 1.2);
+      target.y = (feet ? feet[1] : eye.y - 1.62) + 0.35;
+    } else if (foe) {
       // Beside the creature, so as not to stand in the way of it, but never far from the player.
       const toward = foe.clone().sub(eye).setY(0);
       const distance = toward.length();
       toward.normalize();
       const side = new THREE.Vector3(-toward.z, 0, toward.x);
-      const away = toward.multiplyScalar(Math.max(walks ? 4 : 2.8, distance)).addScaledVector(side, 1.7).clampLength(0, PIP_FIGHT.leash);
+      const out = this.brave ? PIP_FIGHT.out : walks ? 4 : 2.8;
+      const away = toward.multiplyScalar(Math.max(out, distance)).addScaledVector(side, this.brave ? PIP_FIGHT.side : 1.7).clampLength(0, PIP_FIGHT.leash);
       target = eye.clone().add(away);
       target.y = foe.y + 0.9;
     } else if (acting) {
@@ -189,7 +205,7 @@ export class Avatar {
       target.y = eye.y + 0.4;
     }
     const strike = (t - this.struck) / STRIKE;
-    const lookAt = foe ?? (mood === 'listening' || !this.focus ? eye : this.focus);
+    const lookAt = foe ?? (this.asleep || mood === 'listening' || !this.focus ? eye : this.focus);
     const smooth = 1 - Math.exp(-8 * dt);
     this.body.visible = !walks;
     this.friend.figure.visible = walks;
@@ -227,10 +243,15 @@ export class Avatar {
     // A quick dart at it and back.
     if (foe && strike < 1) this.body.position.z = Math.sin(strike * Math.PI) * 1.1;
     else this.body.position.z = 0;
-    this.friend.pose(mood, age, !!acting || (!!foe && strike < 1));
+    this.friend.pose(mood, age, !!acting || (!!foe && strike < 1), this.asleep);
+    if (this.asleep) {
+      this.body.position.y = Math.sin(t * 1.4) * 0.03;
+      this.body.rotation.set(0.25, 0, 0.45);
+      this.hands.forEach((h) => { h.position.y = -0.24; });
+    }
 
     const blink = t % 3.7 > 3.55 ? 0.12 : 1;
-    const arcs = mood === 'happy' || mood === 'excited';
+    const arcs = !this.asleep && (mood === 'happy' || mood === 'excited');
     this.eyes.forEach(({ open, arc }, i) => {
       open.visible = !arcs;
       arc.visible = arcs;
@@ -239,6 +260,7 @@ export class Avatar {
       if (mood === 'listening') { sx = 1.2; sy = 1.2 * blink; }
       if (mood === 'confused') { sx = sy = i === 0 ? 1.35 : 0.65; }
       if (mood === 'sorry') sy = 0.45;
+      if (this.asleep) sy = 0.14;
       open.scale.set(sx, sy, 1);
       open.position.y = mood === 'thinking' ? 0.1 : 0.04;
     });
@@ -246,7 +268,7 @@ export class Avatar {
     this.colour.lerp(new THREE.Color(CORE[mood]), 1 - Math.exp(-10 * dt));
     // Eased, so that it never jumps as ore comes and goes.
     this.shine += (this.flicker - this.shine) * (1 - Math.exp(-1.2 * dt));
-    this.core.color.copy(this.colour).multiplyScalar(lanternLight(this.shine, t));
+    this.core.color.copy(this.colour).multiplyScalar(lanternLight(this.shine, t) * (this.asleep ? 0.6 : 1));
     this.halo.opacity = this.shine * lanternSwell(t) * 0.35;
     this.halo.visible = this.halo.opacity > 0.01;
     this.bulb.scale.setScalar(1 + (mood === 'thinking' ? Math.abs(Math.sin(t * 8)) * 0.6 : 0));
@@ -258,6 +280,16 @@ export class Avatar {
     this.question.visible = mood === 'confused';
 
     this.root.visible = this.visible;
+    this.zzz.visible = this.visible && this.asleep;
+    if (this.zzz.visible) {
+      this.zzz.position.copy(this.root.position);
+      this.zzz.position.y += walks ? 0.8 : 0.35;
+      this.zzz.children.forEach((z, i) => {
+        const phase = (t * 0.35 + i / 3) % 1;
+        z.position.set(0.15 + phase * 0.35, phase * 0.8, 0);
+        (z as THREE.Sprite).material.opacity = Math.min(1, (1 - phase) * 2);
+      });
+    }
     const showBeam = this.visible && !!acting;
     this.beam.visible = this.sparkles.visible = showBeam;
     if (showBeam) {
