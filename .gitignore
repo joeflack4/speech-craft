@@ -11,3 +11,4 @@ coverage/
 .claude/
 *.tsbuildinfo
 playtest/out/
+e2e/artifacts/

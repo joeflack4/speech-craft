@@ -1,6 +1,7 @@
 /** The list of worlds on the title screen: pick one to play, or make a new one. */
 import type { WorldInfo } from '@speech-craft/shared';
-import { askForCode } from './entry-code';
+import { askForCode, ownerCodeForm } from './entry-code';
+import { whoAmI } from './me';
 import { saveSettings, type Settings } from './settings';
 import { WorldTools } from './world-admin';
 
@@ -20,14 +21,20 @@ export class Title {
   constructor(private readonly settings: Settings, join: (code: string) => void) {
     $('newworld').onclick = () => this.showForm('newform', 'newname');
     $('joinfriend').onclick = () => this.showForm('joinform', 'joincode');
-    $('newcancel').onclick = $('joincancel').onclick = () => this.showForm();
+    $('owneropen').onclick = () => this.showForm('ownerform', 'ownercode');
+    $('newcancel').onclick = $('joincancel').onclick = $('ownercancel').onclick = () => this.showForm();
+    ownerCodeForm((message) => this.problem(message));
     $('joinform').addEventListener('submit', (e) => {
       e.preventDefault();
       const code = $<HTMLInputElement>('joincode').value.trim();
       if (code) join(code);
     });
-    // Joining only works from the game on this computer, not from a browser on another one.
-    $('joinfriend').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    // Joining a friend goes through the game on this computer, so it is only for whoever plays on it.
+    $('joinfriend').hidden = true;
+    void whoAmI().then(({ owner, hosted }) => {
+      $('joinfriend').hidden = !owner || hosted;
+      $('owneropen').hidden = owner || !hosted;
+    });
     $('newform').addEventListener('submit', (e) => { e.preventDefault(); void this.create(); });
     const mode = $<HTMLSelectElement>('newmode');
     const showKeep = () => { $('newkeeprow').hidden = mode.value !== 'survival'; };
@@ -65,7 +72,7 @@ export class Title {
   }
 
   private showForm(form = '', field = ''): void {
-    for (const id of ['newform', 'joinform']) $(id).hidden = id !== form;
+    for (const id of ['newform', 'joinform', 'ownerform']) $(id).hidden = id !== form;
     $('worldbuttons').hidden = !!form;
     this.problem('');
     if (field) $(field).focus();
