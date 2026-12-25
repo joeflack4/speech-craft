@@ -27,6 +27,7 @@ run.world = flag('--my-world') ? path.join(process.env.APPDATA ?? '', 'Speech Cr
 if (run.world && !fs.existsSync(run.world)) fail(`No saved world at ${run.world}`);
 if (!run.real && (run.oldCapture || flag('--only'))) fail('--old and --only are about the real window and mouse: add --real.');
 const repeat = Number(value('--repeat') ?? 1);
+if (!Number.isInteger(repeat) || repeat < 1) fail('--repeat takes a number of times.');
 
 const chosen = names.length && !names.includes('all') ? names : SCENARIOS;
 const unknown = chosen.filter((n) => !SCENARIOS.includes(n));
