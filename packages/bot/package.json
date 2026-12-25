@@ -4,7 +4,9 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "exports": { ".": "./src/bot.ts" },
+  "exports": {
+    ".": "./src/bot.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "soak": "tsx src/soak.ts",
@@ -15,6 +17,7 @@
     "ws": "^8.23.0"
   },
   "devDependencies": {
-    "@types/ws": "^8.18.2"
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.0"
   }
 }
