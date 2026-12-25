@@ -47,6 +47,9 @@ export function pickVoice({ mode, on, local, browser, agreed }: VoiceState): 'of
   return agreed.speech ? 'browser' : 'ask';
 }
 
+/** Whether the server has yet to hear the answer given in this page. A no that didn't reach it is sent again. */
+export const owed = (mine?: HelperAnswer, kept?: HelperAnswer): boolean => !!mine && (mine.to !== kept?.to || (kept.yes && !mine.yes));
+
 /** How long the sum of "For parents" waits after the first, second, third and every later wrong answer, in seconds. */
 const WAITS = [2, 5, 10, 30];
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onlineHelper, pickVoice, readAgreed, SumGate, type VoiceState } from '../src/consent';
+import { onlineHelper, owed, pickVoice, readAgreed, SumGate, type VoiceState } from '../src/consent';
 
 describe('what a grown-up agreed to', () => {
   it('asks once, and again when somebody new gets the words', () => {
@@ -8,6 +8,12 @@ describe('what a grown-up agreed to', () => {
     expect(onlineHelper({ helper: { yes: true, to: 'A' } }, ['A'])).toBe('yes');
     expect(onlineHelper({ helper: { yes: true, to: 'A' } }, ['A', 'B'])).toBe('ask');
     expect(onlineHelper({ helper: { yes: false, to: 'A' } }, ['A', 'B'])).toBe('no');
+  });
+  it('tells the server what it has not heard, and a no above all', () => {
+    const [yes, no] = [{ yes: true, to: 'A' }, { yes: false, to: 'A' }];
+    expect([owed(undefined, yes), owed(yes), owed(yes, { yes: true, to: 'B' }), owed(no, yes)]).toEqual([false, true, true, true]);
+    // A yes in an older page doesn't undo a no given since.
+    expect([owed(yes, yes), owed(no, no), owed(yes, no)]).toEqual([false, false, false]);
   });
   it('takes a broken note for no answer', () => {
     for (const raw of [null, '{', 'null', '{"helper":"yes","speech":1}']) expect(readAgreed(raw)).toEqual({});
