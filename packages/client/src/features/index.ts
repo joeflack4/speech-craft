@@ -16,6 +16,7 @@ import './containers';
 import './animals';
 import './thinking';
 import './furniture';
+import './preview';
 import './weather';
 import './pip';
 import './pip-state';

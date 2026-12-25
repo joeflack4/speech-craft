@@ -210,10 +210,10 @@ describe('how large a save grows', () => {
     CAPS.edits = 1;
     expect(await put(2, B.brick)).toBe(B.brick);
     expect(await put(3, B.brick)).toBe(B.air);
-    expect((await a.wait('chat', (m) => m.role === 'system')).text).toBe(FULL.world);
+    expect((await a.wait('chat', (m) => m.role === 'system')).text).toBe(`${FULL.world}.`);
     expect(await put(2, B.stone)).toBe(B.stone);
     a.send({ type: 'agent_request', text: 'a pond', view: { pos: a.welcome.spawn, yaw: 0, pitch: -0.5 } });
-    expect(await a.wait('agent_event', (m) => m.stage === 'result')).toMatchObject({ reply: FULL.world, results: [] });
+    expect(await a.wait('agent_event', (m) => m.stage === 'result')).toMatchObject({ reply: `${FULL.world}.`, results: [{ ok: false }] });
     a.ws.close();
     await new Promise((r) => setTimeout(r, 50));
     expect(GameState.load(dataDir, 1).get(x + 2, y + 2, z)).toBe(B.stone);

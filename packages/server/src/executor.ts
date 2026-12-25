@@ -5,6 +5,7 @@ import {
   type ActionCall, type Plan, type PlanId, type AreaShape, type BuildArgs, type CallResult, type Edit, type FeatureId, type MaterialId,
   type StructureId, type Vec3, type Wanted, fallsAt, type Weather,
 } from '@speech-craft/shared';
+import { handLost, handUnder, inTheWayByHand, keepHands } from './by-hand';
 import { containersIn, fullInside, lift, overwritten, putDown, replayProblem, roomFor, type Lifted } from './containers';
 import type { TurnContext } from './context';
 import { plantField } from './field';
@@ -112,6 +113,39 @@ function clearOfOthers(state: GameState, ctx: TurnContext, recipe: Recipe): Reci
   return recipe;
 }
 
+/**
+ * The recipe where it is, or else the nearest spot beside it where it replaces nothing placed by hand. A string says
+ * what is in the way everywhere.
+ */
+function asideFromHands(state: GameState, ctx: TurnContext, recipe: Recipe): Recipe | string {
+  const first = handUnder(state, generateClear(state, recipe, ctx).cells);
+  if (first === undefined) return recipe;
+  const [fx, fz] = forwardFromYaw(ctx.view.yaw);
+  const [dx, dz] = Math.abs(fx) > Math.abs(fz) ? [Math.sign(fx), 0] : [0, Math.sign(fz)];
+  for (let step = 2; step <= 24; step += 2) {
+    for (const [ox, oz] of [[-dz, dx], [dz, -dx], [dx, dz]]) {
+      const moved = { ...recipe, args: { ...recipe.args, x: recipe.args.x + ox * step, z: recipe.args.z + oz * step } };
+      const cells = generateClear(state, moved, ctx).cells;
+      if (handUnder(state, cells) !== undefined) continue;
+      if (MAY_OVERLAP.has(recipe.kind) || ![...state.objects.values()].some((o) => overlaps(o, bounds(cells)))) return moved;
+    }
+  }
+  return inTheWayByHand(first);
+}
+
+/** A spot for a tree or build that is moved or copied where it wouldn't replace anything placed by hand, if there is one. */
+function freeOfHands(state: GameState, target: WorldObject, x: number, z: number, own?: WorldObject): [number, number] {
+  const cells = state.intact(target);
+  const far = Math.max(target.max[0] - target.min[0], target.max[2] - target.min[2]) + 3;
+  for (const [ox, oz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [far, 0], [-far, 0], [0, far], [0, -far]]) {
+    const [nx, nz] = [x + ox, z + oz];
+    const [sx, sy, sz] = [nx - target.center[0], state.ground(nx, nz) - target.baseY, nz - target.center[1]];
+    if (handUnder(state, cells.map(([cx, cy, cz, b]): Edit => [cx + sx, cy + sy, cz + sz, b]), own) === undefined) return [nx, nz];
+  }
+  // Nowhere: the check afterwards says what is in the way.
+  return [x, z];
+}
+
 /** Where a moved or copied thing goes: not onto itself and not onto the player. */
 function destination(state: GameState, ctx: TurnContext, target: WorldObject, to: Vec3 | undefined): { at: Vec3; note: string } {
   const [px, , pz] = ctx.view.pos;
@@ -160,7 +194,7 @@ function doorSpot(state: GameState, ctx: TurnContext, obj: WorldObject): Edit[] 
         const [x, , z] = cell;
         const fits = holdsUp(state.get(x, y - 1, z)) && [y, y + 1].every((h) => {
           const here = state.get(x, h, z);
-          return own.has(`${x},${h},${z}`) && (isSolid(here) || here === B.air)
+          return own.has(`${x},${h},${z}`) && !state.byHand(x, h, z) && (isSolid(here) || here === B.air)
             && [-1, 1].every((s) => isSolid(state.get(x + Math.abs(fz) * s, h, z + Math.abs(fx) * s)))
             && [-1, 1].every((s) => isReplaceable(state.get(x + fx * s, h, z + fz * s)));
         });
@@ -243,7 +277,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     };
     const args = (at: Vec3, size: number, material: MaterialId = 'auto'): BuildArgs => ({
       x: Math.floor(at[0]), z: Math.floor(at[2]), facing: facingFromYaw(ctx.view.yaw), size, material,
-      seed: Math.floor(Math.random() * 1e9),
+      seed: ctx.seed ?? Math.floor(Math.random() * 1e9),
     });
 
     /** Puts the furniture a building had back into what it was rebuilt as. */
@@ -278,9 +312,15 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         pieces = piecesIn(state, replaced);
         if (recolour) keep(replaced);
         state.erase(replaced, step);
-      } else recipe = ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe);
+      } else {
+        const aside = asideFromHands(state, ctx, ref ? besideSpot(state, ctx, recipe, ref) : clearOfOthers(state, ctx, recipe));
+        if (typeof aside === 'string') return fail(aside);
+        recipe = aside;
+      }
       // With chests to put back, it mustn't be pushed away from the player.
       const g = lifted.length ? { cells: generate(state, recipe), recipe } : generateClear(state, recipe, ctx);
+      // A rebuild keeps what was put inside it.
+      if (replaced) g.cells = keepHands(state, g.cells, (c) => c[3] === B.air);
       if (g.cells.length > MAX_EDITS) return fail("That's too big for me to build in one go");
       if (!g.cells.length) return fail("I couldn't fit anything there");
       let obj = state.stamp(g.cells, {
@@ -308,6 +348,9 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     let offer: (() => string) | undefined;
     /** Done once the action is known to stay. */
     let after: (() => void) | undefined;
+    /** The thing that was asked to be changed, and what of theirs was carried along with it. */
+    let own: WorldObject | undefined = replaced;
+    const carried = new Set<string>();
     switch (v.action) {
       case 'build_structure': {
         const material = p.material as MaterialId;
@@ -380,9 +423,10 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         // Chests and furnaces in it go along. A copy gets none, so that nothing in them is made twice.
         if (!copy) lifted = lift(state, containersIn(state, target));
         const [toX, toZ] = [Math.floor(dest.at[0]), Math.floor(dest.at[2])];
+        if (!copy) own = target;
         let moved: WorldObject;
         if (target.recipe?.plan) ({ obj: moved, stages } = movePlan(state, target, toX, toZ, player, step, copy));
-        else moved = state.transplant(target, toX, toZ, player, step, copy);
+        else moved = state.transplant(target, ...freeOfHands(state, target, toX, toZ, own), player, step, copy);
         const shift = (at: Vec3): Vec3 => [at[0] + moved.center[0] - target.center[0], at[1] + moved.baseY - target.baseY, at[2] + moved.center[1] - target.center[1]];
         if (lifted.every((l) => roomFor(state, shift(l.at)))) {
           putDown(state, lifted, shift);
@@ -402,7 +446,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (typeof quarters === 'string') { fail(quarters); break; }
         // Chests and furnaces turn with it, contents and all.
         lifted = lift(state, containersIn(state, target));
-        const own = new Set(target.cells.map(([x, y, z]) => String([x, y, z])));
+        const parts = new Set(target.cells.map(([x, y, z]) => String([x, y, z])));
+        own = target;
         const done = turnObject(state, target, quarters, player, step, ctx.view.pos, (r) => generate(state, r));
         if (typeof done === 'string') { problem = done; fail(done); break; }
         const { obj, shift } = done;
@@ -411,7 +456,11 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         putDown(state, lifted, shift);
         step.carried = lifted.map((l) => [l.at, shift(l.at), quarters]);
         // A chest it was built with stays one of its blocks, still paid for.
-        const built = lifted.filter((l) => own.has(String(l.at)));
+        const built = lifted.filter((l) => parts.has(String(l.at)));
+        for (const { from, to } of done.carried) {
+          carried.add(String(from));
+          (step.handMoved ??= []).push(to);
+        }
         for (const l of built) {
           const at = shift(l.at);
           obj.cells = [...obj.cells.filter((c) => String(c.slice(0, 3)) !== String(at)), [...at, l.block]];
@@ -457,10 +506,12 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         const material = (v.action === 'recolor_object' ? p.material : recipe.args.material) as MaterialId;
         const next: Recipe = { ...recipe, args: { ...recipe.args, size, material } };
         const pieces = piecesIn(state, target);
+        own = target;
         if (v.action === 'recolor_object') keep(target);
         state.erase(target, step);
+        const recolor = v.action === 'recolor_object';
         if (recipe.plan) {
-          const done = buildPlan(state, ctx, step, player, recipe.plan, next.args, MAX_EDITS, target.id);
+          const done = buildPlan(state, ctx, step, player, recipe.plan, next.args, MAX_EDITS, target.id, recolor);
           if (typeof done === 'string') { problem = done; fail(done); break; }
           putBack();
           stages = done.stages;
@@ -471,6 +522,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
           break;
         }
         const g = lifted.length ? { cells: generate(state, next), recipe: next } : generateClear(state, next, ctx);
+        g.cells = keepHands(state, g.cells, (c) => recolor || c[3] === B.air);
         const name = v.action === 'recolor_object' ? `${label(material)} ${label(recipe.kind)}` : target.name;
         const made = state.stamp(g.cells, {
           kind: target.kind, name, by: player, natural: false, recipe: g.recipe, baseY: target.baseY,
@@ -491,6 +543,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (planned ? target.recipe!.shape === 'door' : state.intact(target).some((c) => BLOCKS[c[3]]?.shape?.family === 'door')) { fail(`The ${target.name} already has a door`); break; }
         const door = doorSpot(state, ctx, target);
         if (!door) { fail(`I can't find a wall on this side of the ${target.name} where a door fits`); break; }
+        own = target;
         const obj = state.amend(target, door, step);
         if (planned) obj.recipe = { ...obj.recipe!, shape: 'door' };
         current.set(String(p.target), obj);
@@ -513,6 +566,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (p.where === null) mendObject(state, target);
         const plan = planFurniture(state, target, wantedPieces(ctx.said ?? '', String(p.piece), String(p.colour)), ctx.view.pos, bag);
         if (typeof plan === 'string') { fail(plan); break; }
+        own = target;
         const obj = state.amend(target, plan.edits, step);
         current.set(String(p.where), obj);
         state.lastBy.set(player, obj.id);
@@ -560,7 +614,9 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         if (next) mendChange(state, next, !redo);
         // A carried chest stands where this change left air, as far as the price is concerned.
         const stands = new Set((next?.carried ?? []).map((pair) => String(pair[redo ? 0 : 1])));
-        const without = (x: number, y: number, z: number) => (stands.has(String([x, y, z])) ? B.air : state.get(x, y, z));
+        // What was placed by hand since stays, so it counts as changed.
+        const without = (x: number, y: number, z: number) =>
+          (stands.has(String([x, y, z])) || state.hands.since(x, y, z, state.get(x, y, z), next?.seq ?? 0) ? B.air : state.get(x, y, z));
         const refusal = next && (replayProblem(state, next, !redo) ?? (bag ? settleReplay(bag, next, !redo, without) : null));
         if (refusal) { fail(refusal); break; }
         const done = state.step(player, redo);
@@ -594,6 +650,8 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     const result = out.results.at(-1)!;
     let returned = false;
     problem ??= overwritten(state, step.changes);
+    // Clearing a space and taking something down are asked for by name.
+    if (v.action !== 'clear_area' && v.action !== 'remove_object') problem ??= handLost(state, step.changes, own, carried);
     if (!problem && bag) ({ problem, returned } = settle(bag, step, tx, v.action === 'clear_area'));
     if (problem) {
       state.revert(step);
@@ -613,6 +671,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
     tx.changes.push(...step.changes);
     tx.added.push(...step.added);
     tx.removed.push(...step.removed);
+    if (step.handMoved) (tx.handMoved ??= []).push(...step.handMoved);
     if (step.kept) (tx.kept ??= []).push(...step.kept);
     for (const [from, to, quarters = 0] of step.carried ?? []) {
       // Moved twice in one go counts as one move.

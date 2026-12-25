@@ -16,3 +16,4 @@ export * from './thinking';
 export * from './furniture';
 export * from './pip';
 export * from './weather';
+export * from './preview';

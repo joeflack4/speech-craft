@@ -23,8 +23,9 @@ export const CAPS = {
 };
 
 export const FULL = {
-  world: 'This world is full of building! You can still change the blocks that have been changed before, or start a new world.',
-  things: "I've built so many things here that I can't keep track of any more. Ask me to remove one first, or try a new world.",
+  // No full stop on the first two: they are Pip's answers, which get one.
+  world: 'This world is full of building! You can still change the blocks that have been changed before, or start a new world',
+  things: "I've built so many things here that I can't keep track of any more. Ask me to remove one first, or try a new world",
   boxes: 'This world has all the chests and furnaces it can hold. Use one you have already.',
   names: "This world already remembers lots of players, so your bag won't be saved when you leave.",
   fallen: 'There are lots of things on the ground already, so you kept your bag.',

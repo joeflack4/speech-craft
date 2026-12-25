@@ -336,7 +336,7 @@ export class Game {
     const entity = target.id ? this.all.get(target.id) : undefined;
     if (entity && this.inReach(player, entity)) this.guard(entity.kind, () => behaviours.get(entity.kind)?.interact?.(entity, this, player));
     const { block } = target;
-    if (block && Math.hypot(...this.eyes(player).map((v, i) => v - block[i] - 0.5)) <= 8) this.each((s) => s.useBlock?.(this, player, block));
+    if (block && Math.hypot(...this.eyes(player).map((v, i) => v - block[i] - 0.5)) <= 8) this.byHand(() => this.each((s) => s.useBlock?.(this, player, block)));
   }
 
   message(player: GamePlayer, name: string, data: unknown): void {
@@ -352,8 +352,14 @@ export class Game {
     this.each((s) => { if (s.allowEdit?.(this, player, edit) === false) allowed = false; });
     if (!allowed) return false;
     const previous = this.getBlock(edit[0], edit[1], edit[2]);
-    if (this.state.set(...edit)) this.each((s) => s.edited?.(this, player, edit, previous));
+    this.byHand(() => { if (this.state.set(...edit)) this.each((s) => s.edited?.(this, player, edit, previous)); });
     return true;
+  }
+
+  /** What changes meanwhile is the player's own doing, and is noted as placed by hand. */
+  private byHand(run: () => void): void {
+    this.state.byPlayer = true;
+    try { run(); } finally { this.state.byPlayer = false; }
   }
 
   tick(dt = TICK): void {
