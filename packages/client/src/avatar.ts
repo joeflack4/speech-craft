@@ -114,6 +114,9 @@ export class Avatar {
     scene.add(this.root, this.beam, this.sparkles, this.bolt, this.burst);
   }
 
+  /** For another player's Pip, which gets a name of its own. */
+  unnamed(): void { this.friend.tag.visible = false; }
+
   /** A hit on what it is fighting. */
   strike(): void { this.struck = this.clock; }
 
@@ -245,6 +248,7 @@ export class Avatar {
     this.shine += (this.flicker - this.shine) * (1 - Math.exp(-1.2 * dt));
     this.core.color.copy(this.colour).multiplyScalar(lanternLight(this.shine, t));
     this.halo.opacity = this.shine * lanternSwell(t) * 0.35;
+    this.halo.visible = this.halo.opacity > 0.01;
     this.bulb.scale.setScalar(1 + (mood === 'thinking' ? Math.abs(Math.sin(t * 8)) * 0.6 : 0));
     this.dots.visible = mood === 'thinking';
     this.dots.rotation.y = t * 4;

@@ -66,7 +66,8 @@ const result = await agent.handle({
 
 - **In two parts:** `decide(input)`, then your own code, then `reply(input, decision, results)`. `handle` does all three.
 - **`focus`** is the candidate that the agent thinks you mean, so an avatar can look at it. It comes as a progress event before anything is done.
-- **`amends: true`** on a call means "make it bigger": replace what the last call made, in the same position.
+- **Changing what was just made** ("bigger", "blue instead", "over there instead") goes to the app's own action for it, if one says which parameter it changes (`changes: { param: 'size', by: 'change' }`) and `execute` returned the `object`.
+- **`amends: true`** on a call means: replace what the last call made, in the same position. It's for another kind of thing ("no, a castle instead"), and for changes that the app has no action for.
 - **`near`** means "next to it" or "by the tree": beside call number n of this turn, or beside a candidate.
 - **`defaulted`** lists the parameters that the user didn't mention.
 - **`execute` can return `object`,** what it made. Then "it" means that in the next message, if it's among the candidates.
@@ -107,6 +108,10 @@ Four ways, for each turn: `input.thinking = { style, hopLimit, filter, deciders 
 
 **What would make it possible** can come in `input.fixes`, in the same form: `{ call: { action: 'craft_item', params: { item: 'ladder', count: 8 } }, offer: 'make 8 ladders first' }`. The answer then ends with "I can make 8 ladders first. Shall I?", and a "yes" as the very next message does it.
 
+**Nothing is left out silently.** Where a part of a message isn't done, the reply names it, in fixed words.
+
+**Names.** A name of an app's thing that's in the message (label, id or a word of its hint, small spelling mistakes and all) fills a value that the decider missed, and settles an unsure choice. A word that the catalogue itself uses is never read as a misspelling of another.
+
 **Several sentences** are taken one after the other. "It" is what an earlier one named, before what is pointed at. If that isn't there, isn't made yet, or could be several things, it asks. The same undo, or the same thing removed, is done once however often it's said, unless a number or "twice" is said.
 
 **The trace** has a row for each question: `node`, `hop`, `options`, `answer`, `probability`, `ms`, `tokens`, `costUsd`, and `request` on the first row of each request. A `path` row says where it went, such as build, build_structure, castle.
@@ -123,7 +128,7 @@ Four ways, for each turn: `input.thinking = { style, hopLimit, filter, deciders 
    - By default the fixed checks stand alone if no model answers. **`guard: { requireModel: 'if_sent' }` refuses instead** whenever messages can go to a model at all, and goes on without one where there are no keys and nothing is sent. `true` always refuses. **Use one of them for children, and in a public app.**
    - A chat model that only writes replies gets the message too, so it also checks it.
 4. **Not sure means asking.** `minProbability` is 0.5, and an action can ask for more.
-5. **Written replies are checked** for links, personal questions, rude words, and for saying that something was done when it wasn't. A bad one becomes a template. Refusals and bad news always use fixed words.
+5. **Written replies are checked** for links, personal questions, rude words, and for saying that something was done when it wasn't. A sentence that offers or promises something that code didn't put on the list is cut: a model only words the suggestions. A bad one becomes a template. Refusals and bad news always use fixed words.
 6. **Limits:** 4 steps and 4 calls a message, and a daily budget. **The app adds its own limit for each user,** and checks what the user may do in `execute`.
 
 Messages about self-harm, being hurt, strangers or dangerous dares get a fixed answer that points to a grown-up you trust.

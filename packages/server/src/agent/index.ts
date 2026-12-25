@@ -3,6 +3,7 @@
  * offline rules). The keyword stub is only for tests (AGENT=stub) or if the library cannot be loaded.
  */
 import { CATALOGUE, FEATURES, GROUPS, STRUCTURES, catalogueFor, type Agent, type AgentPersona, type WorldSettings } from '@speech-craft/shared';
+import type { SessionMemory } from '@speech-craft/effects';
 import { receivers } from '../parents';
 import { PipHealth } from '../pip-health';
 import { StubAgent } from './stub-agent';
@@ -65,6 +66,8 @@ export interface Helper {
   deciders: string[];
   /** The helper for a world's settings, which offers nothing of a mod that is off. */
   for?(settings: WorldSettings, online: boolean): Agent;
+  /** What "it" means in a session, to save with a world and put back. Missing for the stub. */
+  memory?(online: boolean): SessionMemory;
   /** Whether the models can be had. Missing for the stub. */
   health?: PipHealth;
 }
@@ -96,6 +99,7 @@ export async function makeHelper(dataDir?: string, env: NodeJS.ProcessEnv = proc
     for: (settings, online) => offering(catalogueFor(settings), online),
     online: receivers(names, client, merged),
     kind: 'effects',
+    memory: (online) => (online ? memory.online : memory.offline),
     deciders: names,
     health: new PipHealth(budgets, names),
   };

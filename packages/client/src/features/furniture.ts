@@ -1,6 +1,7 @@
 /** Sitting and lying down, the "let it be morning?" question, and using beds and seats. */
 import { B, FURNITURE_BLOCKS, facingFromYaw, furnitureOf, isBed, isSeat, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerServerMessage, type ClientGame } from '../hooks';
+import { ask, withdraw } from '../questions';
 import { poses } from '../remote';
 import { usableBlocks } from './survival';
 
@@ -54,7 +55,7 @@ registerServerMessage('furniture:night', (game, night: Night | null) => {
   banner.hidden = !night?.waiting.length;
   if (!night) agreed = false;
   asked = false;
-  if (!night || banner.hidden) return;
+  if (!night || banner.hidden) return withdraw('bedtime');
   const me = mine === 'lie';
   // A yes takes your name off the list.
   const name = list(night.waiting.map((n, i) => (night.ids[i] === game.me.id ? 'you' : n)));
@@ -62,12 +63,15 @@ registerServerMessage('furniture:night', (game, night: Night | null) => {
   if (!asked) words.textContent = `Waiting for ${name} to go to bed or say yes.`;
   else words.textContent = `${list(night.sleepers)} ${night.sleepers.length > 1 ? 'are' : 'is'} in bed. Still up: ${name}. Skip to morning?`;
   offer(asked);
+  if (asked) ask({ id: 'bedtime', card: banner, key: (code) => code === 'KeyY' && (agree(game), true) });
+  else withdraw('bedtime');
 });
 
 function agree(game: ClientGame): void {
   agreed = true;
   asked = false;
   offer(false);
+  withdraw('bedtime');
   words.textContent = 'You said yes. Sweet dreams, everyone!';
   game.tell('furniture:agree');
 }
@@ -77,6 +81,7 @@ registerClientFeature({
   entered(game) {
     document.getElementById('hud')!.append(banner);
     banner.hidden = true;
+    withdraw('bedtime');
     mine = null;
     asked = agreed = false;
     poses.clear();
@@ -84,7 +89,6 @@ registerClientFeature({
   },
   key(game, code, down) {
     if (!down) return;
-    if (code === 'KeyY' && asked) { agree(game); return true; }
     if (mine && MOVES.has(code)) {
       // Not held back: the same key press walks off.
       game.tell('furniture:up');

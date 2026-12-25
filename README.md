@@ -21,7 +21,7 @@ The first time takes a few minutes. It installs what it needs, puts a **Speech C
 
 **After that, double-click the Desktop icon.** It rebuilds by itself when the code has changed. Closing the game window stops everything.
 
-On the title screen, pick a world or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
+On the title screen, pick a world or make a new one (creative or survival), then press **Play**. Every world is saved by itself, also when you go back to the home screen or exit. On the computer that runs the game, **Rename** and **Delete** are under the list. Delete asks a grown-up's sum, and the world moves to **Deleted worlds**, where **Bring back** returns it; only **Remove for good** there erases it. New here? **Tutorial** on the title screen shows you the game in 20 short tasks.
 In the game: click the world to look around, press **T** to type to Pip or hold **V** to talk. All keys are under [Controls](#controls).
 
 ### Play with friends
@@ -250,7 +250,11 @@ In survival, creatures come out at night, and at any time in dark places under g
 
 ## Pip as a helper
 
-**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice and changes nothing for others.
+**Others' Pips.** You see each player's Pip near them, in the look they picked, with their name on it ("Tess's Pip"), and it points where it has just built. **Show other players' Pips** in the menu hides them. What somebody says to their Pip is only shown as before, under the chat switch.
+
+**"It".** Pip remembers, for each player in each world, what "it" and the last thing were, also after the game has been closed. Only ids and kinds are saved, never what was said. If you have made nothing yet, say "it" and point at nothing, Pip takes the newest build close by and says which, but asks before removing what somebody else built.
+
+**Looks.** **Pip looks like** in the menu picks the lantern robot (the usual one) or a friend shaped like a player, in lantern colours with a name tag, who walks beside you, jumps up steps and hops over to you if left behind or in deep water. It is your own choice, and others see the one you picked.
 
 **Fighting.** Pip joins in when you hit a creature or a creature hurts you, or when you ask: "attack that mossling", "protect me", "get them off me". "Stop fighting" or "leave it alone" stops it until you ask again.
 
@@ -258,7 +262,7 @@ In survival, creatures come out at night, and at any time in dark places under g
 - Only hostile creatures within 10 blocks of you that you could see, and Pip stays within 8. Never players, plants or builds.
 - Creatures never go for Pip and nothing can hurt it. Its hits don't turn a creature round or stop its blow, so it is no shield.
 - What Pip finishes counts as yours, drops and all. Your tool is not worn by Pip.
-- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you. Others see your Pip as a lantern while it helps.
+- It helps against raiders, in creative too. **Pip helps in fights** in the menu switches it off for you.
 
 **Crafting.** "Craft me a pickaxe", "make me some arrows". In survival Pip uses your bag and the rules of the crafting screen: a workbench or furnace must be within 6 blocks (a furnace also needs something to burn, and Pip does the baking at once). It makes the simple steps on the way, such as planks and sticks, all or nothing, and says what is missing. "A pickaxe" means the best one it can make, saving diamonds and other rare things until nothing else will do. In creative everything is free, so Pip just hands you the block.
 
@@ -382,7 +386,7 @@ The game listens only while you hold **V** or the Talk button, with a red sign o
 | --- | --- | --- |
 | `PORT` | `8080` | Server port |
 | `HOST` | `0.0.0.0` | Use `127.0.0.1` to keep it to this computer |
-| `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`. The desktop app uses its own user-data folder |
+| `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`, deleted ones under `deleted-worlds/`. The desktop app uses its own user-data folder |
 | `FRIENDS_HOST` | `0.0.0.0` | Network address that **Invite friends** listens on (ports 38420 to 38423), only while inviting |
 | `WORLD_SEED` | `1337` | Seed for the first world (others get a random one) |
 | `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
@@ -408,7 +412,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 
 - The word lists know only English, and the model check can be wrong. Do not run this for strangers yet.
 - No accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
-- Pip remembers "it" only while the server runs, and cannot name a sign or add windows, furniture or animals. It can put a door on a building, one wall that faces you.
+- Pip cannot name a sign or add windows, furniture or animals. It can put a door on a building, one wall that faces you.
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.

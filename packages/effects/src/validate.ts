@@ -1,10 +1,12 @@
 import { RESERVED } from './intents.js';
+import { learn } from './words.js';
 import type { ActionCall, ActionGroup, ActionSpec, Candidate, ParamValue } from './types.js';
 
 /** Checks the app's own catalogue once, at the start, so that a mistake shows up early. */
 export function checkCatalogue(actions: readonly ActionSpec[], groups: readonly ActionGroup[] = []): void {
   const wrong = (why: string) => { throw new TypeError(`Catalogue: ${why}`); };
   if (!actions.length) wrong('needs at least one action');
+  learn(actions.flatMap((a) => [a.title, ...a.examples, ...Object.values(a.params).flatMap((p) => (p.kind === 'choice' ? p.options.flatMap((o) => [o.label, o.id.replace(/[_-]/g, ' '), o.hint ?? '']) : []))]));
   const ids = new Set<string>();
   for (const a of actions) {
     if (!/^[a-zA-Z][\w-]{0,63}$/.test(a.id)) wrong(`"${a.id}" is not a usable id`);

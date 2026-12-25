@@ -72,6 +72,8 @@ export function explorer(wears: { suit: THREE.Color; accent: THREE.Color }): Fig
 export const hands = new Map<string, THREE.Group>();
 /** And their figure, to be dressed. */
 export const figures = new Map<string, Figure>();
+/** Their names, and where they are and which way they face. */
+export const people = new Map<string, { name: string; group: THREE.Group }>();
 
 export class Remotes {
   private players = new Map<string, Remote>();
@@ -88,6 +90,7 @@ export class Remotes {
     hand.position.set(0.37, 0.64, 0);
     hands.set(info.id, hand);
     figures.set(info.id, { body, head });
+    people.set(info.id, { name: info.name, group });
     figure.add(body, head, hand);
     group.add(figure, tag);
     group.position.set(...info.pos);
@@ -107,6 +110,7 @@ export class Remotes {
     this.players.delete(id);
     hands.delete(id);
     figures.delete(id);
+    people.delete(id);
   }
 
   get count(): number { return this.players.size; }

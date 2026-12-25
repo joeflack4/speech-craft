@@ -1,6 +1,7 @@
 /** The list of worlds on the title screen: pick one to play, or make a new one. */
 import type { WorldInfo } from '@speech-craft/shared';
 import { saveSettings, type Settings } from './settings';
+import { WorldTools } from './world-admin';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -12,6 +13,7 @@ function when(lastPlayed: number): string {
 
 export class Title {
   private worlds: WorldInfo[] = [];
+  private readonly tools = new WorldTools(() => this.worlds.find((w) => w.id === this.settings.world), () => this.load());
 
   /** `join` enters a friend's world with their code. */
   constructor(private readonly settings: Settings, join: (code: string) => void) {
@@ -91,6 +93,7 @@ export class Title {
   }
 
   private draw(): void {
+    this.tools.update();
     $('worlds').replaceChildren(...this.worlds.map((world) => {
       const button = document.createElement('button');
       const active = world.id === this.settings.world;

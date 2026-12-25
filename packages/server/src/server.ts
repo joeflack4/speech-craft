@@ -23,10 +23,12 @@ import { Game, TICK, isHost, type GamePlayer } from './game';
 import { bagOf, countItems } from './inventory';
 import { limitsFor } from './limits';
 import { OFF, Parents, parentRoutes } from './parents';
+import { turnMemory } from './pip-memory';
 import { answerByWord, askFirst, dropPreview } from './preview';
 import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
+import { worldRoutes } from './world-admin';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
 
 export interface ServerOptions {
@@ -183,6 +185,17 @@ export async function startServer(options: ServerOptions = {}) {
       res.status(500).json({ message: "The new world couldn't be saved." });
     }
   });
+  /** Lets go of a world that nobody has open, so that its folder can be moved. */
+  const shut = (id: string) => {
+    const room = rooms.get(id);
+    if (!room) return true;
+    if (room.players.size || room.working) return false;
+    save(room);
+    if (room.state.dirty) return false;
+    rooms.delete(id);
+    return true;
+  };
+  worldRoutes(app, worlds, { isLocal, moderate, shut });
   app.get('/api/pip-usage', (req, res) => {
     if (!isLocal(req)) { res.status(403).json({ message: 'Only the host can see this.' }); return; }
     res.set('Cache-Control', 'no-store').json(helper.health?.usage() ?? null);
@@ -333,6 +346,7 @@ export async function startServer(options: ServerOptions = {}) {
     thinking();
     /** Lets a big build appear part by part. */
     let reveal = () => {};
+    let memory: ReturnType<typeof turnMemory> | undefined;
     try {
       // "How do I make a pickaxe?" is answered from the recipe list, with no model.
       const known = !moderate(text) && recipeAnswer(text, room.game.settings, room.game.settings.mode === 'survival' ? countItems(bagOf(room.game, player)) : {});
@@ -375,8 +389,10 @@ export async function startServer(options: ServerOptions = {}) {
       const before = history.filter((h) => (h.online || !online) && (!h.only || h.only === player.id)).slice(-12).map(({ role, speaker, text: words }) => ({ role, speaker, text: words }));
       // Nothing of a mod that is off here is offered.
       const agent = helper.for?.(room.game.settings, online) ?? (online ? helper.agent : helper.offline);
+      const sessionId = `${player.session}:${room.id}`;
+      memory = turnMemory(helper, room.game, player, sessionId, online, ctx, text);
       const input: TurnInput = {
-        text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: before,
+        text, speaker: player.name, sessionId, history: before,
         context: { summary: ctx.summary, candidates: ctx.candidates }, limits: limitsFor(room.game, player), fixes: fixesFor(room.game, player),
           thinking: thinkingFrom(room.game.options<ThinkingOptions>('thinking')),
       };
@@ -401,16 +417,22 @@ export async function startServer(options: ServerOptions = {}) {
         const wait = lookedAt + LOOK_MS - Date.now();
         if (lookedAt && decided.calls.length && wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
-      const calls = decided.blocked ? [] : decided.calls;
-      // A big build waits for a yes: nothing is done yet.
+      const ask = decided.blocked ? undefined : memory.ask(decided.calls);
+      const calls = decided.blocked || ask ? [] : decided.calls;
+      // A big build waits for a yes. Anything quick that came with it is done now.
       const held = calls.length ? askFirst(room.game, player, { text, view, calls, quiet }) : undefined;
-      const carried = carryOut(room.game, player, held ? [] : calls, ctx);
+      const now = held ? calls.filter((_, i) => !held.held.has(i)) : calls;
+      const carried = carryOut(room.game, player, now, ctx);
       const { outcome } = carried;
       reveal = carried.reveal;
       let result: TurnResult;
-      if (twoStep) {
+      if (ask) result = { calls, reply: ask, emote: 'confused', trace: decided.trace };
+      else if (twoStep) {
         const decision = decided as Decision;
-        const results = held ? calls.map(() => ({ ok: true, message: held.reply, object: undefined })) : outcome.results.map((r) => ({ ok: r.ok, message: r.message, object: r.objectId ? { id: r.objectId, refType: 'object' } : undefined }));
+        const done = outcome.results.map((r) => ({ ok: r.ok, message: r.message, object: r.objectId ? { id: r.objectId, refType: 'object' } : undefined }));
+        // One for each call, in order, with what waits counted as done.
+        let next = 0;
+        const results = held ? calls.map((_, i) => (held.held.has(i) ? { ok: true, message: held.reply, object: undefined } : done[next++])) : done;
         const said = await withTimeout(agent.reply!(input, decision, results));
         result = { ...decision, ...said, trace: [...decision.trace, ...said.trace] };
       } else result = decided as TurnResult;
@@ -424,7 +446,9 @@ export async function startServer(options: ServerOptions = {}) {
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
       const plans = outcome.results.filter((r) => r.ok && (r.action === 'build_plan' || r.action === 'find_place')).map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
-      let reply = held ? held.reply : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
+      const quick = held ? outcome.results.map((r) => `${r.message}.`) : [];
+      let reply = held ? [...quick, held.reply].join(' ') : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
+      reply += memory.named(calls);
       // "Try again in a little while" isn't so when the day's limit is reached.
       if (unchecked && pipState().why === 'limit') reply = PIP_WORDS.resting.limit;
       const focus = ctx.candidates.find((c) => c.id === result.focus)?.meta?.position as Vec3 | undefined;
@@ -439,6 +463,7 @@ export async function startServer(options: ServerOptions = {}) {
         note('agent', PERSONA.name, reply);
         // The question is only for the one who asked.
         if (!held) tellOthers({ ...event, trace: [] });
+        else if (quick.length) tellOthers({ ...event, reply: quick.join(' '), trace: [] });
       }
       // An offer of its own takes the next "yes".
       if (!held && reply.includes('Shall I?')) dropPreview(room.game, player);
@@ -447,6 +472,7 @@ export async function startServer(options: ServerOptions = {}) {
       flushEdits(room, 'agent');
       send(player, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: 'Oops, I got confused. Can you try again?', emote: 'sorry', results: [], trace: [] });
     } finally {
+      memory?.done();
       reveal();
       player.agentBusy = false;
       room.working--;
