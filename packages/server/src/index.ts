@@ -21,7 +21,7 @@ startHosting(hosted ? { ...process.env, HOSTED: '1' } : process.env, dataDir).th
     dataDir,
     clientDir,
     seed: Number(process.env.WORLD_SEED || 1337),
-    ...({ hosting: hosting.hooks } as object),
+    hosting: hosting.hooks,
   });
   console.log(`Speech Craft server on http://localhost:${server.port}`);
   // What a host prints is kept, so the code stays out of it.
