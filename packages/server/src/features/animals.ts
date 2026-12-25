@@ -430,7 +430,7 @@ registerClientMessage('animals:call', (game, player, data) => {
   const [fx, fz] = forwardFromYaw(player.yaw);
   const [x, z] = [player.pos[0] + fx * 4, player.pos[2] + fz * 4];
   spawnAnimal(game, a.kind, [x, standAt(game, x, z, player.pos[1] + 1, a) ?? player.pos[1] + 1, z], { yaw: player.yaw + Math.PI });
-});
+}, { host: true });
 
 // ---------- Pip ----------
 

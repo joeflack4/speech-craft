@@ -156,7 +156,7 @@ registerMenuSection({
 
 const openDetails = new Set<string>();
 registerMenuSection({
-  id: 'developer', title: 'Developer', order: 100,
+  id: 'developer', title: 'Developer', order: 100, host: true,
   render(root, game) {
     for (const section of sorted(developerSections)) {
       const box = make('details');
@@ -184,7 +184,7 @@ export function drawMenuSections(top: HTMLElement, rest: HTMLElement, game: Clie
     try { section.render(box, game); } catch (err) { console.error(`menu section ${section.id} failed:`, err); }
     return box;
   };
-  const all = sorted(menuSections);
+  const all = sorted(menuSections).filter((s) => !s.host || game.host);
   top.replaceChildren(...all.filter((s) => (s.order ?? 10) < 0).map(draw));
   rest.replaceChildren(...all.filter((s) => (s.order ?? 10) >= 0).map(draw));
 }

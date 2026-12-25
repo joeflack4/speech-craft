@@ -48,6 +48,11 @@ function fall(game: Game, player: GamePlayer, [x, y, z]: Vec3): void {
   });
 }
 
+/** After Pip has changed these cells: takes down the doors, ladders and torches they held up. The player gets them. */
+export function dropLoose(game: Game, player: GamePlayer, cells: readonly Vec3[]): void {
+  for (const cell of cells) fall(game, player, cell);
+}
+
 /** Somebody is where this would shut. */
 function occupied(game: Game, edits: Edit[]): boolean {
   return game.alive.some((p) => inTheWay(game.state.get, edits, p.pos, 0.6, 1.8))

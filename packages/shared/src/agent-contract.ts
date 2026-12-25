@@ -9,7 +9,8 @@ export type ParamSpec =
   | { kind: 'choice'; label: string; options: ChoiceOption[]; default?: string }
   | { kind: 'score'; label: string; min: number; max: number; default: number }
   | { kind: 'flag'; label: string; default: boolean }
-  | { kind: 'ref'; label: string; refType: string; optional?: boolean };
+  /** `onto`: the word for what is added, when the thing meant is named after "on" or "to", as in "put a door on the house". */
+  | { kind: 'ref'; label: string; refType: string; optional?: boolean; onto?: string };
 
 export interface ActionSpec {
   id: string;

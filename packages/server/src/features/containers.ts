@@ -3,7 +3,7 @@
  * furnaces and puts the pictures on the chests. Chests and furnaces work in creative too.
  */
 import {
-  B, HOTBAR_SLOTS, blockDrops, fuelSeconds, smeltRecipe, type Edit, type Stack, type Vec3,
+  B, BLOCKS, HOTBAR_SLOTS, blockDrops, fuelSeconds, smeltRecipe, turnedTo, type Edit, type Stack, type Vec3,
 } from '@speech-craft/shared';
 import { FUEL, INPUT, OUTPUT, boxAt, boxKey, boxKind, chestCells, chestsBeside, contentsAt, cook, type BoxKind } from '../containers';
 import { dropItem } from '../dropped-items';
@@ -151,7 +151,7 @@ function signs(game: Game): Map<string, string> {
     if (!key.startsWith('chest:')) continue;
     const at = key.slice(6);
     const item = main(box.slots);
-    if (item && game.getBlock(...(at.split(',').map(Number) as Vec3)) === B.chest) found.set(at, item);
+    if (item && boxKind(game.getBlock(...(at.split(',').map(Number) as Vec3))) === 'chest') found.set(at, item);
   }
   return found;
 }
@@ -185,7 +185,7 @@ registerSystem({
     const at: Vec3 = [x, y, z];
     const previous = game.getBlock(x, y, z);
     // Two chests join into one big one, so a third may not touch them.
-    if (block === B.chest && previous !== B.chest) {
+    if (boxKind(block) === 'chest' && boxKind(previous) !== 'chest') {
       const beside = chestsBeside(game.state, at);
       if (beside.length > 1 || (beside.length && chestsBeside(game.state, beside[0]).length)) {
         hint(game, player, 'Only two chests can join. Leave a gap.');
@@ -231,7 +231,7 @@ registerSystem({
       const block = game.getBlock(...at);
       if (boxKind(block) !== 'furnace') continue;
       if (cook(box, dt)) game.markDirty();
-      const lit = box.burn! > 0 ? B.furnace_lit : B.furnace;
+      const lit = turnedTo(box.burn! > 0 ? B.furnace_lit : B.furnace, BLOCKS[block].box!.front);
       if (block !== lit) game.state.set(...at, lit);
     }
     syncAll(game);

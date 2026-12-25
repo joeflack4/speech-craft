@@ -1,9 +1,13 @@
+import type { DetailChoice } from './detail';
 import type { MusicFrequency } from './music-scheduler';
 import type { VoiceMode } from './voice';
 
 export interface Settings {
   name: string;
   renderDistance: number;
+  /** The player has moved that slider, so Low detail leaves it as it is. */
+  distancePicked: boolean;
+  detail: DetailChoice;
   sensitivity: number;
   /** 0 to 1: how much can be seen where there is no light. */
   brightness: number;
@@ -34,12 +38,17 @@ export interface Settings {
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
-  name: '', renderDistance: 6, sensitivity: 1, brightness: 0.25, avatar: true, pipLook: 'lantern', pipFights: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
+  name: '', renderDistance: 6, distancePicked: false, detail: 'auto', sensitivity: 1, brightness: 0.25, avatar: true, pipLook: 'lantern', pipFights: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, lantern: true,
   music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 
 export function loadSettings(): Settings {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }
+  try {
+    const saved: Partial<Settings> = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // Saved before the slider remembered being moved.
+    const distancePicked = saved.distancePicked ?? (saved.renderDistance ?? DEFAULTS.renderDistance) !== DEFAULTS.renderDistance;
+    return { ...DEFAULTS, ...saved, distancePicked };
+  } catch { return { ...DEFAULTS }; }
 }
 
 export const saveSettings = (s: Settings): void => localStorage.setItem(KEY, JSON.stringify(s));

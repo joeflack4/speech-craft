@@ -77,7 +77,9 @@ export function resolveRef(
 ): RefAnswer {
   const fitting = candidates.filter((c) => c.refType === param.refType);
   const focused = fitting.find((c) => c.focused)?.id;
-  const { what, where } = parts(core(text, helper).text);
+  const split = parts(core(text, helper).text);
+  // In "put a door on it" the door is what to add, and "it" is what is meant.
+  const { what, where } = param.onto && split.where ? { what: `put ${split.where}`, where: '' } : split;
   // "Which building" is a thing, unless it's said as a place: "in house" is no "where to".
   const place = isPlace(param) || (isWhere(name, param) && where !== '');
   const asked = words(what);
