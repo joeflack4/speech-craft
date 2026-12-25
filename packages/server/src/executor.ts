@@ -683,6 +683,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
       case 'attack':
       case 'bring_animal':
       case 'find_animal':
+      case 'find_place':
       case 'stop_fighting':
       case 'craft_item': {
         if (!ctx.pip) { fail("I can't do that here"); break; }

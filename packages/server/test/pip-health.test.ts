@@ -1,5 +1,5 @@
 /** When Pip is without its models, players are told and the host sees the counts. No model is called. */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -72,6 +72,7 @@ it('tells the players, words a limit truthfully, and gives the counts to this co
   const agent: Agent = {
     handle: async () => ({ calls: [], reply: "I can't reach my online helper right now.", emote: 'sorry', blocked: { reason: 'unchecked' }, trace: [] }),
   };
+  writeFileSync(join(dir, 'parents.json'), '{"agreed":{"yes":true,"to":"a model"}}');
   const server = await startServer({ port: 0, host: '127.0.0.1', dataDir: dir, agent, offlineAgent: agent, health });
   const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
   const got: ServerMessage[] = [];

@@ -15,6 +15,7 @@ import { useNameCheck } from './features/animals';
 import type { PipHealth } from './pip-health';
 import { fixesFor } from './build-limits';
 import { buildContext } from './context';
+import { findPlace, placeQuestion } from './features/find';
 import { pipTurn } from './features/pip';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
@@ -35,6 +36,8 @@ export interface ServerOptions {
   clientDir?: string;
   seed?: number;
   agent?: Agent;
+  /** Where the helper's keys and limits come from. By default the process's variables. */
+  env?: NodeJS.ProcessEnv;
   /** The helper for those whose words may not go to a model. By default `agent`. */
   offlineAgent?: Agent;
   /** The daily limits to watch for a given `agent`. */
@@ -114,7 +117,7 @@ export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
-  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir);
+  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir, options.env);
   const parents = new Parents(dataDir);
   const safety = (): Safety => ({ online: parents.switches.helper ? helper.online : [], chat: parents.switches.chat });
   const pipState = (): PipState => (parents.switches.helper && helper.health ? helper.health.state() : { mode: 'full' });
@@ -160,7 +163,7 @@ export async function startServer(options: ServerOptions = {}) {
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
       'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     });
     next();
   });
@@ -312,7 +315,8 @@ export async function startServer(options: ServerOptions = {}) {
 
   async function handleAgent(room: Room, player: Player, { text, view, ...asked }: Extract<ClientMessage, { type: 'agent_request' }>): Promise<void> {
     const { state, history } = room;
-    const online = asked.online === true && parents.switches.helper && helper.online.length > 0;
+    // The player's own page, the switch, and the grown-up at the computer that hosts must all say yes.
+    const online = asked.online === true && parents.switches.helper && parents.allows(helper.online);
     const quiet = asked.quiet === true || !parents.switches.chat;
     const note = (role: Said['role'], speaker: string, words: string) => remember(room, { role, speaker, text: words, online, ...(quiet ? { only: player.id } : {}) });
     const tellOthers = (msg: ServerMessage) => { if (!quiet) broadcast(room, msg, player.id); };
@@ -337,6 +341,22 @@ export async function startServer(options: ServerOptions = {}) {
         tellOthers({ type: 'chat', role: 'user', from: player.name, text });
         note('user', player.name, text);
         note('agent', PERSONA.name, known);
+        send(player, event);
+        tellOthers(event);
+        return;
+      }
+      // So is "is there anything to find here?", from what the world says is there.
+      const wanted = !moderate(text) && placeQuestion(text);
+      if (wanted) {
+        const found = findPlace(room.game, player, wanted);
+        const reply = `${found.message}.`.replace(/([.!?])\.$/, '$1');
+        const event = {
+          type: 'agent_event' as const, requesterId: player.id, stage: 'result' as const, reply, emote: 'happy' as const,
+          focusPosition: found.position, results: [{ action: 'find_place', ...found }], trace: [],
+        };
+        tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+        note('user', player.name, text);
+        note('agent', PERSONA.name, reply);
         send(player, event);
         tellOthers(event);
         return;
@@ -406,7 +426,7 @@ export async function startServer(options: ServerOptions = {}) {
       const failures = outcome.results.filter((r) => !r.ok).map((r) => `${r.message}.`);
       const allFailed = failures.length > 0 && failures.length === outcome.results.length;
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
-      const plans = outcome.results.filter((r) => r.ok && r.action === 'build_plan').map((r) => `${r.message}.`);
+      const plans = outcome.results.filter((r) => r.ok && (r.action === 'build_plan' || r.action === 'find_place')).map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
       const quick = held ? outcome.results.map((r) => `${r.message}.`) : [];
       let reply = held ? [...quick, held.reply].join(' ') : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');

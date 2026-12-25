@@ -15,6 +15,7 @@ import { addLimits, type Limits } from '../limits';
 import { amount, missingWords, planCraft, type Plan } from '../pip-craft';
 import { listed, name, source } from '../recipe-help';
 import { animalAct, animalCandidates } from './animals';
+import { findPlace } from './find';
 import { heldSlot } from './survival';
 
 interface Fighter {
@@ -266,6 +267,7 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
     catalogue: catalogueFor(game.settings), foes,
     act(action, params) {
       if (action === 'bring_animal' || action === 'find_animal') return animalAct(game, player, action, params.animal === null ? null : String(params.animal));
+      if (action === 'find_place') return findPlace(game, player, String(params.place));
       const done = action === 'craft_item' ? craft(game, player, String(params.item), Number(params.count))
         : action === 'attack' ? attack(game, player, params.target === null ? null : String(params.target), ctx) : stop(player);
       if (done.ok) lasting(game).set(player.name, action === 'craft_item' ? 'crafting' : 'fighting');

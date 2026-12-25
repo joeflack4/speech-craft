@@ -38,6 +38,8 @@ export interface EntityKind {
   rooted?: boolean;
   /** Moved by its own behaviour, wherever it is: no gravity, walking or knockback, and it can't be hit. For projectiles. */
   flies?: boolean;
+  /** Flies, but can still be pointed at, hit and used, such as a boat. */
+  pick?: boolean;
   /** Lies on the ground to be picked up: moved by its own behaviour, can't be hit, and isn't counted as a creature. */
   item?: boolean;
   /** Stands in a plant block: never moves, players reach it through the block, and it has a limit of its own. */

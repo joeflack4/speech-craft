@@ -28,7 +28,11 @@ How to read it:
 | Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted. Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
 | Position and builds | Other players; builds are in the save file | Builds until the world is deleted |
+| Keys typed into the app | `keys.json` on the computer that runs the game, encrypted for that Windows user. Each goes only to its own service, and they are not passed on to other programs | Until removed |
+| Keys from a `.env` file or Windows variables | The same services, and the programs that the game starts (ffmpeg, whisper) get them too | As long as they are there |
 | Switches, and the yes | `parents.json`; the browser's own storage | Until changed |
+
+Invited friends use the host's keys once a grown-up at the host's computer has agreed. The server holds them to that, whatever their own page says.
 
 The text filters try to stop phone numbers, addresses, schools and full names before anything is sent. They [miss some](../packages/effects/README.md#how-well-it-does).
 

@@ -5,6 +5,7 @@
 import {
   CATALOGUE, namedPieces, type ActionCall, type Agent, type AgentPersona, type AgentProgress, type Candidate, type Emote, type TurnInput, type TurnResult,
 } from '@speech-craft/shared';
+import { placeQuestion } from '../features/find';
 
 const STRUCTURE_WORDS: [RegExp, string][] = [
   [/\b(pirates?|ship|boat)\b/, 'pirate_ship'], [/\b(rocket|space ?ship)\b/, 'rocket'], [/\b(treasure|cave)\b/, 'treasure_cave'],
@@ -74,6 +75,8 @@ export class StubAgent implements Agent {
       return { ...done("Let's keep it friendly! I can build things, move trees, or change the time of day.", [], 'sorry', undefined, 'guard'), blocked: { reason: 'inappropriate' } };
     }
     if (/\bstop (fighting|attacking)\b|\bleave (it|them|him|her) alone\b/.test(t)) return act('stop_fighting', {}, 'Okay, no more fighting.', undefined, 'neutral');
+    const place = placeQuestion(input.text);
+    if (place) return act('find_place', { place }, 'Let me look.', undefined, 'happy');
     const pets = candidates.filter((c) => c.refType === 'animal');
     const lost = /\b(where(?: is|'s| are)|find|bring|fetch)\b/.exec(t)?.[1];
     if (lost && pets.length) {

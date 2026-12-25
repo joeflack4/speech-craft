@@ -18,6 +18,16 @@ export const readSwitches = (given: unknown, base: Switches = SWITCHES): Switche
     return [key, typeof value === 'boolean' ? value : on];
   })) as unknown as Switches;
 
+/** A grown-up's answer to the notice about the online helper, and who the notice said would get the words. */
+export interface HelperAnswer { yes: boolean; to: string }
+
+export const listOf = (online: string[]) => online.join('; ');
+
+export const readAnswer = (given: unknown): HelperAnswer | undefined => {
+  const { yes, to } = (given ?? {}) as Partial<HelperAnswer>;
+  return typeof yes === 'boolean' && typeof to === 'string' ? { yes, to } : undefined;
+};
+
 /** What holds for a player in the world they are in. */
 export interface Safety {
   /** Who gets to see what is said to Pip, in words. Empty: it stays on the computer that runs the world. */
@@ -34,4 +44,6 @@ export interface ParentsInfo {
   online: string[];
   /** Local speech recognition is set up. */
   localVoice: boolean;
+  /** What the grown-up at this computer said, told only to its own pages. Without a yes naming all of `online`, nothing goes to them. */
+  agreed?: HelperAnswer;
 }
