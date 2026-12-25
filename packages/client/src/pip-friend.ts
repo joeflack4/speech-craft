@@ -133,7 +133,10 @@ export class PipFriend {
   pose(mood: string, age: number, point: boolean, asleep = false): void {
     const t = this.clock;
     this.figure.rotation.z = 0;
+    this.tag.position.set(0, 2.3, 0);
     if (asleep) {
+      // Its name stays above it, though it lies on its side.
+      this.tag.position.set(1.17, 0.26, 0);
       // Curled on its side, breathing slowly.
       this.hands.forEach((h, i) => h.position.set(i ? 0.14 : -0.14, 0.72, -0.3));
       this.figure.position.y = 0.3 + Math.sin(t * 1.4) * 0.02;

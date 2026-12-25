@@ -179,7 +179,7 @@ export class Avatar {
     const foe = !this.asleep && this.fighting ? new THREE.Vector3(...this.fighting.at) : null;
     const acting = !foe && this.focus && mood !== 'thinking' && mood !== 'listening';
     if (this.asleep) {
-      target = eye.clone().addScaledVector(forward, 3).addScaledVector(right, 1.2);
+      target = eye.clone().addScaledVector(forward, 3).addScaledVector(right, walks ? 0.4 : 1.2);
       target.y = (feet ? feet[1] : eye.y - 1.62) + 0.35;
     } else if (foe) {
       // Beside the creature, so as not to stand in the way of it, but never far from the player.
