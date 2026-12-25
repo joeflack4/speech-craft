@@ -19,5 +19,15 @@ Every `*.json` file here is read by `npm run eval`. Each is a list of these:
 - **`before`**: a plain message that came just before, for "make it bigger".
 - **`tags`**: such as `vague`, `spelling`, `long`. Only for the report.
 
+## Run it
+
+```bash
+npm run eval -- --deciders rules                       # offline, free
+npm run eval -- --deciders jev --runs 2 --max 0.20     # live. Stops at this many dollars
+npm run eval -- --styles tree,tree-fast --only limits  # some styles, and phrases with this word, tag, group or set
+```
+
+`--env path/.env` takes the keys from another file. It keeps its own daily counts and a total of what it has spent in the system's temp folder, so the players' limits aren't used up. Results go to `../results`, as a table (`.md`) and every answer (`.json`).
+
 The name of the file is the name of the set in the report. `dev.json` was written by the one who wrote the styles, so it says less than phrases from somebody else.
 An action that the game doesn't have is skipped and counted. Don't change the wording of a question to make one phrase pass.

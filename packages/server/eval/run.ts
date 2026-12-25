@@ -21,10 +21,10 @@ const { values: args } = parseArgs({ options: {
 const [runs, max] = [Number(args.runs), Number(args.max)];
 if (!Number.isInteger(runs) || runs < 1 || runs > 10 || !(max >= 0 && max <= 5)) throw new Error('--runs is 1 to 10, and --max is dollars, 5 at most');
 
-// Its own daily counts, so that the players' aren't used up.
+// Its own daily counts, so that the players' aren't used up. They are high here, because --max stops it.
 const budgetDir = join(tmpdir(), 'speech-craft-eval');
 mkdirSync(budgetDir, { recursive: true });
-const env: ReturnType<typeof loadEnv> = { ...loadEnv(), ...(args.env ? parseEnv(readFileSync(args.env, 'utf8')) : {}), EFFECTS_BUDGET_DIR: budgetDir, EFFECTS_DECIDERS: 'jev,llm,rules', EFFECTS_REPLIES: 'llm' };
+const env: ReturnType<typeof loadEnv> = { ...loadEnv(), ...(args.env ? parseEnv(readFileSync(args.env, 'utf8')) : {}), EFFECTS_BUDGET_DIR: budgetDir, LLM_MAX_CALLS_PER_DAY: '20000', LLM_MAX_TOKENS_PER_DAY: '10000000', EFFECTS_DECIDERS: 'jev,llm,rules', EFFECTS_REPLIES: 'llm' };
 const backends = backendsFromEnv(env);
 const model: Record<string, string> = { jev: env.JEV_MODEL || 'jev-1.16.0', llm: backends.client?.model ?? '', rules: 'code' };
 
