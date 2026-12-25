@@ -93,9 +93,9 @@ On the client, `dress(figure, itemIds)` in `armor-art.ts` puts pieces on any `Fi
 
 ## Hostile creatures (`features/creatures.ts`)
 
-Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids), `NIGHTS` and `WORLD_LIMIT`. The server file has:
+Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids), `NIGHTS` and `WORLD_LIMIT`. Developer > Creatures (`creatures` settings) scales them, and the menu's `creative_night` lets them into creative, where those that come by themselves only wander. The server file has:
 
-- `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it at sunrise and far from players. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
+- `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw, health, attack, notice })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it at sunrise and far from players. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
 - `Target` is `{ pos, height, alive(), hurt(game, amount, cause, from) }`. `placeTarget(pos, hit)` makes one for a spot or a block (the blow only calls `hit`; breaking anything is up to you), `entityTarget(game, entity)` for an entity.
 - `addTargets((game, creature) => Target[])`: more things for every creature to go for, such as plants. `chooseTarget` is the one place that decides. Creatures have `faction: 'hostile'`, so plants find them with `game.nearestEntity(pos, 'hostile', range)`.
 - `mayAppear(game, kind, pos)` is the rule for appearing by itself. Darkness is `isDark` in `server/src/darkness.ts`: block light of `DARK_BLOCK` or less, by night or with sky light of `DARK_SKY` or less.
