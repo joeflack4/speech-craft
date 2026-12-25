@@ -11,6 +11,7 @@ import {
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { useNameCheck } from './features/animals';
+import { fixesFor } from './build-limits';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
@@ -333,7 +334,7 @@ export async function startServer(options: ServerOptions = {}) {
       const agent = helper.for?.(room.game.settings, online) ?? (online ? helper.agent : helper.offline);
       const input: TurnInput = {
         text, speaker: player.name, sessionId: `${player.session}:${room.id}`, history: before,
-        context: { summary: ctx.summary, candidates: ctx.candidates }, limits: limitsFor(room.game, player),
+        context: { summary: ctx.summary, candidates: ctx.candidates }, limits: limitsFor(room.game, player), fixes: fixesFor(room.game, player),
           thinking: thinkingFrom(room.game.options<ThinkingOptions>('thinking')),
       };
       const twoStep = !!(agent.decide && agent.reply);

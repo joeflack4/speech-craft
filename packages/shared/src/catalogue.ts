@@ -73,7 +73,7 @@ export const CATALOGUE: ActionSpec[] = [
     params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
   },
   {
-    id: 'build_plan', groups: ['build'], title: 'Build a big place from many parts', done: 'I built a {plan}',
+    id: 'build_plan', takesParts: true, groups: ['build'], title: 'Build a big place from many parts', done: 'I built a {plan}',
     description: 'A whole place made of many buildings together: a castle, a village, a farm, a harbour, a treehouse camp or a fortress. Not one house, tower or wall.',
     examples: ['make a castle', 'build a village here', 'I want a farm'],
     params: { plan: { kind: 'choice', label: 'Place', options: opts(PLAN_IDS, PLAN_WORDS) }, material, size, at },

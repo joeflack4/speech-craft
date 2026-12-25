@@ -1,6 +1,7 @@
 /** A made-up place to ask things in, seen through the game's own eyes: the same context and limits as in a real turn. */
 import { B, MOSSLING, catalogueFor, findSpawn, freshVitals, type ActionCall, type PlayerView, type TurnInput } from '@speech-craft/shared';
 import '../src/features';
+import { fixesFor } from '../src/build-limits';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
 import { spawnAnimal } from '../src/features/animals';
@@ -44,11 +45,12 @@ export function makeScene(name: SceneName) {
   spawnAnimal(game, 'fluffkin', [x - 6, 31, z - 4]);
 
   const limits = limitsFor(game, player);
+  const fixes = fixesFor(game, player);
   return {
-    limits, actions: catalogueFor(game.settings),
+    limits, fixes, actions: catalogueFor(game.settings),
     input: (text: string, more: Partial<TurnInput>): TurnInput => {
       const { summary, candidates } = pipTurn(game, player, buildContext(state, view, SPEAKER), text);
-      return { text, speaker: SPEAKER, history: [], context: { summary, candidates }, limits, ...more };
+      return { text, speaker: SPEAKER, history: [], context: { summary, candidates }, limits, fixes, ...more };
     },
   };
 }
