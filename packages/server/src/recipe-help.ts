@@ -2,7 +2,7 @@
  * "How do I make a pickaxe?", answered from the recipe list without a model. Every word of the answer comes from the
  * game's own names; none of the player's words are repeated.
  */
-import { BLOCK_LIST, blockItem, bookRecipes, canCraft, farmSource, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
+import { BLOCK_LIST, animalHelp, blockItem, bookRecipes, canCraft, farmSource, itemDef, shownItems, type CraftRecipe, type WorldSettings } from '@speech-craft/shared';
 
 const QUESTION = /^(?:(?:hey|hi|ok|okay|so|and)[, ]+)?(?:pip[,:]? +)?(?:how +(?:(?:do|can|would|should) +(?:i|you|we)|to) +(?:make|craft|get|build)|(?:what(?: +do +i +need|'?s +the +recipe| +is +the +recipe) +|recipe +)(?:to +make|for)) +(?:(?:a|an|some|the|more|my) +)?([a-z ]{2,30}?)(?: +please)?(?: +pip)?[ ?.!]*$/;
 /** Other words children use. */
@@ -46,6 +46,8 @@ export function source(item: string, recipes: CraftRecipe[]): string | undefined
 
 /** The answer, or null if this isn't a question about making something the game knows. */
 export function recipeAnswer(text: string, settings: WorldSettings, have: Readonly<Record<string, number>> = {}): string | null {
+  const animals = animalHelp(text, settings);
+  if (animals) return animals;
   const said = QUESTION.exec(text.trim().toLowerCase())?.[1];
   if (!said) return null;
   const recipes = bookRecipes(settings);

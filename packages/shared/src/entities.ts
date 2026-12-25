@@ -42,6 +42,8 @@ export interface EntityKind {
   item?: boolean;
   /** Stands in a plant block: never moves, players reach it through the block, and it has a limit of its own. */
   planted?: boolean;
+  /** Nothing hurts it: blows and shots do no harm. */
+  safe?: boolean;
   /** The mod it belongs to. While that is off it can't be hurt. */
   mod?: string;
 }

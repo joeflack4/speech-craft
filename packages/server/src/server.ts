@@ -10,6 +10,7 @@ import {
   type Agent, type Decision, type Hosting, type PlayerInfo, type PlayerView, type ServerMessage, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
+import { useNameCheck } from './features/animals';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
@@ -96,6 +97,7 @@ export async function startServer(options: ServerOptions = {}) {
   const rooms = new Map<string, Room>();
   const helper: Helper = options.agent ? { agent: options.agent, kind: 'custom', deciders: [] } : await makeHelper(dataDir);
   const moderate = await loadModeration();
+  useNameCheck(moderate);
   let nextPlayer = 1;
   let sttRunning = 0;
 
