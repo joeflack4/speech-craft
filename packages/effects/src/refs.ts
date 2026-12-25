@@ -14,8 +14,6 @@ export type RefAnswer =
 /** What an earlier sentence of the same message was about. */
 export type Mentioned = { ids: string[]; name?: string } | { made: true } | { lost: string };
 
-/** "The house" of "the house you built, 21 blocks away". */
-const nameOf = (label: string) => label.split(/,| (?:you|i|we|the \w+) (?:built|made|added)\b/i)[0]!;
 const NAMED = /\b(?:the|that|this|those|these|my|your|a|an) ([a-z]+)\b/g;
 /** "That looks silly" and "the last one" name nothing. */
 const NOTHING = /^(look|seem|get|got|go|went|need|suck|was|were|ha|should|doe|doesn't|isn't|wa|last|first|same|other|whole|way|bit|lot)$/;
@@ -23,7 +21,7 @@ const NOTHING = /^(look|seem|get|got|go|went|need|suck|was|were|ha|should|doe|do
 /** Which things of this kind a sentence names, or that it names something that isn't there. */
 export function mentions(text: string, refType: string, candidates: readonly Candidate[]): Mentioned | undefined {
   const said = content(text);
-  const named = candidates.filter((c) => c.refType === refType).map((c) => ({ id: c.id, head: content(nameOf(c.label)).at(-1), points: score(nameOf(c.label), said) }))
+  const named = candidates.filter((c) => c.refType === refType).map((c) => ({ id: c.id, head: content(nameOf(c.label)).at(-1), points: score(c.label, said) }))
     .filter((c) => c.head && said.some((w) => alike(w, c.head!) > 0));
   const most = Math.max(...named.map((c) => c.points));
   const best = named.filter((c) => c.points > most - 0.01);
@@ -52,8 +50,11 @@ export const isWhere = (name: string, param: ParamSpec) =>
 /** A place itself, and not a thing to do something in, such as a building. */
 export const isPlace = (param: ParamSpec) => param.kind === 'ref' && PLACE.test(param.refType);
 
+/** "The house" of "the house you built, 21 blocks away". The rest isn't its name: "make it go away" isn't about a tree. */
+const nameOf = (label: string) => label.split(/,| (?:you|i|we|the \w+) (?:built|made|added)\b/i)[0]!;
+
 const score = (label: string, said: string[]) => {
-  const names = content(label);
+  const names = content(nameOf(label));
   return names.length ? names.reduce((sum, n) => sum + Math.max(0, ...said.map((w) => alike(w, n))), 0) / Math.sqrt(names.length) : 0;
 };
 
