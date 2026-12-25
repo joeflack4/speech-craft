@@ -27,5 +27,5 @@ registerBehaviour(TEST_CREATURE, (puff, game) => {
 registerClientMessage('test-creature:spawn', (game, player) => {
   const [x, y, z] = [player.pos[0] - Math.sin(player.yaw) * 5, player.pos[1], player.pos[2] - Math.cos(player.yaw) * 5];
   game.spawn(TEST_CREATURE, [x, y + 1, z]);
-});
-registerClientMessage('test-creature:clear', (game) => { for (const e of game.entities) if (e.kind === TEST_CREATURE) game.despawn(e); });
+}, { host: true });
+registerClientMessage('test-creature:clear', (game) => { for (const e of game.entities) if (e.kind === TEST_CREATURE) game.despawn(e); }, { host: true });

@@ -33,6 +33,8 @@ Everyone needs the game on their own computer, on the same Wi-Fi or network.
 
 Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
 
+The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
+
 ### Optional extras
 
 - **Smarter Pip:** in the app, open **For parents**, then **Keys for Pip's helper**, and paste a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token ([more](#keys-limits-and-where-they-are-read)). Without them Pip uses simple offline rules.
@@ -324,7 +326,7 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 
 **Keys saved in the app** (**For parents**, then **Keys for Pip's helper**) come before all of these. They are kept in `%APPDATA%\Speech Craft\keys.json`, encrypted for your Windows user, are never shown again, and count from the next start of the game. Saving one doesn't switch the online helper on: [the switches and the notice](#for-parents) still decide.
 
-The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. A turn costs about $0.0002.
+The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. When Pip is without a model, players see a small sign and are told once in words; the host sees the day's calls under **Developer > Pip's daily limit**. A turn costs about $0.0002.
 
 ### Privacy
 

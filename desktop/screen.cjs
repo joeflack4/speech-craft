@@ -6,6 +6,9 @@ const fs = require('node:fs');
 
 const SIZE = { width: 1280, height: 800 };
 
+/** Raised when places saved before should be forgotten. */
+const PLACED = 2;
+
 const isRect = (r) => !!r && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(r[k])) && r.width > 0 && r.height > 0;
 
 function readState(file) {
@@ -14,12 +17,13 @@ function readState(file) {
   return {
     fullscreen: saved?.fullscreen !== false,
     maximized: saved?.maximized === true,
-    bounds: isRect(saved?.bounds) ? saved.bounds : null,
+    // Up to 0.7.0 the first place was always on the main screen, seen or not, so places from then don't count.
+    bounds: saved?.placed === PLACED && isRect(saved.bounds) ? saved.bounds : null,
   };
 }
 
 function writeState(file, state) {
-  try { fs.writeFileSync(file, JSON.stringify(state)); } catch (err) { console.error('Could not keep the window settings:', err); }
+  try { fs.writeFileSync(file, JSON.stringify({ ...state, placed: PLACED })); } catch (err) { console.error('Could not keep the window settings:', err); }
 }
 
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x))

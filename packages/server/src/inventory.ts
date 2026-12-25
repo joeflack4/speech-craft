@@ -14,7 +14,7 @@ export function addItem(slots: Slots, stack: Stack, from = 0, to = slots.length)
   const most = room(stack.item);
   for (let i = from; i < to && left > 0; i++) {
     const s = slots[i];
-    if (!s || s.item !== stack.item || s.count >= most) continue;
+    if (!s || s.item !== stack.item || s.used !== stack.used || s.count >= most) continue;
     const n = Math.min(left, most - s.count);
     s.count += n;
     left -= n;
@@ -61,7 +61,8 @@ export function moveSlot(from: Slots, i: number, to: Slots, j: number, half = fa
   const b = to[j];
   if (!a) return false;
   const want = half ? Math.ceil(a.count / 2) : a.count;
-  if (b && (b.item !== a.item || room(a.item) === 1)) {
+  // Worn or hurt ones are only stacked with others just like them.
+  if (b && (b.item !== a.item || b.used !== a.used || room(a.item) === 1)) {
     if (half && want < a.count) return false;
     from[i] = b;
     to[j] = a;

@@ -5,8 +5,8 @@
  * ground, deep water or too much height are left out.
  */
 import {
-  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
-  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3, isFlower, isLeaves,
+  B, FACINGS, FACING_DIR, HEIGHT, buildPiece, facingFromYaw, isCrop, isFlower, isLeaves, isPlant, isSolid, isTilled, isWater, layoutPlan, turnBlock, turnColumn,
+  type BuildArgs, type Edit, type Facing, type Layout, type MaterialId, type PartId, type PlanPiece, type Plan, type Vec3,
 } from '@speech-craft/shared';
 import { boxKind } from './containers';
 import type { TurnContext } from './context';

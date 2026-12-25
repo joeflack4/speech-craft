@@ -161,14 +161,14 @@ describe('the whole build is one thing', () => {
     expect(shutOut(state, the(state))).toEqual([]);
   });
 
-  it('takes a chest inside it along, and will not remove or rebuild it while the chest has things', () => {
+  it('takes a chest inside it along, and will not remove or resize it while the chest has things', () => {
     const state = arena();
     run(state, plan('castle'));
     const castle = the(state);
     const at: Vec3 = [castle.center[0], FLOOR + 1, castle.center[1] + 2];
     state.set(...at, B.chest);
     boxAt(state, 'chest', at).slots[0] = { item: 'log', count: 5 };
-    for (const call of [on('remove_object', castle), on('resize_object', castle, { change: 'bigger' }), on('recolor_object', castle, { material: 'wood' })]) {
+    for (const call of [on('remove_object', castle), on('resize_object', castle, { change: 'bigger' })]) {
       const [result] = run(state, call).results;
       expect(result).toMatchObject({ ok: false });
       expect(result.message).toContain('chest');
@@ -180,6 +180,11 @@ describe('the whole build is one thing', () => {
     expect(boxAt(state, 'chest', there).slots[0]).toEqual({ item: 'log', count: 5 });
     run(state, { action: 'undo_last', params: {} });
     expect(boxAt(state, 'chest', at).slots[0]).toEqual({ item: 'log', count: 5 });
+    // A change of material leaves it where it is.
+    expect(run(state, on('recolor_object', the(state), { material: 'wood' })).results[0].ok).toBe(true);
+    expect([state.get(...at), boxAt(state, 'chest', at).slots[0]]).toEqual([B.chest, { item: 'log', count: 5 }]);
+    run(state, { action: 'undo_last', params: {} });
+    expect([state.get(...at), boxAt(state, 'chest', at).slots[0]]).toEqual([B.chest, { item: 'log', count: 5 }]);
   });
 
   it('can be raided and repaired', () => {

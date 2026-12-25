@@ -47,7 +47,8 @@ describe('light rules', () => {
   it('has nothing brighter than 14', () => {
     for (const level of Object.values(LIGHT_SOURCES)) expect(level).toBeLessThanOrEqual(14);
     expect([B.lamp, B.lanternstone_block, B.lanternstone_ore, B.furnace_lit, B.torch, shapeId('torch', 3)].map(lightFrom)).toEqual([14, 14, 9, 12, 13, 13]);
-    expect(BLOCK_LIST.filter((b) => lightFrom(b.id)).length).toBe(10);
+    // Three of them are a lit furnace facing another way.
+    expect(BLOCK_LIST.filter((b) => lightFrom(b.id)).length).toBe(13);
   });
 });
 

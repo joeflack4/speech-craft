@@ -58,7 +58,7 @@ export const allItems = (): ItemDef[] => [...items.values()];
 /** What can be listed or talked about in a world: everything but the things of mods that are off. */
 export const shownItems = (settings: WorldSettings): ItemDef[] => allItems().filter((i) => !i.mod || modOn(settings, i.mod));
 
-/** One slot of a bag or chest. `used` counts a tool's uses so far. */
+/** One slot of a bag or chest. `used` counts a tool's uses so far, or the harm a plant has taken. */
 export interface Stack { item: string; count: number; used?: number }
 
 const rightTool = (block: number, held?: ItemDef): boolean => !!BLOCKS[block]?.dig?.tool && held?.tool?.kind === BLOCKS[block].dig!.tool;

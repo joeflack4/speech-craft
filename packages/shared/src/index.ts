@@ -6,6 +6,7 @@ export * from './light';
 export * from './noise';
 export * from './protocol';
 export * from './parents';
+export * from './pip-state';
 export * from './shape-table';
 export * from './shapes';
 export * from './furniture-table';
