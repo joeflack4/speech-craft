@@ -7,6 +7,8 @@ export interface Session {
   /** What "it" means now, for each kind of thing. */
   refs: Record<string, { id: string; at: number }>;
   history: HistoryEntry[];
+  /** What was offered in the last message, for a "yes" in the next one. */
+  offer?: { call: ActionCall; at: number };
 }
 
 export interface MemoryOptions {
@@ -62,6 +64,18 @@ export class SessionMemory {
       if (p.kind === 'ref' && typeof value === 'string') session.refs[p.refType] = { id: value, at: this.now() };
     }
     if (result?.object) session.refs[result.object.refType] = { id: result.object.id, at: this.now() };
+  }
+
+  offer(id: string, call: ActionCall): void {
+    this.get(id).offer = { call, at: this.now() };
+  }
+
+  /** Only the very next message can take it up. */
+  takeOffer(id: string): ActionCall | undefined {
+    const session = this.get(id);
+    const { offer } = session;
+    delete session.offer;
+    return offer && this.now() - offer.at < 2 * 60_000 ? offer.call : undefined;
   }
 
   say(id: string, ...entries: HistoryEntry[]): void {

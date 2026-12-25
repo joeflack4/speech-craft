@@ -75,6 +75,7 @@ function toState(text: string, context: AskContext): Record<string, unknown> {
     ...(context.earlier?.length ? { earlier_messages: context.earlier } : {}),
     ...(context.last ? { last_thing_done: context.last } : {}),
     ...(context.planned?.length ? { already_planned: context.planned } : {}),
+    ...(context.it ? { it_means: context.it } : {}),
     ...(context.focus ? { user_points_at: context.focus } : {}),
     ...(context.summary ? { surroundings: context.summary } : {}),
   };

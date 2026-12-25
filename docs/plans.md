@@ -68,4 +68,4 @@ const call: ActionCall = { action: 'build_plan', params: { size: 3, at: 'place:c
 
 The executor passes `parts` through `planFromChoices`, which refuses anything not on the lists, adds a gate to walls that have none at the front, and puts water under a pier or boat.
 
-Not connected yet: `checkCall` in `packages/effects` keeps only a call's `params`, so a decision style that goes through the library has to carry `parts` over that check.
+`checkCall` in `packages/effects` lets `parts` through for an action with `takesParts`: at most 8, with plain ids and a size from 1 to 5, and `planFromChoices` then checks what they mean. No decision style makes them up yet.
