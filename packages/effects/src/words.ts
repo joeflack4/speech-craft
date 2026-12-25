@@ -16,7 +16,20 @@ const STOP = new Set(
 const singular = (w: string) =>
   w.length > 4 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w;
 
-export const clean = (text: string) => text.toLowerCase().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+/** Keeps what was last worked out: one message is read many times over, once for each option there is. */
+function kept<T>(work: (text: string) => T): (text: string) => T {
+  const done = new Map<string, T>();
+  return (text) => {
+    let found = done.get(text);
+    if (found === undefined) {
+      if (done.size > 4000) done.clear();
+      done.set(text, (found = work(text)));
+    }
+    return found;
+  };
+}
+
+export const clean = kept((text: string) => text.toLowerCase().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim());
 export const words = (text: string): string[] => clean(text).split(' ').filter(Boolean);
 export const same = (word: string) => { const s = singular(word); return SAME_SIZE[s] ?? s; };
 /** The words that carry meaning, in one form each. */
@@ -73,7 +86,7 @@ const VERB_CLASSES: Record<string, string> = {
 export const PLAIN_VERBS = new Set(['build', 'add', 'set', 'go', 'do', 'get']);
 
 /** Turns phrases that mean one verb into that verb. */
-const phrases = (text: string) =>
+const phrases = kept((text: string) =>
   clean(text)
     .replace(/\b(get rid of|take away|take down|knock down|tear down|blow up)\b/g, 'remove')
     .replace(/\b(take (it|that|this) (away|down))\b/g, 'remove $2')
@@ -83,7 +96,7 @@ const phrases = (text: string) =>
     .replace(/\bmake (it|this|that|the)\b/g, 'set $1')
     // "Turn the house left" turns it round. "Turn the house purple" changes it.
     .replace(/\bturn\b(?=(?: \w+){0,4} (?:left|right|around|round)\b)/g, 'rotate')
-    .replace(/\bturn(?= (?:it|(?:the|this|that|my) \w+)(?: please| now)?$)/g, 'rotate');
+    .replace(/\bturn(?= (?:it|(?:the|this|that|my) \w+)(?: please| now)?$)/g, 'rotate'));
 export const verbOf = (word: string) => VERB_CLASSES[word] ?? word;
 
 const POLITE = /^(ok(ay)?|hey|hi|hello|well|so|now|then|also|and|please|pls|just|maybe|um+|uh+|er+|hmm+|first|next|finally|after that|(when|once) (you('ve| have| are|'re)|that('s| is)|it('s| is)) (done|finished)( (that|it|this))?|when you (do|did|finish) that)\b\s*/;

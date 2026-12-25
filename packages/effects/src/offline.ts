@@ -41,9 +41,8 @@ function phrasesOf(clues: string): string[][] {
 function heard(said: string[], clues: string | undefined): string[] {
   const found = new Set<string>();
   for (const wanted of phrasesOf(clues ?? '')) {
-    const at = wanted.map((w) => said.indexOf(w));
-    const near = said.some((_, from) => wanted.every((w) => said.slice(from, from + wanted.length + 3).includes(w)));
-    if (at.every((i) => i >= 0) && near) wanted.forEach((w) => found.add(w));
+    const near = wanted.every((w) => said.includes(w)) && said.some((_, from) => wanted.every((w) => said.slice(from, from + wanted.length + 3).includes(w)));
+    if (near) wanted.forEach((w) => found.add(w));
   }
   return [...found];
 }
