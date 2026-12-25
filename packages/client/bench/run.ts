@@ -26,6 +26,8 @@ const slow = Number(arg('slow', '1'));
 const EDGE = process.env.EDGE ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// A game already on the port would be measured instead of this one.
+if (await fetch(`http://127.0.0.1:${port}/api/health`).then(() => true, () => false)) throw new Error(`port ${port} is in use`);
 const s = setup(scene);
 const dir = mkdtempSync(join(tmpdir(), 'sc-bench-'));
 writeFileSync(join(dir, 'world.json'), JSON.stringify({ version: 1, seed: SEED, generator: GENERATOR, time: 0.45, edits: s.edits }));

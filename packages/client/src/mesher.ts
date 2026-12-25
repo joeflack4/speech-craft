@@ -71,8 +71,7 @@ class Builder {
       if (typeof uv === 'number') {
         const at = FACE_CORNERS.get(normal)![k];
         this.t.push(-(tile + 1), uv + 2 * (at[0] + 2 * at[1] + 4 * at[2]));
-      }
-      else {
+      } else {
         const u = Math.min(1 - INSET, Math.max(INSET, uv[k][0]));
         const v = Math.min(1 - INSET, Math.max(INSET, uv[k][1]));
         this.t.push((col + u) / ATLAS_COLS, 1 - (row + 1 - v) / ATLAS_COLS);
