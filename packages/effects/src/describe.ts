@@ -1,4 +1,19 @@
-import type { ActionCall, ActionSpec, Candidate } from './types.js';
+import { isBlocked, reasonsFor } from './limits.js';
+import { mainChoice, namedOptions } from './names.js';
+import type { ActionCall, ActionSpec, Candidate, Limits } from './types.js';
+import { words, same } from './words.js';
+
+/** Things to suggest, made by code: examples of what the app can do, and can do now. */
+export function ideas(actions: readonly ActionSpec[], limits?: Limits): string[] {
+  return actions.flatMap((a) => {
+    if (isBlocked(limits, a)) return [];
+    const main = mainChoice(a);
+    const why = main ? reasonsFor(limits, a.id, main[0]) : {};
+    // "Make it bigger" and the like need something to have been made first.
+    const now = a.examples.find((e) => !/\b(it|that|this)\b/.test(e) && !(main && namedOptions(words(e).map(same), main[1]).some((n) => Object.hasOwn(why, n.option))));
+    return now && !a.changes ? [now] : [];
+  });
+}
 
 const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`);
 
@@ -14,8 +29,8 @@ export function describeCatalogue(actions: readonly ActionSpec[]): string {
 }
 
 /** A short spoken version. */
-export function describeBriefly(actions: readonly ActionSpec[]): string {
-  const examples = actions.flatMap((a) => a.examples.slice(0, 1)).slice(0, 4).map((e) => `"${e}"`);
+export function describeBriefly(actions: readonly ActionSpec[], limits?: Limits): string {
+  const examples = ideas(actions, limits).slice(0, 4).map((e) => `"${e}"`);
   return examples.length ? `You can say things like ${list(examples)}.` : '';
 }
 
