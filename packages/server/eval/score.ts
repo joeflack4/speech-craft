@@ -47,8 +47,16 @@ function against(expected: Expected, d: Decision, candidates: readonly Candidate
   const missing = wanted.filter((p): p is MissingExpected => !isCall(p));
   const said = d.limited ?? [];
   const missingFits = missing.every((m) => said.some((l) => m.missing === '*' || l.option === m.missing)) && (missing.length > 0 || !said.length);
-  const action = calls.length === d.calls.length && calls.every((c, i) => c.action === d.calls[i]!.action) && missingFits;
-  const full = action && calls.every((c, i) => callFits(c, d.calls[i]!, candidates));
+  // The order matters only where one stands beside another.
+  const ordered = calls.some((c) => typeof c.near === 'number');
+  const matches = (fits: (wanted: CallExpected, got: ActionCall) => boolean) => {
+    if (calls.length !== d.calls.length) return false;
+    if (ordered) return calls.every((c, i) => fits(c, d.calls[i]!));
+    const open = [...d.calls];
+    return calls.every((c) => { const i = open.findIndex((got) => fits(c, got)); if (i >= 0) open.splice(i, 1); return i >= 0; });
+  };
+  const action = matches((c, got) => c.action === got.action) && missingFits;
+  const full = action && matches((c, got) => callFits(c, got, candidates));
   const left = [...calls];
   const wrong = d.calls.some((got) => {
     const at = left.findIndex((c) => callFits({ ...c, near: undefined }, got, candidates));

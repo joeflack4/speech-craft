@@ -47,6 +47,7 @@ export const graph: Style = {
     let path: string[] = [];
     let node = 'start';
     let sure = 1;
+    let way = 1;
     let hops = 0;
     let input = given;
     const finish = (result: StepResult) => results.push({ ...result, path });
@@ -86,7 +87,7 @@ export const graph: Style = {
         if (result.kind === 'call' && (answers.more?.probability ?? 0) >= MORE) {
           planned.push(said);
           input = { ...given, context: { ...given.context, planned }, earlierCall: (given.earlierCall ?? -1) + results.filter((r) => r.kind === 'call').length };
-          [node, closed, path, sure] = ['start', new Set(), [], 1];
+          [node, closed, path, sure, way] = ['start', new Set(), [], 1, 1];
         }
         continue;
       }
@@ -102,7 +103,7 @@ export const graph: Style = {
         const weak = target === 'action' && answer.probability < needed(input, given.actions.find((a) => a.id === value)!);
         if (target === 'other' || weak) {
           say(node, 'not here, so back to the start');
-          [closed, path, node, sure] = [new Set([...closed, node]), [], 'start', 1];
+          [closed, path, node, sure, way] = [new Set([...closed, node]), [], 'start', 1, 1];
           continue;
         }
         closed = new Set([...closed, node]);
@@ -111,8 +112,9 @@ export const graph: Style = {
         finish(await accept(chain, input, answer, trace, { hop: hops + 1 }));
         break;
       }
-      // A group is only the way to an action, which has to be sure enough by itself.
-      sure = target === 'action' ? answer.probability : 1;
+      // A group is only the way to an action. But what is hard to take back needs the whole way to be sure.
+      way = Math.min(way, answer.probability);
+      sure = target === 'action' ? (given.actions.find((a) => a.id === value)!.minProbability ? way : answer.probability) : 1;
       node = String(value);
     }
     return results;

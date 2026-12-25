@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, parseEnv } from 'node:util';
 import { backendsFromEnv, createAgent, loadEnv, SessionMemory, STYLES, type ActionSpec, type AskResult, type Decider, type TraceEntry } from '@speech-craft/effects';
-import { CATALOGUE, GROUPS } from '@speech-craft/shared';
+import { GROUPS } from '@speech-craft/shared';
 import { PERSONA } from '../src/agent';
 import { makeScene, type SceneName } from './scene';
 import { actionsOf, judge, type Phrase, type Verdict } from './score';
@@ -37,9 +37,9 @@ const spend = (usd = 0) => { spent += usd; writeFileSync(spentFile, JSON.stringi
 const phrases: Phrase[] = readdirSync(join(here, 'phrases')).filter((f) => f.endsWith('.json')).sort()
   .flatMap((f) => (JSON.parse(readFileSync(join(here, 'phrases', f), 'utf8')) as Phrase[]).map((p) => ({ ...p, set: f.replace(/\.json$/, '') })))
   .filter((p) => !args.only || `${p.set} ${p.group} ${p.text} ${p.tags?.join(' ')}`.includes(args.only));
-const known = new Set(CATALOGUE.map((a) => a.id));
-const usable = phrases.filter((p) => actionsOf(p).every((a) => known.has(a)));
 const scenes = { creative: makeScene('creative'), survival: makeScene('survival') };
+const known = new Set(scenes.creative.actions.map((a) => a.id));
+const usable = phrases.filter((p) => actionsOf(p).every((a) => known.has(a)));
 
 interface Row extends Verdict { phrase: number; run: number; got: string; path: string[]; ms: number; requests: number; tokens: number; usd: number; failed?: string }
 interface Config { decider: string; style: string; filter: boolean }
@@ -61,12 +61,13 @@ async function ask(config: Config, phrase: Phrase, n: number, run: number): Prom
   const scene = scenes[(phrase.scene ?? 'creative') as SceneName];
   const thinking = { style: config.style, filter: config.filter };
   const memory = new SessionMemory();
-  const common = { actions: CATALOGUE as ActionSpec[], groups: GROUPS, memory, engine: null, persona: { name: PERSONA.name } };
+  const common = { actions: scene.actions as ActionSpec[], groups: GROUPS, memory, engine: null, persona: { name: PERSONA.name } };
   if (phrase.before) await createAgent({ ...common, deciders: [], client: null, execute: () => ({ ok: true }) }).handle(scene.input(phrase.before, {}));
   // A new agent each time: a failure doesn't silence the decider for the phrases after it.
   const agent = createAgent({ ...common, deciders: backends.deciders.filter((d) => d.name === config.decider).map(withOneCheck), client: config.decider === 'rules' ? null : backends.client });
   const history = phrase.before ? [{ role: 'user' as const, text: phrase.before }, { role: 'agent' as const, text: 'All done!' }] : [];
-  const decision = await agent.decide(scene.input(phrase.text, { thinking, history }));
+  const input = scene.input(phrase.text, { thinking, history });
+  const decision = await agent.decide(input);
   const trace = decision.trace as TraceEntry[];
   const deciding = trace.filter((t) => ['segment', 'intent', 'params'].includes(t.stage));
   const sum = (key: 'costUsd' | 'tokens') => deciding.reduce((total, t) => total + (t[key] ?? 0), 0);
@@ -74,7 +75,7 @@ async function ask(config: Config, phrase: Phrase, n: number, run: number): Prom
   const failure = trace.find((t) => t.note?.startsWith('failed'))?.note;
   const said = decision.calls.map((c) => `${c.action}(${Object.entries(c.params).filter(([k]) => !c.defaulted?.includes(k)).map(([k, v]) => `${k}=${v}`).join(' ')})${c.near ? '+near' : ''}${c.amends ? '+amends' : ''}`);
   return {
-    phrase: n, run, ...judge(phrase, decision, scene.context.candidates), got: [decision.kind, ...said, ...(decision.limited ?? []).map((l) => `missing:${l.option}`)].join(' '),
+    phrase: n, run, ...judge(phrase, decision, input.context.candidates), got: [decision.kind, ...said, ...(decision.limited ?? []).map((l) => `missing:${l.option}`)].join(' '),
     path: trace.filter((t) => t.stage === 'path').map((t) => (t.answer as string[]).join(' > ')),
     ms: trace.find((t) => t.stage === 'style')?.ms ?? 0, requests: deciding.filter((t) => t.request).length, tokens: sum('tokens'), usd: sum('costUsd'), ...(failure ? { failed: failure } : {}),
   };
