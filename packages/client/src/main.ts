@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
+  B, BLOCKS, DAY_SECONDS, PROTOCOL, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
   type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
@@ -23,7 +23,7 @@ import { Net, type Handlers, type NetSocket } from './net';
 import { Outline } from './outline';
 import { capture, LookFilter } from './pointer';
 import { Player } from './player';
-import { Remotes } from './remote';
+import { Remotes, people } from './remote';
 import { me, whoAmI } from './me';
 import { ForParents } from './parents';
 import { loadSettings, saveSettings } from './settings';
@@ -651,6 +651,11 @@ const handlers: Handlers = {
   feature(msg) { try { messageHandlers.get(msg.name)?.(clientGame, msg.data); } catch (err) { console.error(`message ${msg.name} failed:`, err); } },
   teleport(msg) { player.pos = [...msg.pos]; player.vel = [0, 0, 0]; },
   give(msg) { hotbar[selected] = msg.block; drawHotbar(); },
+  // The server is from another version than this page.
+  reload() {
+    net.stop();
+    location.reload();
+  },
   removed() {
     net.stop();
     sessionStorage.setItem(GOODBYE, 'Thank you for playing! The host has ended your visit this time. What you built is still there.');
@@ -740,7 +745,7 @@ const net = new Net({
 
 function connect(): void {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`;
-  net.connect(url, () => ({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world }));
+  net.connect(url, () => ({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world, v: PROTOCOL }));
 }
 
 /** Leaves the title screen for the picked world, or for a friend's. */
@@ -846,6 +851,10 @@ requestAnimationFrame(frame);
   get world() { return world; },
   get game() { return clientGame; },
   submit,
+  /** For tests: the connection's state, and where the other players are drawn. */
+  get connection() { return net.state; },
+  get me() { return myId; },
+  get others() { return [...people].map(([id, { name, group }]) => ({ id, name, pos: group.position.toArray() })); },
   lightAt: (x: number, y: number, z: number) => chunks?.lightAt(x, y, z),
   stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   resetWorst: () => { worstFrame = 0; },
