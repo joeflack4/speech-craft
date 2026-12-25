@@ -24,7 +24,7 @@ export interface GamePlayer extends PlayerInfo {
   guest: boolean;
   /** In a browser on another computer. */
   away?: boolean;
-  /** Their connection dropped and their place is kept for a moment. Nothing hurts them meanwhile. */
+  /** Their connection dropped and their place is kept for a moment. Nothing hurts them meanwhile. Still set while `playerJoined` runs for their return, so that it only tells them things. */
   gone?: boolean;
 }
 /** On the computer that hosts the game. Only they have the Developer menu. */

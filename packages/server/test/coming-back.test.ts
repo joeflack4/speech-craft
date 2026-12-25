@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { RESUME_MS, type ServerMessage } from '@speech-craft/shared';
+import { RESUME_MS, freshVitals, type ServerMessage } from '@speech-craft/shared';
+import '../src/features';
+import { Game, type GamePlayer } from '../src/game';
+import { GameState } from '../src/state';
 import type { HostingHooks } from '../src/hosting';
 import { startServer, type ServerOptions } from '../src/server';
 import { FULL_WORDS } from '../src/settings';
@@ -126,6 +129,31 @@ describe('coming back after a cut', () => {
     const cy = await Client.join(port, 'Cy').catch(() => null);
     expect(cy).toBeNull();
   }, 3000);
+});
+
+describe('what features do for somebody who comes back', () => {
+  it('keeps the health they have, not what was saved when they last left', () => {
+    const player: GamePlayer = { id: 'p1', name: 'Ana', pos: [0.5, 80, 0.5], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
+    const sent: ServerMessage[] = [];
+    const game = new Game(new GameState(1337), [0.5, 80, 0.5], { players: () => [player], send: (_p, m) => sent.push(m), broadcast: () => {}, flushEdits: () => {} });
+    game.changeSettings({ mode: 'survival' });
+    game.joined(player);
+    const whole = player.vitals.hp;
+    // Saved as whole when she left; hurt after she joined again.
+    game.left(player);
+    game.joined(player);
+    player.vitals.hp = whole - 3;
+    player.gone = true;
+    sent.length = 0;
+    game.joined(player);
+    expect(player.vitals.hp).toBe(whole - 3);
+    // She is still told her health and what she carries.
+    expect(sent.some((m) => m.type === 'vitals')).toBe(true);
+    // Joining anew starts from what was saved.
+    player.gone = false;
+    game.joined(player);
+    expect(player.vitals.hp).toBe(whole);
+  });
 });
 
 describe('a server that stops', () => {

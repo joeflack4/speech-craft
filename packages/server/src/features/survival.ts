@@ -296,7 +296,8 @@ registerSystem({
   id: 'survival',
   playerJoined(game, player) {
     if (!survival(game)) return;
-    begin(game, player);
+    // Somebody whose connection came back is as they were, not as they last left.
+    if (!player.gone) begin(game, player);
     game.sendVitals(player);
     sendBag(game, player);
   },

@@ -210,10 +210,12 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
             const gone = setTimeout(() => before.terminate(), TURNED_AWAY_MS);
             before.on('close', () => clearTimeout(gone));
           }
-          Object.assign(player, { ws, from, gone: false, activeAt: Date.now() });
+          Object.assign(player, { ws, from, activeAt: Date.now() });
           welcome(room, player, true);
           // What they missed of the others and of the world, as for somebody new. Nobody else is told anything.
+          // `gone` stays set meanwhile, so that features only tell, and don't start the player afresh.
           room.game.joined(player);
+          player.gone = false;
           return;
         }
         if (rooms.count() >= settings.maxPlayers) { full(ws, FULL_WORDS.players); return; }
