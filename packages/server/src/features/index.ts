@@ -11,6 +11,7 @@ import './garden';
 import './raid';
 import './animals';
 import './furniture';
+import './map';
 import './pip';
 import './plans';
 import './weather';

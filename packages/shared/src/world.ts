@@ -74,6 +74,13 @@ export class World {
     }
   }
 
+  /** What has been changed in one chunk, without making the chunk. */
+  *editsIn(cx: number, cz: number): Generator<Edit> {
+    for (const [i, b] of this.edits.get(chunkKey(cx, cz)) ?? []) {
+      yield [cx * CHUNK_SIZE + (i % CHUNK_SIZE), Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE)), cz * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE), b];
+    }
+  }
+
   apply(edits: readonly Edit[]): void {
     for (const [x, y, z, b] of edits) this.setBlock(x, y, z, b);
   }
