@@ -18,6 +18,7 @@ import { Game, TICK, type GamePlayer } from './game';
 import { forgetFall } from './features/survival';
 import { bagOf, countItems, sendBag } from './inventory';
 import { recipeAnswer } from './recipe-help';
+import { holdBack } from './reveal';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -275,6 +276,8 @@ export async function startServer(options: ServerOptions = {}) {
     send(player, { type: 'chat', role: 'user', from: player.name, text });
     const thinking = (detail?: string) => broadcast(room, { type: 'agent_event', requesterId: player.id, stage: 'thinking', detail });
     thinking();
+    /** Lets a big build appear part by part. */
+    let reveal = () => {};
     try {
       // "How do I make a pickaxe?" is answered from the recipe list, with no model.
       const known = !moderate(text) && recipeAnswer(text, room.game.settings, room.game.settings.mode === 'survival' ? countItems(bagOf(room.game, player)) : {});
@@ -313,7 +316,7 @@ export async function startServer(options: ServerOptions = {}) {
       }
       const bag = room.game.settings.mode === 'survival' ? bagOf(room.game, player) : undefined;
       const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
-      flushEdits(room, 'agent');
+      reveal = holdBack(state, outcome.stages, (edits) => broadcast(room, { type: 'edits', edits, source: 'agent' }));
       if (bag) sendBag(room.game, player);
       if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
       if (outcome.teleport) { player.pos = outcome.teleport; forgetFall(player); send(player, { type: 'teleport', pos: outcome.teleport }); }
@@ -348,6 +351,7 @@ export async function startServer(options: ServerOptions = {}) {
       flushEdits(room, 'agent');
       send(player, { type: 'agent_event', requesterId: player.id, stage: 'result', reply: 'Oops, I got confused. Can you try again?', emote: 'sorry', results: [], trace: [] });
     } finally {
+      reveal();
       player.agentBusy = false;
       room.working--;
     }

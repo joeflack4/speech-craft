@@ -11,6 +11,11 @@ const STRUCTURE_WORDS: [RegExp, string][] = [
   [/\bigloo\b/, 'igloo'], [/\b(path|road|walkway)\b/, 'path'], [/\b(fence|pen|corral)\b/, 'fence_pen'], [/\bgarden\b/, 'garden'],
   [/\b(campfire|camp fire|bonfire)\b/, 'campfire'],
 ];
+/** Whole places. "A castle wall" or "a village well" is one thing, not the place. */
+const PLAN_WORDS: [RegExp, string][] = [
+  [/\b(tree ?house (camp|village)|camp ?site|camp(?! ?fire))\b/, 'camp'], [/\b(castle|palace)\b(?! (wall|tower|gate)s?\b)/, 'castle'],
+  [/\b(village|town)\b(?! (house|well|tower)s?\b)/, 'village'], [/\bfarm\b(?! house)/, 'farm'], [/\b(harbou?r|docks)\b/, 'harbour'], [/\b(fortress|fort)\b/, 'fortress'],
+];
 const FEATURE_WORDS: [RegExp, string][] = [
   [/\bwater ?fall\b/, 'waterfall'], [/\b(pond|pool|lake)\b/, 'pond'], [/\b(river|stream)\b/, 'river_segment'],
   [/\b(hill|mountain|mound)\b/, 'hill'], [/\b(pit|hole)\b/, 'pit'], [/\b(big|giant|huge) tree\b/, 'big_tree'],
@@ -124,6 +129,8 @@ export class StubAgent implements Agent {
     if (/\b(clear|flatten|level|empty)\b/.test(t)) return act('clear_area', { shape, size, at }, 'Clearing some space!', at);
     if (/\b(fill|floor|platform)\b/.test(t)) return act('fill_area', { shape, material, size, at }, 'Laying down blocks!', at);
 
+    const plan = match(PLAN_WORDS, t);
+    if (plan) return act('build_plan', { plan, material, size, at }, `One ${plan}, coming right up!`, at);
     const structure = match(STRUCTURE_WORDS, t);
     if (structure) {
       const what = `${material === 'auto' ? '' : `${pretty(material)} `}${pretty(structure)}`;
@@ -137,7 +144,7 @@ export class StubAgent implements Agent {
 
   private pickObject(t: string, candidates: Candidate[]): Picked | undefined {
     const objects = candidates.filter((c) => c.refType === 'object').sort((a, b) => Number(b.focused ?? false) - Number(a.focused ?? false) || (a.distance ?? 1e9) - (b.distance ?? 1e9));
-    const kind = match(STRUCTURE_WORDS, t) ?? (/\btrees?\b/.test(t) ? 'tree' : match(FEATURE_WORDS, t));
+    const kind = match(PLAN_WORDS, t) ?? match(STRUCTURE_WORDS, t) ?? (/\btrees?\b/.test(t) ? 'tree' : match(FEATURE_WORDS, t));
     const nameOf = (c: Candidate) => String(c.meta?.name ?? c.label);
     let found: Candidate | undefined;
     const trees = ['tree', 'big_tree'];

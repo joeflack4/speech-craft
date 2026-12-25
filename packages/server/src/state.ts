@@ -3,11 +3,11 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, isShaped, isSolid,
-  type BuildArgs, type Edit, type Vec3,
+  type BuildArgs, type Edit, type Plan, type Vec3,
 } from '@speech-craft/shared';
 import { lift, putDown, type Box } from './containers';
 
-export interface Recipe { type: 'structure' | 'feature' | 'area'; kind: string; args: BuildArgs; shape?: string }
+export interface Recipe { type: 'structure' | 'feature' | 'area' | 'plan'; kind: string; args: BuildArgs; shape?: string; plan?: Plan }
 
 export interface WorldObject {
   id: string;

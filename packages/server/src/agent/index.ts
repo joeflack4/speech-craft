@@ -27,12 +27,12 @@ export const DAILY_LIMITS = {
  * writer from offering things the game can't do.
  */
 const ABOUT = `Changing this block world when asked, and nothing else. It can: build ${STRUCTURES.join(', ')}; add ${FEATURES.join(', ')}; `
-  + 'put a door on a building; move, copy or remove trees and builds; make its own builds bigger, smaller or a different material; fill or clear areas; '
+  + 'build a whole castle, village, farm, harbour, treehouse camp or fortress; put a door on a building; move, copy or remove trees and builds; make its own builds bigger, smaller or a different material; fill or clear areas; '
   + 'set the time of day; teleport the player; hand them a block; undo and redo. Talking about the game is also its job. '
   + 'It cannot add windows, furniture, animals or people to anything, so it never offers to.';
 
 /** Short enough to read in a speech bubble or hear out loud. */
-const HELP = 'I can build things like houses, towers and bridges, add waterfalls, ponds and rainbows, move or remove trees, '
+const HELP = 'I can build things like houses, towers and whole castles, add waterfalls, ponds and rainbows, move or remove trees, '
   + 'make things bigger, turn day into night, and undo. Try "build me a house here"!';
 
 const set = (env: NodeJS.ProcessEnv) => Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined && v !== ''));
