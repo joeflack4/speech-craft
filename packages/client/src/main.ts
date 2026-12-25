@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
-  type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type ServerMessage, type Vec3,
+  type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Blobs, type Caster } from './blobs';
@@ -19,11 +19,13 @@ import { look as scenery, move } from './look';
 import { choiceControl, drawMenuSections, note, para, toggleControl, withInfo } from './menu';
 import { setBrightness } from './light';
 import { Music } from './music';
+import { Net, type Handlers, type NetSocket } from './net';
 import { Outline } from './outline';
 import { capture, LookFilter } from './pointer';
 import { Player } from './player';
 import { Remotes } from './remote';
-import { ForParents, isHere } from './parents';
+import { me, whoAmI } from './me';
+import { ForParents } from './parents';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
 import { initSounds, setListening } from './sounds';
@@ -85,7 +87,6 @@ sky.shadows(renderer, scene, scenery.level === 'high');
 let world: World;
 let player: Player;
 let chunks: Chunks;
-let ws: WebSocket;
 let myId = '';
 let joined = false;
 let dayTime = 0.35;
@@ -93,7 +94,7 @@ let worldSettings = defaultSettings();
 let worldId = '';
 let host = false;
 
-const send = (msg: ClientMessage) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); };
+const send = (msg: ClientMessage) => net.send(msg);
 
 // ---------- HUD ----------
 const hotbar: number[] = [B.grass, B.dirt, B.stone, B.planks, B.log, B.glass, B.brick, B.lamp, B.wool_red];
@@ -200,7 +201,7 @@ const voice = new VoiceInput({
     setListening(active);
     $('mic').classList.toggle('on', active);
     $('listening').hidden = !active;
-    $('listeningto').textContent = how === 'browser' ? "The sound goes to your browser's maker" : isHere() ? 'The sound stays on this computer' : 'The sound goes to the computer that runs the game';
+    $('listeningto').textContent = how === 'browser' ? "The sound goes to your browser's maker" : me.owner && !me.hosted ? 'The sound stays on this computer' : 'The sound goes to the computer that runs the game';
     avatar.setMood(active ? 'listening' : 'idle');
   },
   interim(text) { chatInput.value = text; },
@@ -578,127 +579,119 @@ function queueEdits(edits: Edit[], animate: boolean): void {
   else chunks.apply(edits);
 }
 
-function onMessage(msg: ServerMessage): void {
-  if (joined) each((f) => f.message?.(clientGame, msg));
-  switch (msg.type) {
-    case 'welcome': {
-      myId = msg.id;
-      dayTime = msg.time;
-      world = new World(msg.seed, msg.gen);
-      world.apply(msg.edits);
-      player = new Player(world);
-      player.pos = [...msg.spawn];
-      chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
-      applyDistance();
-      msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p); });
-      friends.entered(msg.world, !!friendCode, msg.host);
-      friends.showPlayers([...others.values()]);
-      joined = true;
-      worldSettings = msg.settings;
-      worldId = msg.world;
-      host = msg.host;
-      hold(msg.safety);
-      msg.entities.forEach((entity) => entities.add(entity));
-      vitals.set(msg.vitals, true);
-      drawMenuSections($('topsections'), $('menusections'), clientGame);
-      each((f) => f.entered?.(clientGame));
-      for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
-      drawHotbar();
-      flashHint('Point somewhere, press T and say "build me a house here"', 8);
-      addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
-      break;
+const handlers: Handlers = {
+  welcome(msg) {
+    myId = msg.id;
+    dayTime = msg.time;
+    world = new World(msg.seed, msg.gen);
+    world.apply(msg.edits);
+    player = new Player(world);
+    player.pos = [...msg.spawn];
+    chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
+    applyDistance();
+    msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p); });
+    friends.entered(msg.world, !!friendCode, msg.host);
+    friends.showPlayers([...others.values()]);
+    joined = true;
+    worldSettings = msg.settings;
+    worldId = msg.world;
+    host = msg.host;
+    hold(msg.safety);
+    msg.entities.forEach((entity) => entities.add(entity));
+    vitals.set(msg.vitals, true);
+    drawMenuSections($('topsections'), $('menusections'), clientGame);
+    each((f) => f.entered?.(clientGame));
+    for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
+    drawHotbar();
+    flashHint('Point somewhere, press T and say "build me a house here"', 8);
+    addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
+  },
+  player_join(msg) { remotes.add(msg.player); others.set(msg.player.id, msg.player); friends.showPlayers([...others.values()]); },
+  player_leave(msg) { remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); },
+  player_state(msg) { remotes.move(msg.id, msg); },
+  edits(msg) { queueEdits(msg.edits, msg.source === 'agent'); },
+  chat(msg) { addLog(msg.role, msg.from, msg.text); },
+  time(msg) { dayTime = msg.time; },
+  safety(msg) { hold(msg.safety); },
+  entity_spawn(msg) { msg.entities.forEach((entity) => entities.add(entity)); },
+  entity_update(msg) { msg.changes.forEach((change) => entities.change(change)); },
+  entity_remove(msg) { msg.ids.forEach((id) => entities.remove(id, msg.died)); },
+  entity_damage(msg) { entities.hit(msg.id, msg.hp); },
+  vitals(msg) { vitals.set(msg.vitals); each((f) => f.vitalsChanged?.(clientGame)); },
+  player_damage(msg) {
+    if (msg.id !== myId) return;
+    vitals.flashHurt();
+    if (msg.push) player.push(msg.push);
+  },
+  player_death(msg) {
+    if (msg.id !== myId) { addLog('system', '', `${msg.name} ran out of hearts (${msg.cause}).`); return; }
+    keys.clear();
+    closeChat(false);
+    clientGame.closePanel();
+    $('menu').hidden = true;
+    vitals.showDeath(msg.cause);
+    release();
+    each((f) => f.died?.(clientGame, msg.cause));
+  },
+  player_respawn(msg) {
+    if (msg.id !== myId) return;
+    vitals.showDeath(null);
+    lock();
+    each((f) => f.respawned?.(clientGame));
+  },
+  settings(msg) {
+    worldSettings = msg.settings;
+    // Nothing of a mod that is now off stays in the creative hotbar.
+    hotbar.forEach((b, i) => { const mod = BLOCKS[b].mod; if (mod && !modOn(worldSettings, mod)) hotbar[i] = B.grass; });
+    drawHotbar();
+    drawMenuSections($('topsections'), $('menusections'), clientGame);
+    each((f) => f.settingsChanged?.(clientGame));
+  },
+  world_event(msg) { worldEvent(msg.name, msg.active, msg.payload, msg.elapsed); },
+  feature(msg) { try { messageHandlers.get(msg.name)?.(clientGame, msg.data); } catch (err) { console.error(`message ${msg.name} failed:`, err); } },
+  teleport(msg) { player.pos = [...msg.pos]; player.vel = [0, 0, 0]; },
+  give(msg) { hotbar[selected] = msg.block; drawHotbar(); },
+  removed() {
+    net.stop();
+    sessionStorage.setItem(GOODBYE, 'Thank you for playing! The host has ended your visit this time. What you built is still there.');
+    location.reload();
+  },
+  error(msg) {
+    if (joined) addLog('system', '', msg.message);
+  },
+  agent_event(msg) {
+    const mine = msg.requesterId === myId;
+    if (msg.stage === 'thinking') {
+      if (!mine) return;
+      $('thinking').hidden = false;
+      $('thinking').textContent = `${HELPER} is thinking…`;
+      if (looking) return;
+      avatar.setMood('thinking', 60);
+      const hit = raycast(world, player.eye, player.direction, 60);
+      avatar.lookAtThing(hit?.block ?? null, 30);
+      return;
     }
-    case 'player_join': remotes.add(msg.player); others.set(msg.player.id, msg.player); friends.showPlayers([...others.values()]); break;
-    case 'player_leave': remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); break;
-    case 'player_state': remotes.move(msg.id, msg); break;
-    case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
-    case 'chat': addLog(msg.role, msg.from, msg.text); break;
-    case 'time': dayTime = msg.time; break;
-    case 'safety': hold(msg.safety); break;
-    case 'entity_spawn': msg.entities.forEach((entity) => entities.add(entity)); break;
-    case 'entity_update': msg.changes.forEach((change) => entities.change(change)); break;
-    case 'entity_remove': msg.ids.forEach((id) => entities.remove(id, msg.died)); break;
-    case 'entity_damage': entities.hit(msg.id, msg.hp); break;
-    case 'vitals': vitals.set(msg.vitals); each((f) => f.vitalsChanged?.(clientGame)); break;
-    case 'player_damage':
-      if (msg.id !== myId) break;
-      vitals.flashHurt();
-      if (msg.push) player.push(msg.push);
-      break;
-    case 'player_death':
-      if (msg.id !== myId) { addLog('system', '', `${msg.name} ran out of hearts (${msg.cause}).`); break; }
-      keys.clear();
-      closeChat(false);
-      clientGame.closePanel();
-      $('menu').hidden = true;
-      vitals.showDeath(msg.cause);
-      release();
-      each((f) => f.died?.(clientGame, msg.cause));
-      break;
-    case 'player_respawn':
-      if (msg.id !== myId) break;
-      vitals.showDeath(null);
-      lock();
-      each((f) => f.respawned?.(clientGame));
-      break;
-    case 'settings':
-      worldSettings = msg.settings;
-      // Nothing of a mod that is now off stays in the creative hotbar.
-      hotbar.forEach((b, i) => { const mod = BLOCKS[b].mod; if (mod && !modOn(worldSettings, mod)) hotbar[i] = B.grass; });
-      drawHotbar();
-      drawMenuSections($('topsections'), $('menusections'), clientGame);
-      each((f) => f.settingsChanged?.(clientGame));
-      break;
-    case 'world_event': worldEvent(msg.name, msg.active, msg.payload, msg.elapsed); break;
-    case 'feature':
-      try { messageHandlers.get(msg.name)?.(clientGame, msg.data); } catch (err) { console.error(`message ${msg.name} failed:`, err); }
-      break;
-    case 'teleport': player.pos = [...msg.pos]; player.vel = [0, 0, 0]; break;
-    case 'give': hotbar[selected] = msg.block; drawHotbar(); break;
-    case 'removed':
-      ws.onclose = null;
-      sessionStorage.setItem(GOODBYE, 'Thank you for playing! The host has ended your visit this time. What you built is still there.');
-      location.reload();
-      break;
-    case 'error':
-      if (joined) addLog('system', '', msg.message);
-      else refused = msg.message;
-      break;
-    case 'agent_event': {
-      const mine = msg.requesterId === myId;
-      if (msg.stage === 'thinking') {
-        if (!mine) break;
-        $('thinking').hidden = false;
-        $('thinking').textContent = `${HELPER} is thinking…`;
-        if (looking) break;
-        avatar.setMood('thinking', 60);
-        const hit = raycast(world, player.eye, player.direction, 60);
-        avatar.lookAtThing(hit?.block ?? null, 30);
-        break;
-      }
-      if (msg.stage === 'focus') {
-        if (!mine) break;
-        looking = true;
-        avatar.setMood('neutral', 30);
-        avatar.lookAtThing(msg.focusPosition, 30);
-        break;
-      }
-      addLog('agent', HELPER, msg.reply);
-      if (!mine) break;
-      looking = false;
-      each((f) => f.pipDid?.(clientGame, msg.results));
-      $('thinking').hidden = true;
-      avatar.setMood(msg.emote === 'neutral' ? 'idle' : msg.emote, 4);
-      // Fly over only when something changed; for plain chat, stay by the player and face them.
-      avatar.lookAtThing(msg.results.length ? (msg.focusPosition ?? null) : null, 4);
-      showBubble(msg.reply);
-      // A moment later than Pip's chirp, so they don't talk over each other.
-      if (settings.helperVoice) speak(msg.reply, settings.voiceVolume, msg.emote === 'neutral' ? 0 : 350);
-      renderTrace($('trace'), { text: asked.text, reply: msg.reply, results: msg.results, trace: msg.trace, ms: performance.now() - asked.at });
-      break;
+    if (msg.stage === 'focus') {
+      if (!mine) return;
+      looking = true;
+      avatar.setMood('neutral', 30);
+      avatar.lookAtThing(msg.focusPosition, 30);
+      return;
     }
-  }
-}
+    addLog('agent', HELPER, msg.reply);
+    if (!mine) return;
+    looking = false;
+    each((f) => f.pipDid?.(clientGame, msg.results));
+    $('thinking').hidden = true;
+    avatar.setMood(msg.emote === 'neutral' ? 'idle' : msg.emote, 4);
+    // Fly over only when something changed; for plain chat, stay by the player and face them.
+    avatar.lookAtThing(msg.results.length ? (msg.focusPosition ?? null) : null, 4);
+    showBubble(msg.reply);
+    // A moment later than Pip's chirp, so they don't talk over each other.
+    if (settings.helperVoice) speak(msg.reply, settings.voiceVolume, msg.emote === 'neutral' ? 0 : 350);
+    renderTrace($('trace'), { text: asked.text, reply: msg.reply, results: msg.results, trace: msg.trace, ms: performance.now() - asked.at });
+  },
+};
 
 /** A random id for this tab, so Pip still knows what "it" is after a reconnect. */
 function tabSession(): string {
@@ -709,8 +702,6 @@ function tabSession(): string {
   return id;
 }
 
-/** Why the server would not let us in, if it said so. */
-let refused = '';
 /** The code we joined a friend with, or '' in our own world. */
 let friendCode = '';
 /** A world to open other than the one picked in the list: the tutorial's. */
@@ -718,23 +709,22 @@ let wantedWorld = '';
 /** Kept over the reload that goes back to the title screen. */
 const GOODBYE = 'speech-craft-goodbye';
 
-function connect(): void {
-  refused = '';
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`);
-  ws.onopen = () => send({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world });
-  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-  ws.onclose = () => {
+const net = new Net({
+  open: (url) => new WebSocket(url) as unknown as NetSocket,
+  handlers,
+  before: (msg) => { if (joined) each((f) => f.message?.(clientGame, msg)); },
+  closed({ refusal }) {
     if (friendCode && joined) {
       sessionStorage.setItem(GOODBYE, "Your friend's game has closed.");
       location.reload();
       return;
     }
-    if (friendCode && !refused) refused = "Couldn't join your friend's game.";
-    if (refused) {
+    const why = refusal || (friendCode ? "Couldn't join your friend's game." : '');
+    if (why) {
       release();
       music.leaveGame();
       $('start').hidden = false;
-      title.problem(refused);
+      title.problem(why);
       return;
     }
     joined = false;
@@ -745,7 +735,12 @@ function connect(): void {
       setTimeout(retry, 2000);
     };
     setTimeout(retry, 2000);
-  };
+  },
+});
+
+function connect(): void {
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`;
+  net.connect(url, () => ({ type: 'hello', name: settings.name, session: tabSession(), world: wantedWorld || title.world }));
 }
 
 /** Leaves the title screen for the picked world, or for a friend's. */
@@ -773,6 +768,7 @@ sessionStorage.removeItem(GOODBYE);
 
 bindMenu();
 drawHotbar();
+void whoAmI();
 
 // ---------- loop ----------
 let last = performance.now();
