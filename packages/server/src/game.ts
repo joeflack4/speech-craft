@@ -1,6 +1,6 @@
 /** The living part of one open world: entities, health, settings and events. Features act through this class. */
 import {
-  B, EYE_HEIGHT, REACH, defaultSettings, distanceToEntity, entityKind, featureSettings, freshVitals, isCrop, isPlant, modOn, patchSettings, raycast,
+  B, EYE_HEIGHT, REACH, defaultSettings, flowPush, isWet, distanceToEntity, entityKind, featureSettings, freshVitals, isCrop, isPlant, modOn, patchSettings, raycast,
   type Edit, type EntityChange, type EntityKind, type EntityState, type EntityView, type Faction, type PlayerInfo, type ServerMessage,
   type SettingValue, type Vec3, type Vitals, type World, type WorldEvent, type WorldSettings,
 } from '@speech-craft/shared';
@@ -271,7 +271,7 @@ export class Game {
 
   // ---- blocks ----
 
-  getBlock(x: number, y: number, z: number): number { return this.state.get(x, y, z); }
+  getBlock(x: number, y: number, z: number): number { return this.state.wet(x, y, z); }
   /** Changes a block for everyone. Sent at the end of the tick. */
   setBlock(x: number, y: number, z: number, block: number): boolean { return y > 1 && this.state.set(x, y, z, block); }
 
@@ -376,13 +376,13 @@ export class Game {
       entity.walk = [0, 0];
       this.guard(entity.kind, () => behaviours.get(entity.kind)?.tick?.(entity, this, dt));
       if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.def.planted) continue;
-      const inWater = this.getBlock(Math.floor(entity.pos[0]), Math.floor(entity.pos[1] + 0.2), Math.floor(entity.pos[2])) === B.water;
+      const inWater = isWet(this.getBlock(Math.floor(entity.pos[0]), Math.floor(entity.pos[1] + 0.2), Math.floor(entity.pos[2])));
       for (const i of [0, 1] as const) {
         entity.vel[i * 2] = entity.walk[i] * (inWater ? 0.6 : 1) * (entity.slow ?? 1) + entity.push[i];
         entity.push[i] = Math.abs(entity.push[i]) < 0.1 ? 0 : entity.push[i] * Math.exp(-6 * dt);
       }
       entity.slow = undefined;
-      moveBody(this.state.get, entity, entity.def.width, entity.def.height, dt);
+      moveBody(this.state.wet, entity, entity.def.width, entity.def.height, dt, entity.def.rooted ? undefined : flowPush(this.state.wet, entity.pos));
       if (entity.pos[1] < -10) this.despawn(entity);
     }
     this.sendChanges();

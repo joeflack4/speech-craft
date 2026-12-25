@@ -15,6 +15,7 @@ import './furniture';
 import './map';
 import './boats';
 import './fishing';
+import './water';
 import './pip';
 import './pip-hearts';
 import './plans';

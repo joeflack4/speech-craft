@@ -1,5 +1,5 @@
 /** Weather: what there is, where it rains or snows, and what keeps it out. The server decides which, for everyone. */
-import { B, BLOCKS } from '../blocks';
+import { isWet, BLOCKS } from '../blocks';
 import type { WEATHERS } from '../catalogue';
 import { lightCost } from '../light';
 import { biomeAt, HEIGHT, heightAt, seaLevel } from '../terrain';
@@ -26,7 +26,7 @@ export function fallsAt(seed: number, gen: number, x: number, z: number): 'rain'
 }
 
 /** Rain and snow stop here: whole blocks, glass and leaves, slabs, stairs, shut doors, and water. */
-export const keepsRainOut = (block: number): boolean => BLOCKS[block]?.kind === 'cube' || block === B.water || !lightCost(block);
+export const keepsRainOut = (block: number): boolean => BLOCKS[block]?.kind === 'cube' || isWet(block) || !lightCost(block);
 
 /** Whether nothing is between this cell and the sky. */
 export function skyOpen(get: (x: number, y: number, z: number) => number, x: number, y: number, z: number): boolean {

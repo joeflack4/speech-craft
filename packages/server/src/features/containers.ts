@@ -5,6 +5,7 @@
 import {
   B, BLOCKS, HOTBAR_SLOTS, blockDrops, fuelSeconds, smeltRecipe, turnedTo, type Edit, type Stack, type Vec3,
 } from '@speech-craft/shared';
+import { CAPS, FULL } from '../caps';
 import { FUEL, INPUT, OUTPUT, boxAt, boxKey, boxKind, chestCells, chestsBeside, contentsAt, cook, type BoxKind } from '../containers';
 import { dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
@@ -177,6 +178,7 @@ registerSystem({
   useBlock(game, player, at) {
     const kind = stationOf(game.getBlock(...at));
     if (!kind || !near(game, player, at, OPEN_REACH)) return;
+    if (kind !== 'workbench' && !game.state.containers[boxKey(kind, at)] && Object.keys(game.state.containers).length >= CAPS.boxes) { hint(game, player, FULL.boxes); return; }
     if (kind === 'workbench' && game.settings.mode !== 'survival') { hint(game, player, 'The workbench is for survival. In creative you have every block.'); return; }
     views.set(player, { kind, at: [...at] });
     sync(game, player);

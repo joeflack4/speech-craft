@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   B, BLOCKS, DAY_SECONDS, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast,
-  type ClientMessage, type Edit, type PlayerView, type Safety, type ServerMessage, type Vec3,
+  type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
 import { Chunks } from './chunks';
@@ -183,9 +183,9 @@ const music = new Music(settings);
 initSounds(settings);
 const vitals = new VitalsHud(() => send({ type: 'respawn' }));
 const title = new Title(settings, (code) => enter(code));
-const friends = new Friends();
-/** Names of the other players here, by id. */
-const others = new Map<string, string>();
+const friends = new Friends((id) => send({ type: 'remove', id }));
+/** The other players here, by id. */
+const others = new Map<string, PlayerInfo>();
 const parents = new ForParents({ opened: () => { keys.clear(); release(); }, left: () => { if (playing()) lock(); } });
 $('parentsopen').onclick = () => parents.open();
 const voice = new VoiceInput({
@@ -578,8 +578,8 @@ function onMessage(msg: ServerMessage): void {
       player.pos = [...msg.spawn];
       chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
       applyDistance();
-      msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p.name); });
-      friends.entered(msg.world, !!friendCode);
+      msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p); });
+      friends.entered(msg.world, !!friendCode, msg.host);
       friends.showPlayers([...others.values()]);
       joined = true;
       worldSettings = msg.settings;
@@ -596,7 +596,7 @@ function onMessage(msg: ServerMessage): void {
       addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
       break;
     }
-    case 'player_join': remotes.add(msg.player); others.set(msg.player.id, msg.player.name); friends.showPlayers([...others.values()]); break;
+    case 'player_join': remotes.add(msg.player); others.set(msg.player.id, msg.player); friends.showPlayers([...others.values()]); break;
     case 'player_leave': remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); break;
     case 'player_state': remotes.move(msg.id, msg); break;
     case 'edits': queueEdits(msg.edits, msg.source === 'agent'); break;
@@ -643,6 +643,11 @@ function onMessage(msg: ServerMessage): void {
       break;
     case 'teleport': player.pos = [...msg.pos]; player.vel = [0, 0, 0]; break;
     case 'give': hotbar[selected] = msg.block; drawHotbar(); break;
+    case 'removed':
+      ws.onclose = null;
+      sessionStorage.setItem(GOODBYE, 'Thank you for playing! The host has ended your visit this time. What you built is still there.');
+      location.reload();
+      break;
     case 'error':
       if (joined) addLog('system', '', msg.message);
       else refused = msg.message;

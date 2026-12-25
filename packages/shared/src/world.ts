@@ -1,4 +1,4 @@
-import { B, BLOCKS, isCrop, isFlower, isLeaves, isLog, isPlant } from './blocks';
+import { B, BLOCKS, isCrop, isFlow, isFlower, isLeaves, isLog, isPlant, isWet } from './blocks';
 import { isShaped, rayBoxes, blockBoxes, fenceJoins } from './shapes';
 import { PLACE_GEN, yardAt } from './places';
 import { CHUNK_SIZE, GENERATOR, HEIGHT, chunkIndex, generateChunk, heightAt } from './terrain';
@@ -6,13 +6,21 @@ import type { Edit, Vec3 } from './types';
 
 export const chunkKey = (cx: number, cz: number): string => `${cx},${cz}`;
 const mod = (n: number, m: number) => ((n % m) + m) % m;
+/** Chunks kept ready. The oldest goes first, and is made again if it is looked at. */
+export const MAX_CHUNKS = 4096;
 
 /** World = seed + edit map. Chunks are generated lazily and cached. */
 export class World {
   private chunks = new Map<string, Uint8Array>();
   private edits = new Map<string, Map<number, number>>();
+  /** Flowing water, only ever where there is air. Apart from the edits, so that it is never saved or undone as one. */
+  private flows = new Map<string, Map<number, number>>();
+  /** How many cells of flowing water there are in all. */
+  flowTotal = 0;
   // Most lookups hit the same chunk as the one before; skip building a key for those.
   private last?: { cx: number; cz: number; data: Uint8Array };
+  /** How many blocks differ from the land as it was made. */
+  editCount = 0;
 
   constructor(readonly seed: number, readonly gen = GENERATOR) {}
 
@@ -22,7 +30,12 @@ export class World {
     if (!data) {
       data = generateChunk(this.seed, cx, cz, this.gen);
       for (const [i, b] of this.edits.get(key) ?? []) data[i] = b;
+      for (const [i, b] of this.flows.get(key) ?? []) data[i] = b;
       this.chunks.set(key, data);
+      if (this.chunks.size > MAX_CHUNKS) {
+        this.last = undefined;
+        this.chunks.delete(this.chunks.keys().next().value!);
+      }
     }
     return data;
   }
@@ -50,10 +63,44 @@ export class World {
     const i = chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE));
     let chunkEdits = this.edits.get(key);
     if (!chunkEdits) this.edits.set(key, (chunkEdits = new Map()));
+    if (!chunkEdits.has(i)) this.editCount++;
     chunkEdits.set(i, b);
+    if (this.flows.get(key)?.delete(i)) this.flowTotal--;
     const data = this.chunks.get(key);
     if (data) data[i] = b;
     return true;
+  }
+
+  /** Puts flowing water into air, or takes it away again (`b` air). False if nothing changed. */
+  setFlow(x: number, y: number, z: number, b: number): boolean {
+    const now = this.getBlock(x, y, z);
+    if (y < 1 || y >= HEIGHT || now === b || !(now === B.air || isFlow(now)) || !(b === B.air || isFlow(b))) return false;
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const key = chunkKey(cx, cz);
+    const i = chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE));
+    let flows = this.flows.get(key);
+    if (!flows) this.flows.set(key, (flows = new Map()));
+    this.flowTotal -= flows.size;
+    if (b === B.air) flows.delete(i); else flows.set(i, b);
+    this.flowTotal += flows.size;
+    this.chunk(cx, cz)[i] = b;
+    return true;
+  }
+
+  /** How many cells of flowing water a chunk has. */
+  flowsIn(cx: number, cz: number): number { return this.flows.get(chunkKey(cx, cz))?.size ?? 0; }
+
+  *flowCells(): Generator<Edit> {
+    for (const [key, cells] of this.flows) {
+      const [cx, cz] = key.split(',').map(Number);
+      for (const [i, b] of cells) yield [cx * CHUNK_SIZE + (i % CHUNK_SIZE), Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE)), cz * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE), b];
+    }
+  }
+
+  /** Whether the block here has ever been changed. */
+  edited(x: number, y: number, z: number): boolean {
+    return !!this.edits.get(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)))?.has(chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE)));
   }
 
   /** Whether a player or Pip put the block here, rather than the land. */
@@ -104,7 +151,7 @@ export class World {
   groundY(x: number, z: number): number {
     for (let y = HEIGHT - 1; y > 0; y--) {
       const b = this.getBlock(x, y, z);
-      if (b !== B.air && !isLeaves(b) && !isLog(b) && !isFlower(b) && !isPlant(b) && !isCrop(b) && BLOCKS[b].shape?.family !== 'torch') return this.overCave(x, y, z);
+      if (b !== B.air && !isFlow(b) && !isLeaves(b) && !isLog(b) && !isFlower(b) && !isPlant(b) && !isCrop(b) && BLOCKS[b].shape?.family !== 'torch') return this.overCave(x, y, z);
     }
     return 0;
   }
@@ -148,7 +195,7 @@ export function raycast(world: World, origin: Vec3, dir: Vec3, maxDist: number, 
         const adjacent: Vec3 = hit.normal ? [cell[0] + hit.normal[0], cell[1] + hit.normal[1], cell[2] + hit.normal[2]] : prev;
         return { block: [...cell], adjacent, point: at(hit.t) };
       }
-    } else if (b !== B.air && (hitLiquid || b !== B.water)) return { block: [...cell], adjacent: prev, point: at(t) };
+    } else if (b !== B.air && (hitLiquid || !isWet(b))) return { block: [...cell], adjacent: prev, point: at(t) };
     const axis = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : tMax[1] < tMax[2] ? 1 : 2;
     prev = [...cell];
     t = tMax[axis];

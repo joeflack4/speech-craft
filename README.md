@@ -33,6 +33,8 @@ Everyone needs the game on their own computer, on the same Wi-Fi or network.
 
 Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. Their words go to the online helper only once a grown-up has agreed at the host's computer (and at theirs). The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
 
+**Remove a player:** the host presses **Esc** and clicks **Remove** beside their name. They go back to the title screen with a kind message, what they built stays, and a new code is made, so the old one no longer lets them in. Those still playing stay.
+
 The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
 
 ### Optional extras
@@ -49,8 +51,11 @@ npm run build
 npm start               # then open http://localhost:8080 in Chrome or Edge
 ```
 
-Other players on your network can join at `http://<your-ip>:8080`. The server listens on all interfaces and has no password, so only run it on a network you trust. Ctrl+C stops it.
-Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those network players yet. This world is saved separately from the app's.
+Only this computer can open it. Ctrl+C stops it. This world is saved separately from the app's.
+
+**To let others on your network play,** start it with `HOST=0.0.0.0` (in `.env`, or `$env:HOST='0.0.0.0'; npm start` in PowerShell). It prints the address and an invite code, which the host also sees in the menu (**Esc**). They open the address and type the code. The code is long, stays the same after a restart (it is kept in `browser-code.json` in `DATA_DIR`), and changes when somebody is removed or the host clicks **New code** in the menu. After 30 wrong codes in a minute, wrong ones are told to wait; the right one still gets in. Messages are not encrypted, so only do this on a network you trust. Browsers only allow the microphone on `localhost` or HTTPS, so voice does not work for those players yet ([what hosting would need](docs/hosting.md)).
+
+**If you played this way before:** the server used to be open to the whole network with no code. Now you must set `HOST=0.0.0.0`, and players need the code. If your `.env` already says `HOST=0.0.0.0`, only the code is new for them.
 
 ## Commands
 
@@ -64,7 +69,7 @@ Browsers only allow the microphone on `localhost` or HTTPS, so voice does not wo
 | `npm run desktop` | Opens the game in its own window (Electron) |
 | `npm run dist:win` | Packages an installer (`SpeechCraft-Setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
 
-Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`.
+Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`. The invite code is in the container's log.
 
 ## Controls
 
@@ -380,12 +385,27 @@ The game listens only while you hold **V** or the Talk button, with a red sign o
 - With neither, Pip says so, and you can type.
 - Spoken replies only use voices that are on the computer, because the others send the text away.
 
+## How large a world can grow
+
+Each limit is far past what play reaches. Nothing somebody built is thrown away to get under one: what would add more is refused with a short message.
+
+| What | Most in one world |
+| --- | --- |
+| Blocks changed from the land as it was made | 1,000,000 (those already changed can still be changed) |
+| Things Pip built | 2,000, of 1,500,000 blocks between them |
+| Chests and furnaces that have been opened | 2,000 |
+| Undo and redo | 30 steps each, remembering 600,000 blocks. The oldest are forgotten |
+| Players whose bag is remembered by name | 200. A name with an empty bag makes way for a new one |
+| Things from players' bags on the ground | 500. Past that, you keep your bag |
+
+Saves are written to a new file first and then put in place. The save before is kept as `world.json.bak`. If `world.json` is missing, the copy is loaded; if it is damaged, move it aside and the copy is used. If a save fails, the host is told in the game, and again when saving works.
+
 ## Settings (environment variables, or a `.env` file)
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `8080` | Server port |
-| `HOST` | `0.0.0.0` | Use `127.0.0.1` to keep it to this computer |
+| `HOST` | `127.0.0.1` | `0.0.0.0` lets others on your network in, with the invite code |
 | `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`, deleted ones under `deleted-worlds/`. The desktop app uses its own user-data folder |
 | `FRIENDS_HOST` | `0.0.0.0` | Network address that **Invite friends** listens on (ports 38420 to 38423), only while inviting |
 | `WORLD_SEED` | `1337` | Seed for the first world (others get a random one) |
@@ -411,13 +431,13 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 ## Known gaps
 
 - The word lists know only English, and the model check can be wrong. Do not run this for strangers yet.
-- No accounts, no passwords, no TLS. Not ready for the open internet. All players share the daily model limits.
-- Pip cannot name a sign or add windows, furniture or animals. It can put a door on a building, one wall that faces you.
+- No accounts, no TLS. Not ready for the open internet ([what it would need](docs/hosting.md)). All players share the daily model limits.
+- Pip cannot name a sign or add windows. It can put a door on a building, one wall that faces you.
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
-- A new build may be nudged a few blocks to avoid earlier builds. It does not avoid blocks you placed by hand.
-- Tools: there is no hoe until farming comes, and no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow. There are no animals.
+- A new build may be nudged a few blocks to avoid earlier builds.
+- Tools: other players see your tool and swing, but not an arrow on your bowstring.
+- Water spreads 5 blocks from where it stands and falls any height, but only near players, and only in new worlds unless "Water flows" is switched on. It washes nothing away, and boats don't drift with it.
 - Sounds: you don't hear other players' footsteps, digging or swings. A browser plays nothing until your first click or key press.
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
@@ -431,7 +451,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - A door or ladder that Pip or a raid removes the support of stays where it is; only breaking the block by hand takes it down. Torches fall either way.
 - Moving something keeps the way it faces; ask to turn it too. Without a model, "turn the house" with no way named can be taken for building one. Only things Pip built can be resized or recoloured.
 - Natural trees are recognised by their logs and leaves, so two touching trees can move together.
-- The whole edit history of the world is sent to each joining player, which will slow down very large worlds.
+- Each joining player gets every changed block of the world at once, compressed: at 200,000 blocks 0.5 MB and about a tenth of a second to load, at 1,000,000 (the limit) 2.4 MB and about half a second.
 - Windows is the only platform tried. Touch screens are not supported.
 
 ## License

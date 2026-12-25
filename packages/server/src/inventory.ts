@@ -1,5 +1,6 @@
 /** Bags and other rows of slots, such as chests. The functions that only take slots change them in place. */
 import { BAG_SLOTS, itemDef, type Stack } from '@speech-craft/shared';
+import { CAPS } from './caps';
 import type { Game, GamePlayer } from './game';
 
 export type Slots = (Stack | null)[];
@@ -102,8 +103,21 @@ export function recordOf(game: Game, player: GamePlayer): SurvivalRecord {
   const { players } = game.data<{ players: Record<string, SurvivalRecord> }>('survival', () => ({ players: {} }));
   // The "@" keeps a name such as "__proto__" an ordinary key.
   const key = `@${player.name.toLowerCase()}`;
-  return (players[key] ??= { bag: newSlots(BAG_SLOTS) });
+  if (Object.hasOwn(players, key)) return players[key];
+  const all = Object.keys(players);
+  if (all.length >= CAPS.names) {
+    // Only a name with nothing to its name makes way.
+    const here = new Set(game.players.map((p) => `@${p.name.toLowerCase()}`));
+    const bare = all.find((k) => !here.has(k) && [...players[k].bag, ...(players[k].worn ?? [])].every((s) => !s));
+    if (!bare) return game.scratch(`bag:${key}`, () => ({ bag: newSlots(BAG_SLOTS) }));
+    delete players[bare];
+  }
+  return (players[key] = { bag: newSlots(BAG_SLOTS) });
 }
+
+/** Whether this player's bag is saved with the world. */
+export const remembered = (game: Game, player: GamePlayer): boolean =>
+  Object.hasOwn(game.data<{ players: object }>('survival', () => ({ players: {} })).players, `@${player.name.toLowerCase()}`);
 
 /** The player's bag itself: change it in place, then call sendBag. */
 export const bagOf = (game: Game, player: GamePlayer): Slots => recordOf(game, player).bag;
