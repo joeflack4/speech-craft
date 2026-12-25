@@ -49,6 +49,10 @@ Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, groun
 
 `game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
 
+## Looks
+
+`client/src/look.ts` says how fancy the picture is (`look.level`: `low`, `normal` or `high`) and whether **Less movement** is on (`look.calm`); put anything that costs much behind it, and nothing at all on Low. `surface.ts` adds to the chunk shaders: variants by place, rustling, swaying and moving water, all from the time and place. A new tile that looks the same any way up can join `TURN` there. `particles.ts` is the one pool of flying bits (`features/particles.ts` says when), `blobs.ts` the soft shadows, `dome.ts` and `clouds.ts` the sky.
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
