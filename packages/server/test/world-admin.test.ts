@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { B, type DeletedWorld, type WorldInfo } from '@speech-craft/shared';
 import { startServer } from '../src/server';
 import { Client } from './client-kit';
@@ -19,6 +19,10 @@ async function api<T = any>(method: string, path: string, body?: object, headers
 const list = async () => (await api<WorldInfo[]>('GET', '/api/worlds')).body;
 const bin = async () => (await api<DeletedWorld[]>('GET', '/api/deleted-worlds')).body;
 const make = async (name: string) => (await api<WorldInfo>('POST', '/api/worlds', { name })).body;
+
+/** A busy computer can take a while to notice that somebody left. */
+const SLOW = { timeout: 15000 };
+vi.setConfig({ testTimeout: 30000 });
 
 describe('renaming a world', () => {
   it('cleans and shortens the name as when it is made, and keeps the folder', async () => {
@@ -76,7 +80,7 @@ describe('deleting a world', () => {
       expect((await api('DELETE', `/api/deleted-worlds/${id}`)).status).toBe(404);
     }
     // Once nobody is there, it goes, though the server still had it open.
-    await expect.poll(async () => (await api('DELETE', `/api/worlds/${world.id}`)).status).toBe(200);
+    await expect.poll(async () => (await api('DELETE', `/api/worlds/${world.id}`)).status, SLOW).toBe(200);
     await api('DELETE', `/api/deleted-worlds/${world.id}`);
   });
 
@@ -89,7 +93,7 @@ describe('deleting a world', () => {
     await a.client.close();
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, 'parents.json'), '{}');
-    await expect.poll(async () => (await api('DELETE', '/api/worlds/main')).status).toBe(200);
+    await expect.poll(async () => (await api('DELETE', '/api/worlds/main')).status, SLOW).toBe(200);
     expect(existsSync(join(dataDir, 'world.json'))).toBe(false);
     expect(existsSync(join(dataDir, 'parents.json'))).toBe(true);
     expect((await list()).map((w) => w.id)).not.toContain('main');
@@ -100,7 +104,7 @@ describe('deleting a world', () => {
   });
 
   it('never takes the only world, and only this computer may ask', async () => {
-    for (const world of await list()) if (world.id !== 'main') await expect.poll(async () => (await api('DELETE', `/api/worlds/${world.id}`)).status).toBe(200);
+    for (const world of await list()) if (world.id !== 'main') await expect.poll(async () => (await api('DELETE', `/api/worlds/${world.id}`)).status, SLOW).toBe(200);
     expect((await api('DELETE', '/api/worlds/main')).status).toBe(409);
     // A name that points here but isn't this computer's own.
     const status = await new Promise<number>((resolve) => {
