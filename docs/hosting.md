@@ -71,7 +71,7 @@ One small server on Google Cloud Run, for Joe and his friends. It is invite-only
 - **Size:** never more than one copy (the worlds live in its memory), 1 CPU, 512 MiB, none kept running. It stays awake while somebody is connected and sleeps about 15 minutes after the last player leaves. A connection lasts an hour at most; the page then comes back by itself.
 - **Pip:** offline rules only (`AGENT=stub`). No model keys are on the server, so nothing a player says goes to a model.
 - **Deploys:** `.github/workflows/deploy.yml`. Every push to `main` runs the tests and builds and checks the container, but **nothing is deployed until somebody asks**: `gh workflow run deploy.yml`. It then waits for the CI workflow on the same commit, deploys, and has two bot players meet on the live server (`npm run smoke`). Sign-in to Google is keyless; no Google key is kept in GitHub. To undo: revert the commit, push, and deploy again.
-- **Deploy only when nobody is playing.** A deploy starts a new copy while players may still be connected to the old one. Two copies each hold their own world, and the one that saves last wins. Everybody on the old copy also has to reload.
+- **Deploy when nobody is playing.** A deploy sends everybody away for a moment (the page comes back by itself), because the old copy hands the saves to the new one. Nothing is lost, but it interrupts the game.
 - **One-time setup:** `scripts/hosting-setup.sh` (the server's account, the bucket, the secrets), then the repository variables `GCP_*` and `BACKUP_BUCKET`.
 
 ### Saves
@@ -84,6 +84,18 @@ The server's disk is wiped whenever it sleeps, so `packages/server/src/backup.ts
 - The bucket keeps older copies of each file for 7 days. To go back to one, see `gcloud storage ls -a gs://speech-craft-saves-358109219573/data/`.
 
 Without `BACKUP_BUCKET` the saves stay on the server's disk only.
+
+### Two copies at once
+
+The host is told to run one copy at most, but for a moment there can be two: at a deploy, or when one copy is being put to sleep while another wakes. Each holds its own worlds in memory, so `packages/server/src/lease.ts` makes sure only one owns the saves:
+
+- One small file in the bucket (`lease/lease.json`) says which copy owns them. It is only ever written over the version that was read, so two copies can't both win.
+- A copy that starts claims the file and waits, up to 20 seconds, before it fetches anything. The owner notices within 5 seconds, tells its players `closing: restart`, saves, copies up once, hands over and stops. The players' pages come back by themselves, on the new copy.
+- A copy that is put to sleep says the saves are free after its last copy, so the next one starts at once.
+- An owner that hasn't been heard for 30 seconds (asleep with its clock stopped, or gone) is taken over from without waiting. If it wakes later it finds out and writes nothing.
+- As a second lock, every save is written only over the version this copy last saw. If another copy wrote it meanwhile, this one stops copying, tells the owner's phone, and stops.
+
+So a save can't be written over by an older world. What can still be lost is the last moment of play on a copy that was taken over while asleep and hadn't copied up yet; saves are copied a third of a second after they are made to keep that small.
 
 ### Telling the owner
 
@@ -113,6 +125,7 @@ printf 'new-code-here' | gcloud secrets versions add speech-craft-invite-code --
 |---|---|
 | `BACKUP_BUCKET` | the storage bucket for the saves |
 | `BACKUP_PREFIX` | a folder inside it (default `data/`) |
+| `BACKUP_LEASE_PREFIX` | where the file that says which copy owns the saves is kept (default `lease/`) |
 | `ALERT_NTFY_TOPIC` | the ntfy topic for the owner's phone; a secret |
 
 ### What it costs

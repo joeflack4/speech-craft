@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALERT_TEXT, Alerts } from '../src/alerts';
-import { Backup, bucketStore, type Store } from '../src/backup';
+import { Backup, StoreConflict, bucketStore, type Store } from '../src/backup';
 import { startHosting } from '../src/hosting';
+import { Lease, LeaseLost } from '../src/lease';
 
 const ends: (() => unknown)[] = [];
 afterEach(async () => { for (const end of ends.splice(0).reverse()) await end(); });
@@ -13,17 +14,26 @@ const folder = () => { const dir = mkdtempSync(join(tmpdir(), 'speechcraft-hosti
 
 /** Storage that lives in a Map, and can be told to fail. */
 function madeUpStore(files: Record<string, string> = {}) {
-  const kept = new Map(Object.entries(files).map(([name, text]) => [name, Buffer.from(text)]));
+  let version = 0;
+  const all = new Map(Object.entries(files).map(([name, text]) => [name, { data: Buffer.from(text), gen: String(++version) }]));
   const calls: string[] = [];
   const state = { fail: false };
   const check = (what: string) => { calls.push(what); if (state.fail) throw new Error('storage is down'); };
+  const match = (name: string, ifGen?: string) => { if (ifGen !== undefined && (all.get(name)?.gen ?? '0') !== ifGen) throw new StoreConflict(name); };
   const store: Store = {
-    async list() { check('list'); return [...kept.keys()].map((name) => ({ name })); },
-    async get(name) { check(`get ${name}`); return kept.get(name)!; },
-    async put(name, data) { check(`put ${name}`); kept.set(name, Buffer.from(data)); },
-    async remove(name) { check(`remove ${name}`); kept.delete(name); },
+    async list() { check('list'); return [...all.keys()].map((name) => ({ name })); },
+    async read(name) { check(`get ${name}`); const got = all.get(name); return got && { data: got.data, gen: got.gen }; },
+    async put(name, data, ifGen) { check(`put ${name}`); match(name, ifGen); const gen = String(++version); all.set(name, { data: Buffer.from(data), gen }); return gen; },
+    async remove(name, ifGen) { check(`remove ${name}`); match(name, ifGen); all.delete(name); },
   };
-  return { store, kept, calls, state, text: (name: string) => kept.get(name)?.toString() };
+  /** As the tests used it before there were versions: name to contents. `set` is somebody else writing. */
+  const kept = {
+    has: (name: string) => all.has(name),
+    get: (name: string) => all.get(name)?.data,
+    set: (name: string, data: Uint8Array) => { all.set(name, { data: Buffer.from(data), gen: String(++version) }); },
+    keys: () => all.keys(),
+  };
+  return { store, kept, calls, state, text: (name: string) => all.get(name)?.data.toString() };
 }
 
 /** An alert address that only remembers what it was sent. */
@@ -144,12 +154,14 @@ describe('backup', () => {
     }) as typeof globalThis.fetch;
     const store = bucketStore('my-bucket', 'data/', { fetch, token: async () => 'made-up-token' });
     expect(await store.list()).toEqual([{ name: 'world.json', md5: 'x' }]);
-    expect((await store.get('worlds/w 2/world.json')).toString()).toBe('body');
-    await store.put('world.json', Buffer.from('x'));
-    await store.remove('world.json');
+    expect((await store.read('worlds/w 2/world.json'))?.data.toString()).toBe('body');
+    await store.put('world.json', Buffer.from('x'), '7');
+    await store.remove('world.json', '8');
     expect(asked.every((a) => a.url.startsWith('https://storage.googleapis.com/') && a.auth === 'Bearer made-up-token')).toBe(true);
     expect(asked[1].url).toContain('/o/data%2Fworlds%2Fw%202%2Fworld.json?alt=media');
     expect(asked.map((a) => a.method)).toEqual(['GET', 'GET', 'POST', 'DELETE']);
+    expect(asked[2].url).toContain('ifGenerationMatch=7');
+    expect(asked[3].url).toContain('ifGenerationMatch=8');
   });
 });
 
@@ -291,4 +303,150 @@ describe('hosting', () => {
     expect(phone.got.map((g) => g.body)).toEqual([ALERT_TEXT.backup]);
     expect(made.text('world.json')).toBe('kept');
   }, 15_000);
+});
+
+describe('two copies of the server and one bucket', () => {
+  const quick = { renewMs: 20, staleMs: 400, waitMs: 300, pollMs: 5 };
+  const until = async (what: () => boolean, ms = 3000) => { const end = Date.now() + ms; while (!what()) { if (Date.now() > end) throw new Error('waited too long'); await new Promise((r) => setTimeout(r, 5)); } };
+
+  it('never lets a copy write over a save that another copy wrote', async () => {
+    const dir = folder();
+    const made = madeUpStore({ 'world.json': 'kept' });
+    let conflicts = 0;
+    const backup = new Backup({ dir, store: made.store, onConflict: () => { conflicts++; } });
+    await backup.restore();
+    made.kept.set('world.json', Buffer.from('the other copy built this'));
+    writeFileSync(join(dir, 'world.json'), 'an older world, changed here');
+    expect(await backup.sync()).toBe(false);
+    expect(conflicts).toBe(1);
+    expect(made.text('world.json')).toBe('the other copy built this');
+    // And it stays quiet from then on.
+    writeFileSync(join(dir, 'parents.json'), '{}');
+    expect(await backup.stop()).toBe(false);
+    expect(made.kept.has('parents.json')).toBe(false);
+  });
+
+  it('gives the saves to the first copy, and to the next one when the first says it is done', async () => {
+    const { store } = madeUpStore();
+    const first = new Lease({ store, id: 'first', ...quick });
+    expect(await first.acquire()).toBe('free');
+    expect(await first.mayWrite()).toBe(true);
+    await first.release();
+    const second = new Lease({ store, id: 'second', ...quick });
+    expect(await second.acquire()).toBe('free');
+    await second.release();
+  });
+
+  it('a new copy waits until the owner has made its last copy and handed over', async () => {
+    const dirA = folder();
+    const dirB = folder();
+    const saves = madeUpStore({ 'world.json': 'at the start' });
+    const leases = madeUpStore();
+    const logA: string[] = [];
+    let aLost = 0;
+    let a: Awaited<ReturnType<typeof startHosting>>;
+    a = await startHosting({ HOSTED: '1' }, dirA, {
+      store: saves.store, leaseStore: leases.store, lease: { id: 'a', ...quick }, alerts: new Alerts(), log: (l) => logA.push(l),
+      // What index.ts does: close the server (it saves), then stop hosting.
+      onLost: () => { aLost++; writeFileSync(join(dirA, 'world.json'), 'what the friends built'); void a.stop(); },
+    });
+    writeFileSync(join(dirA, 'world.json'), 'not copied up yet');
+
+    const logB: string[] = [];
+    const b = await startHosting({ HOSTED: '1' }, dirB, { store: saves.store, leaseStore: leases.store, lease: { id: 'b', ...quick }, alerts: new Alerts(), log: (l) => logB.push(l) });
+    expect(aLost).toBe(1);
+    expect(logB[0]).toContain('handed');
+    // The new copy read the old one's very last save, not the one before.
+    expect(readFileSync(join(dirB, 'world.json'), 'utf8')).toBe('what the friends built');
+
+    // The old copy writes nothing more, whatever happens on its disk.
+    writeFileSync(join(dirA, 'world.json'), 'too late');
+    await a.stop();
+    writeFileSync(join(dirB, 'world.json'), 'the game goes on');
+    await b.stop();
+    expect(saves.text('world.json')).toBe('the game goes on');
+  });
+
+  it('a copy being put to sleep finishes its copy before a waking one fetches', async () => {
+    const dirA = folder();
+    const dirB = folder();
+    const saves = madeUpStore();
+    const leases = madeUpStore();
+    const a = await startHosting({ HOSTED: '1' }, dirA, { store: saves.store, leaseStore: leases.store, lease: { id: 'a', ...quick }, alerts: new Alerts(), log: () => {} });
+    writeFileSync(join(dirA, 'world.json'), 'the last save before sleeping');
+    // Both at once: the sleeper's stop and the waker's start.
+    const [, b] = await Promise.all([
+      a.stop(),
+      startHosting({ HOSTED: '1' }, dirB, { store: saves.store, leaseStore: leases.store, lease: { id: 'b', ...quick }, alerts: new Alerts(), log: () => {} }),
+    ]);
+    expect(readFileSync(join(dirB, 'world.json'), 'utf8')).toBe('the last save before sleeping');
+    await b.stop();
+  });
+
+  it('takes over from an owner that is gone, and that owner can write no more', async () => {
+    const dirA = folder();
+    const saves = madeUpStore({ 'world.json': 'kept' });
+    const leases = madeUpStore();
+    const logA: string[] = [];
+    let aLost = 0;
+    // An owner that never looks again: asleep, or gone without a word.
+    const a = await startHosting({ HOSTED: '1' }, dirA, { store: saves.store, leaseStore: leases.store, lease: { id: 'a', ...quick, renewMs: 60_000 }, alerts: new Alerts(), log: (l) => logA.push(l), onLost: () => { aLost++; } });
+    const second = new Lease({ store: leases.store, id: 'b', ...quick });
+    const started = Date.now();
+    expect(await second.acquire()).toBe('took');
+    expect(Date.now() - started).toBeLessThan(2000);
+
+    // It wakes after all, with something unsaved, and is told to stop.
+    writeFileSync(join(dirA, 'world.json'), 'an old copy waking up');
+    await a.stop();
+    expect(saves.text('world.json')).toBe('kept');
+    expect(logA.join(' ')).toContain('left out');
+    expect(aLost).toBe(1);
+    await second.release();
+  });
+
+  it('an owner that only slept for a while still owns the saves when it wakes', async () => {
+    const { store } = madeUpStore();
+    let now = 1_000_000;
+    const lease = new Lease({ store, id: 'a', now: () => now, renewMs: 5000, staleMs: 30_000 });
+    await lease.acquire();
+    now += 10 * 60_000; // the host stopped its clock; nobody else came
+    expect(await lease.mayWrite()).toBe(true);
+    expect(lease.held).toBe(true);
+  });
+
+  it('of two new copies, the second waits for the first instead of pushing it aside', async () => {
+    const { store } = madeUpStore();
+    const owner = new Lease({ store, id: 'owner', ...quick });
+    await owner.acquire();
+    owner.start();
+    const b1 = new Lease({ store, id: 'b1', ...quick });
+    const b2 = new Lease({ store, id: 'b2', ...quick });
+    let ownerLost = false;
+    const watch = setInterval(() => { if (owner.lost && !ownerLost) { ownerLost = true; void owner.release(); } }, 5);
+    ends.push(() => clearInterval(watch));
+    const p1 = b1.acquire();
+    await until(() => ownerLost);
+    expect(await p1).toBe('handed');
+    b1.start();
+    const lost: string[] = [];
+    const watch1 = setInterval(() => { if (b1.lost && !lost.length) { lost.push(b1.lost); void b1.release(); } }, 5);
+    ends.push(() => clearInterval(watch1));
+    expect(await b2.acquire()).toBe('handed');
+    expect(lost).toEqual(['handover']);
+    expect(b2.held).toBe(true);
+    await b2.release();
+  });
+
+  it('a copy pushed aside while it was still waiting gives up instead of reading the saves', async () => {
+    const { store } = madeUpStore();
+    const owner = new Lease({ store, id: 'owner', ...quick, renewMs: 60_000, staleMs: 60_000, waitMs: 60_000 });
+    await owner.acquire();
+    const waiting = new Lease({ store, id: 'waiting', ...quick, staleMs: 60_000, waitMs: 60_000 });
+    const tried = waiting.acquire().then(() => 'got it', (err) => err);
+    let claimed = false;
+    while (!claimed) { claimed = (await store.read('lease.json'))?.data.toString().includes('claiming') ?? false; await new Promise((r) => setTimeout(r, 5)); }
+    await store.put('lease.json', Buffer.from(JSON.stringify({ owner: 'somebody else', state: 'held', at: Date.now() })));
+    expect(await tried).toBeInstanceOf(LeaseLost);
+  });
 });

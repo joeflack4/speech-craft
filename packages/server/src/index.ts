@@ -13,7 +13,10 @@ const clientDir = process.env.CLIENT_DIR
 const dataDir = resolve(process.env.DATA_DIR || 'data');
 
 // At a host the saved worlds are fetched first: the disk there is empty whenever the server wakes.
-startHosting(hosted ? { ...process.env, HOSTED: '1' } : process.env, dataDir).then(async (hosting) => {
+/** Set once the server runs. Another copy taking the saves over stops this one, as a host's own stop does. */
+let stop: () => void = () => { process.exit(0); };
+
+startHosting(hosted ? { ...process.env, HOSTED: '1' } : process.env, dataDir, { onLost: () => stop() }).then(async (hosting) => {
   const server = await startServer({
     port: Number(process.env.PORT || 8080),
     // At a host, its proxy has to reach the server.
@@ -29,7 +32,7 @@ startHosting(hosted ? { ...process.env, HOSTED: '1' } : process.env, dataDir).th
   else if (server.addresses.length) console.log(`Others on your network open ${server.addresses.join(' or ')} and type the code ${server.code}`);
   else console.log('Only this computer can open it. To let others in, set HOST=0.0.0.0 (see the README).');
   let stopping = false;
-  const stop = () => {
+  stop = () => {
     if (stopping) return;
     stopping = true;
     // A host gives ten seconds. Save, then copy the saves away, and leave before it pulls the plug.

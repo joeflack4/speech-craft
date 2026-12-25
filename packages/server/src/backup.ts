@@ -10,9 +10,17 @@ import { dirname, join } from 'node:path';
 /** Where the copies are kept. Names use `/`, whatever the disk uses. */
 export interface Store {
   list(): Promise<{ name: string; md5?: string }[]>;
-  get(name: string): Promise<Buffer>;
-  put(name: string, data: Buffer): Promise<void>;
-  remove(name: string): Promise<void>;
+  /** The file and its version, or nothing if it isn't there. */
+  read(name: string): Promise<{ data: Buffer; gen: string } | undefined>;
+  /** Writes, and answers the new version. With `ifGen`, only over that version (`'0'`: only if it isn't there); otherwise throws `StoreConflict`. */
+  put(name: string, data: Buffer, ifGen?: string): Promise<string>;
+  /** With `ifGen`, only that version; otherwise throws `StoreConflict`. A file that is already gone is fine. */
+  remove(name: string, ifGen?: string): Promise<void>;
+}
+
+/** Somebody else wrote the file since this server last saw it. */
+export class StoreConflict extends Error {
+  constructor(name: string) { super(`somebody else changed ${name}`); this.name = 'StoreConflict'; }
 }
 
 export interface BackupOptions {
@@ -24,6 +32,10 @@ export interface BackupOptions {
   soonMs?: number;
   /** Told once for each round that failed. Never given names or contents. */
   onError?: (err: Error) => void;
+  /** Asked before each round: may this server still write? Another copy may have taken over. */
+  mayWrite?: () => boolean | Promise<boolean>;
+  /** Another copy wrote one of the files. This server stops copying for good. */
+  onConflict?: () => void;
 }
 
 /** Half-written files (`x.tmp`, then renamed over `x`) are never copied. */
@@ -36,8 +48,12 @@ export class Backup {
   readonly #everyMs: number;
   readonly #soonMs: number;
   readonly #onError: (err: Error) => void;
-  /** What the store holds, as far as this server knows: name to md5. Only these are ever removed from it. */
-  readonly #known = new Map<string, string>();
+  readonly #mayWrite: () => boolean | Promise<boolean>;
+  readonly #onConflict: () => void;
+  /** What the store holds, as far as this server knows. Only these are ever written over or removed. */
+  readonly #known = new Map<string, { md5: string; gen: string }>();
+  /** Another copy wrote over one of the files: this one never writes again. */
+  #beaten = false;
   /** Size and time of each file when it was last read, so unchanged files aren't read again. */
   readonly #seen = new Map<string, string>();
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -52,6 +68,8 @@ export class Backup {
     this.#everyMs = options.everyMs ?? 30_000;
     this.#soonMs = options.soonMs ?? 2_000;
     this.#onError = options.onError ?? (() => {});
+    this.#mayWrite = options.mayWrite ?? (() => true);
+    this.#onConflict = options.onConflict ?? (() => {});
   }
 
   /** Fetches every kept file into the folder. Throws if it can't: starting with an empty folder would write a new world over the kept one. */
@@ -61,12 +79,14 @@ export class Backup {
       try {
         const items = (await this.#store.list()).filter((item) => !skip(item.name) && safe(item.name));
         for (const item of items) {
-          const data = await this.#store.get(item.name);
+          const got = await this.#store.read(item.name);
+          if (!got) continue; // removed since the listing
+          const { data, gen } = got;
           const file = join(this.#dir, ...item.name.split('/'));
           await mkdir(dirname(file), { recursive: true });
           await writeFile(`${file}.tmp`, data);
           await rename(`${file}.tmp`, file);
-          this.#known.set(item.name, md5(data));
+          this.#known.set(item.name, { md5: md5(data), gen });
         }
         this.#restored = true;
         return items.length;
@@ -95,16 +115,22 @@ export class Backup {
 
   /** Copies up what changed and removes what is gone. One round at a time; a call during a round waits for one more. True if all went well. */
   sync(): Promise<boolean> {
-    if (!this.#restored) return Promise.resolve(false);
+    if (!this.#restored || this.#beaten) return Promise.resolve(false);
     if (this.#running) { this.#again = true; return this.#running; }
     const run = async (): Promise<boolean> => {
       let ok = true;
       do {
         this.#again = false;
         try {
+          if (this.#beaten || !(await this.#mayWrite())) return false;
           await this.#round();
         } catch (err) {
           ok = false;
+          if (err instanceof StoreConflict) {
+            this.#beaten = true;
+            this.#again = false;
+            try { this.#onConflict(); } catch { /* the game goes on */ }
+          }
           try { this.#onError(err as Error); } catch { /* the game goes on */ }
         }
       } while (this.#again);
@@ -114,11 +140,16 @@ export class Backup {
     return this.#running;
   }
 
-  /** Stops the timers and copies one last time. Call after the last save. */
-  async stop(): Promise<boolean> {
+  /** Stops the timers and copies nothing more. */
+  halt(): void {
     if (this.#timer) clearInterval(this.#timer);
     if (this.#soon) clearTimeout(this.#soon);
     this.#timer = this.#soon = undefined;
+  }
+
+  /** Stops the timers and copies one last time. Call after the last save. */
+  async stop(): Promise<boolean> {
+    this.halt();
     if (!this.#restored) return false;
     if (this.#running) await this.#running;
     return this.sync();
@@ -139,28 +170,41 @@ export class Backup {
         // Written while it was read: leave it for the next round.
         if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) { this.#again = true; continue; }
         const sum = md5(data);
-        if (this.#known.get(name) !== sum) {
-          await this.#store.put(name, data);
-          this.#known.set(name, sum);
-        }
+        const known = this.#known.get(name);
+        if (known?.md5 !== sum) this.#known.set(name, { md5: sum, gen: await this.#put(name, data, sum, known?.gen ?? '0') });
         this.#seen.set(name, mark);
       } catch (err) {
         // Gone between the listing and the read (a save renames files): the next round sees it right.
         if ((err as NodeJS.ErrnoException).code === 'ENOENT') { here.delete(name); this.#again = true; continue; }
+        if (err instanceof StoreConflict) throw err;
         failed ??= err as Error;
       }
     }
     for (const name of [...this.#known.keys()]) {
       if (here.has(name)) continue;
       try {
-        await this.#store.remove(name);
+        await this.#store.remove(name, this.#known.get(name)!.gen);
         this.#known.delete(name);
         this.#seen.delete(name);
       } catch (err) {
+        if (err instanceof StoreConflict) throw err;
         failed ??= err as Error;
       }
     }
     if (failed) throw failed;
+  }
+
+  /** Writes over the version this server knows, and nothing else. */
+  async #put(name: string, data: Buffer, sum: string, ifGen: string): Promise<string> {
+    try {
+      return await this.#store.put(name, data, ifGen);
+    } catch (err) {
+      if (!(err instanceof StoreConflict)) throw err;
+      // An answer that got lost on the way looks the same: if what is there is what was sent, it was this server's own.
+      const there = await this.#store.read(name);
+      if (there && md5(there.data) === sum) return there.gen;
+      throw err;
+    }
   }
 }
 
@@ -206,11 +250,13 @@ export function bucketStore(bucket: string, prefix = '', options: { fetch?: Fetc
     cached = { token: body.access_token, until: Date.now() + Math.max(0, body.expires_in - 60) * 1000 };
     return cached.token;
   });
-  const call = async (url: string, init: RequestInit = {}, missingOk = false) => {
+  const call = async (url: string, init: RequestInit = {}, missingOk = false, name = '') => {
     const res = await fetch(url, { ...init, headers: { ...init.headers as Record<string, string>, Authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(timeoutMs) });
+    if (res.status === 412) throw new StoreConflict(name);
     if (!res.ok && !(missingOk && res.status === 404)) throw new Error(`storage said ${res.status}`);
     return res;
   };
+  const only = (ifGen?: string) => (ifGen === undefined ? '' : `&ifGenerationMatch=${encodeURIComponent(ifGen)}`);
   return {
     async list() {
       const out: { name: string; md5?: string }[] = [];
@@ -224,14 +270,17 @@ export function bucketStore(bucket: string, prefix = '', options: { fetch?: Fetc
       } while (page);
       return out;
     },
-    async get(name) {
-      return Buffer.from(await (await call(`${base}/${encodeURIComponent(prefix + name)}?alt=media`)).arrayBuffer());
+    async read(name) {
+      const res = await call(`${base}/${encodeURIComponent(prefix + name)}?alt=media`, {}, true);
+      if (res.status === 404) return undefined;
+      return { data: Buffer.from(await res.arrayBuffer()), gen: res.headers.get('x-goog-generation') ?? '' };
     },
-    async put(name, data) {
-      await call(`${up}?uploadType=media&name=${encodeURIComponent(prefix + name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(data) });
+    async put(name, data, ifGen) {
+      const res = await call(`${up}?uploadType=media&fields=generation&name=${encodeURIComponent(prefix + name)}${only(ifGen)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(data) }, false, name);
+      return String((await res.json() as { generation?: string }).generation ?? '');
     },
-    async remove(name) {
-      await call(`${base}/${encodeURIComponent(prefix + name)}`, { method: 'DELETE' }, true);
+    async remove(name, ifGen) {
+      await call(`${base}/${encodeURIComponent(prefix + name)}?${only(ifGen).slice(1)}`, { method: 'DELETE' }, true, name);
     },
   };
 }
