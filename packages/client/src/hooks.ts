@@ -1,5 +1,6 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
 import type * as THREE from 'three';
+import type { Batch } from './batch';
 import type { CallResult, ClientMessage, Edit, EntityView, RayHit, ServerMessage, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
 import type { Player } from './player';
 
@@ -9,6 +10,8 @@ export interface ClientGame {
   readonly player: Player;
   readonly world: World;
   readonly scene: THREE.Scene;
+  /** Draws plain boxes and shared shapes together (batch.ts). */
+  readonly batch: Batch;
   readonly settings: WorldSettings;
   readonly entities: ReadonlyMap<string, EntityView>;
   /** The block picked in the hotbar, or air if something else is. */

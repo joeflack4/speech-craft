@@ -18,9 +18,11 @@ export interface PlayerView extends PlayerState { hit?: { block: Vec3; adjacent:
 
 /** A saved world, as the title screen lists it. `lastPlayed` is in milliseconds, 0 for never. */
 export interface WorldInfo { id: string; name: string; lastPlayed: number }
+/** A world that was deleted and can still be brought back. */
+export interface DeletedWorld { id: string; name: string; deletedAt: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 31;
+export const PROTOCOL = 33;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }

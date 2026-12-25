@@ -55,6 +55,8 @@ Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, groun
 
 `game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
 
+On the client, `game.batch.add(object)` draws an object's plain boxes (and geometry marked `userData.shared`) together with the entities'; `remove` it when it goes. Other players' Pips use it (`client/src/other-pips.ts`).
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.

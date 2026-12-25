@@ -280,6 +280,7 @@ const clientGame: ClientGame = {
   get player() { return player; },
   get world() { return world; },
   scene,
+  batch: entities.batch,
   get settings() { return worldSettings; },
   get entities() { return entities.views; },
   get heldBlock() { return heldBlock(); },
@@ -505,6 +506,9 @@ function bindMenu(): void {
   ]));
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
+  const otherPips = $<HTMLInputElement>('otherpips');
+  otherPips.checked = settings.otherPips;
+  otherPips.onchange = () => { settings.otherPips = otherPips.checked; setPipOptions(settings, avatar); saveSettings(settings); };
   const look = $<HTMLSelectElement>('piplook');
   const fights = $<HTMLInputElement>('pipfights');
   look.value = settings.pipLook;

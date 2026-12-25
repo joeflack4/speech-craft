@@ -25,7 +25,7 @@ export class Entities {
   private readonly drawn = new Map<string, Drawn>();
   private leaving: { group: THREE.Group; model: EntityModel; left: number }[] = [];
   private time = 0;
-  private readonly batch: Batch;
+  readonly batch: Batch;
 
   constructor(private readonly scene: THREE.Scene) {
     this.batch = new Batch(scene);
