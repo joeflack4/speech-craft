@@ -4,7 +4,8 @@ import { CHUNK_SIZE, HEIGHT, MAX_LIGHT, chunkKey, lightCost, lightFrom, lightInd
 import { litByCells, setLightSampler } from './light';
 import type { FromWorker, ToWorker } from './mesh.worker';
 import type { Layer, MeshData } from './mesher';
-import { surface } from './surface';
+import { look } from './look';
+import { dress, surface } from './surface';
 import { tiled } from './tiled';
 
 const MAX_IN_FLIGHT = 4;
@@ -32,11 +33,15 @@ export class Chunks {
       glass: tiled(litByCells(new THREE.MeshLambertMaterial({ ...lit, transparent: true, depthWrite: false }))),
       glow: tiled(new THREE.MeshBasicMaterial(lit)),
     };
-    Object.values(this.materials).forEach(surface);
+    for (const [layer, m] of Object.entries(this.materials)) surface(m, layer === 'solid' || layer === 'water' || layer === 'cutout' ? layer : 'other');
+    this.dress();
     this.post({ type: 'init', seed, gen: world.gen, edits });
     this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.install(e.data);
     setLightSampler((x, y, z) => this.lightAt(x, y, z));
   }
+
+  /** After the detail has changed. */
+  dress(): void { dress(Object.values(this.materials), look.level !== 'low'); }
 
   /** Sky and block light in a cell. Inside something that keeps light out, it is the best of what is round it. */
   lightAt(x: number, y: number, z: number): [number, number] {
@@ -121,6 +126,9 @@ export class Chunks {
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.materials[layer]);
       m.matrixAutoUpdate = false;
+      // For the real sun shadows of High.
+      m.castShadow = layer === 'solid' || layer === 'cutout';
+      m.receiveShadow = true;
       group.add(m);
     }
     this.meshes.set(key, group);

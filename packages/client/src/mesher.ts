@@ -25,6 +25,9 @@ const LAYERS: Layer[] = ['solid', 'cutout', 'water', 'glass', 'glow'];
 /** How much of each edge of a tile is left out, so that its neighbour never shows. */
 export const INSET = 0.02;
 
+/** Water this deep, in blocks, looks as deep as any. */
+const DEEP = 6;
+
 type V3 = [number, number, number];
 /** Sky and block light, 0 to 15, packed as `chunkLight` has them: sky times 16 plus block. */
 type Levels = number;
@@ -69,13 +72,14 @@ class Builder {
   private i: number[] = [];
 
   /** `light` is sky then block light for each corner, 0 to 15. A number for `uv` is a joined face, for tiled.ts. */
-  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[]): void {
+  quad(corners: V3[], normal: V3, tile: number, uv: [number, number][] | number, shades: number[], light: number[], bends = false): void {
     const base = this.p.length / 3;
     const col = tile % ATLAS_COLS;
     const row = Math.floor(tile / ATLAS_COLS);
     for (let k = 0; k < 4; k++) {
       this.p.push(...corners[k]);
-      this.n.push(...normal);
+      // The long normal of a plant's top corners tells the shader to sway them.
+      this.n.push(normal[0], bends && k > 1 ? 2 : normal[1], normal[2]);
       if (typeof uv === 'number') {
         const at = FACE_CORNERS.get(normal)![k];
         this.t.push(-(tile + 1), uv + 2 * (at[0] + 2 * at[1] + 4 * at[2]));
@@ -223,6 +227,17 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
 
   const layers: Record<Layer, Builder> = { solid: new Builder(), cutout: new Builder(), water: new Builder(), glass: new Builder(), glow: new Builder() };
   const data = around[4];
+  /** How dark the top of water is at a corner: the deeper the water round it, the darker. */
+  const depthShade = (x: number, y: number, z: number): number => {
+    let sum = 0;
+    let wet = 0;
+    for (const [cx, cz] of [[x - 1, z - 1], [x, z - 1], [x - 1, z], [x, z]]) {
+      let d = 0;
+      while (d < DEEP && get(cx, y - d, cz) === B.water) d++;
+      if (d) { sum += d; wet++; }
+    }
+    return 1 - 0.5 * Math.min(1, (sum / (wet || 1) - 1) / (DEEP - 1));
+  };
   /** The light in a cell, from one outside the chunk. */
   const at = (x: number, y: number, z: number): number => (y < 0 ? 0 : y >= HEIGHT ? 0xf0 : grid[lightIndex(x, y, z)]);
   /** Slabs, stairs and shut doors have no light of their own: what faces into one shows the best light round it. */
@@ -264,7 +279,7 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
               [wx + a[0], y + tall, wz + a[1]], [wx + c[0], y + tall, wz + c[1]],
             ];
             const l = seen(x, y, z);
-            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l));
+            layers.cutout.quad(corners, [0, 1, 0], b, [[0, 0], [1, 0], [0, 1], [1, 1]], [1, 1, 1, 1], flatLight(l), true);
           }
           continue;
         }
@@ -291,7 +306,7 @@ export function meshChunk(world: World, cx: number, cz: number, around = aroundC
             pos.push([wx + c[0], y + c[1] * height, wz + c[2]]);
             uv.push(n[1] !== 0 ? [c[0], c[2]] : [n[0] !== 0 ? c[2] : c[0], c[1]]);
             if (glows(b)) { shades.push(1); lights.push(15, 15); continue; }
-            if (kind === 'liquid') { const l = seen(x + n[0], y + n[1], z + n[2]); shades.push(1); lights.push(l >> 4, l & 15); continue; }
+            if (kind === 'liquid') { const l = seen(x + n[0], y + n[1], z + n[2]); shades.push(n[1] > 0 ? depthShade(x + c[0], y, z + c[2]) : 1); lights.push(l >> 4, l & 15); continue; }
             // Occlusion from the three cells touching this corner, in the layer outside the face.
             const axis = n[0] !== 0 ? 0 : n[1] !== 0 ? 1 : 2;
             const [t1, t2] = [0, 1, 2].filter((a) => a !== axis);
