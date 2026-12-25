@@ -6,7 +6,7 @@ import type { Duplex } from 'node:stream';
 import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
-  MAX_TEXT, PROTOCOL, findSpawn, freshVitals, parseClientMessage, thinkingFrom,
+  MAX_TEXT, PROTOCOL, findSpawn, freshVitals, guestPatch, parseClientMessage, thinkingFrom,
   type Agent, type ClientMessage, type Decision, type Hosting, type PlayerInfo, type Safety, type ServerMessage, type ThinkingOptions, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
@@ -17,7 +17,7 @@ import { pipTurn } from './features/pip';
 import { dropLoose } from './features/shaped-blocks';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
-import { Game, TICK, type GamePlayer } from './game';
+import { Game, TICK, isHost, type GamePlayer } from './game';
 import { forgetFall } from './features/survival';
 import { bagOf, countItems, sendBag } from './inventory';
 import { limitsFor } from './limits';
@@ -50,7 +50,6 @@ interface Player extends GamePlayer {
   budget: number;
   budgetAt: number;
   hasState: boolean;
-  /** In a browser on another computer. */
   away: boolean;
 }
 
@@ -435,7 +434,7 @@ export async function startServer(options: ServerOptions = {}) {
         send(player, {
           type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
           edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
-          ...room.game.welcome(player), safety: safety(),
+          ...room.game.welcome(player), safety: safety(), host: isHost(player),
         });
         broadcast(room, { type: 'player_join', player: info(player) }, id);
         broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
@@ -488,7 +487,7 @@ export async function startServer(options: ServerOptions = {}) {
         case 'attack': if (spend()) room.game.attack(player, msg.id); break;
         case 'interact': if (spend()) room.game.interact(player, msg); flushEdits(room, 'player'); break;
         case 'respawn': room.game.respawn(player); break;
-        case 'settings': if (spend()) room.game.changeSettings(msg.patch); break;
+        case 'settings': if (spend()) room.game.changeSettings(isHost(player) ? msg.patch : guestPatch(msg.patch)); break;
         case 'feature': if (spend()) room.game.message(player, msg.name, msg.data); break;
       }
     });

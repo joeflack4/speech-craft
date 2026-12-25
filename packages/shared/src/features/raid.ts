@@ -28,7 +28,7 @@ registerFeatureSettings('raid', [
   { key: 'damage', label: 'Raiders can damage buildings', type: 'toggle', default: true },
   { key: 'toughness', label: 'How tough blocks are', type: 'number', min: 2, max: 60, step: 2, default: 12 },
   { key: 'hunt', label: 'Raiders go after players (survival)', type: 'toggle', default: true },
-]);
+], { host: true });
 
 registerItem({ id: RAID_BADGE, name: 'Brave Badge', colour: 0xffd76a });
 

@@ -43,6 +43,8 @@ export type ClientMessageHandler = (game: Game, player: GamePlayer, data: unknow
 export const behaviours = new Map<string, Behaviour>();
 export const systems: System[] = [];
 export const clientMessages = new Map<string, ClientMessageHandler>();
+/** Those only the host may send: what the Developer menu does. */
+export const hostMessages = new Set<string>();
 
 /** What entities of a kind do. A plain function is their tick. */
 export function registerBehaviour(kind: string, behaviour: Behaviour | NonNullable<Behaviour['tick']>): void {
@@ -54,7 +56,8 @@ export function registerSystem(system: System): void {
   systems.push(system);
 }
 /** Handles { type: 'feature', name } from a client. The data is untrusted: check it. */
-export function registerClientMessage(name: string, handler: ClientMessageHandler): void {
+export function registerClientMessage(name: string, handler: ClientMessageHandler, { host = false } = {}): void {
   if (clientMessages.has(name)) throw new Error(`Client message "${name}" is registered twice`);
   clientMessages.set(name, handler);
+  if (host) hostMessages.add(name);
 }

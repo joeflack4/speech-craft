@@ -405,5 +405,5 @@ registerClientMessage('creatures:spawn', (game, player, data) => {
   const [x, z] = [player.pos[0] + fx * far, player.pos[2] + fz * far];
   const y = standAt(game, x, z, player.pos[1] + 1, c) ?? player.pos[1] + 1;
   for (let i = 0; i < c.group; i++) spawnCreature(game, c.kind, [x + i * 0.3, y, z], { yaw: player.yaw + Math.PI });
-});
-registerClientMessage('creatures:clear', (game) => clear(game));
+}, { host: true });
+registerClientMessage('creatures:clear', (game) => clear(game), { host: true });

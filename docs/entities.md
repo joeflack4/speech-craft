@@ -18,7 +18,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 ## Shared
 
 - `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted?, safe? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback; `safe` can't be hurt: shots pass, and a player's blow only reaches the `hurt` behaviour, with 0; `planted` is for what stands in a plant block (below). `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
-- `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range.
+- `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range. `{ host: true }` is for tuning that only the host's Developer menu shows: a guest's changes to it are dropped.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
 - `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
 - World settings are `{ mode, peaceful, mods, features }`. Changing the mode also sets `peaceful` (creative: on, survival: off) unless the same change sets it.
@@ -47,7 +47,7 @@ Never change what a released version makes, or the ground moves under people's b
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.
 - `registerSystem({ id, start, tick, playerJoined, playerLeft, playerDied, playerRespawned, playerHurt, playerAttacks, allowEdit, edited, useBlock, entityDied, settingsChanged })`: all optional apart from `id`. `playerHurt` (which is told where a blow came from) and `playerAttacks` can return a different amount; `allowEdit` can return false.
-- `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it.
+- `registerClientMessage(name, (game, player, data) => ...)`: messages from `game.tell` on the client. **Check the data**, any client can send it. With `{ host: true }` only the player on the hosting computer is heard (`isHost`), as for everything the Developer menu does.
 
 The `game` object (one for each open world):
 
