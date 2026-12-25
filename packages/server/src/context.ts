@@ -12,6 +12,8 @@ export interface TurnContext {
   view: PlayerView;
   places: Map<string, Vec3>;
   objects: Map<string, WorldObject>;
+  /** What the player said, for requests that name several things. Set by features/pip.ts. */
+  said?: string;
   /** Fighting and crafting, set by features/pip.ts. */
   pip?: PipTurn;
 }

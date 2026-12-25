@@ -3,7 +3,7 @@
  * only touches ./index.ts. Deliberately simple.
  */
 import {
-  CATALOGUE, type ActionCall, type Agent, type AgentPersona, type AgentProgress, type Candidate, type Emote, type TurnInput, type TurnResult,
+  CATALOGUE, namedPieces, type ActionCall, type Agent, type AgentPersona, type AgentProgress, type Candidate, type Emote, type TurnInput, type TurnResult,
 } from '@speech-craft/shared';
 
 const STRUCTURE_WORDS: [RegExp, string][] = [
@@ -109,6 +109,14 @@ export class StubAgent implements Agent {
       const obj = this.pickObject(t, candidates);
       if (!obj) return done('Which building? Point at it for me.', [], 'confused', 'place:crosshair', 'no-target');
       return act('add_door', { target: obj.id }, `One door for the ${obj.label}!`, obj.id);
+    }
+
+    if (/\b(furnish|furniture)\b/.test(t) || (/\b(add|put|give|install)\b/.test(t) && !/\b(give me|build|flower bed|lamp post)\b/.test(t) && namedPieces(t).length)) {
+      if (!verb && !resize) {
+        const obj = this.pickObject(t, candidates);
+        const piece = namedPieces(t)[0]?.piece ?? 'furniture';
+        return act('add_furniture', { piece, where: obj?.id ?? null }, 'Let me make it cosy!', obj?.id);
+      }
     }
 
     if (verb) {

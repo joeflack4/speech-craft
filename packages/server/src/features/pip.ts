@@ -241,6 +241,7 @@ export function pipTurn(game: Game, player: GamePlayer, ctx: TurnContext, text: 
       add({ id: `foe:thing:${id}`, refType: 'creature', label: `the ${o.name}`, focused: !pointed && !!ctx.candidates.find((c) => c.id === id)?.focused });
     }
   }
+  ctx.said = text;
   ctx.pip = {
     catalogue: catalogueFor(game.settings), foes,
     act(action, params) {

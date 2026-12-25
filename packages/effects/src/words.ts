@@ -85,7 +85,7 @@ export function core(text: string, name?: string): { text: string; asked: boolea
   return { text: rest.replace(/\s+(please|now|pls)$/, ''), asked };
 }
 
-const WHERE = /\b(next to|near(?:by)?|close to|beside|behind|in front of|on top of|on|under|above|over|around|at|by|inside|between|to|into)\s+(?!(?:me|us)\b)/;
+const WHERE = /\b(next to|near(?:by)?|close to|beside|behind|in front of|in(?=\s+(?:the|my|our|your|this|that)\b)|on top of|on|under|above|over|around|at|by|inside|between|to|into)\s+(?!(?:me|us)\b)/;
 const MADE_OF = /\b(out of|made (?:out )?of|made from|using|with)\b/;
 
 /** Splits "a tower next to the pond out of wood" into what ("a tower out of wood"), where ("the pond") and whether it's a plain "to". */
