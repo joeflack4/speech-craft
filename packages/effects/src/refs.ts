@@ -7,20 +7,60 @@ export type RefAnswer =
   | { how: 'ask'; among: Candidate[]; guess?: string }
   /** Something is named that isn't there. */
   | { how: 'unknown'; words: string }
+  /** "It" could be one of several, is gone, or isn't made yet: ask, and don't guess. */
+  | { how: 'unclear'; question: string }
   | { how: 'unstated' };
 
+/** What an earlier sentence of the same message was about. */
+export type Mentioned = { ids: string[]; name?: string } | { made: true } | { lost: string };
+
+const NAMED = /\b(?:the|that|this|those|these|my|your|a|an) ([a-z]+)\b/g;
+/** "That looks silly" and "the last one" name nothing. */
+const NOTHING = /^(look|seem|get|got|go|went|need|suck|was|were|ha|should|doe|doesn't|isn't|wa|last|first|same|other|whole|way|bit|lot)$/;
+
+/** Which things of this kind a sentence names, or that it names something that isn't there. */
+export function mentions(text: string, refType: string, candidates: readonly Candidate[]): Mentioned | undefined {
+  const said = content(text);
+  const named = candidates.filter((c) => c.refType === refType).map((c) => ({ id: c.id, head: content(nameOf(c.label)).at(-1), points: score(c.label, said) }))
+    .filter((c) => c.head && said.some((w) => alike(w, c.head!) > 0));
+  const most = Math.max(...named.map((c) => c.points));
+  const best = named.filter((c) => c.points > most - 0.01);
+  if (best.length) return { ids: best.map((c) => c.id), name: best[0]!.head! };
+  for (const [, name] of clean(text).matchAll(NAMED)) {
+    const [noun] = content(name!);
+    if (noun && !NOTHING.test(noun)) return { lost: noun };
+  }
+  return undefined;
+}
+
+/** What "it" means after an earlier sentence. Null: that says nothing about it. */
+function fromEarlier(named: Mentioned | undefined, fitting: readonly Candidate[], previous: string | undefined): RefAnswer | null {
+  if (!named) return null;
+  if ('made' in named) return { how: 'unclear', question: "Let me finish that first. Then tell me again, and I'll do the rest!" };
+  if ('lost' in named) return { how: 'unclear', question: `I can't see "${named.lost}". Can you point at what you mean?` };
+  if (named.ids.length === 1) return { how: 'named', id: named.ids[0]! };
+  const pick = fitting.find((c) => c.focused && named.ids.includes(c.id))?.id ?? (previous && named.ids.includes(previous) ? previous : undefined);
+  return pick ? { how: 'named', id: pick } : { how: 'unclear', question: `Which ${named.name ?? 'one'} do you mean? Point at it and tell me again.` };
+}
+
 /** Is this parameter a "where", such as `at`, or a "what", such as `target`? */
+const PLACE = /^(place|position|location|spot)$/i;
 export const isWhere = (name: string, param: ParamSpec) =>
-  /^(at|to|near|where|place|position|location|spot|destination)$/i.test(name) || (param.kind === 'ref' && /^(place|position|location|spot)$/i.test(param.refType));
+  /^(at|to|near|where|place|position|location|spot|destination)$/i.test(name) || (param.kind === 'ref' && PLACE.test(param.refType));
+/** A place itself, and not a thing to do something in, such as a building. */
+export const isPlace = (param: ParamSpec) => param.kind === 'ref' && PLACE.test(param.refType);
+
+/** "The house" of "the house you built, 21 blocks away". The rest isn't its name: "make it go away" isn't about a tree. */
+const nameOf = (label: string) => label.split(/,| (?:you|i|we|the \w+) (?:built|made|added)\b/i)[0]!;
 
 const score = (label: string, said: string[]) => {
-  const names = content(label);
+  const names = content(nameOf(label));
   return names.length ? names.reduce((sum, n) => sum + Math.max(0, ...said.map((w) => alike(w, n))), 0) / Math.sqrt(names.length) : 0;
 };
 
 /** Works out "this tree", "it", "here" and "by the pond" without a model. */
 export function resolveRef(
-  name: string, param: ParamSpec & { kind: 'ref' }, text: string, candidates: readonly Candidate[], previous: string | undefined, helper?: string,
+  name: string, param: ParamSpec & { kind: 'ref' }, text: string, candidates: readonly Candidate[], previous: string | undefined, helper?: string, earlier?: Mentioned,
 ): RefAnswer {
   const fitting = candidates.filter((c) => c.refType === param.refType);
   const focused = fitting.find((c) => c.focused)?.id;
@@ -48,8 +88,16 @@ export function resolveRef(
       const id = focused ?? previous;
       if (id) return { how: focused ? 'pointed' : 'previous', id };
     }
+    // "On the left": too plain a word to look for elsewhere.
+    const side = /^(?:the |my )?(left|right)\b/.exec(where)?.[1];
+    const there = side && fitting.find((c) => words(c.label).at(-1) === side);
+    if (there) return { how: 'named', id: there.id };
+    if (!isPlace(param) && /\b(it|this|that)\b/.test(all)) return fromEarlier(earlier, fitting, previous) ?? { how: 'unstated' };
     return { how: 'unstated' };
   }
+  // What the message named before comes before what is pointed at: "I don't like that tower. Make it go away."
+  const before = /\b(this|that|these|those|it|them)\b/.test(what) || !said.length ? fromEarlier(earlier, fitting, previous) : null;
+  if (before) return before;
   if (/\b(this|that|these|those)\b/.test(what)) {
     const id = focused ?? previous;
     if (id) return { how: focused ? 'pointed' : 'previous', id };
