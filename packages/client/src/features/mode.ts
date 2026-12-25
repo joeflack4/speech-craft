@@ -14,7 +14,7 @@ const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Chests and furnaces', creative: 'They work too', survival: 'Store things and bake them' },
   { what: 'Flying', creative: 'Press F', survival: 'No flying' },
   { what: 'Falls and deep water', creative: 'Harmless', survival: 'They can hurt you' },
-  { what: 'Creatures at night', creative: 'None', survival: 'Yes, unless the world is peaceful' },
+  { what: 'Creatures at night', creative: 'None, unless you turn them on. They can\'t hurt you', survival: 'Yes, unless the world is peaceful' },
 ];
 
 const cell = (tag: 'th' | 'td', text: string) => { const el = document.createElement(tag); el.textContent = text; return el; };

@@ -194,8 +194,8 @@ describe('starting and ending', () => {
     expect(waveSizes({ raiders: 40, extra: 100, waves: 5 }, 16).reduce((a, b) => a + b)).toBe(RAID_MAX_TOTAL);
     expect(waveSizes({ raiders: 3, extra: 0, waves: 5 }, 1)).toEqual([1, 1, 1]);
     const strength = (kinds: string[]) => kinds.reduce((n, k) => n + CREATURES.find((c) => c.kind === k)!.strength, 0);
-    for (const n of [1, 4, 12]) for (const s of [50, 100, 200]) expect(waveKinds(n, 1, 3, s)).toHaveLength(n);
-    expect(strength(waveKinds(8, 2, 3, 200))).toBeGreaterThan(strength(waveKinds(8, 0, 3, 50)));
+    for (const n of [1, 4, 12]) expect(waveKinds(n, 1, 3)).toHaveLength(n);
+    expect(strength(waveKinds(8, 2, 3))).toBeGreaterThan(strength(waveKinds(8, 0, 3)));
     const w = world();
     w.options({ raiders: 40, waves: 1, atOnce: 5 });
     startRaid(w.game);

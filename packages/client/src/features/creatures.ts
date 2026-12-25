@@ -1,9 +1,9 @@
 /** How the hostile creatures look and move, their puff when they go, and their place in the menu. All boxes. */
 import * as THREE from 'three';
-import { CREATURES, DUSTNIP, GLUMCAP, GRUMBLESTONE, MOSSLING, SPORE, type EntityView } from '@speech-craft/shared';
+import { CREATIVE_NIGHT, CREATURES, DUSTNIP, GLUMCAP, GRUMBLESTONE, MOSSLING, SPORE, type CreatureOptions, type EntityView } from '@speech-craft/shared';
 import { registerDeveloperSection, registerEntityModel, registerMenuSection, type EntityModel } from '../hooks';
 import { registerItemIcon } from '../item-icons';
-import { buttonControl, note, para, rowOf, toggleControl, withInfo } from '../menu';
+import { buttonControl, note, para, rowOf, settingControls, toggleControl, withInfo } from '../menu';
 
 type At = [number, number, number];
 /** Shaded like the world, and flashes when hit. */
@@ -213,17 +213,29 @@ registerItemIcon('glowcap', (ctx) => {
 registerMenuSection({
   id: 'creatures', title: 'Creatures', order: -10,
   render(root, game) {
+    const peaceful = toggleControl('Peaceful (no creatures)', game.settings.peaceful, (on) => game.changeSettings({ peaceful: on }));
+    const off = () => { if (!game.options<CreatureOptions>('creatures').on) root.append(note('Creatures are switched off under Developer.')); };
     if (game.settings.mode !== 'survival') {
-      root.append(note('Creative worlds have no creatures, except in an enemy raid.'));
+      const night = game.options<{ on: boolean }>(CREATIVE_NIGHT).on;
+      root.append(withInfo(toggleControl('Night creatures in creative', night, (on) => game.changeSettings({ features: { [CREATIVE_NIGHT]: { on } } })), 'night creatures in creative', () => [
+        para('**On:** creatures come out at night and in dark caves. They only wander about: they **can\'t hurt you** and they break nothing.'),
+        para('**Peaceful wins:** while Peaceful is on, none come. A new creative world has Peaceful on, so turn it off too.'),
+        para('An enemy raid is different: you start that one yourself.'),
+      ]));
+      if (!night) return;
+      root.append(peaceful);
+      if (game.settings.peaceful) root.append(note('Peaceful is on, so none will come.'));
+      off();
       return;
     }
     root.append(
-      withInfo(toggleControl('Peaceful (no creatures)', game.settings.peaceful, (peaceful) => game.changeSettings({ peaceful })), 'Peaceful', () => [
+      withInfo(peaceful, 'Peaceful', () => [
         para('**Peaceful on:** no creatures at all. Everything else about survival stays, such as hunger and digging.'),
         para('**Peaceful off:** creatures come out at night and in dark caves. The first nights are gentle. A yellow **!** over one means it is about to attack, so step back!'),
         para('**To stay safe:** torches and lamps keep them from appearing nearby, and they can\'t open doors. Left click hits them, and a sword or bow helps.'),
       ]),
     );
+    off();
   },
 });
 
@@ -231,6 +243,8 @@ registerDeveloperSection({
   id: 'creatures', title: 'Creatures', order: 90,
   render(root, game) {
     root.append(
+      ...settingControls(game, 'creatures'),
+      note('100% is the usual. Damage counts for called creatures too. Raids have their own settings.'),
       rowOf(...CREATURES.map((c) => buttonControl(`Call a ${c.name.toLowerCase()}`, () => game.tell('creatures:spawn', { kind: c.kind })))),
       rowOf(buttonControl('Send them all away', () => game.tell('creatures:clear'))),
     );
