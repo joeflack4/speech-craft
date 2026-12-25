@@ -28,6 +28,7 @@ import { answerByWord, askFirst, dropPreview } from './preview';
 import { recipeAnswer } from './recipe-help';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
+import { worldRoutes } from './world-admin';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
 
 export interface ServerOptions {
@@ -184,6 +185,17 @@ export async function startServer(options: ServerOptions = {}) {
       res.status(500).json({ message: "The new world couldn't be saved." });
     }
   });
+  /** Lets go of a world that nobody has open, so that its folder can be moved. */
+  const shut = (id: string) => {
+    const room = rooms.get(id);
+    if (!room) return true;
+    if (room.players.size || room.working) return false;
+    save(room);
+    if (room.state.dirty) return false;
+    rooms.delete(id);
+    return true;
+  };
+  worldRoutes(app, worlds, { isLocal, moderate, shut });
   app.get('/api/pip-usage', (req, res) => {
     if (!isLocal(req)) { res.status(403).json({ message: 'Only the host can see this.' }); return; }
     res.set('Cache-Control', 'no-store').json(helper.health?.usage() ?? null);

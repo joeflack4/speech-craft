@@ -306,7 +306,7 @@ function speechNotice(): HTMLElement[] {
 const gate = new SumGate();
 
 /** Something a small child can't do yet. A small hurdle, not a lock: wrong answers only make the next try wait. */
-function sum(label: string, right: () => void): HTMLFormElement {
+export function sum(label: string, right: () => void): HTMLFormElement {
   const form = el('form');
   form.className = 'sum';
   const digit = () => 6 + Math.floor(Math.random() * 4);

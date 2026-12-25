@@ -1,8 +1,8 @@
 /** The saved worlds: one folder each under DATA_DIR/worlds. The first world, "main", sits in DATA_DIR itself, as it did before there were others. */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanText, defaultSettings, patchSettings, type GameMode, type WorldInfo } from '@speech-craft/shared';
+import { cleanText, defaultSettings, patchSettings, type DeletedWorld, type GameMode, type WorldInfo } from '@speech-craft/shared';
 import { GameState } from './state';
 
 export const MAIN_WORLD = 'main';
@@ -11,7 +11,13 @@ const MAX_WORLD_NAME = 30;
 /** Ids become folder names, so nothing else is accepted. */
 const ID = /^(main|w-[0-9a-f]{8})$/;
 
-interface Saved { name: string; created: number; lastPlayed: number }
+/** A deleted world's folder waits here until it is brought back or removed for good. */
+const DELETED = 'deleted-worlds';
+/** What makes up the first world, among the other things in the data folder. */
+const MAIN_FILES = ['world.json', 'world.json.bak', 'world.json.tmp'];
+
+/** `deleted` marks where the first world was; `deletedAt` is for one that is waiting. */
+interface Saved { name: string; created: number; lastPlayed: number; deleted?: boolean; deletedAt?: number }
 
 export class Worlds {
   constructor(private readonly dataDir: string, private readonly mainSeed: number) {}
@@ -21,20 +27,38 @@ export class Worlds {
     return id === MAIN_WORLD ? this.dataDir : join(this.dataDir, 'worlds', id);
   }
 
+  private trash(id: string): string {
+    if (!ID.test(id)) throw new Error('Not a world id');
+    return join(this.dataDir, DELETED, id);
+  }
+
+  private load(dir: string): Saved {
+    const saved = JSON.parse(readFileSync(join(dir, 'info.json'), 'utf8'));
+    return { name: String(saved.name || 'World'), created: Number(saved.created) || 0, lastPlayed: Number(saved.lastPlayed) || 0, deleted: saved.deleted === true, deletedAt: Number(saved.deletedAt) || 0 };
+  }
+
   private read(id: string): Saved | undefined {
     try {
-      const saved = JSON.parse(readFileSync(join(this.dir(id), 'info.json'), 'utf8'));
-      return { name: String(saved.name || 'World'), created: Number(saved.created) || 0, lastPlayed: Number(saved.lastPlayed) || 0 };
+      const saved = this.load(this.dir(id));
+      return saved.deleted ? undefined : saved;
     } catch {
       return id === MAIN_WORLD ? { name: 'My world', created: 0, lastPlayed: 0 } : undefined;
     }
   }
 
-  private write(id: string, saved: Saved): void {
-    const file = join(this.dir(id), 'info.json');
-    mkdirSync(this.dir(id), { recursive: true });
+  private write(id: string, saved: Partial<Saved>, dir = this.dir(id)): void {
+    const file = join(dir, 'info.json');
+    mkdirSync(dir, { recursive: true });
     writeFileSync(`${file}.tmp`, JSON.stringify(saved));
     renameSync(`${file}.tmp`, file);
+  }
+
+  /** The name, cleaned, with a number after it if another world has it already. */
+  private unique(name: string, but?: string): string {
+    const taken = new Set(this.list().filter((w) => w.id !== but).map((w) => w.name));
+    let unique = name;
+    for (let i = 2; taken.has(unique); i++) unique = `${name} ${i}`;
+    return unique;
   }
 
   get(id: string): WorldInfo | undefined {
@@ -51,11 +75,8 @@ export class Worlds {
 
   /** Makes a world with its own landscape and saves it at once. */
   create(name: string, seed = randomBytes(4).readUInt32LE() >>> 1, mode: GameMode = 'creative', keepBag = true): WorldInfo {
-    const taken = new Set(this.list().map((w) => w.name));
-    if (taken.size >= MAX_WORLDS) throw new Error('Too many worlds');
-    const base = cleanText(name, MAX_WORLD_NAME) || 'New world';
-    let unique = base;
-    for (let i = 2; taken.has(unique); i++) unique = `${base} ${i}`;
+    if (this.list().length >= MAX_WORLDS) throw new Error('Too many worlds');
+    const unique = this.unique(cleanText(name, MAX_WORLD_NAME) || 'New world');
     const id = `w-${randomBytes(4).toString('hex')}`;
     const now = Date.now();
     const state = new GameState(seed);
@@ -63,6 +84,69 @@ export class Worlds {
     state.save(this.dir(id));
     this.write(id, { name: unique, created: now, lastPlayed: now });
     return this.get(id)!;
+  }
+
+  /** Undefined for an id that isn't a world's, or a name with nothing in it. The folder keeps its name. */
+  rename(id: string, name: string): WorldInfo | undefined {
+    const saved = this.get(id) && this.read(id);
+    const clean = cleanText(name, MAX_WORLD_NAME);
+    if (!saved || !clean) return undefined;
+    this.write(id, { ...saved, name: this.unique(clean, id) });
+    return this.get(id);
+  }
+
+  /** The ones waiting to be brought back, the latest first. */
+  deleted(): DeletedWorld[] {
+    let ids: string[] = [];
+    try { ids = readdirSync(join(this.dataDir, DELETED)); } catch { /* none yet */ }
+    return ids.filter((id) => ID.test(id)).flatMap((id) => {
+      try {
+        const { name, deletedAt = 0 } = this.load(this.trash(id));
+        return [{ id, name, deletedAt }];
+      } catch { return []; }
+    }).sort((a, b) => b.deletedAt - a.deletedAt);
+  }
+
+  /** Moves a world out of the list, to where `restore` finds it. */
+  remove(id: string): void {
+    const saved = this.read(id)!;
+    const gone = this.trash(id);
+    const waiting = { ...saved, deletedAt: Date.now() };
+    if (id !== MAIN_WORLD) {
+      mkdirSync(join(this.dataDir, DELETED), { recursive: true });
+      this.write(id, waiting);
+      renameSync(this.dir(id), gone);
+      return;
+    }
+    this.write(id, waiting, gone);
+    this.moveMain(this.dataDir, gone);
+    this.write(id, { ...saved, deleted: true });
+  }
+
+  /** `id` must be one that `deleted` lists. */
+  restore(id: string): WorldInfo {
+    const from = this.trash(id);
+    const { name, created, lastPlayed } = this.load(from);
+    const saved = { name: this.unique(name), created, lastPlayed };
+    if (id === MAIN_WORLD) {
+      this.moveMain(from, this.dataDir);
+      this.write(id, saved);
+      rmSync(from, { recursive: true, force: true });
+    } else {
+      mkdirSync(join(this.dataDir, 'worlds'), { recursive: true });
+      renameSync(from, this.dir(id));
+      this.write(id, saved);
+    }
+    return this.get(id)!;
+  }
+
+  /** Removes a deleted world for good. `id` must be one that `deleted` lists. */
+  destroy(id: string): void {
+    rmSync(this.trash(id), { recursive: true, force: true });
+  }
+
+  private moveMain(from: string, to: string): void {
+    for (const file of MAIN_FILES) if (existsSync(join(from, file))) renameSync(join(from, file), join(to, file));
   }
 
   open(id: string): GameState {
