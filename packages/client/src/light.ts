@@ -23,8 +23,8 @@ const SHADER = `
 /** A mesh has its faces shaded already. Things that move are shaded here, so that lamp light doesn't flatten them. */
 const UPRIGHT = '(0.8 + 0.2 * dot(normal, normalize(viewMatrix[1].xyz)))';
 
-/** Makes a lit material take the light of cells: from the mesh's `cellLight`, or the one level given. */
-export function litByCells<M extends THREE.Material>(material: M, level?: { value: THREE.Vector2 }): M {
+/** Makes a lit material take the light of cells: from the mesh's `cellLight`, or the one level given. `moves` shades it here. */
+export function litByCells<M extends THREE.Material>(material: M, level?: { value: THREE.Vector2 }, moves = !!level): M {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.darkest = darkest;
     let head = 'uniform float darkest;\n';
@@ -35,7 +35,7 @@ export function litByCells<M extends THREE.Material>(material: M, level?: { valu
       head += 'varying vec2 vCellLight;\n';
       shader.vertexShader = `attribute vec2 cellLight;\nvarying vec2 vCellLight;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCellLight = cellLight;')}`;
     }
-    shader.fragmentShader = head + shader.fragmentShader.replace('#include <opaque_fragment>', `${SHADER.replace('FACE', level ? UPRIGHT : '1.0').replaceAll('CELL', level ? 'cellLevel' : 'vCellLight')}\n#include <opaque_fragment>`);
+    shader.fragmentShader = head + shader.fragmentShader.replace('#include <opaque_fragment>', `${SHADER.replace('FACE', moves ? UPRIGHT : '1.0').replaceAll('CELL', level ? 'cellLevel' : 'vCellLight')}\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => (level ? 'cell-level' : 'cell-mesh');
   return material;

@@ -84,7 +84,7 @@ describe('walking among shapes', () => {
 });
 
 describe('drawing shapes', () => {
-  const faces = (world: World, layer: 'solid' | 'cutout') => (meshChunk(world, 0, 0)[layer]?.indices.length ?? 0) / 6;
+  const faces = (world: World, layer: 'solid' | 'cutout') => (meshChunk(world, 0, 0, undefined, undefined, false)[layer]?.indices.length ?? 0) / 6;
   it('draws each box, leaving out what a whole block hides', () => {
     const world = new World(5);
     const solid = faces(world, 'solid');

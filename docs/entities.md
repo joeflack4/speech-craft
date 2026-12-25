@@ -157,7 +157,7 @@ A plan is one `WorldObject` with a recipe of type `plan`. Its parts and ground a
 
 ## Client (`hooks.ts`, `menu.ts`)
 
-- `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
+- `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box. Plain boxes, and shapes marked `userData.shared`, are drawn together (`batch.ts`): move, hide and recolour them as you like, but make the whole model at the start, and keep within 2 blocks or so of its middle.
 - `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, message, editing, edited, pipDid, key, mouse })`: `message` sees each server message and `editing` your own edit before the world changes. `key` and `mouse` can return true to replace the usual action, such as breaking a block.
 - `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
 - `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. An `order` below 0 puts a section at the top of the menu. They are drawn again when settings change.
