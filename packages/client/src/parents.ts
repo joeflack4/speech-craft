@@ -1,7 +1,8 @@
 /** "For parents": the switches, behind a sum, and the notice about what leaves the computer. */
 import type { ParentsInfo, Safety, Switches } from '@speech-craft/shared';
-import { listOf, onlineHelper, pickVoice, readAgreed, type Agreed } from './consent';
+import { listOf, onlineHelper, owed, pickVoice, readAgreed, SumGate, type Agreed } from './consent';
 import { registerMenuSection } from './hooks';
+import { drawKeys } from './keys';
 import { buttonControl, note, para, rowOf, toggleControl, withInfo } from './menu';
 import './parents.css';
 import { hasBrowserSpeech, type VoiceMode } from './voice';
@@ -33,6 +34,7 @@ export class ForParents {
   private readonly overlay = el('div');
   private readonly card = el('div');
   private closed: (() => void) | undefined;
+  private loading: Promise<void> = Promise.resolve();
 
   /** `opened` lets go of the mouse, `left` is called when the page is back to what it was. */
   constructor(private readonly on: { opened(): void; left(): void }) {
@@ -51,7 +53,7 @@ export class ForParents {
       if (e.key === 'Escape') { e.preventDefault(); this.close(); }
     }, true);
     registerMenuSection({ id: 'parents', title: 'For parents', order: 90, render: (root) => { root.append(note('Switches, and what is sent to whom.'), buttonControl('Open', () => this.open())); } });
-    void this.load();
+    this.loading = this.load();
   }
 
   get isOpen(): boolean { return !this.overlay.hidden; }
@@ -59,16 +61,18 @@ export class ForParents {
   /** From the server, on entering a world and when a switch changes. */
   hold(safety: Safety): void {
     this.safety = safety;
-    void this.load();
+    this.loading = this.load();
   }
 
   /** May this message go to a model? Shows the notice the first time. Closing it without an answer sends nothing. */
   async mayGoOnline(): Promise<boolean> {
     const { online } = this.safety;
     const said = onlineHelper(this.agreed, online);
+    // The server has to have heard a yes before the words arrive.
+    if (said === 'yes') await this.loading;
     if (said !== 'ask') return said === 'yes';
-    const yes = await this.ask('Before Pip goes online', helperNotice(online), 'Yes, use the online helper', 'No, keep it on this computer');
-    if (yes !== undefined) this.agree({ helper: { yes, to: listOf(online) } });
+    const yes = await this.ask('Before Pip goes online', helperNotice(online, this.hosts(listOf(online))), 'Yes, use the online helper', 'No, keep it on this computer');
+    if (yes !== undefined) await this.answer(yes, online);
     return yes === true;
   }
 
@@ -98,6 +102,8 @@ export class ForParents {
   private close(): void {
     if (this.overlay.hidden) return;
     this.overlay.hidden = true;
+    // Nothing typed there is left behind.
+    for (const box of this.card.querySelectorAll<HTMLInputElement>('input[type=password]')) box.value = '';
     const closed = this.closed;
     this.closed = undefined;
     closed?.();
@@ -133,8 +139,31 @@ export class ForParents {
   private async load(): Promise<void> {
     try {
       const res = await fetch('/api/parents');
-      if (res.ok) this.took(await res.json());
+      if (!res.ok) return;
+      this.took(await res.json());
+      // An answer given in this page that the server hasn't got, such as one from before it kept them.
+      if (owed(this.agreed.helper, this.info!.agreed)) await this.tell();
     } catch { /* The page says so elsewhere when the server is gone. */ }
+  }
+
+  /** False if the server should have kept it and didn't. */
+  private answer(yes: boolean, online: string[]): Promise<boolean> {
+    this.agree({ helper: { yes, to: listOf(online) } });
+    return this.loading.then(() => this.tell());
+  }
+
+  /** Whether an answer about these companies is one for this computer's own helper, and so for the friends who visit too. */
+  private hosts(to: string): boolean { return !!this.info?.canChange && to === listOf(this.info.online); }
+
+  /** On the computer that hosts, the server keeps the answer too, and holds guests to it. */
+  private async tell(): Promise<boolean> {
+    const { helper } = this.agreed;
+    if (!helper || !this.hosts(helper.to)) return true;
+    try {
+      const res = await fetch('/api/parents', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agreed: helper }) });
+      if (res.ok) this.took(await res.json());
+      return res.ok;
+    } catch { return false; /* It is told again the next time. */ }
   }
 
   private took(info: ParentsInfo): void {
@@ -155,7 +184,7 @@ export class ForParents {
   private notices(): HTMLElement[] {
     const online = this.online;
     return [
-      ...(online.length ? helperNotice(online) : [el('h3', "Pip's helper"), el('p', "The online helper is off, or no keys are set up. What is said to Pip stays on the computer that runs the game.")]),
+      ...(online.length ? helperNotice(online, this.hosts(listOf(online))) : [el('h3', "Pip's helper"), el('p', "The online helper is off, or no keys are set up. What is said to Pip stays on the computer that runs the game.")]),
       ...(hasBrowserSpeech() ? speechNotice() : []),
     ];
   }
@@ -185,14 +214,29 @@ export class ForParents {
     this.card.replaceChildren(
       el('h2', 'For parents'),
       ...(info.canChange ? [] : [note('These belong to the computer that runs the game, and can only be changed there.')]),
-      ...rows, problem, details, note('The sum keeps small children out, no more than that.'), back,
+      ...rows, problem, ...this.keysRow(), details, note('The sum keeps small children out, no more than that.'), back,
     );
+  }
+
+  /** Only the desktop app can keep keys, and only for this computer's own player. */
+  private keysRow(): HTMLElement[] {
+    const keys = window.speechCraftKeys;
+    if (!keys || !this.info?.canChange) return [];
+    return [rowOf(buttonControl("Keys for Pip's helper", () => drawKeys(this.card, keys, () => { this.drawSwitches(); })))];
   }
 
   private helperExtra(): HTMLElement[] {
     const { online } = this;
     if (!online.length) return this.info?.online.length ? [] : [note('No keys are set up, so Pip is not online anyway.')];
-    const row = toggleControl('I have read what is sent below, and agree (this browser)', onlineHelper(this.agreed, online) === 'yes', (yes) => this.agree({ helper: { yes, to: listOf(online) } }));
+    // Where this computer hosts, the answer on the server has to be a yes as well.
+    const { info } = this;
+    const hosts = this.hosts(listOf(online));
+    const held = hosts && !(info?.agreed?.yes && info.agreed.to === listOf(online));
+    const row = toggleControl(`I have read what is sent below, and agree (${hosts ? 'also for friends who visit' : 'this browser'})`, onlineHelper(this.agreed, online) === 'yes' && !held, (yes) => {
+      void this.answer(yes, online).then((kept) => {
+        if (!kept) this.card.querySelector('.wrong')!.textContent = "That couldn't be saved, so it doesn't hold for friends who visit yet. Try again.";
+      });
+    });
     row.querySelector('input')!.id = 'agree-helper';
     return [row];
   }
@@ -227,7 +271,7 @@ export class ForParents {
   }
 }
 
-function helperNotice(online: string[]): HTMLElement[] {
+function helperNotice(online: string[], hosts: boolean): HTMLElement[] {
   return [
     el('h3', 'What is sent when you talk to Pip'),
     list([
@@ -238,6 +282,7 @@ function helperNotice(online: string[]): HTMLElement[] {
     el('h3', 'Who gets it'),
     list(online),
     el('p', "Like any web site, they can also see the internet address of the computer that runs the game. The game can't see or take back what they keep."),
+    ...(hosts ? [el('p', 'Your yes on this computer is also for friends you invite: what they say to Pip in your worlds goes to the same companies, with your keys.')] : []),
     el('h3', 'What is not sent'),
     list(['Your name in the game (unless somebody types it to Pip), and your world.', 'The sound of your voice. Only words go to Pip.', 'What you say to other players with /say.']),
     el('p', "Don't tell Pip your real name, address, school or phone number. The game tries to stop those, but it can miss some."),
@@ -258,7 +303,9 @@ function speechNotice(): HTMLElement[] {
   ];
 }
 
-/** Something a small child can't do yet. A small hurdle, not a lock. */
+const gate = new SumGate();
+
+/** Something a small child can't do yet. A small hurdle, not a lock: wrong answers only make the next try wait. */
 function sum(label: string, right: () => void): HTMLFormElement {
   const form = el('form');
   form.className = 'sum';
@@ -275,14 +322,26 @@ function sum(label: string, right: () => void): HTMLFormElement {
   const draw = () => { question.textContent = `For a grown-up: ${a} × ${b} =`; };
   draw();
   text.append(question, input);
-  form.append(text, el('button', label), wrong);
+  const button = el('button', label);
+  form.append(text, button, wrong);
+  const wait = () => {
+    const left = Math.ceil(gate.left() / 1000);
+    const waited = input.disabled;
+    input.disabled = button.disabled = left > 0;
+    if (waited && !left) input.focus();
+    wrong.textContent = left ? `Not quite. Wait ${left} s, then try this one.` : wrong.textContent && 'Here is another one.';
+    if (left) setTimeout(() => { if (form.isConnected) wait(); }, 250);
+  };
+  if (gate.left()) queueMicrotask(wait);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (Number(input.value) === a * b && input.value.trim()) { right(); return; }
+    if (gate.left()) return;
+    if (Number(input.value) === a * b && input.value.trim()) { gate.right(); right(); return; }
     [a, b] = [digit(), digit()];
     input.value = '';
-    wrong.textContent = 'Not quite. Here is another one.';
     draw();
+    gate.wrong();
+    wait();
   });
   return form;
 }

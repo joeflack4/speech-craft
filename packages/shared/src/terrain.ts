@@ -3,14 +3,16 @@ import { B, isFlower, isLeaves, isLog } from './blocks';
 import { CAVE_PAD, carveCaves, isCave } from './caves';
 import { fbm2, hash, noise2 } from './noise';
 import { placeOres } from './ores';
+import { PLACE_GEN, keptOpen, stampPlaces } from './places';
 
 export const CHUNK_SIZE = 16;
 export const HEIGHT = 64;
 /**
  * Which generator made a world. A saved world keeps its own, so its ground never changes under what was built.
  * 1: the first one. 2: the same landscape raised, with caves and ores underneath. 3: more kinds of land, and rivers.
+ * 4: the same, with places to find (places.ts).
  */
-export const GENERATOR = 3;
+export const GENERATOR = 4;
 /** How much higher than in generator 1 the land and sea are, to leave room underground. */
 const lift = (gen: number): number => (gen >= 2 ? 12 : 0);
 export const seaLevel = (gen = GENERATOR): number => 20 + lift(gen);
@@ -134,7 +136,7 @@ export function generateChunk(seed: number, cx: number, cz: number, gen = GENERA
     for (let tz = Math.floor((z0 - reach) / size); tz <= Math.floor((z0 + CHUNK_SIZE + reach) / size); tz++) {
       const newer = gen >= 3 ? tree3(seed, tx, tz) : null;
       const tree = gen >= 3 ? newer : cellTree(seed, tx, tz, gen);
-      if (!tree) continue;
+      if (!tree || (gen >= PLACE_GEN && keptOpen(seed, tree.x, tree.z))) continue;
       const ground = heightAt(seed, tree.x, tree.z, gen);
       if (gen >= 2 && isCave(seed, tree.x, ground, tree.z, (x, z) => heightAt(seed, x, z, gen), sea)) continue;
       for (const t of newer ? shape3(newer, ground) : treeShape(tree.x, ground, tree.z, tree.trunk, 2)) {
@@ -146,6 +148,7 @@ export function generateChunk(seed: number, cx: number, cz: number, gen = GENERA
       }
     }
   }
+  if (gen >= PLACE_GEN) stampPlaces(data, seed, cx, cz);
   return data;
 }
 
@@ -175,6 +178,8 @@ function isOpen(seed: number, x: number, z: number, h: number, gen: number): boo
 
 /** A dry, open, fairly flat spot near the origin, with room in front (north). Deterministic. */
 export function findSpawn(seed: number, gen = GENERATOR): [number, number, number] {
+  // Places are kept clear of the start, so it is found on the land alone.
+  if (gen >= PLACE_GEN) return findSpawn(seed, PLACE_GEN - 1);
   const sea = seaLevel(gen);
   for (let r = 0; r < (gen >= 3 ? 1500 : 600); r += 6) {
     for (let a = 0; a < 16; a++) {

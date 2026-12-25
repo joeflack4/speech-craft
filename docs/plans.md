@@ -33,6 +33,14 @@ Sizes 1 to 5 change how much there is (`from` and `count` in the data), how big 
 - **Left alone.** Other builds, chests, plants, crops and blocks placed by hand are not built over. The spot with the fewest of them is picked; a part that still would need that ground, deep water (more than 4) or more height than there is, is left out, and Pip says so.
 - **Limits.** At most `MAX_EDITS` (20,000) blocks. Over that, the extras go first, then the size.
 
+## What was placed by hand
+
+Nothing Pip does removes a block that a person placed, unless that very thing was asked for ("clear this area", "take away the house"). The server notes each block as a player places it (`packages/server/src/by-hand.ts`, saved with the world; for older saves it is worked out once). A new build, move or copy goes beside it. A rebuild keeps what was put inside, and recolouring keeps blocks changed in the walls. Turning carries what was added along. Where none of that will do, Pip says what is in the way and changes nothing. Undo and redo leave what was placed since. A last check in the executor covers any action added later.
+
+## Ask before big builds
+
+With the menu switch on (on by default in survival, off in creative), a plan or anything over `BIG_BUILD` blocks is first only shown: "Build it here?" with **Y**, **N**, **G** ("move it here"), the same three as buttons, or a short answer to Pip. `packages/server/src/preview.ts` tries the calls on a copy of the world (`GameState.scratch`), so the outline is what gets built, and tries again at the yes. It waits a minute.
+
 ## Survival
 
 The whole plan is counted before anything stays: if the bag is short, nothing is built, Pip says what is missing, and names a smaller size that the bag would pay for, if there is one. `limitsFor` also lists the plans that can't be paid for even when tiny.

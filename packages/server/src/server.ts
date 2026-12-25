@@ -10,22 +10,21 @@ import {
   type Agent, type ClientMessage, type Decision, type Hosting, type PipState, type PlayerInfo, type Safety, type ServerMessage, type ThinkingOptions, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
+import { carryOut } from './carry-out';
 import { useNameCheck } from './features/animals';
 import type { PipHealth } from './pip-health';
 import { fixesFor } from './build-limits';
 import { buildContext } from './context';
-import { executeCalls } from './executor';
+import { findPlace, placeQuestion } from './features/find';
 import { pipTurn } from './features/pip';
-import { dropLoose } from './features/shaped-blocks';
 import { FRIEND_PORTS, inviteCodes, newKey, relay } from './friends';
 import './features';
 import { Game, TICK, isHost, type GamePlayer } from './game';
-import { forgetFall } from './features/survival';
-import { bagOf, countItems, sendBag } from './inventory';
+import { bagOf, countItems } from './inventory';
 import { limitsFor } from './limits';
 import { OFF, Parents, parentRoutes } from './parents';
+import { answerByWord, askFirst, dropPreview } from './preview';
 import { recipeAnswer } from './recipe-help';
-import { holdBack } from './reveal';
 import type { GameState } from './state';
 import { sttConfig, transcribe } from './stt';
 import { MAIN_WORLD, MAX_WORLDS, Worlds } from './worlds';
@@ -37,6 +36,8 @@ export interface ServerOptions {
   clientDir?: string;
   seed?: number;
   agent?: Agent;
+  /** Where the helper's keys and limits come from. By default the process's variables. */
+  env?: NodeJS.ProcessEnv;
   /** The helper for those whose words may not go to a model. By default `agent`. */
   offlineAgent?: Agent;
   /** The daily limits to watch for a given `agent`. */
@@ -116,7 +117,7 @@ export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
-  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir);
+  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir, options.env);
   const parents = new Parents(dataDir);
   const safety = (): Safety => ({ online: parents.switches.helper ? helper.online : [], chat: parents.switches.chat });
   const pipState = (): PipState => (parents.switches.helper && helper.health ? helper.health.state() : { mode: 'full' });
@@ -162,7 +163,7 @@ export async function startServer(options: ServerOptions = {}) {
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
       'Permissions-Policy': 'microphone=(self), camera=(), geolocation=()',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     });
     next();
   });
@@ -314,7 +315,8 @@ export async function startServer(options: ServerOptions = {}) {
 
   async function handleAgent(room: Room, player: Player, { text, view, ...asked }: Extract<ClientMessage, { type: 'agent_request' }>): Promise<void> {
     const { state, history } = room;
-    const online = asked.online === true && parents.switches.helper && helper.online.length > 0;
+    // The player's own page, the switch, and the grown-up at the computer that hosts must all say yes.
+    const online = asked.online === true && parents.switches.helper && parents.allows(helper.online);
     const quiet = asked.quiet === true || !parents.switches.chat;
     const note = (role: Said['role'], speaker: string, words: string) => remember(room, { role, speaker, text: words, online, ...(quiet ? { only: player.id } : {}) });
     const tellOthers = (msg: ServerMessage) => { if (!quiet) broadcast(room, msg, player.id); };
@@ -341,6 +343,31 @@ export async function startServer(options: ServerOptions = {}) {
         note('agent', PERSONA.name, known);
         send(player, event);
         tellOthers(event);
+        return;
+      }
+      // So is "is there anything to find here?", from what the world says is there.
+      const wanted = !moderate(text) && placeQuestion(text);
+      if (wanted) {
+        const found = findPlace(room.game, player, wanted);
+        const reply = `${found.message}.`.replace(/([.!?])\.$/, '$1');
+        const event = {
+          type: 'agent_event' as const, requesterId: player.id, stage: 'result' as const, reply, emote: 'happy' as const,
+          focusPosition: found.position, results: [{ action: 'find_place', ...found }], trace: [],
+        };
+        tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+        note('user', player.name, text);
+        note('agent', PERSONA.name, reply);
+        send(player, event);
+        tellOthers(event);
+        return;
+      }
+      // "Yes", "no" and "move it here" to a build that is waiting are settled here.
+      const answered = !moderate(text) && answerByWord(room.game, player, text, view);
+      if (answered) {
+        flushEdits(room, 'player');
+        tellOthers({ type: 'chat', role: 'user', from: player.name, text });
+        note('user', player.name, text);
+        note('agent', PERSONA.name, answered.reply);
         return;
       }
       const ctx = pipTurn(room.game, player, buildContext(state, view, player.name), text);
@@ -374,20 +401,16 @@ export async function startServer(options: ServerOptions = {}) {
         const wait = lookedAt + LOOK_MS - Date.now();
         if (lookedAt && decided.calls.length && wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
-      const bag = room.game.settings.mode === 'survival' ? bagOf(room.game, player) : undefined;
-      const outcome = executeCalls(state, decided.blocked ? [] : decided.calls, ctx, player.name, bag);
-      // Pip may have taken away what a door, a ladder or a torch was held by.
-      dropLoose(room.game, player, state.changedCells());
-      reveal = holdBack(state, outcome.stages, (edits, source) => broadcast(room, { type: 'edits', edits, source }));
-      if (bag) sendBag(room.game, player);
-      if (outcome.timeChanged) broadcast(room, { type: 'time', time: state.time });
-      if (outcome.teleport) { player.pos = outcome.teleport; forgetFall(player); send(player, { type: 'teleport', pos: outcome.teleport }); }
-      if (outcome.give !== undefined) send(player, { type: 'give', block: outcome.give });
-
+      const calls = decided.blocked ? [] : decided.calls;
+      // A big build waits for a yes: nothing is done yet.
+      const held = calls.length ? askFirst(room.game, player, { text, view, calls, quiet }) : undefined;
+      const carried = carryOut(room.game, player, held ? [] : calls, ctx);
+      const { outcome } = carried;
+      reveal = carried.reveal;
       let result: TurnResult;
       if (twoStep) {
         const decision = decided as Decision;
-        const results = outcome.results.map((r) => ({ ok: r.ok, message: r.message, object: r.objectId ? { id: r.objectId, refType: 'object' } : undefined }));
+        const results = held ? calls.map(() => ({ ok: true, message: held.reply, object: undefined })) : outcome.results.map((r) => ({ ok: r.ok, message: r.message, object: r.objectId ? { id: r.objectId, refType: 'object' } : undefined }));
         const said = await withTimeout(agent.reply!(input, decision, results));
         result = { ...decision, ...said, trace: [...decision.trace, ...said.trace] };
       } else result = decided as TurnResult;
@@ -399,23 +422,26 @@ export async function startServer(options: ServerOptions = {}) {
       const failures = outcome.results.filter((r) => !r.ok).map((r) => `${r.message}.`);
       const allFailed = failures.length > 0 && failures.length === outcome.results.length;
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
-      const plans = outcome.results.filter((r) => r.ok && r.action === 'build_plan').map((r) => `${r.message}.`);
+      const plans = outcome.results.filter((r) => r.ok && (r.action === 'build_plan' || r.action === 'find_place')).map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
-      let reply = twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
+      let reply = held ? held.reply : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
       // "Try again in a little while" isn't so when the day's limit is reached.
       if (unchecked && pipState().why === 'limit') reply = PIP_WORDS.resting.limit;
       const focus = ctx.candidates.find((c) => c.id === result.focus)?.meta?.position as Vec3 | undefined;
       const built = [...outcome.results].reverse().find((r) => r.ok && r.position)?.position;
       const event = {
         type: 'agent_event' as const, requesterId: player.id, stage: 'result' as const, reply, emote: allFailed ? 'sorry' as const : result.emote,
-        focusPosition: built ?? focus, results: outcome.results, blocked: result.blocked,
+        focusPosition: held?.focusPosition ?? built ?? focus, results: outcome.results, blocked: result.blocked,
       };
       // Refusals are between the helper and the person who asked. The decision trace is too.
       send(player, { ...event, trace: result.trace });
       if (!result.blocked) {
         note('agent', PERSONA.name, reply);
-        tellOthers({ ...event, trace: [] });
+        // The question is only for the one who asked.
+        if (!held) tellOthers({ ...event, trace: [] });
       }
+      // An offer of its own takes the next "yes".
+      if (!held && reply.includes('Shall I?')) dropPreview(room.game, player);
     } catch (err) {
       console.error('agent request failed:', err);
       flushEdits(room, 'agent');

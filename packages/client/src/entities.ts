@@ -90,7 +90,7 @@ export class Entities {
     let best: { entity: EntityView; distance: number } | null = null;
     for (const entity of this.views.values()) {
       const kind = entityKind(entity.kind);
-      if (kind?.flies || kind?.item || kind?.planted) continue;
+      if ((kind?.flies && !kind.pick) || kind?.item || kind?.planted) continue;
       const distance = rayToEntity(entity, origin, dir);
       if (distance !== null && distance <= (best?.distance ?? reach)) best = { entity, distance };
     }

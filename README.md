@@ -31,13 +31,13 @@ Everyone needs the game on their own computer, on the same Wi-Fi or network.
 1. The host opens a world, presses **Esc** and clicks **Invite friends**. If Windows asks about the firewall, choose **Allow**.
 2. Each friend clicks **Join a friend** on the title screen and types the host's code.
 
-Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
+Friends can build and talk to Pip in that world, using the host's Pip keys and daily limits. Their words go to the online helper only once a grown-up has agreed at the host's computer (and at theirs). The world is saved on the host's computer, and the invitation ends when the host leaves it or clicks **Stop inviting**. Each invitation has a new code. Messages between the computers are not encrypted, so only invite people on a network you trust.
 
 The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
 
 ### Optional extras
 
-- **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
+- **Smarter Pip:** in the app, open **For parents**, then **Keys for Pip's helper**, and paste a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token ([more](#keys-limits-and-where-they-are-read)). Without them Pip uses simple offline rules.
 - **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead, once a grown-up agrees ([Voice](#voice)).
 - **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
@@ -81,6 +81,8 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold right click with a bow | Draw; let go to shoot (survival) |
 | Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
 | Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
+| M | Your map |
+| B | Put a boat on the water you look at (creative) |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
 | Hold V, or the Talk button | Speak to Pip |
@@ -88,6 +90,15 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | F4 | Show how Pip decided (also in the menu) |
 | F11 | Full screen on/off (also in the menu). The app starts in full screen and remembers your choice; Alt+Tab works as usual, and Esc never leaves it. In a browser, F11 and Esc are the browser's own |
 | Esc or P | Menu (Creative mode on or off, peaceful, tutorial, settings, music, home screen, exit game) |
+
+## Things to find
+
+New worlds have places to come across: old ruins, abandoned camps, mine tunnels with a way back up, hidden rooms under a ring of stones with a ladder down, and friendly villages where nothing frightening appears. One little camp is a short walk from where you start. Their chests are filled the first time anyone opens them. Worlds made before keep their land as it was, without places.
+
+- **Map and compass.** **M** shows the land you have walked, your bed and the places you have found. The compass in the corner points to your bed, or to where you started.
+- **Ask Pip.** "Is there anything to find here?" or "where is the nearest village?" gives the way and roughly how far, for places within about 300 blocks. This works offline.
+- **Boats.** 5 planks at a workbench. Right click water to put one down (creative: **B**), right click the boat to get in, W A S D to row, Shift to get out, left click an empty boat to pick it up. There is room for one friend.
+- **Fishing** (survival). A rod is 3 sticks and a white wool, at a workbench. Right click water, wait for the float to dip, and right click again. Cook the fish in a furnace.
 
 ## Caves and ores
 
@@ -324,11 +335,15 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
 
+**Keys saved in the app** (**For parents**, then **Keys for Pip's helper**) come before all of these. They are kept in `%APPDATA%\Speech Craft\keys.json`, encrypted for your Windows user, are never shown again, and count from the next start of the game. Saving one doesn't switch the online helper on: [the switches and the notice](#for-parents) still decide.
+
+Keys in a `.env` file, or in Windows variables, are passed on to the programs the game starts (ffmpeg, whisper). Keys saved in the app are not. Invited friends use the host's keys once the host has agreed.
+
 The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. When Pip is without a model, players see a small sign and are told once in words; the host sees the day's calls under **Developer > Pip's daily limit**. A turn costs about $0.0002.
 
 ### Privacy
 
-- **With keys set, and only after a grown-up has said yes,** what you type or say to Pip, a short description of your surroundings and the last few messages go to TypeSafe and Hugging Face (and its inference provider). The first message brings up a notice that says so. **No, keep it on this computer** gives you Pip with the offline rules. Without keys nothing leaves the computer that runs the game, and there is no notice.
+- **With keys set, and only after a grown-up has said yes (at the host's computer, and in the player's own page),** what you type or say to Pip, a short description of your surroundings and the last few messages go to TypeSafe and Hugging Face (and its inference provider). The first message brings up a notice that says so. **No, keep it on this computer** gives you Pip with the offline rules. Without keys nothing leaves the computer that runs the game, and there is no notice.
 - The server only passes on a message that comes with that yes. What was said without it doesn't reach a model later on as context either.
 - Messages with phone numbers, addresses, passwords or worrying content are stopped before any model sees them, by English word lists. A model then checks the rest.
 - **When no model can check a message, Pip refuses it,** kindly: with keys set, but the service down or over its daily limit. Without keys, or with the online helper off, nothing is sent and the replies are fixed templates, so Pip goes on with the word lists alone. If only the chat model has a key, it does the checking as well.
@@ -349,7 +364,8 @@ The Hugging Face token is also picked up from `hf auth login`. Daily limits keep
 - The switches are kept in `parents.json` in `DATA_DIR` and count for everyone who plays on that computer's server. The server keeps to them; they are not only hidden. They can only be changed in a browser on that computer. In Docker, or without a screen, edit the file (`{"helper":false,"voice":true,"chat":true,"friends":true}`) and restart.
 - When you visit a friend's world, your own computer's switches count as well as your friend's.
 - The yes to the notice is kept in the browser, for each browser. If somebody new gets the words, it asks again.
-- **A small hurdle, not real protection:** all this is behind a multiplication sum. An older child can do it, look it up, or edit the file.
+- **The computer that hosts has to agree too.** A yes or no given in a browser on that computer is also kept in `parents.json`, and the server sends nothing online without a yes there, so guests can't switch the helper on for themselves. A server that nobody opens on its own computer, such as one in Docker or Cloud Run, stays offline unless `parents.json` there has `"agreed":{"yes":true,"to":"..."}`, where `to` is the list from `/api/parents` joined with `; `.
+- **A small hurdle, not real protection:** all this is behind a multiplication sum. After a wrong answer there is a short, growing wait and a new sum. An older child can do it, look it up, or edit the file.
 
 ### Voice
 
