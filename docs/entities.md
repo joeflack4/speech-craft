@@ -38,10 +38,16 @@ Shaped blocks (`shape-table.ts`, `shapes.ts`): one id for each family, direction
 
 ## Terrain and its versions
 
-`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 in version 2). Left out, it is the newest.
+`GENERATOR` (`terrain.ts`) is the version new worlds get. Each world saves its own (`generator` in `world.json`, missing means 1) and sends it as `gen` in `welcome`. Pass it on: `new World(seed, gen)`, `generateChunk(seed, cx, cz, gen)`, `heightAt`, `biomeAt`, `findSpawn` and `seaLevel(gen)` (20 in version 1, 32 from version 2). Left out, it is the newest.
 
 Never change what a released version makes, or the ground moves under people's builds. `packages/shared/test/generator.test.ts` holds a stored hash of version 1; a change to the land, caves (`caves.ts`) or ores (`ores.ts`) needs a new version.
+Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, grounds and small plants (ids 200-215). Code that means "a trunk", "leaves", "a small plant" or "ground to dig" uses `isLog`, `isLeaves`, `isFlower` and `isEarth`, not one block id.
+
 `world.groundY` is the surface: where a cave opens on a hillside it gives the height the hill had, unless someone has changed that block.
+
+## Weather (`features/weather.ts`)
+
+`game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
 
 ## Server (`hooks.ts`, `game.ts`)
 

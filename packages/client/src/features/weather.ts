@@ -7,6 +7,7 @@ import { B, HEIGHT, fallsAt, hash, keepsRainOut, type Weather } from '@speech-cr
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
 import { note, para, settingControls, toggleControl, withInfo } from '../menu';
 import { skyWeather } from '../sky';
+import { loadSettings } from '../settings';
 import { play, registerSound } from '../sounds';
 
 /** Drops and flakes reach this far each way, and fall through this many blocks, from a little over your head. */
@@ -22,13 +23,17 @@ const FLASHES = 'speech-craft-flashes';
 /** Off unless somebody asks for them, and never more than one a second (here, one in three). */
 const flashesOn = () => localStorage.getItem(FLASHES) === 'on';
 
+/** On low detail there is less than half as much to draw. Set `low` where the game decides its detail. */
+export const weatherDetail = { low: false };
+let picked = false;
+
 // ---------- what each column gets ----------
 
 interface Column { floor: number; falls: 'rain' | 'snow' | null; until: number }
-const columns = new Map<string, Column>();
+const columns = new Map<number, Column>();
 
 function column(game: ClientGame, x: number, z: number, now: number): Column {
-  const key = `${x},${z}`;
+  const key = x * 0x200000 + z;
   let c = columns.get(key);
   if (!c || c.until < now) {
     let y = HEIGHT - 1;
@@ -157,6 +162,8 @@ let flashAt = -9;
 /** How far the sky turns grey where you are: hardly at all in the desert. */
 let grey = 1;
 
+const STORM_CLOUD = new THREE.Color(0x767d96);
+
 const toward = (value: number, goal: number, step: number) => value + Math.max(-step, Math.min(step, goal - value));
 
 function frame(game: ClientGame, dt: number): void {
@@ -179,7 +186,7 @@ function frame(game: ClientGame, dt: number): void {
   // Night and day, roughly, for what is not lit by the sun.
   const day = THREE.MathUtils.clamp(Math.sin((game.dayTime - 0.25) * Math.PI * 2) * 3 + 0.4, 0.14, 1);
 
-  const share = level * (0.7 + 0.3 * storm);
+  const share = level * (0.7 + 0.3 * storm) * (weatherDetail.low || picked ? 0.4 : 1);
   fill(game, rain, 'rain', Math.round(DROPS * share), now);
   fill(game, snow, 'snow', Math.round(FLAKES * share), now);
   (rain.material as THREE.LineBasicMaterial).opacity = 0.72 * level;
@@ -192,10 +199,12 @@ function frame(game: ClientGame, dt: number): void {
   // The picture stays with the world and drifts slowly over it.
   material.map!.offset.set((px + now * 1.3) / 96, -pz / 96);
   material.opacity = level * (0.45 + 0.55 * grey);
-  material.color.setHex(0xd5dbe8).lerp(new THREE.Color(0x767d96), storm).multiplyScalar(day);
+  material.color.setHex(0xd5dbe8).lerp(STORM_CLOUD, storm).multiplyScalar(day);
 
   if (now < soundAt || level < 0.05) return;
   soundAt = now + 1;
+  // Low detail picked by hand, looked up once a second.
+  picked = (loadSettings() as { detail?: string }).detail === 'low';
   if (game.world.getBlock(Math.floor(px), Math.floor(py), Math.floor(pz)) === B.water) return;
   // Rain is heard from the columns round you; snow makes no sound.
   let wet = 0;
