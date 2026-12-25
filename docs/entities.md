@@ -96,7 +96,7 @@ A projectile's `spares` is a faction it passes through. A client model may have 
 
 ## Writing a mod
 
-A mod is a feature with a switch. Glimmer Garden is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
+A mod is a feature with a switch. Defense plants is the example: `features/garden.ts` in each package, and `client/src/garden-art.ts` for its pictures.
 
 1. **Switch.** `registerMod({ id: 'garden', name, description })` in the shared file. It shows up in the Mods section, off.
 2. **Hide everything while off.**
@@ -125,20 +125,37 @@ A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop`
 ## Client (`hooks.ts`, `menu.ts`)
 
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box.
-- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, edited, pipDid, key, mouse })`: `key` and `mouse` can return true to replace the usual action, such as breaking a block.
+- `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, message, editing, edited, pipDid, key, mouse })`: `message` sees each server message and `editing` your own edit before the world changes. `key` and `mouse` can return true to replace the usual action, such as breaking a block.
 - `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
 - `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. An `order` below 0 puts a section at the top of the menu. They are drawn again when settings change.
 - Controls from `menu.ts`: `numberControl`, `toggleControl`, `choiceControl`, `buttonControl`, `rowOf`, `note`, and `settingControls(game, feature)`, which makes controls for everything in `registerFeatureSettings`.
 
 The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
 
+- `lantern(strength)` makes Pip's lantern flicker, 0 to 1, and says false if Pip is hidden or the menu switch is off. `features/lantern.ts` uses it for natural rare ore (`RARE` in `src/lantern.ts`, searched by the client itself; `world.placed` tells placed blocks apart).
+
 - `tint(id, colour | null, pulse?)` colours the screen.
 - `music(id, track | null)` loops `packages/client/public/music/<track>.ogg` instead of the usual music. It follows the player's volume and mute.
 - `openPanel(element, onClose?)` and `closePanel()` show a window, such as an inventory, and free the mouse.
 
+## Sounds (`packages/client/src/sounds.ts`)
+
+`play(name, { at?, volume? })` plays a sound. With `at` it comes from that side and fades with distance. The table is `RECIPES` in `sound-recipes.ts`; a feature adds its own with `registerSound(name, recipe)`, in layers of soft tones and filtered noise:
+
+```ts
+registerSound('mymod_ping', { layers: [{ wave: 'sine', freq: 880, length: 0.2, gain: 0.2 }], far: 20 });
+play('mymod_ping', { at: pos });
+```
+
+- `gap` is the least seconds between two of the same name, `far` how many blocks it carries, `important` marks a warning (kept over a crowd and less quietened by speech), `vary` how much the pitch changes. There is room for 14 sounds at once, 20 with warnings, and a limiter at the end.
+- When each plays is in `features/sounds.ts`, mostly worked out from the server's messages (the `message` hook), so a feature's server part needs nothing extra.
+- A block gets its digging, breaking, placing and step sounds from `materialOf`, by its key (stone if nothing else matches). A creature needs `_idle`, `_warn`, `_attack`, `_hurt` and `_gone`; give it a voice and an attack in `VOICES` and `ATTACKS`.
+- What a sound tells must also be seen.
+- `await window.sounds.render(name)` in the console renders one without playing it, for checking its length and peak.
+
 ## Health
 
-20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Damage has half a second of safety after each hit, and three seconds after a respawn.
+20 points, shown as 10 hearts: always in survival, and in creative only after being hurt. In creative it comes back slowly. In survival it comes back only while well fed; hunger, falls and drowning are in `features/survival.ts` on the server. Landing with breezestone ore or a breezestone block under any part of the feet (`SOFT`) does a third of the fall harm, rounded down. Damage has half a second of safety after each hit, and three seconds after a respawn.
 
 ## Items on the ground (`packages/server/src/dropped-items.ts`)
 

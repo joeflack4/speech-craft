@@ -20,7 +20,12 @@ export interface ActionSpec {
   done?: string;
   /** How sure (0 to 1) the agent has to be before doing this. For actions that are hard to take back. */
   minProbability?: number;
+  /** The kinds of request it belongs to, from the app's list of groups. More than one is fine. */
+  groups?: string[];
 }
+
+/** A kind of request, for a helper that first asks "what kind?" and only then "which one?". `parent` makes it a tree. */
+export interface ActionGroup { id: string; label: string; hint: string; examples: string[]; parent?: string }
 
 export interface Candidate { id: string; refType: string; label: string; focused?: boolean; distance?: number; meta?: Record<string, unknown> }
 
@@ -29,6 +34,11 @@ export interface TurnInput {
   speaker: string;
   history: { role: 'user' | 'agent'; speaker?: string; text: string }[];
   context: { summary: string; candidates: Candidate[] };
+  /**
+   * What can't be done right now, and why, in plain words: by "action.parameter", then by option id, such as
+   * `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. What isn't listed is fine.
+   */
+  limits?: Record<string, Record<string, string>>;
   /** Whose memory to use for "it" and "make it bigger". */
   sessionId?: string;
 }

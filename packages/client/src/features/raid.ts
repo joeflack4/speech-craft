@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BLOCKS, RAID_BADGE, RAID_WARNING, blockBoxes, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerDeveloperSection, registerMenuSection, registerServerMessage, registerWorldEvent, type ClientGame } from '../hooks';
 import { registerItemIcon } from '../item-icons';
-import { buttonControl, note, rowOf, settingControls, toggleControl } from '../menu';
+import { buttonControl, note, para, rowOf, settingControls, toggleControl, withInfo } from '../menu';
 
 /** Darker at the edges and clear enough in the middle. It never flashes or moves. */
 const TINT = 'radial-gradient(ellipse at center, rgba(190, 20, 30, 0.16) 35%, rgba(150, 10, 25, 0.5) 100%)';
@@ -45,6 +45,13 @@ function drawBanner(): void {
 
 // ---------- the menu ----------
 
+const guide = (game: ClientGame) => [
+  para('A raid is a battle that you start yourself. Creatures come in waves, for up to 3 minutes, and break what you have built. Hit them to chase them off!'),
+  para(game.settings.mode === 'creative' ? '**In creative** they only go for buildings. They can\'t hurt you.' : '**In survival** they go for your buildings, and for you too. If you chase them all off, you win a badge.'),
+  para('**Nothing is lost:** afterwards, **Repair everything** puts back what they broke, for free. You can also stop the raid at any time in this menu.'),
+  para('**Try this:** ask Pip to build a house, then start a raid and defend it. Defense plants, under Mods, can help you.'),
+];
+
 function drawMenu(): void {
   if (!menu) return;
   const { root, game } = menu;
@@ -52,16 +59,12 @@ function drawMenu(): void {
   if (running) {
     items.push(note('A raid is on! Chase the raiders off.'), rowOf(buttonControl('Stop raid', () => game.tell('raid:stop'))));
   } else {
-    items.push(
-      note('Raiders come in waves and break things you have built. Chase them off! Everything they break can be put back.'),
-      note(game.settings.mode === 'creative' ? 'In Creative they only go for buildings. They can\'t hurt you.' : 'They go for your buildings, and for you too.'),
-    );
     if (game.settings.peaceful) {
       items.push(
         note('Peaceful is on, and a raid needs it off. It comes back on when the raid ends.'),
-        rowOf(buttonControl('Turn Peaceful off and start enemy raid', () => { game.tell('raid:start', { unpeace: true }); game.closeMenu(); })),
+        withInfo(buttonControl('Turn Peaceful off and start enemy raid', () => { game.tell('raid:start', { unpeace: true }); game.closeMenu(); }), 'enemy raids', () => guide(game)),
       );
-    } else items.push(rowOf(buttonControl('Start enemy raid', () => { game.tell('raid:start'); game.closeMenu(); })));
+    } else items.push(withInfo(buttonControl('Start enemy raid', () => { game.tell('raid:start'); game.closeMenu(); }), 'enemy raids', () => guide(game)));
     if (status.broken) {
       items.push(note(`${blocks(status.broken)} broken by raiders.`), rowOf(buttonControl('Repair everything', () => game.tell('raid:repair'))));
     }

@@ -1,6 +1,7 @@
 /** "Pip", an original little lantern robot: hovers by the player, looks at what it thinks you mean, and emotes. */
 import * as THREE from 'three';
 import type { Emote, Vec3 } from '@speech-craft/shared';
+import { lanternLight, lanternSwell } from './lantern';
 
 export type Mood = 'idle' | 'listening' | 'thinking' | Emote;
 
@@ -22,6 +23,12 @@ export class Avatar {
   readonly root = new THREE.Group(); // position and facing
   private body = new THREE.Group(); // tilt, hop, spin
   private core = basic(CORE.idle);
+  /** The mood's colour, before any flicker. */
+  private colour = new THREE.Color(CORE.idle);
+  private halo = basic(0xfff2a8, { transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  private shine = 0;
+  /** How strongly the lantern should flicker, 0 to 1. */
+  flicker = 0;
   private eyes: Eye[] = [];
   private bulb: THREE.Mesh;
   private dots = new THREE.Group();
@@ -41,7 +48,7 @@ export class Avatar {
 
   constructor(scene: THREE.Scene) {
     const shell = basic(0x3c4a6b);
-    this.body.add(cube(0.62, 0.56, 0.56, this.core));
+    this.body.add(cube(0.62, 0.56, 0.56, this.core), cube(1, 0.95, 0.9, this.halo));
     for (const x of [-0.33, 0.33]) for (const z of [-0.3, 0.3]) this.body.add(cube(0.08, 0.66, 0.08, shell, x, 0, z));
     this.body.add(cube(0.76, 0.1, 0.7, shell, 0, 0.35, 0), cube(0.76, 0.1, 0.7, shell, 0, -0.35, 0), cube(0.06, 0.18, 0.06, shell, 0, 0.49, 0));
     this.bulb = cube(0.13, 0.13, 0.13, basic(0xff6f91), 0, 0.62, 0);
@@ -160,7 +167,11 @@ export class Avatar {
       open.position.y = mood === 'thinking' ? 0.1 : 0.04;
     });
 
-    this.core.color.lerp(new THREE.Color(CORE[mood]), 1 - Math.exp(-10 * dt));
+    this.colour.lerp(new THREE.Color(CORE[mood]), 1 - Math.exp(-10 * dt));
+    // Eased, so that it never jumps as ore comes and goes.
+    this.shine += (this.flicker - this.shine) * (1 - Math.exp(-1.2 * dt));
+    this.core.color.copy(this.colour).multiplyScalar(lanternLight(this.shine, t));
+    this.halo.opacity = this.shine * lanternSwell(t) * 0.35;
     this.bulb.scale.setScalar(1 + (mood === 'thinking' ? Math.abs(Math.sin(t * 8)) * 0.6 : 0));
     this.dots.visible = mood === 'thinking';
     this.dots.rotation.y = t * 4;

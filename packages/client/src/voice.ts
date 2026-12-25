@@ -112,11 +112,16 @@ export class VoiceInput {
   }
 }
 
-export function speak(text: string): void {
+let waiting = 0;
+/** `volume` is 0 to 1; `after` is milliseconds to wait, for a chirp to finish first. */
+export function speak(text: string, volume = 1, after = 0): void {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
+  clearTimeout(waiting);
   const u = new SpeechSynthesisUtterance(text);
   u.pitch = 1.35;
   u.rate = 1.05;
-  speechSynthesis.speak(u);
+  u.volume = volume;
+  if (after) waiting = window.setTimeout(() => speechSynthesis.speak(u), after);
+  else speechSynthesis.speak(u);
 }

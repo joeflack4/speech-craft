@@ -1,4 +1,4 @@
-import type { ActionCall, ActionSpec, Candidate, ChoiceOption, ParamSpec } from './agent-contract';
+import type { ActionCall, ActionGroup, ActionSpec, Candidate, ChoiceOption, ParamSpec } from './agent-contract';
 
 const opts = (ids: readonly string[], hints: Record<string, string> = {}): ChoiceOption[] =>
   ids.map((id) => ({ id, label: id.replace(/_/g, ' '), ...(hints[id] ? { hint: hints[id] } : {}) }));
@@ -46,68 +46,80 @@ const at: ParamSpec = { kind: 'ref', label: 'Where', refType: 'place' };
 const target: ParamSpec = { kind: 'ref', label: 'Which thing', refType: 'object' };
 const destination: ParamSpec = { kind: 'ref', label: 'Destination', refType: 'place', optional: true };
 
+/** The kinds of request there are. Each action says which it belongs to, and may be in more than one. */
+export const GROUPS: ActionGroup[] = [
+  { id: 'build', label: 'Build something new', hint: 'Make a building, a man-made thing or a filled shape in the world', examples: ['build me a house here', 'make a stone floor'] },
+  { id: 'change', label: 'Change something that is there', hint: 'Move, copy, remove, resize, recolour or add to a tree or build that already stands', examples: ['move this tree', 'make that house red'] },
+  { id: 'nature', label: 'Shape the land', hint: 'Water, hills, holes, plants and scenery, or clearing and flattening ground', examples: ['add a waterfall here', 'flatten the ground'] },
+  { id: 'craft', label: 'Craft an item', hint: 'Make a tool, weapon or other item for the bag from what the player carries', examples: ['make me a pickaxe', 'craft some torches'] },
+  { id: 'fight', label: 'Fight or protect', hint: 'Attack creatures, defend the player, or stop fighting', examples: ['attack that mossling', 'protect me'] },
+  { id: 'world', label: 'Change the whole world', hint: 'The time of day', examples: ['make it night'] },
+  { id: 'me', label: 'Do something for the player', hint: 'Take the player somewhere, or hand them a block', examples: ['take me to the tower', 'give me glass'] },
+  { id: 'undo', label: 'Take back or bring back', hint: 'Undo or redo what the helper did last', examples: ['undo', 'I liked it better before'] },
+];
+
 export const CATALOGUE: ActionSpec[] = [
   {
-    id: 'build_structure', title: 'Build a structure', done: 'I built a {structure}', description: 'Construct a new building or man-made thing. Not lamp posts or street lights.',
+    id: 'build_structure', groups: ['build'], title: 'Build a structure', done: 'I built a {structure}', description: 'Construct a new building or man-made thing. Not lamp posts or street lights.',
     examples: ['build me a house here', 'build a big stone tower over there'],
     params: { structure: { kind: 'choice', label: 'Structure', options: opts(STRUCTURES, WORDS) }, material, size, at },
   },
   {
-    id: 'add_feature', title: 'Add a landscape feature', done: 'I added a {feature}', description: 'Add nature or scenery: water, hills, holes, plants, lamp posts and street lights, rainbow.',
+    id: 'add_feature', groups: ['build', 'nature'], title: 'Add a landscape feature', done: 'I added a {feature}', description: 'Add nature or scenery: water, hills, holes, plants, lamp posts and street lights, rainbow.',
     examples: ['add a waterfall here', 'put a lamp post by the house', 'plant a big tree', 'make a pond'],
     params: { feature: { kind: 'choice', label: 'Feature', options: opts(FEATURES, WORDS) }, size, at },
   },
   {
-    id: 'move_object', title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
+    id: 'move_object', groups: ['change'], title: 'Move something', description: 'Pick up an existing tree or build and put it somewhere else.',
     examples: ['move this tree', 'move the house over there'], params: { target, to: destination },
     done: 'I moved it',
   },
   {
-    id: 'remove_object', title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
+    id: 'remove_object', groups: ['change'], title: 'Remove something', done: 'I removed it', minProbability: 0.6, description: 'Delete an existing tree or build.',
     examples: ['remove that', 'delete the tower'], params: { target },
   },
   {
-    id: 'copy_object', title: 'Copy something', description: 'Make another copy of a tree or build somewhere else.',
+    id: 'copy_object', groups: ['change', 'build'], title: 'Copy something', description: 'Make another copy of a tree or build somewhere else.',
     examples: ['copy this house over there'], params: { target, to: destination },
     done: 'I made a copy',
   },
   {
-    id: 'recolor_object', title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
+    id: 'recolor_object', groups: ['change'], title: 'Change what it is made of', done: 'I changed it to {material}', description: 'Rebuild an existing thing in a different material or colour.',
     examples: ['make that house red', 'turn the tower into glass'],
     params: { target, material: { kind: 'choice', label: 'New material', options: opts(MATERIALS.filter((m) => m !== 'auto'), WORDS) } },
   },
   {
-    id: 'resize_object', title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
+    id: 'resize_object', groups: ['change'], title: 'Make bigger or smaller', done: 'I made it {change}', description: 'Rebuild something the helper built at a new size.',
     examples: ['make it bigger'], params: { target, change: { kind: 'choice', label: 'Change', options: opts(['bigger', 'smaller']) } },
   },
   {
-    id: 'add_door', title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
+    id: 'add_door', groups: ['change', 'build'], title: 'Add a door', done: 'I added a door', minProbability: 0.55, description: 'Put a door on a house or other building that already stands. Not for building a new one.',
     examples: ['add a door to the house', 'give that cabin a door'], params: { target },
   },
   {
-    id: 'fill_area', title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
+    id: 'fill_area', groups: ['build', 'nature'], title: 'Fill an area', done: 'I filled an area', minProbability: 0.55, description: 'Fill a square, circle or cube with blocks.',
     examples: ['make a stone floor here'],
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, material, size, at },
   },
   {
-    id: 'clear_area', title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
+    id: 'clear_area', groups: ['nature'], title: 'Clear an area', done: 'I cleared the space', minProbability: 0.6, description: 'Flatten or empty a square, circle or cube of space.',
     examples: ['clear this area', 'flatten the ground here'],
     params: { shape: { kind: 'choice', label: 'Shape', options: opts(SHAPES), default: 'flat_square' }, size, at },
   },
   {
-    id: 'set_time', title: 'Change the time of day', done: 'I made it {time}', description: 'Morning, noon, sunset or night.',
+    id: 'set_time', groups: ['world'], title: 'Change the time of day', done: 'I made it {time}', description: 'Morning, noon, sunset or night.',
     examples: ['make it night'], params: { time: { kind: 'choice', label: 'Time', options: opts(TIMES) } },
   },
   {
-    id: 'teleport_player', title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',
+    id: 'teleport_player', groups: ['me'], title: 'Teleport', done: 'I zapped you there', minProbability: 0.55, description: 'Zap the player to a place.',
     examples: ['take me to the tower'], params: { to: { ...at, label: 'Destination' } as ParamSpec },
   },
   {
-    id: 'give_block', title: 'Give a block', done: 'I gave you {block}', description: 'Put a kind of block in the player\u2019s hand.',
+    id: 'give_block', groups: ['me'], title: 'Give a block', done: 'I gave you {block}', description: 'Put a kind of block in the player\u2019s hand.',
     examples: ['give me glass'], params: { block: { kind: 'choice', label: 'Block', options: opts(GIVE_BLOCKS) } },
   },
-  { id: 'undo_last', title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
-  { id: 'redo_last', title: 'Redo', done: 'I brought it back', description: 'Redo what was just undone.', examples: ['redo'], params: {} },
+  { id: 'undo_last', groups: ['undo'], title: 'Undo', done: 'I put it back how it was', description: 'Undo the last thing the helper did.', examples: ['undo'], params: {} },
+  { id: 'redo_last', groups: ['undo'], title: 'Redo', done: 'I brought it back', description: 'Redo what was just undone.', examples: ['redo'], params: {} },
 ];
 
 export type ValidatedCall =

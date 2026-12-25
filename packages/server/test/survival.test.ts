@@ -276,6 +276,60 @@ describe('hunger, falls and water', () => {
   });
 });
 
+describe('landing on breezestone', () => {
+  const soft = 'Puff! The breezestone softened your landing.';
+  /** Falls `height` blocks to stand at `to`, after putting blocks under it. */
+  function drop(height: number, blocks: [number, number, number, number][] = [], to: Vec3 = stand, mode: 'survival' | 'creative' = 'survival') {
+    const w = world(mode);
+    w.run(3);
+    for (const [x, y, z, b] of blocks) w.state.set(x, y, z, b);
+    w.move(to);
+    for (let y = to[1]; y < to[1] + height; y += 3) w.move([to[0], y, to[2]]);
+    w.move([to[0], to[1] + height, to[2]]);
+    for (let y = to[1] + height - 2; y > to[1]; y -= 3) w.move([to[0], y, to[2]]);
+    w.move(to, 0.2);
+    const hinted = w.sent.some((m) => m.type === 'feature' && m.data === soft);
+    return { hurt: 20 - w.player.vitals.hp, hinted };
+  }
+  const under = (b: number): [number, number, number, number][] => [[0, FLOOR, 0, b]];
+
+  it('does a third of the harm, on the ore and on the block', () => {
+    for (const block of [B.breezestone_ore, B.breezestone_block]) {
+      expect([3, 5, 9, 15, 23].map((h) => drop(h, under(block)).hurt)).toEqual([0, 0, 2, 4, 6]);
+    }
+    expect([3, 5, 9, 15, 23].map((h) => drop(h).hurt)).toEqual([0, 2, 6, 12, 20]);
+    expect(drop(9, under(B.breezestone_block)).hinted).toBe(true);
+    expect(drop(3, under(B.breezestone_block)).hinted).toBe(false);
+    expect(drop(9).hinted).toBe(false);
+  });
+
+  it('changes nothing for other blocks', () => {
+    for (const block of [B.stone, B.lanternstone_block, B.diamond_block, B.glass, B.leaves, B.wool_white]) expect(drop(9, under(block))).toEqual({ hurt: 6, hinted: false });
+  });
+
+  it('counts half on the edge of one, but not beside it', () => {
+    const beside: [number, number, number, number][] = [[1, FLOOR, 0, B.breezestone_block]];
+    expect(drop(9, beside, [0.8, FLOOR + 1, 0.5]).hurt).toBe(2);
+    expect(drop(9, beside, [0.6, FLOOR + 1, 0.5]).hurt).toBe(6);
+    expect(drop(9, [[1, FLOOR, 1, B.breezestone_block]], [0.8, FLOOR + 1, 0.8]).hurt).toBe(2);
+  });
+
+  it('is no help from under a slab or a ladder, and water still takes all the harm away', () => {
+    const covered: [number, number, number, number][] = [...under(B.breezestone_block), [0, FLOOR + 1, 0, shapeId('stone_slab')]];
+    expect(drop(9, covered, [0.5, FLOOR + 1.5, 0.5])).toEqual({ hurt: 6, hinted: false });
+    const ladder = shapeId('ladder');
+    const hanging: [number, number, number, number][] = [...under(B.breezestone_block), [0, FLOOR + 1, 0, ladder], [0, FLOOR + 2, 0, ladder], [0, FLOOR + 3, 0, ladder]];
+    expect(drop(9, hanging, [0.5, FLOOR + 3, 0.5])).toEqual({ hurt: 6, hinted: false });
+    // At the foot of a ladder the breezestone is what is landed on.
+    expect(drop(9, [...under(B.breezestone_block), [0, FLOOR + 1, 0, ladder]]).hurt).toBe(2);
+    expect(drop(9, [...under(B.breezestone_block), [0, FLOOR + 1, 0, B.water]])).toEqual({ hurt: 0, hinted: false });
+  });
+
+  it('leaves creative alone', () => {
+    expect(drop(9, under(B.breezestone_block), stand, 'creative')).toEqual({ hurt: 0, hinted: false });
+  });
+});
+
 describe('saving', () => {
   it('keeps bags, health and hunger by name, through a change of mode and a restart', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sc-survival-'));
