@@ -1,0 +1,20 @@
+{
+  "name": "@speech-craft/bot",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": { ".": "./src/bot.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "soak": "tsx src/soak.ts",
+    "smoke": "tsx src/smoke.ts"
+  },
+  "dependencies": {
+    "@speech-craft/shared": "*",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}
