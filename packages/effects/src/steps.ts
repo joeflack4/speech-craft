@@ -144,6 +144,15 @@ function forRecent(input: StepInput, spec: ActionSpec): ActionSpec {
   return input.actions.find((a) => thing(a)?.refType === talked && a.examples.some((e) => leadVerb(e) === verb)) ?? spec;
 }
 
+/** "Give me some snow" asks to be given it. That it can't be done must not turn it into snowy weather. */
+function asHanded(input: StepInput, spec: ActionSpec): ActionSpec {
+  if (!/^(give|hand|pass)\b/.test(core(input.text, input.helper).text) || spec.examples.some((e) => /^(give|craft)\b/.test(e))) return spec;
+  return input.actions.find((a) => {
+    const main = mainChoice(a);
+    return main && isBlocked(input.limits, a) && a.examples.some((e) => /^give\b/.test(e)) && namedOptions(words(input.text).map(same), main[1]).length === 1;
+  }) ?? spec;
+}
+
 /** After something was made, "instead" is about that, whatever was made of the message. */
 const insteadOf = (input: StepInput) => !!input.last && input.last.index === undefined && /\binstead\b/i.test(input.text);
 
@@ -179,7 +188,7 @@ export async function accept(chain: DeciderChain, input: StepInput, intent: Answ
   }
   // "Build a house and make it bigger": the house isn't there yet, so what was asked for is what changes.
   if (spec.changes && spec.changes.param !== 'at' && last?.index !== undefined && lastSpec && places(lastSpec) && carries(input.text)) return changeLast(chain, input, last, lastSpec, trace);
-  spec = forRecent(input, spec);
+  spec = asHanded(input, forRecent(input, spec));
   const param = blockedParam(limits, spec);
   if (param) {
     const reasons = Object.entries(reasonsFor(limits, spec.id, param));

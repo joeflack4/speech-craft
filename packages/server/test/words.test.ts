@@ -123,3 +123,15 @@ it('takes a question for the action whose examples ask it', async () => {
   for (const text of ['is there anything to find here?', 'are there any ruins near here?']) expect(told((await helper().decide(input(text))).calls), text).toEqual(['find_place']);
   for (const text of ['what can you do?', 'is there a god?', 'what is a castle?']) expect(told((await helper().decide(input(text))).calls), text).toEqual([]);
 });
+
+it('does not turn "give me some snow" into snowy weather, whatever a model says', async () => {
+  const survival = makeScene('survival');
+  const model: Decider = {
+    name: 'stub', isModel: true,
+    async ask(questions) {
+      return { answers: Object.fromEntries(questions.map((q) => [q.id, q.id === 'intent' ? { value: 'set_weather', probability: 1 } : { value: q.kind === 'yesno' ? false : null, probability: q.kind === 'yesno' ? 0 : 0.9 }])) };
+    },
+  };
+  const agent = createAgent({ actions: survival.actions as ActionSpec[], ...HELPER, deciders: [model], client: null, engine: null });
+  expect(await agent.decide(survival.input('can you just give me some snow', {}))).toMatchObject({ calls: [], limited: [{ action: 'give_block', option: 'snow' }] });
+});
