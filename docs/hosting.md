@@ -71,7 +71,7 @@ One small server on Google Cloud Run, for Joe and his friends. It is invite-only
 - **Size:** never more than one copy (the worlds live in its memory), 1 CPU, 512 MiB, none kept running. It stays awake while somebody is connected and sleeps about 15 minutes after the last player leaves. A connection lasts an hour at most; the page then comes back by itself.
 - **Pip:** offline rules only (`AGENT=stub`). No model keys are on the server, so nothing a player says goes to a model.
 - **Deploys:** `.github/workflows/deploy.yml`. Every push to `main` runs the tests and builds and checks the container, but **nothing is deployed until somebody asks**: `gh workflow run deploy.yml`. It then waits for the CI workflow on the same commit, deploys, and has two bot players meet on the live server (`npm run smoke`). Sign-in to Google is keyless; no Google key is kept in GitHub. To undo: revert the commit, push, and deploy again.
-- **Deploy when nobody is playing.** A deploy sends everybody away for a moment (the page comes back by itself), because the old copy hands the saves to the new one. Nothing is lost, but it interrupts the game.
+- **Deploy when nobody is playing.** A deploy sends everybody away for a moment (the page comes back by itself), because the old copy hands the saves to the new one. Nothing is lost, but it interrupts the game, and it can do so two or three times: until the host has moved everybody to the new copy, it may start the old one again, which takes the saves back for a moment.
 - **One-time setup:** `scripts/hosting-setup.sh` (the server's account, the bucket, the secrets), then the repository variables `GCP_*` and `BACKUP_BUCKET`.
 
 ### Saves
