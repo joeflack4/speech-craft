@@ -84,7 +84,8 @@ describe('settings from the environment', () => {
     expect(readSettings({ HOSTED: '1' })).toMatchObject({ hosted: true, ...HOSTED });
     expect(readSettings({ K_SERVICE: 'speech-craft' }).hosted).toBe(true);
     expect(readSettings({ HOSTED: '0' }).hosted).toBe(false);
-    expect(HOSTED).toEqual({ maxPlayers: 10, maxPerWorld: 6, maxWorldsOpen: 3 });
+    expect(HOSTED).toEqual({ maxPlayers: 10, maxPerWorld: 6, maxWorldsOpen: 3, idleMinutes: 15 });
+    expect(readSettings({ HOSTED: '1', IDLE_MINUTES: '0' }).idleMinutes).toBe(0);
   });
   it('takes the limits it is given', () => {
     expect(readSettings({ HOSTED: '1', MAX_PLAYERS: '4', MAX_PLAYERS_PER_WORLD: '2', MAX_WORLDS_OPEN: '1' })).toMatchObject({ maxPlayers: 4, maxPerWorld: 2, maxWorldsOpen: 1 });
@@ -92,6 +93,7 @@ describe('settings from the environment', () => {
   it('refuses what cannot be right, without repeating a code', () => {
     expect(() => readSettings({ MAX_PLAYERS: 'lots' })).toThrow(/MAX_PLAYERS/);
     expect(() => readSettings({ MAX_WORLDS_OPEN: '0' })).toThrow(/MAX_WORLDS_OPEN/);
+    expect(() => readSettings({ IDLE_MINUTES: '-1' })).toThrow(/IDLE_MINUTES/);
     expect(() => readSettings({ OWNER_CODE: 'short' })).toThrow(/^OWNER_CODE must be at least 8 characters\.$/);
     expect(() => readSettings({ INVITE_CODE: 'no!' })).toThrow(/^INVITE_CODE must be 8 to 40 letters and digits\.$/);
   });

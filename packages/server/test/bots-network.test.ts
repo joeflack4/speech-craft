@@ -42,7 +42,7 @@ describe('a bad network', () => {
       if (n === 20) proxy.links[0].cut();
       await new Promise((r) => setTimeout(r, 10));
     }
-    await bo.next('player_leave', (m) => m.id === ana.id);
+    // The server keeps Ana's place for a while (issue 73), so nobody is told that she left.
     await settle([bo]);
     const back = await ana.comeBack(port);
     ends.push(() => back.ws.terminate());
@@ -80,8 +80,7 @@ describe('a bad network', () => {
   });
 });
 
-// The server does not hold a place open yet. Take out `.skip` when it does (issue 73).
-describe.skip('coming back after a cut (waiting for issue 73)', () => {
+describe('coming back after a cut', () => {
   it('within 30 s is the same player, and the others see nothing', async () => {
     const { port } = await start();
     const ana = await join_(port, { name: 'Ana' });
@@ -90,9 +89,21 @@ describe.skip('coming back after a cut (waiting for issue 73)', () => {
     const back = await ana.comeBack(port);
     ends.push(() => back.ws.terminate());
     expect(back.id).toBe(ana.id);
-    expect((back.welcome as { resumed?: boolean }).resumed).toBe(true);
+    expect(back.welcome.resumed).toBe(true);
     await settle([back, bo]);
     expect(bo.messages.filter((m) => m.type === 'player_leave')).toEqual([]);
   });
-  // Still to write: after 30 s it is a new player, and the others saw the old one leave.
+
+  // The wait is 30 s (`RESUME_MS`); this server is told a short one.
+  it('after the wait is over is a new player, and the others saw the old one leave', async () => {
+    const { port } = await start({ resumeMs: 300 });
+    const ana = await join_(port, { name: 'Ana' });
+    const bo = await join_(port, { name: 'Bo' });
+    ana.ws.terminate();
+    await bo.next('player_leave', (m) => m.id === ana.id);
+    const back = await ana.comeBack(port);
+    ends.push(() => back.ws.terminate());
+    expect(back.id).not.toBe(ana.id);
+    expect(back.welcome.resumed).toBeFalsy();
+  });
 });

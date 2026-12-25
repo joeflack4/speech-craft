@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@speech-craft/shared';
-import { NO_ROOM, Net, TRY_MS, type NetSocket } from '../src/net';
+import { IDLE, NO_ROOM, Net, TRY_MS, type NetSocket } from '../src/net';
 
 class FakeSocket implements NetSocket {
   readyState = 0;
@@ -136,6 +136,20 @@ describe('coming back', () => {
     expect(sockets).toHaveLength(2);
     vi.advanceTimersByTime(TRY_MS + 1000);
     expect(sockets).toHaveLength(3);
+  });
+
+  it('does not come back by itself after being idle, and leaves a silent line unclosed', () => {
+    const idle = joined();
+    idle.sockets[0].say({ type: 'closing', why: 'idle' });
+    idle.sockets[0].drop();
+    expect(idle.closed).toHaveBeenCalledWith({ wasIn: true, refusal: IDLE });
+    vi.advanceTimersByTime(60_000);
+    expect(idle.sockets).toHaveLength(1);
+
+    const silent = joined();
+    silent.net.drop();
+    expect(silent.sockets[0].readyState).toBe(1);
+    expect(silent.net.state).toBe('back');
   });
 
   it('stops kindly when refused, when there is no room, or when put out', () => {

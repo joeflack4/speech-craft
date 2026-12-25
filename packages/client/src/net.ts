@@ -17,6 +17,7 @@ export const WAITS = [500, 1000, 2000, 4000, 8000, 10_000];
 /** A try that gets nowhere in this long is given up. */
 export const TRY_MS = 10_000;
 export const NO_ROOM = 'There is no room just now. Try again in a while.';
+export const IDLE = 'You were away for a while. Press Play to come back.';
 
 /** `back`: the connection was lost. `refused`: the server would not let us in, and said why. */
 export type NetState = 'idle' | 'connecting' | 'in' | 'back' | 'refused';
@@ -44,6 +45,8 @@ export class Net {
   private hello: (() => ClientMessage) | null = null;
   private refusal = '';
   private lastError = '';
+  /** The server has said it is ending this for good: its next words say why. */
+  private ending = false;
   private wasIn = false;
   private tries = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -98,6 +101,7 @@ export class Net {
   private attempt(): void {
     clearTimeout(this.timer);
     this.refusal = this.lastError = '';
+    this.ending = false;
     const socket = (this.socket = this.options.open(this.url));
     this.timer = this.wasIn ? setTimeout(() => this.drop(), TRY_MS) : undefined;
     socket.onopen = () => socket.send(JSON.stringify(this.hello!()));
@@ -108,7 +112,9 @@ export class Net {
   private ended(reason?: string): void {
     const socket = this.socket!;
     this.release();
-    socket.close();
+    // An open line that has gone silent is left as it is. Closing it would be a goodbye, if that got through, and the
+    // server would not keep our place; the next connection takes it over instead.
+    if (socket.readyState !== OPEN) socket.close();
     clearTimeout(this.timer);
     this.timer = undefined;
     // The server put us out on purpose, such as for a join from somewhere else: coming back would undo that.
@@ -140,8 +146,11 @@ export class Net {
       this.timer = undefined;
     } else if (msg.type === 'error') {
       this.lastError = msg.message;
-      if (this.state !== 'in') this.refusal = msg.message;
-    } else if (msg.type === 'closing' && msg.why === 'full') this.refusal = NO_ROOM;
+      if (this.state !== 'in' || this.ending) this.refusal = msg.message;
+    } else if (msg.type === 'closing' && msg.why !== 'restart') {
+      this.ending = true;
+      this.refusal = msg.why === 'full' ? NO_ROOM : IDLE;
+    }
     this.options.before?.(msg);
     (this.options.handlers[msg.type] as ((m: ServerMessage) => void) | undefined)?.(msg);
   }

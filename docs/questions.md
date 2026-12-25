@@ -8,7 +8,7 @@ Each has the default used for now.
 3. ~~Should the helper refuse when no model can check a message?~~ **Done:** yes, whenever messages can go to a model. Without keys, Pip goes on with the offline rules.
 11. The yes in the notice is behind a sum, like the switches. Right, or should a child be able to agree alone? *Now: a sum; "No" needs none.*
 12. All four switches start on. Should chat and friends start off for new installs? *Now: on, because joining needs a code and rude or private chat is hidden. The UK Children's Code would lean to off.*
-13. Should whisper come with the installer, so that voice works without setting anything up?
+13. ~~Should whisper come with the installer, so that voice works without setting anything up?~~ **Done:** yes, whisper.cpp and the `base.en` model are inside it, and nothing is fetched on first use. The installer grew from about 135 MB to 193 MB. Still open: it has only been tried with the computer's own voices. Does it understand your children well enough? If not, the next step is the `small.en` model, about 120 MB more.
 
 ## Play
 4. Should "undo" be able to undo another player's helper builds? *Now: only your own.*

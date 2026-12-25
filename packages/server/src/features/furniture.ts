@@ -241,7 +241,7 @@ registerSystem({
     if (night.told !== 'null') game.tell('furniture:night', JSON.parse(night.told), player);
     // Leaving while out of hearts counts as trying again, from your bed.
     const home = homeOf(game, player);
-    if (!home || game.settings.mode !== 'survival' || (recordOf(game, player).hp ?? 1) > 0) return;
+    if (player.gone || !home || game.settings.mode !== 'survival' || (recordOf(game, player).hp ?? 1) > 0) return;
     const bed = bedAt(game, home);
     const spot = bed && besideBed(game, ...bed);
     if (spot) { player.pos = spot; game.send(player, { type: 'teleport', pos: spot }); }

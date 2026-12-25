@@ -240,7 +240,7 @@ export class ForParents {
   }
 
   private voiceExtra({ localVoice }: ParentsInfo): HTMLElement[] {
-    const out: HTMLElement[] = [note(localVoice ? 'Speech recognition on this computer: ready. The sound is not kept.' : 'Speech recognition on this computer: not set up. It needs whisper.cpp, a speech model and ffmpeg.')];
+    const out: HTMLElement[] = [note(localVoice ? 'Speech recognition on this computer: ready. The sound is not kept.' : 'Speech recognition on this computer: not set up. It needs whisper.cpp and a speech model.')];
     if (!localVoice) {
       const how = el('a', 'How to set it up');
       Object.assign(how, { href: HELP_PAGE, target: '_blank', rel: 'noreferrer' });

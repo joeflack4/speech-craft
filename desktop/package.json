@@ -1,7 +1,7 @@
 {
   "name": "speech-craft-desktop",
   "productName": "Speech Craft",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "Speech Craft desktop app",
@@ -10,7 +10,7 @@
   "scripts": {
     "prepare-build": "node prepare.mjs",
     "start": "npm run prepare-build && electron .",
-    "dist:win": "npm run prepare-build && electron-builder --win --publish never"
+    "dist:win": "node ../scripts/fetch-voice.mjs && npm run prepare-build && electron-builder --win --publish never"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -31,6 +31,12 @@
       "package.json",
       "icon.ico",
       "build/**"
+    ],
+    "extraResources": [
+      {
+        "from": "voice",
+        "to": "voice"
+      }
     ],
     "npmRebuild": false,
     "electronVersion": "45.8.2",

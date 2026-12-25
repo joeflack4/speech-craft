@@ -125,8 +125,8 @@ describe('playing together', () => {
     }
   });
 
-  // Skipped: the server does not yet give a returning player the same place and id (issue 73).
-  it.skip('a page whose connection is cut comes back in the same place', async () => {
+  // The wire is in front of a server started here.
+  it.skipIf(!!REMOTE)('a page whose connection is cut comes back in the same place', async () => {
     const wire = await startWire(server.port);
     try {
       const ann = await table.join('Ann', wire.url);
@@ -135,6 +135,8 @@ describe('playing together', () => {
       const before = await position(ann);
       const id = await ann.page.evaluate(() => { (window as any).sameLoad = true; return (window as any).speechcraft.game.me.id; });
       wire.cut();
+      await expect.poll(() => ann.page.evaluate(() => (window as any).speechcraft.connection), { timeout: 30_000 }).not.toBe('in');
+      await joined(ann);
       const at = await airNear(ben);
       await place(ben, at, B.brick);
       await sees(ann, at, B.brick);

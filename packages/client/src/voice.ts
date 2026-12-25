@@ -1,4 +1,6 @@
 /** Push-to-talk (recorded for whisper on this computer, or the browser's speech service after a yes) and spoken replies. */
+import { encodeWav, RATE } from './wav';
+
 export type VoiceMode = 'auto' | 'browser' | 'local';
 
 export interface VoiceEvents {
@@ -80,11 +82,11 @@ export class VoiceInput {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
+    } catch (err) {
       if (session !== this.session) return;
       this.active = false;
       this.events.listening(false, 'local');
-      this.events.problem("I can't use the microphone. Check that it's plugged in and allowed.");
+      this.events.problem(noMicrophone((err as Error).name));
       return;
     }
     const release = () => stream.getTracks().forEach((t) => t.stop());
@@ -98,7 +100,10 @@ export class VoiceInput {
       const type = recorder.mimeType.split(';')[0] || 'audio/webm';
       this.events.interim('(working out what you said…)');
       try {
-        const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': type }, body: new Blob(chunks, { type }) });
+        let sound = new Blob(chunks, { type });
+        // As recorded, if it can't be turned into WAV here: the server then needs ffmpeg.
+        sound = await toWav(sound).catch(() => sound);
+        const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': sound.type }, body: sound });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) this.events.problem(res.status === 501 ? "Voice isn't set up on this computer yet. You can type to me instead!" : body.message ?? 'Voice did not work.');
         else if (body.text) this.events.final(body.text);
@@ -111,6 +116,20 @@ export class VoiceInput {
     recorder.start();
     setTimeout(() => { if (this.recorder === recorder && recorder.state === 'recording') this.stop(); }, 20_000);
   }
+}
+
+/** A recording as 16 kHz mono WAV, which whisper reads without ffmpeg. Decoding for a 16 kHz context also resamples. */
+async function toWav(recording: Blob): Promise<Blob> {
+  const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer());
+  const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
+  return new Blob([encodeWav(channels)], { type: 'audio/wav' });
+}
+
+/** What to say when the microphone couldn't be opened, by the name of the browser's error. */
+export function noMicrophone(error: string): string {
+  if (error === 'NotFoundError') return "I can't find a microphone. Ask a grown-up to plug one in. You can type to me instead!";
+  if (error === 'NotAllowedError') return "I'm not allowed to use the microphone. A grown-up can allow it in the computer's privacy settings. You can type to me instead!";
+  return "I can't use the microphone right now. Another program may be using it. You can type to me instead!";
 }
 
 const voices = () => ('speechSynthesis' in window ? speechSynthesis.getVoices() : []);

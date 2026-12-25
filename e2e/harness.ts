@@ -56,11 +56,11 @@ export async function startGame(env: Record<string, string> = {}): Promise<GameS
     // No test may reach a model.
     delete clean.TYPESAFE_API_KEY;
     delete clean.HF_TOKEN;
-    child = spawn(process.execPath, [join(ROOT, 'packages/server/dist/server.cjs')], {
+    child = spawn(process.execPath, ['--require', join(ROOT, 'e2e/stop.cjs'), join(ROOT, 'packages/server/dist/server.cjs')], {
       // Its own folder, so that no .env is read.
       cwd: data,
       env: { ...clean, ...env, AGENT: 'stub', HOST: '127.0.0.1', PORT: String(port), DATA_DIR: join(data, 'saves'), CLIENT_DIR: join(ROOT, 'packages/client/dist') },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     let out = '';
     const read = (chunk: Buffer) => {
@@ -76,8 +76,11 @@ export async function startGame(env: Record<string, string> = {}): Promise<GameS
     const running = child;
     if (!running || running.exitCode !== null || running.signalCode !== null) return;
     const ended = new Promise((done) => running.once('exit', done));
-    running.kill();
+    // Asked, so that it saves first; ended if it does not.
+    running.send('stop');
+    const late = setTimeout(() => running.kill(), 10_000);
     await ended;
+    clearTimeout(late);
   };
   await run();
   return {

@@ -19,6 +19,7 @@
     "eval": "npm run build -w @speech-craft/effects && tsx packages/server/eval/run.ts",
     "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "desktop": "npm run build && npm run start -w speech-craft-desktop",
+    "voice": "node scripts/fetch-voice.mjs",
     "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop",
     "playtest": "node playtest/run.mjs",
     "e2e": "npm run build && vitest run --config e2e/vitest.config.mts",
