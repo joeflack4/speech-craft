@@ -12,7 +12,8 @@ export type Bone = (typeof BONES)[number];
 
 export const HEAD = 1.27;
 /** The head's own half width, height and depth. */
-const [RX, RY, RZ] = [0.42, 0.385, 0.395];
+export const HEAD_SIZE: V = [0.42, 0.385, 0.395];
+const [RX, RY, RZ] = HEAD_SIZE;
 export const SHOULDER: V = [0.185, 0.795, 0];
 export const HIP: V = [0.095, 0.42, 0];
 /** From the shoulder to the middle of the hand. */
@@ -467,16 +468,19 @@ function drawHair(s: Shape, look: Look, c: Colours): void {
 }
 
 /** Presses hair flat above the brim of a hat, as a hat does, and lets it swell out again below, up to `room` times the head. */
-export const press = (room: number) => ([x, y, z]: V): V => {
-  const up = y - HEAD;
+export const press = (room: number) => ([x, y0, z]: V): V => {
+  const low = y0 - HEAD;
+  // A fringe is tucked away, or it would sit on the eyes like a frown.
+  const tuck = z < 0 && low < BRIM ? 1 - smooth(0.24, 0.33, abs(x)) : 0;
+  const up = tuck ? lerp(low, BRIM + 0.01, tuck) : low;
   const flat = hypot(x / (RX * PRESSED), z / (RZ * PRESSED));
   if (up < BRIM) {
     const most = sqrt(1 - (max(0, up) / (RY * PRESSED)) ** 2) * min(room, 1 + (BRIM - up) * 1.1);
     const k = flat > most ? most / flat : 1;
-    return [x * k, y, z * k];
+    return [x * k, HEAD + up, z * k];
   }
   const q = hypot(flat, up / (RY * PRESSED));
-  return q <= 1 ? [x, y, z] : [x / q, HEAD + up / q, z / q];
+  return q <= 1 ? [x, HEAD + up, z] : [x / q, HEAD + up / q, z / q];
 };
 
 // ---------- hats and other extras ----------

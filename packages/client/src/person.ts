@@ -4,8 +4,8 @@ import { writeLook, type Look, type Vec3 } from '@speech-craft/shared';
 import { look as scenery } from './look';
 import { ARM, BONES, HEAD, PIVOTS, SHOULDER, makeShape, type Bone, type Colours, type Shape } from './person-shape';
 
-/** Copied for each person who stands in the world, to take the light there (light.ts). */
-const skin = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, userData: { shared: true } });
+/** A little brighter than the land, so that faces read. Copied for each person who stands in the world, to take the light there (light.ts). */
+const skin = new THREE.MeshLambertMaterial({ color: new THREE.Color(1.16, 1.15, 1.13), vertexColors: true, side: THREE.DoubleSide, userData: { shared: true } });
 const shine = new THREE.MeshBasicMaterial({ vertexColors: true, userData: { shared: true } });
 
 /** Those who look the same share one shape. It goes when the last of them does. */

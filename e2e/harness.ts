@@ -132,7 +132,12 @@ export class Table {
       }
     }
     await page.locator('#worlds button').first().waitFor();
-    await page.fill('#startname', name);
+    // The name of the character is the player's name.
+    await page.click('#character');
+    await page.click('#charedit');
+    await page.fill('#charname', name);
+    await page.click('#chardone');
+    await page.click('#charclose');
     return seat;
   }
 

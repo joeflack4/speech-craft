@@ -58,11 +58,13 @@ export class PipFriend {
     box(0.27, 0.05, 0.27, shell, 0.02);
     box(0.26, 0.05, 0.26, shell, 0.25);
     box(0.05, 0.08, 0.05, shell, 0.3);
-    this.lamp.position.y = 0.44;
+    this.lamp.position.y = 0.43;
+    this.lamp.scale.setScalar(1.2);
     this.head.add(this.lamp);
     const outline = new THREE.Shape().moveTo(0, -0.075).bezierCurveTo(-0.12, 0.01, -0.075, 0.09, 0, 0.04).bezierCurveTo(0.075, 0.09, 0.12, 0.01, 0, -0.075);
     const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: 0.03, bevelEnabled: false }), glow);
-    heart.position.set(0, 0.7, -0.225);
+    heart.position.set(0, 0.7, -0.232);
+    heart.scale.setScalar(1.3);
     this.body.add(heart);
     this.tag.position.y = 2.35;
     this.figure.add(this.tag);

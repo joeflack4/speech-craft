@@ -88,6 +88,15 @@ export class Game {
     }, text).catch(() => {});
   }
 
+  /** On the title screen: gives the character another name, which is the player's name. */
+  async rename(name) {
+    await this.page.click('#character');
+    await this.page.click('#charedit');
+    await this.page.fill('#charname', name);
+    await this.page.click('#chardone');
+    await this.page.click('#charclose');
+  }
+
   /** Presses Play and waits for the land around the player. */
   async enter(button = '#play') {
     await this.page.click(button);

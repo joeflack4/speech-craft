@@ -16,9 +16,9 @@ function open() {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     const scene = new THREE.Scene();
-    const sun = new THREE.DirectionalLight(0xfff3e2, 1.55);
+    const sun = new THREE.DirectionalLight(0xfff3e2, 1.35);
     sun.position.set(-2.2, 3, -3.4);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb79f95, 2.1), sun);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb79f95, 1.85), sun);
     studio = { renderer, scene, camera: new THREE.PerspectiveCamera(20, 1, 0.1, 30) };
   }
   return studio;

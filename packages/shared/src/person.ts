@@ -74,9 +74,11 @@ export function randomLook(random: () => number): Look {
   const any = (part: LookPart) => Math.min(LOOK_PARTS[part].length - 1, Math.floor(random() * LOOK_PARTS[part].length));
   const [colour, second, shoes, extra] = of(SETS);
   const now = (chance: number, part: LookPart) => (random() < chance ? any(part) : 0);
+  // A headscarf is for whoever chooses one.
+  const hat = now(0.4, 'hat');
   return {
     skin: any('skin'), hair: random() < 0.04 ? 14 : Math.min(13, any('hair')), hairColour: of(HAIRS), eyes: any('eyes'), eyeColour: any('eyeColour'), mouth: any('mouth'), cheeks: any('cheeks'),
-    outfit: any('outfit'), colour, second, shoes, hat: now(0.4, 'hat'), glasses: now(0.25, 'glasses'), neck: now(0.25, 'neck'), ears: now(0.15, 'ears'), extra,
+    outfit: any('outfit'), colour, second, shoes, hat: hat === 8 ? 0 : hat, glasses: now(0.25, 'glasses'), neck: now(0.25, 'neck'), ears: now(0.15, 'ears'), extra,
   };
 }
 

@@ -84,8 +84,9 @@ export class Remotes {
       const lying = pose?.kind === 'lie';
       const figure = person.root;
       // Lying on their back, head on the pillow; sitting a little up and forward, legs out in front.
-      figure.rotation.x = lying ? Math.PI / 2 : 0;
-      figure.position.set(0, lying ? 0.95 : sitting ? 0.2 : 0, lying ? -0.35 : sitting ? -0.06 : 0);
+      figure.rotation.x = lying ? Math.PI / 2 - 0.14 : 0;
+      figure.position.set(0, lying ? 0.77 : sitting ? 0.2 : 0, lying ? -0.35 : sitting ? -0.06 : 0);
+      person.hands[1].visible = !lying;
       tag.position.y = lying ? 1.7 : 2.2;
       from.copy(group.position);
       if (pose) {
