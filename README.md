@@ -135,6 +135,9 @@ The sky lights everything under it. Closed rooms and caves are dark, and light f
 
 Puffy clouds drift over, the sun and moon are round, sunrise and sunset are warm, and rain brings a grey cover. Water stirs and darkens where it is deep, flowers sway, leaves rustle, and small bits fly when you dig, build, splash, light a torch or ask Pip for something. All of it is drawn by the game itself.
 
+![A pink sunset with drifting clouds over willows and a pond](docs/screenshots/sunset.jpg)
+![Fluffkins and other creatures on a meadow, each with a soft shadow](docs/screenshots/meadow-friends.jpg)
+
 **Less movement** in the menu stops the swaying and drifting. It starts on if your computer asks programs to reduce motion.
 
 ## Slow computers
