@@ -27,6 +27,8 @@ export interface AskContext {
   earlier?: string[];
   /** What was done last. */
   last?: string;
+  /** What "it" is, from an earlier sentence of the same message. */
+  it?: string;
   /** What this same message was already found to ask for. */
   planned?: string[];
   helperName?: string;

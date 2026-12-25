@@ -1,11 +1,15 @@
 /** In survival Pip builds with what is in the bag. This tells which builds are out of reach whatever the size or material. */
 import {
   B, CATALOGUE, MATERIALS, generateFeature, generateStructure,
-  type BuildEnv, type ChoiceOption, type Edit, type FeatureId, type MaterialId, type StructureId,
+  type BuildEnv, type ChoiceOption, type Edit, type FeatureId, type MaterialId, type StructureId, type TurnInput,
 } from '@speech-craft/shared';
+import { couldCraft } from './features/pip';
+import type { Game, GamePlayer } from './game';
 import { bagOf, countItems } from './inventory';
 import { addLimits, type Limits } from './limits';
 import { listed, priceOf, shortOf, type Counts } from './materials';
+
+type Fixes = NonNullable<TurnInput['fixes']>;
 
 /** One way to make the smallest one: in some material, or with other random parts. */
 interface Way { material: MaterialId; price: Counts }
@@ -53,16 +57,20 @@ function waysFor(action: string, id: string): Way[] {
 
 const total = (counts: Counts) => Object.values(counts).reduce((sum, n) => sum + n, 0);
 
-/** Why this can't be built with what is held, or null if some way of building it can be paid for. */
-function lacking(have: Counts, ways: Way[], label: string): string | null {
-  let least: { material: MaterialId; missing: Counts; n: number } | undefined;
+interface Short extends Way { missing: Counts; n: number }
+/** The way of building it that is the least short of blocks, or null if some way can be paid for. */
+function closest(have: Counts, ways: Way[]): Short | null {
+  let least: Short | undefined;
   for (const { material, price } of ways) {
     const missing = shortOf({ ...have }, price);
     const n = total(missing);
     if (!n) return null;
-    if (!least || n < least.n) least = { material, missing, n };
+    if (!least || n < least.n) least = { material, price, missing, n };
   }
-  if (!least) return null;
+  return least ?? null;
+}
+
+function reasonFor(least: Short, label: string): string {
   const madeOf = least.material === 'auto' ? '' : `${least.material.replace(/^wool_|_block$/g, '').replace(/_/g, ' ')} `;
   // The most important three: a list of seven things is no help to a child.
   const missing = Object.entries(least.missing).sort(([, a], [, b]) => b - a);
@@ -72,17 +80,34 @@ function lacking(have: Counts, ways: Way[], label: string): string | null {
 
 const NO_GIFTS = Object.fromEntries(optionsOf('give_block', 'block').map((o) => [o.id, "in survival you collect blocks yourself, so I can't give you one"]));
 
-export function buildLimits(have: Counts): Limits {
+/** `short` hears about each one that can't be paid for. */
+export function buildLimits(have: Counts, short: (key: string, id: string, least: Short) => void = () => {}): Limits {
   const limits: Limits = { 'give_block.block': NO_GIFTS };
   for (const [action, param] of [['build_structure', 'structure'], ['add_feature', 'feature']] as const) {
     const why: Record<string, string> = {};
     for (const { id, label } of optionsOf(action, param)) {
-      const reason = lacking(have, waysFor(action, id), label);
-      if (reason) why[id] = reason;
+      const least = closest(have, waysFor(action, id));
+      if (!least) continue;
+      why[id] = reasonFor(least, label);
+      short(`${action}.${param}`, id, least);
     }
     if (Object.keys(why).length) limits[`${action}.${param}`] = why;
   }
   return limits;
+}
+
+/** Where one kind of thing is missing that can be made from the bag, and the rest still suffices after that. */
+export function fixesFor(game: Game, player: GamePlayer): Fixes {
+  const fixes: Fixes = {};
+  if (game.settings.mode !== 'survival') return fixes;
+  const known = new Set(optionsOf('craft_item', 'item').map((o) => o.id));
+  buildLimits(countItems(bagOf(game, player)), (key, id, { price, missing }) => {
+    const [[item, count], ...others] = Object.entries(missing);
+    if (others.length || !known.has(item) || count > 64) return;
+    const made = couldCraft(game, player, item, count);
+    if (made && !total(shortOf(countItems(made.bag), price))) (fixes[key] ??= {})[id] = { call: { action: 'craft_item', params: { item, count } }, offer: `make ${made.what} first` };
+  });
+  return fixes;
 }
 
 addLimits((game, player) => (game.settings.mode === 'survival' ? buildLimits(countItems(bagOf(game, player))) : {}));

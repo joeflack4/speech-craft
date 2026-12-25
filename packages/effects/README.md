@@ -105,6 +105,10 @@ Four ways, for each turn: `input.thinking = { style, hopLimit, filter, deciders 
 
 **What can't be done now** comes in `input.limits`, with a reason for each option: `{ 'build_structure.structure': { castle: 'you need 40 more stone' } }`. With `filter` (on by default) those are left off the lists, and "something that isn't in this list" is added. If that wins, or the message names one of them, the whole list is asked. Either way the answer is the reason, in `decision.limited` and `decision.question`, and never something else instead.
 
+**What would make it possible** can come in `input.fixes`, in the same form: `{ call: { action: 'craft_item', params: { item: 'ladder', count: 8 } }, offer: 'make 8 ladders first' }`. The answer then ends with "I can make 8 ladders first. Shall I?", and a "yes" as the very next message does it.
+
+**Several sentences** are taken one after the other. "It" is what an earlier one named, before what is pointed at. If that isn't there, isn't made yet, or could be several things, it asks. The same undo, or the same thing removed, is done once however often it's said, unless a number or "twice" is said.
+
 **The trace** has a row for each question: `node`, `hop`, `options`, `answer`, `probability`, `ms`, `tokens`, `costUsd`, and `request` on the first row of each request. A `path` row says where it went, such as build, build_structure, castle.
 
 **To add one,** implement `Style` in [src/styles](src/styles) and add it to `STYLES`.
