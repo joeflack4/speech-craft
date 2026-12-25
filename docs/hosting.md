@@ -60,6 +60,61 @@ With `INVITE_CODE` set, the code can't be changed from the game ("new code" answ
 - Browsers only allow the microphone on `localhost` or HTTPS, so voice works for everybody at a host, and only on the computer itself at home.
 - Only one copy of the server may run: the worlds live in its memory.
 
+## The copy on Cloud Run
+
+One small server on Google Cloud Run, for Joe and his friends. It is invite-only and hidden from search engines (`robots.txt` disallows everything).
+
+- **Address:** `https://speech-craft-358109219573.us-central1.run.app`, or the short link `jf4.dev/speech-craft`. The first visit after a quiet spell takes a few seconds longer, while the server wakes.
+- **Size:** never more than one copy (the worlds live in its memory), 1 CPU, 512 MiB, none kept running. It stays awake while somebody is connected and sleeps about 15 minutes after the last player leaves. A connection lasts an hour at most; the page then comes back by itself.
+- **Pip:** offline rules only (`AGENT=stub`). No model keys are on the server, so nothing a player says goes to a model.
+- **Deploys:** `.github/workflows/deploy.yml`, on every push to `main` that touches the game. It runs the tests, builds the container and asks it a few questions, waits for the CI workflow on the same commit, deploys, and then has two bot players meet on the live server (`npm run smoke`). Sign-in to Google is keyless; no Google key is kept in GitHub. To deploy again by hand: `gh workflow run deploy.yml`. To undo: revert the commit and push.
+- **One-time setup:** `scripts/hosting-setup.sh` (the server's account, the bucket, the secrets), then the repository variables `GCP_*` and `BACKUP_BUCKET`.
+
+### Saves
+
+The server's disk is wiped whenever it sleeps, so `packages/server/src/backup.ts` keeps a copy of `DATA_DIR` in the storage bucket `speech-craft-saves-358109219573`:
+
+- When the server wakes, it fetches the folder before any world is read. If it can't, it doesn't start: an empty disk must never replace the kept world.
+- While it runs, changed files are copied up in the background (a moment after a save, and every 30 seconds), never on the game's beat. Half-written files are never copied.
+- When it is told to stop, it saves and copies once more. The host allows ten seconds for that.
+- The bucket keeps older copies of each file for 7 days. To go back to one, see `gcloud storage ls -a gs://speech-craft-saves-358109219573/data/`.
+
+Without `BACKUP_BUCKET` the saves stay on the server's disk only.
+
+### Telling the owner
+
+`packages/server/src/alerts.ts` sends one short push to the owner's phone through ntfy (the only outside address the server speaks to, besides Google's storage) when:
+
+- 8 or more players are on,
+- somebody is turned away because it is full,
+- more than 30 different visitors came in a day (UTC),
+- a save or a backup failed.
+
+At most one of each kind an hour. The words are fixed: no names, no addresses, nothing a player typed. Visitors are counted by a salted hash that is thrown away each day.
+
+### The codes
+
+Both codes and the phone topic are secrets in Secret Manager; nothing in the repository or the logs holds them. To see or change them (project `portfolio-demos-517703`):
+
+```sh
+gcloud secrets versions access latest --secret speech-craft-invite-code --project portfolio-demos-517703
+gcloud secrets versions access latest --secret speech-craft-owner-code --project portfolio-demos-517703
+# A new invite code: add a version, then deploy again so the server reads it.
+printf 'new-code-here' | gcloud secrets versions add speech-craft-invite-code --data-file=- --project portfolio-demos-517703
+```
+
+### More settings at this host
+
+| Variable | Means |
+|---|---|
+| `BACKUP_BUCKET` | the storage bucket for the saves |
+| `BACKUP_PREFIX` | a folder inside it (default `data/`) |
+| `ALERT_NTFY_TOPIC` | the ntfy topic for the owner's phone; a secret |
+
+### What it costs
+
+Cloud Run bills only while the server is awake: about 9 cents an hour of play for this size, less the monthly free allowance, so a few evenings a week stay within a few dollars a month. The bucket holds a few megabytes: cents a month. Joe's spend cap on Cloud Run applies.
+
 ## Still to do before strangers
 
 - One code for everyone is not enough for strangers: accounts, or a code for each player, and bags tied to them rather than to names.
