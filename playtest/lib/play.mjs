@@ -6,7 +6,6 @@ export const blockAt = (game, cell) => game.page.evaluate(([x, y, z]) => window.
 export const middle = ([x, y, z]) => [x + 0.5, y + 0.5, z + 0.5];
 /** A little under the top of a block, so that the crosshair is on its upper face. */
 export const top = ([x, y, z]) => [x + 0.5, y + 0.98, z + 0.5];
-export const count = (game, cell) => game.page.evaluate(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z), cell);
 
 /**
  * A block of flat, clear ground `far` blocks or so away, with `more` as clear beyond it, for putting something down.
@@ -52,16 +51,24 @@ export async function take(game, name) {
 /** What the bag window or the hotbar says there is of something, by the name shown. */
 export const hotbar = (game) => game.page.evaluate(() => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.title));
 
-/** Holds the left button on a block until it is gone. */
-export async function dig(game, cell) {
-  await game.aim(middle(cell));
-  await game.page.mouse.down();
-  try {
-    await game.waitFor(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z) === 0, cell, 12000);
-  } finally {
-    await game.page.mouse.up();
+/**
+ * Holds the left button on a block until it is gone. A busy server may find the dig too short and put the block back:
+ * then, as a player would, digs it again.
+ */
+export async function dig(game, cell, at = middle(cell)) {
+  for (let again = 0; again < 3; again++) {
+    await game.aim(at);
+    await game.page.mouse.down();
+    try {
+      await game.waitFor(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z) === 0, cell, 12000);
+    } finally {
+      await game.page.mouse.up();
+    }
+    await sleep(600);
+    if (!await blockAt(game, cell)) return;
+    await game.say('The server put the block back: digging it again');
   }
-  await sleep(200);
+  throw new Error('The block would not stay dug');
 }
 
 /** Clicks a recipe in the open bag or workbench. Shift makes as many as there is stuff for. */
@@ -83,8 +90,11 @@ export const creatureNear = (game, kinds) => game.page.evaluate((kinds) => {
 export const CREATURES = ['mossling', 'dustnip', 'grumblestone', 'glumcap'];
 const HEIGHTS = { mossling: 1.1, dustnip: 0.6, grumblestone: 1.6, glumcap: 1.3 };
 
-/** Goes at the nearest creature and hits it until it is gone. Returns how many blows it took. */
-export async function fight(game, { timeout = 30000, walk = true } = {}) {
+/**
+ * Goes at the nearest creature and hits it until it is gone. Returns how many blows it took. `round`, if given, is
+ * told where the creature is, to go round what is in the way first.
+ */
+export async function fight(game, { timeout = 30000, round } = {}) {
   const first = await creatureNear(game, CREATURES);
   if (!first) return 0;
   const until = Date.now() + timeout;
@@ -97,7 +107,8 @@ export async function fight(game, { timeout = 30000, walk = true } = {}) {
     }, first.id);
     if (!found) return blows;
     const at = [found.pos[0], found.pos[1] + HEIGHTS[found.kind] / 2, found.pos[2]];
-    if (found.far > 2.8 && walk) await game.walkTo([at[0], at[2]], { near: 2.5, timeout: 700 });
+    await round?.(found.pos);
+    if (found.far > 2.8) await game.walkTo([at[0], at[2]], { near: 2.5, timeout: 700 });
     await game.aim(at);
     if (found.far <= 3.5) {
       await game.button('left');

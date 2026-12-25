@@ -70,10 +70,9 @@ for (let round = 1; round <= repeat; round++) {
       if (!results.length) results = [{ name: scenario.name, passed: false, seconds: 0, checks: [{ when: 'It started', ok: false, lines: [`BAD ${err.message}`] }], out: '' }];
     }
     for (const r of results) all.push({ ...r, round });
-    for (const r of results) {
-      // Kept beside the next round's, which writes over the folder.
-      if (repeat > 1 && !r.passed && r.out) fs.cpSync(r.out, `${r.out}-failed-${round}`, { recursive: true });
-    }
+    // Kept beside the next round's, which writes over the folder. A second player's is inside the first one's.
+    const out = results.map((r) => r.out).filter(Boolean).sort()[0];
+    if (repeat > 1 && out && results.some((r) => !r.passed)) fs.cpSync(out, `${out}-failed-${round}`, { recursive: true });
   }
 }
 

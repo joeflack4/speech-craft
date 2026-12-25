@@ -14,6 +14,20 @@ const standing = (game) => game.page.evaluate((wall) => wall.filter(([x, y, z, b
 const raiders = (game) => creatureNear(game, CREATURES);
 const lastNews = (name) => window.__play.got.filter((m) => m.type === 'feature' && m.name === name).at(-1)?.data;
 
+/** Which side of the wall: 1 is where the player starts. */
+const side = (z) => (z > Z - 3.5 ? 1 : -1);
+
+/** Goes round the nearer end of the wall, if it is between the player and there. */
+async function round(game, [x, , z]) {
+  const { pos } = await game.state();
+  if (side(pos[2]) === side(z)) return;
+  const end = x < X + 0.5 ? X - 5.5 : X + 6.5;
+  // Straight back from the wall first, so as not to walk along it.
+  for (const spot of [[pos[0], Z - 3.5 + 2 * side(pos[2])], [end, Z - 3.5 + 2 * side(pos[2])], [end, Z - 3.5 + 2 * side(z)]]) {
+    await game.walkTo(spot, { near: 0.6, timeout: 6000 });
+  }
+}
+
 export async function run() {
   const game = await startGame({
     name: 'raid',
@@ -45,7 +59,7 @@ export async function run() {
 
   await game.say('Defending: chasing them off');
   for (let i = 0; i < 6 && !(await game.page.evaluate(lastNews, 'raid:result')); i++) {
-    if (await raiders(game)) await fight(game, { timeout: 30000 });
+    if (await raiders(game)) await fight(game, { timeout: 30000, round: (at) => round(game, at) });
     else await sleep(1000);
   }
   await game.need('The raid was won', () => window.__play.got.some((m) => m.name === 'raid:result' && m.data.outcome === 'won'), null, 10000);
@@ -55,12 +69,9 @@ export async function run() {
   await game.page.locator('#panel').getByRole('button', { name: 'OK', exact: true }).click();
   await game.waitFor(() => !!document.pointerLockElement);
 
-  // The fight may have led into the gap, and nothing is put back where somebody stands. Round the end of the wall.
+  // The fight may have led into the gap or past the wall, and nothing is put back where somebody stands.
   await game.say('Back to the start, then repairing');
-  const { pos } = await game.state();
-  if (pos[2] < Z - 2.5) {
-    for (const spot of [[pos[0], Z - 6.5], [X - 6.5, Z - 6.5], [X - 6.5, Z - 1]]) await game.walkTo(spot, { near: 0.6, timeout: 8000 });
-  }
+  await round(game, SPAWN);
   await game.walkTo([SPAWN[0], SPAWN[2]], { near: 0.8, timeout: 8000 });
   await game.openMenu();
   await game.menuButton('Repair everything');

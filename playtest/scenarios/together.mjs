@@ -43,8 +43,8 @@ export async function run() {
   await host.picture('built');
 
   await friend.say('The friend digs a block, then leaves');
-  await dig(friend, [X + 1, Y - 1, Z - 2]);
-  await friend.need('What was dug is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].filter((s) => s.title !== 'Empty').length === 3, null, 8000);
+  await dig(friend, [X + 1, Y - 1, Z - 2], top([X + 1, Y - 1, Z - 2]));
+  await friend.need('What was dug is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.title.startsWith('Dirt')), null, 8000);
   const before = await bag(friend);
   await friend.openMenu();
   await friend.page.click('#home');
