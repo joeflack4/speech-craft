@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { asksFirst, raycast } from '@speech-craft/shared';
 import { registerClientFeature, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { buttonControl, para, toggleControl, withInfo } from '../menu';
+import { ask, withdraw } from '../questions';
 import './preview.css';
 
 type What = 'yes' | 'no' | 'move';
@@ -69,6 +70,7 @@ function answer(what: What): void {
 
 function hide(): void {
   card.hidden = true;
+  withdraw('preview');
   if (!shape) return;
   game.scene.remove(shape);
   shape.traverse((o) => {
@@ -86,6 +88,12 @@ registerServerMessage('preview:show', (g, data: { cells: number[]; move: boolean
   g.scene.add(shape);
   move.hidden = !data.move;
   card.hidden = false;
+  ask({ id: 'preview', card, key: (code) => {
+    const what = KEYS[code];
+    if (!what || (what === 'move' && move.hidden)) return false;
+    answer(what);
+    return true;
+  } });
 });
 registerServerMessage('preview:hide', hide);
 
@@ -95,11 +103,6 @@ registerClientFeature({
     game = g;
     hide();
     document.getElementById('hud')!.append(card);
-  },
-  key(_game, code, down) {
-    if (!down || card.hidden || !KEYS[code] || (KEYS[code] === 'move' && move.hidden)) return false;
-    answer(KEYS[code]);
-    return true;
   },
 });
 

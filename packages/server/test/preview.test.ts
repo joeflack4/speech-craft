@@ -163,12 +163,49 @@ describe('before the yes', () => {
   });
 });
 
+describe('one message with more than the build', () => {
+  const craft: ActionCall = { action: 'craft_item', params: { item: 'planks', count: 64 } };
+  const night: ActionCall = { action: 'set_time', params: { time: 'night' } };
+  /** Enough for a small camp, but for some planks that there are logs for. */
+  function short() {
+    const w = world();
+    w.stock();
+    const bag = bagOf(w.game, w.tess);
+    let spare = bag.reduce((n, s) => n + (s?.item === 'planks' ? s.count : 0), 0) - 320;
+    bag.forEach((s, i) => { if (s?.item === 'planks' && spare > 0) { const n = Math.min(spare, s.count); spare -= n; s.count -= n; if (!s.count) bag[i] = null; } });
+    return w;
+  }
+  it('asks about a build that the crafting would pay for, and crafts only at the yes', () => {
+    const w = short();
+    const before = countItems(bagOf(w.game, w.tess));
+    expect(w.ask([plan('camp', 2)])).toBeUndefined();
+    expect(w.ask([craft, plan('camp', 2)])?.reply).toContain('Build it here?');
+    expect([countItems(bagOf(w.game, w.tess)), w.built().length]).toEqual([before, 0]);
+    expect(w.say('yes')?.results).toMatchObject([{ action: 'craft_item', ok: true }, { action: 'build_plan', ok: true }]);
+    const after = countItems(bagOf(w.game, w.tess));
+    const paid = the(w.state).paid!;
+    expect(after.planks ?? 0).toBe(before.planks + 64 - paid.planks);
+    expect(after.log).toBe(before.log - 16 - (paid.log ?? 0));
+  });
+  it('holds only the build back when the rest is quick and on its own', () => {
+    const w = world('creative');
+    w.game.changeSettings({ features: { preview: { ask: true } } });
+    const asked = w.ask([plan('camp', 2), night])!;
+    expect([...asked.held]).toEqual([0]);
+    expect(w.ask([craft, plan('camp', 2)])!.held.size).toBe(2);
+    const moved: ActionCall = { action: 'teleport_player', params: { to: 'place:crosshair' } };
+    expect(w.ask([plan('camp', 2), moved])!.held.size).toBe(2);
+    w.ask([night, plan('camp', 2)]);
+    expect(w.say('yes')?.results).toMatchObject([{ action: 'build_plan' }]);
+  });
+});
+
 it('through the server: a yes is settled before the helper hears of it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'speechcraft-preview-'));
   const heard: string[] = [];
   const server = await startServer({
     port: 0, host: '127.0.0.1', dataDir: dir,
-    agent: { handle: async (input) => { heard.push(input.text); return { calls: [plan('camp', 2)], reply: 'One camp!', emote: 'happy', trace: [] }; } },
+    agent: { handle: async (input) => { heard.push(input.text); return { calls: [{ action: 'set_time', params: { time: 'night' } }, plan('camp', 2)], reply: 'One camp!', emote: 'happy', trace: [] }; } },
   });
   const join_ = async (name: string) => {
     const ws = new WebSocket(`ws://127.0.0.1:${server.port}/ws`);
@@ -193,8 +230,10 @@ it('through the server: a yes is settled before the helper hears of it', async (
   const look = { pos: a.welcome.spawn, yaw: 0, pitch: -0.3 };
   const result = (m: ServerMessage) => m.type === 'agent_event' && m.stage === 'result';
   a.send({ type: 'agent_request', text: 'make a camp', view: look });
+  await a.next((m) => m.type === 'time');
   await a.next((m) => m.type === 'feature' && m.name === 'preview:show');
-  expect(await a.next(result)).toMatchObject({ reply: expect.stringContaining('Build it here?'), results: [] });
+  expect(await a.next(result)).toMatchObject({ reply: expect.stringMatching(/night.*Build it here\?$/), results: [{ action: 'set_time', ok: true }] });
+  expect(await b.next(result)).toMatchObject({ reply: 'I made it night.' });
   a.send({ type: 'agent_request', text: 'yes', view: look });
   await a.next((m) => m.type === 'edits' && m.source === 'agent');
   expect(await a.next(result)).toMatchObject({ results: [{ ok: true }] });

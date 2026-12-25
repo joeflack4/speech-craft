@@ -402,15 +402,19 @@ export async function startServer(options: ServerOptions = {}) {
         if (lookedAt && decided.calls.length && wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       }
       const calls = decided.blocked ? [] : decided.calls;
-      // A big build waits for a yes: nothing is done yet.
+      // A big build waits for a yes. Anything quick that came with it is done now.
       const held = calls.length ? askFirst(room.game, player, { text, view, calls, quiet }) : undefined;
-      const carried = carryOut(room.game, player, held ? [] : calls, ctx);
+      const now = held ? calls.filter((_, i) => !held.held.has(i)) : calls;
+      const carried = carryOut(room.game, player, now, ctx);
       const { outcome } = carried;
       reveal = carried.reveal;
       let result: TurnResult;
       if (twoStep) {
         const decision = decided as Decision;
-        const results = held ? calls.map(() => ({ ok: true, message: held.reply, object: undefined })) : outcome.results.map((r) => ({ ok: r.ok, message: r.message, object: r.objectId ? { id: r.objectId, refType: 'object' } : undefined }));
+        const done = outcome.results.map((r) => ({ ok: r.ok, message: r.message, object: r.objectId ? { id: r.objectId, refType: 'object' } : undefined }));
+        // One for each call, in order, with what waits counted as done.
+        let next = 0;
+        const results = held ? calls.map((_, i) => (held.held.has(i) ? { ok: true, message: held.reply, object: undefined } : done[next++])) : done;
         const said = await withTimeout(agent.reply!(input, decision, results));
         result = { ...decision, ...said, trace: [...decision.trace, ...said.trace] };
       } else result = decided as TurnResult;
@@ -424,7 +428,8 @@ export async function startServer(options: ServerOptions = {}) {
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
       const plans = outcome.results.filter((r) => r.ok && (r.action === 'build_plan' || r.action === 'find_place')).map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
-      let reply = held ? held.reply : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
+      const quick = held ? outcome.results.map((r) => `${r.message}.`) : [];
+      let reply = held ? [...quick, held.reply].join(' ') : twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
       // "Try again in a little while" isn't so when the day's limit is reached.
       if (unchecked && pipState().why === 'limit') reply = PIP_WORDS.resting.limit;
       const focus = ctx.candidates.find((c) => c.id === result.focus)?.meta?.position as Vec3 | undefined;
@@ -439,6 +444,7 @@ export async function startServer(options: ServerOptions = {}) {
         note('agent', PERSONA.name, reply);
         // The question is only for the one who asked.
         if (!held) tellOthers({ ...event, trace: [] });
+        else if (quick.length) tellOthers({ ...event, reply: quick.join(' '), trace: [] });
       }
       // An offer of its own takes the next "yes".
       if (!held && reply.includes('Shall I?')) dropPreview(room.game, player);
