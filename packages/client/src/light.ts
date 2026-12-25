@@ -21,7 +21,7 @@ function glow(block: number, strength: number, reach: number) {
   }
   return { block, reach, around };
 }
-const GLOWS = [glow(B.lamp, 1.1, 5), glow(B.lanternstone_block, 1, 5), glow(B.lanternstone_ore, 0.8, 3), glow(B.furnace_lit, 0.8, 3)];
+const GLOWS = [glow(B.lamp, 1.1, 5), glow(B.floor_lamp, 1, 4), glow(B.lanternstone_block, 1, 5), glow(B.lanternstone_ore, 0.8, 3), glow(B.furnace_lit, 0.8, 3)];
 
 /** Which blocks keep the sky out. Trees don't count, or every wood would be gloomy. */
 const COVERS = Uint8Array.from({ length: 256 }, (_, b) => (b !== B.leaves && b !== B.log && isOpaque(b) ? 1 : 0));

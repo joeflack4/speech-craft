@@ -15,6 +15,8 @@ export class Player {
   pitch = 0;
   flying = false;
   onGround = false;
+  /** Where the eyes are while sitting or lying down. The body stays put until they get up. */
+  rest?: Vec3;
   /** Times the walking speed, such as with a shield up. */
   pace = 1;
   /** Sideways shove from being hit. Fades away. */
@@ -76,6 +78,7 @@ export class Player {
   }
 
   update(dt: number, keys: ReadonlySet<string>): void {
+    if (this.rest) return;
     // If something was built around us, climb out of it.
     unstick(this.get, this.pos, HALF * 2, TALL);
     this.lag *= Math.exp(-14 * dt);
@@ -132,7 +135,7 @@ export class Player {
     if (this.pos[1] < -10) this.pos[1] = HEIGHT;
   }
 
-  get eye(): Vec3 { return [this.pos[0], this.pos[1] + EYE - this.lag, this.pos[2]]; }
+  get eye(): Vec3 { return this.rest ? [...this.rest] : [this.pos[0], this.pos[1] + EYE - this.lag, this.pos[2]]; }
 
   get direction(): Vec3 {
     return [-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)];

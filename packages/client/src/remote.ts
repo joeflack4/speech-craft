@@ -1,9 +1,12 @@
 /** Other players: little round explorer bots, one colour each, with name tags and smooth movement. */
 import * as THREE from 'three';
-import { hash, type PlayerInfo, type PlayerState } from '@speech-craft/shared';
+import { hash, type PlayerInfo, type PlayerState, type Vec3 } from '@speech-craft/shared';
 import { textSprite } from './sprites';
 
-interface Remote { group: THREE.Group; head: THREE.Group; target: PlayerState }
+interface Remote { group: THREE.Group; figure: THREE.Group; head: THREE.Group; legs: THREE.Group; tag: THREE.Object3D; target: PlayerState }
+
+/** Who is sitting or lying down, and where: on a seat, or on a bed by its foot. */
+export const poses = new Map<string, { kind: 'sit' | 'lie'; cell: Vec3; yaw: number }>();
 
 const lit = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color });
 function place(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
@@ -22,9 +25,11 @@ export function playerHue(id: string): number {
 
 export const colours = (hue: number) => ({ suit: new THREE.Color().setHSL(hue, 0.72, 0.56), accent: new THREE.Color().setHSL((hue + 0.45) % 1, 0.8, 0.62) });
 
+const HIPS = 0.45;
+
 /** A player's figure, feet at the origin of the body, facing -z. */
 export interface Figure { body: THREE.Group; head: THREE.Group }
-export function explorer(wears: { suit: THREE.Color; accent: THREE.Color }): Figure & { hands: THREE.Mesh[] } {
+export function explorer(wears: { suit: THREE.Color; accent: THREE.Color }): Figure & { hands: THREE.Mesh[]; legs: THREE.Group } {
   const suit = lit(wears.suit);
   const accent = lit(wears.accent);
   const cream = lit(0xfff2d8);
@@ -50,12 +55,16 @@ export function explorer(wears: { suit: THREE.Color; accent: THREE.Color }): Fig
   );
   const palms = [-0.37, 0.37].map((x) => ball(0.11, cream, x, 0.64, 0));
   body.add(...palms);
+  // Legs and feet swing from the hips, for sitting.
+  const legs = new THREE.Group();
+  legs.position.y = HIPS;
   for (const x of [-0.16, 0.16]) {
-    const foot = ball(0.14, ink, x, 0.12, -0.04);
+    const foot = ball(0.14, ink, x, 0.12 - HIPS, -0.04);
     foot.scale.set(1, 0.75, 1.35);
-    body.add(foot, place(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), accent, x, 0.3, 0));
+    legs.add(foot, place(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), accent, x, 0.3 - HIPS, 0));
   }
-  return { body, head, hands: palms };
+  body.add(legs);
+  return { body, head, hands: palms, legs };
 }
 
 /** Each other player's right hand, for features to put things in. */
@@ -70,17 +79,19 @@ export class Remotes {
   add(info: PlayerInfo): void {
     this.remove(info.id);
     const group = new THREE.Group();
-    const { body, head } = explorer(colours(playerHue(info.id)));
+    const { body, head, legs } = explorer(colours(playerHue(info.id)));
+    const figure = new THREE.Group();
     const tag = textSprite(info.name, 0.24);
     tag.position.y = 2.25;
     const hand = new THREE.Group();
     hand.position.set(0.37, 0.64, 0);
     hands.set(info.id, hand);
     figures.set(info.id, { body, head });
-    group.add(body, head, tag, hand);
+    figure.add(body, head, hand);
+    group.add(figure, tag);
     group.position.set(...info.pos);
     this.scene.add(group);
-    this.players.set(info.id, { group, head, target: info });
+    this.players.set(info.id, { group, figure, head, legs, tag, target: info });
   }
 
   move(id: string, state: PlayerState): void {
@@ -101,7 +112,21 @@ export class Remotes {
 
   update(dt: number): void {
     const k = 1 - Math.exp(-12 * dt);
-    for (const { group, head, target } of this.players.values()) {
+    for (const [id, { group, figure, head, legs, tag, target }] of this.players) {
+      const pose = poses.get(id);
+      const sitting = pose?.kind === 'sit';
+      const lying = pose?.kind === 'lie';
+      // Lying on their back, head on the pillow; sitting a little up and forward, legs out in front.
+      figure.rotation.x = lying ? Math.PI / 2 : 0;
+      figure.position.set(0, lying ? 0.9 : sitting ? 0.2 : 0, lying ? -0.35 : sitting ? -0.06 : 0);
+      legs.rotation.x = sitting ? Math.PI / 2 : 0;
+      tag.position.y = lying ? 1.7 : 2.25;
+      if (pose) {
+        group.position.set(pose.cell[0] + 0.5, pose.cell[1], pose.cell[2] + 0.5);
+        group.rotation.y = pose.yaw;
+        head.rotation.x = lying ? 0 : target.pitch;
+        continue;
+      }
       group.position.lerp(new THREE.Vector3(...target.pos), k);
       const turn = Math.atan2(Math.sin(target.yaw - group.rotation.y), Math.cos(target.yaw - group.rotation.y));
       group.rotation.y += turn * k;

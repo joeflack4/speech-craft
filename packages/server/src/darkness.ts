@@ -22,7 +22,7 @@ export function isCovered(game: Game, [x, y, z]: Vec3): boolean {
 }
 
 function lit(game: Game, [x, y, z]: Vec3): boolean {
-  const shines = [B.lamp, B.lanternstone_block, B.lanternstone_ore, B.furnace_lit];
+  const shines = [B.lamp, B.floor_lamp, B.lanternstone_block, B.lanternstone_ore, B.furnace_lit];
   const [cx, cy, cz] = [Math.floor(x), Math.floor(y) + 1, Math.floor(z)];
   const r = LIGHT_REACH;
   for (let dy = -r; dy <= r; dy++) {

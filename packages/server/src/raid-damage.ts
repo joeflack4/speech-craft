@@ -2,7 +2,7 @@
  * The blocks raiders broke, kept in the saved world until they are put back. A raid only ever moves a block from the
  * world to this list and repair moves it back, so nothing is lost and no items come from nothing.
  */
-import { B, BLOCKS, closedForm, inTheWay, type Edit, type Vec3 } from '@speech-craft/shared';
+import { B, closedForm, inTheWay, partnerOf, type Edit, type Vec3 } from '@speech-craft/shared';
 import type { GameState, Transaction, WorldObject } from './state';
 
 export const cellKey = (x: number, y: number, z: number): string => `${x},${y},${z}`;
@@ -22,7 +22,7 @@ type Body = { pos: Vec3; width: number; height: number };
 
 /**
  * Puts back the broken blocks `want` picks, where nothing has been built since and nobody stands. The two halves of a
- * door go back together or not at all.
+ * door, a bed or a wardrobe go back together or not at all.
  */
 export function mend(state: GameState, want: (at: Vec3, block: number) => boolean = () => true, bodies: readonly Body[] = []): Mend {
   let fixed = 0;
@@ -32,12 +32,10 @@ export function mend(state: GameState, want: (at: Vec3, block: number) => boolea
     const at = cellOf(key);
     if (done.has(key) || !want(at, block)) continue;
     const cells: Edit[] = [[...at, block]];
-    const shape = BLOCKS[block]?.shape;
-    if (shape?.family === 'door') {
-      const other = cellKey(at[0], at[1] + (shape.half ? -1 : 1), at[2]);
-      const half = state.broken.get(other);
-      if (half !== undefined) cells.push([...cellOf(other), half]);
-    }
+    // The other half may be on the list too, so look there as well as in the world.
+    const other = partnerOf((x, y, z) => state.broken.get(cellKey(x, y, z)) ?? state.get(x, y, z), block, at);
+    const half = other && state.broken.get(cellKey(...other));
+    if (half !== undefined) cells.push([...other!, half]);
     for (const [x, y, z] of cells) done.add(cellKey(x, y, z));
     if (cells.some(([x, y, z]) => state.get(x, y, z) !== B.air) || bodies.some((b) => inTheWay(state.get, cells, b.pos, b.width, b.height))) {
       left += cells.length;
