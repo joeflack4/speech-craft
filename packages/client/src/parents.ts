@@ -2,6 +2,7 @@
 import type { ParentsInfo, Safety, Switches } from '@speech-craft/shared';
 import { listOf, onlineHelper, pickVoice, readAgreed, type Agreed } from './consent';
 import { registerMenuSection } from './hooks';
+import { drawKeys } from './keys';
 import { buttonControl, note, para, rowOf, toggleControl, withInfo } from './menu';
 import './parents.css';
 import { hasBrowserSpeech, type VoiceMode } from './voice';
@@ -98,6 +99,8 @@ export class ForParents {
   private close(): void {
     if (this.overlay.hidden) return;
     this.overlay.hidden = true;
+    // Nothing typed there is left behind.
+    for (const box of this.card.querySelectorAll<HTMLInputElement>('input[type=password]')) box.value = '';
     const closed = this.closed;
     this.closed = undefined;
     closed?.();
@@ -185,8 +188,15 @@ export class ForParents {
     this.card.replaceChildren(
       el('h2', 'For parents'),
       ...(info.canChange ? [] : [note('These belong to the computer that runs the game, and can only be changed there.')]),
-      ...rows, problem, details, note('The sum keeps small children out, no more than that.'), back,
+      ...rows, problem, ...this.keysRow(), details, note('The sum keeps small children out, no more than that.'), back,
     );
+  }
+
+  /** Only the desktop app can keep keys, and only for this computer's own player. */
+  private keysRow(): HTMLElement[] {
+    const keys = window.speechCraftKeys;
+    if (!keys || !this.info?.canChange) return [];
+    return [rowOf(buttonControl("Keys for Pip's helper", () => drawKeys(this.card, keys, () => { this.drawSwitches(); })))];
   }
 
   private helperExtra(): HTMLElement[] {

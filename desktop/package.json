@@ -24,6 +24,7 @@
     },
     "files": [
       "main.cjs",
+      "keys.cjs",
       "port.cjs",
       "preload.cjs",
       "screen.cjs",

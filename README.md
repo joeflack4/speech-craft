@@ -35,7 +35,7 @@ Friends can build and talk to Pip in that world, using the host's Pip keys and d
 
 ### Optional extras
 
-- **Smarter Pip:** copy `.env.example` to `.env` and put in a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token. Without them Pip uses simple offline rules.
+- **Smarter Pip:** in the app, open **For parents**, then **Keys for Pip's helper**, and paste a [TypeSafe](https://console.typesafe.ai/keys) key (Jev) and a Hugging Face token ([more](#keys-limits-and-where-they-are-read)). Without them Pip uses simple offline rules.
 - **Talking to Pip in the app window:** needs [whisper.cpp](https://github.com/ggml-org/whisper.cpp), a `ggml-base.en.bin` or `ggml-small.en.bin` model, and `ffmpeg` on PATH ([where it looks](#settings-environment-variables-or-a-env-file)). Chrome and Edge can use their own speech recognition instead, once a grown-up agrees ([Voice](#voice)).
 - **A normal installer:** `npm install`, then `npm run dist:win`, makes `release/SpeechCraft-Setup.exe`, the same kind as the download above. It needs no admin rights or Node.js, and adds Desktop and Start menu icons. The installed copy stays as it was built until you run a newer installer. It shares its saved world with the icon above.
 
@@ -315,6 +315,8 @@ The code that connects the game to the library is `packages/server/src/agent/ind
 | The "latest code" icon | `.env` in the repo root, else as the next row |
 | Installed app, portable exe, `npm run desktop` | The first of: `$SPEECH_CRAFT_ENV_FILE`, `%APPDATA%\Speech Craft\.env`, a `.env` next to the exe. The environment also counts |
 | Docker / Cloud Run | Environment variables |
+
+**Keys saved in the app** (**For parents**, then **Keys for Pip's helper**) come before all of these. They are kept in `%APPDATA%\Speech Craft\keys.json`, encrypted for your Windows user, are never shown again, and count from the next start of the game. Saving one doesn't switch the online helper on: [the switches and the notice](#for-parents) still decide.
 
 The Hugging Face token is also picked up from `hf auth login`. Daily limits keep a runaway loop cheap: 500 chat-model calls and 3000 Jev calls (change them in `.env`); once both are used up, Pip asks you to come back later, because no model can check what is said. The offline rules still work with the online helper switched off ([For parents](#for-parents)). Each player may ask 20 times a minute. A turn costs about $0.0002.
 

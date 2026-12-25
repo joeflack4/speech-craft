@@ -28,6 +28,7 @@ How to read it:
 | Player name | Other players in the same world; the world's save file, next to what they built and carry | Until the world is deleted. Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
 | Position and builds | Other players; builds are in the save file | Builds until the world is deleted |
+| Keys typed into the app | `keys.json` on the computer that runs the game, encrypted for that Windows user. Each goes only to its own service | Until removed |
 | Switches, and the yes | `parents.json`; the browser's own storage | Until changed |
 
 The text filters try to stop phone numbers, addresses, schools and full names before anything is sent. They [miss some](../packages/effects/README.md#how-well-it-does).

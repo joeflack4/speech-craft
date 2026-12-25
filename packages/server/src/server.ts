@@ -36,6 +36,8 @@ export interface ServerOptions {
   clientDir?: string;
   seed?: number;
   agent?: Agent;
+  /** Where the helper's keys and limits come from. By default the process's variables. */
+  env?: NodeJS.ProcessEnv;
   /** The helper for those whose words may not go to a model. By default `agent`. */
   offlineAgent?: Agent;
   /** Where "Invite friends" listens. Tests use 127.0.0.1. */
@@ -114,7 +116,7 @@ export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
-  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [] } : await makeHelper(dataDir);
+  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [] } : await makeHelper(dataDir, options.env);
   const parents = new Parents(dataDir);
   const safety = (): Safety => ({ online: parents.switches.helper ? helper.online : [], chat: parents.switches.chat });
   const moderate = await loadModeration();
