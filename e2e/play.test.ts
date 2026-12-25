@@ -125,7 +125,7 @@ describe('playing together', () => {
     }
   });
 
-  // Needs coming back without a reload (issues 73 and 74).
+  // Skipped: the server does not yet give a returning player the same place and id (issue 73).
   it.skip('a page whose connection is cut comes back in the same place', async () => {
     const wire = await startWire(server.port);
     try {
@@ -146,8 +146,8 @@ describe('playing together', () => {
     } finally { wire.close(); }
   });
 
-  // Needs coming back without a reload (issues 73 and 74).
-  it.skip('after the server restarts, everyone comes back', async () => {
+  // Only a server started here can be restarted.
+  it.skipIf(!!REMOTE)('after the server restarts, everyone comes back', async () => {
     const ann = await table.join('Ann', server.url);
     const ben = await table.join('Ben', server.url);
     const at = await airNear(ann);
