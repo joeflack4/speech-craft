@@ -6,11 +6,12 @@ import type { Duplex } from 'node:stream';
 import express from 'express';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
-  MAX_TEXT, PROTOCOL, findSpawn, freshVitals, guestPatch, parseClientMessage, thinkingFrom,
-  type Agent, type ClientMessage, type Decision, type Hosting, type PlayerInfo, type Safety, type ServerMessage, type ThinkingOptions, type TurnInput, type TurnResult, type Vec3,
+  MAX_TEXT, PIP_WORDS, PROTOCOL, findSpawn, freshVitals, guestPatch, parseClientMessage, thinkingFrom,
+  type Agent, type ClientMessage, type Decision, type Hosting, type PipState, type PlayerInfo, type Safety, type ServerMessage, type ThinkingOptions, type TurnInput, type TurnResult, type Vec3,
 } from '@speech-craft/shared';
 import { PERSONA, loadModeration, makeHelper, type Helper } from './agent';
 import { useNameCheck } from './features/animals';
+import type { PipHealth } from './pip-health';
 import { buildContext } from './context';
 import { executeCalls } from './executor';
 import { pipTurn } from './features/pip';
@@ -37,6 +38,8 @@ export interface ServerOptions {
   agent?: Agent;
   /** The helper for those whose words may not go to a model. By default `agent`. */
   offlineAgent?: Agent;
+  /** The daily limits to watch for a given `agent`. */
+  health?: PipHealth;
   /** Where "Invite friends" listens. Tests use 127.0.0.1. */
   friendsHost?: string;
 }
@@ -112,9 +115,18 @@ export async function startServer(options: ServerOptions = {}) {
   const dataDir = options.dataDir ?? 'data';
   const worlds = new Worlds(dataDir, options.seed ?? 1337);
   const rooms = new Map<string, Room>();
-  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [] } : await makeHelper(dataDir);
+  const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir);
   const parents = new Parents(dataDir);
   const safety = (): Safety => ({ online: parents.switches.helper ? helper.online : [], chat: parents.switches.chat });
+  const pipState = (): PipState => (parents.switches.helper && helper.health ? helper.health.state() : { mode: 'full' });
+  let pipTold = JSON.stringify(pipState());
+  /** Tells everyone when Pip's models come or go. */
+  const tellPip = () => {
+    const now = JSON.stringify(pipState());
+    if (now === pipTold) return;
+    pipTold = now;
+    for (const room of rooms.values()) room.game.tell('pip:state', pipState());
+  };
   const moderate = await loadModeration();
   useNameCheck(moderate);
   let nextPlayer = 1;
@@ -169,6 +181,10 @@ export async function startServer(options: ServerOptions = {}) {
       res.status(500).json({ message: "The new world couldn't be saved." });
     }
   });
+  app.get('/api/pip-usage', (req, res) => {
+    if (!isLocal(req)) { res.status(403).json({ message: 'Only the host can see this.' }); return; }
+    res.set('Cache-Control', 'no-store').json(helper.health?.usage() ?? null);
+  });
   app.use('/api/friends', (req, res, next) => { if (isLocal(req)) next(); else res.status(403).json({ message: 'Only the host can do this.' }); });
   app.get('/api/friends', (_req, res) => { res.set('Cache-Control', 'no-store').json(hosting()); });
   parentRoutes(app, parents, helper.online, isLocal, () => {
@@ -177,6 +193,7 @@ export async function startServer(options: ServerOptions = {}) {
       if (!parents.switches.friends) for (const p of room.players.values()) if (p.away) turnAway(p.ws, OFF.friendsHere);
     }
     if (!parents.switches.friends) uninvite();
+    tellPip();
   });
   app.post('/api/friends', express.json({ limit: '2kb' }), async (req, res) => {
     if (!parents.switches.friends) { res.status(403).json({ message: OFF.friends }); return; }
@@ -374,12 +391,18 @@ export async function startServer(options: ServerOptions = {}) {
         result = { ...decision, ...said, trace: [...decision.trace, ...said.trace] };
       } else result = decided as TurnResult;
 
+      // What happened to the calls of this turn says whether the models are there.
+      const unchecked = result.blocked?.reason === 'unchecked';
+      if (online) { helper.health?.note(result.trace, unchecked); tellPip(); }
+
       const failures = outcome.results.filter((r) => !r.ok).map((r) => `${r.message}.`);
       const allFailed = failures.length > 0 && failures.length === outcome.results.length;
       // A one-step agent spoke before anything was done, so a big build's plan is told in the game's words.
       const plans = outcome.results.filter((r) => r.ok && r.action === 'build_plan').map((r) => `${r.message}.`);
       // A two-step agent has already worded any failures into its reply.
-      const reply = twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
+      let reply = twoStep ? result.reply : allFailed ? failures.join(' ') : [...(plans.length ? plans : [result.reply]), ...failures].join(' ');
+      // "Try again in a little while" isn't so when the day's limit is reached.
+      if (unchecked && pipState().why === 'limit') reply = PIP_WORDS.resting.limit;
       const focus = ctx.candidates.find((c) => c.id === result.focus)?.meta?.position as Vec3 | undefined;
       const built = [...outcome.results].reverse().find((r) => r.ok && r.position)?.position;
       const event = {
@@ -439,6 +462,7 @@ export async function startServer(options: ServerOptions = {}) {
         broadcast(room, { type: 'player_join', player: info(player) }, id);
         broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} joined.` }, id);
         room.game.joined(player);
+        if (pipState().mode !== 'full') room.game.tell('pip:state', pipState(), player);
         return;
       }
       // Token bucket for edits and chat.
@@ -514,7 +538,8 @@ export async function startServer(options: ServerOptions = {}) {
       if (!room.players.size && !room.working && !room.state.dirty) rooms.delete(room.id);
     }
   };
-  const autosave = setInterval(saveAll, 10_000);
+  // A limit ends with its day, with nobody asking anything.
+  const autosave = setInterval(() => { saveAll(); tellPip(); }, 10_000);
   const ticker = setInterval(() => { for (const room of rooms.values()) if (room.players.size) room.game.tick(); }, TICK * 1000);
 
   await new Promise<void>((resolve, reject) => {
