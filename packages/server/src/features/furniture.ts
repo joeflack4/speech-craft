@@ -2,7 +2,7 @@
  * Furniture in the game: the two halves of beds and wardrobes, things that fall off walls, sitting, sleeping through the
  * night and coming back to your own bed. The server decides who is sitting or lying where.
  */
-import {
+import { isWet,
   B, BED_REACH, BLOCKS, DIRS, HEIGHT, SEAT_REACH, SLEEP, WARDROBE_TOP, BED_HEAD, bedtime, blockItem, bodyBumps, facingFromYaw, furnitureFacing,
   furnitureOf, furniturePartner, isSeat, onWall, unstick, wallSide, holdsUp, isReplaceable, type Vec3,
 } from '@speech-craft/shared';
@@ -62,7 +62,7 @@ export function besideBed(game: Game, foot: Vec3, head: Vec3, from: Vec3 = middl
       for (const up of [0, -1, 1]) {
         const spot: Vec3 = [x + dx + 0.5, y + up, z + dz + 0.5];
         const floor = bodyBumps(game.state.get, [spot[0], spot[1] - 0.05, spot[2]], 0.6, 0.05);
-        if (floor && !bodyBumps(game.state.get, spot, 0.6, 1.8) && game.getBlock(x + dx, y + up, z + dz) !== B.water) { spots.push(spot); break; }
+        if (floor && !bodyBumps(game.state.get, spot, 0.6, 1.8) && !isWet(game.getBlock(x + dx, y + up, z + dz))) { spots.push(spot); break; }
       }
     }
   }

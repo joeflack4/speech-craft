@@ -55,6 +55,10 @@ Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, groun
 
 `game.state.weather` is `{ kind: 'clear' | 'rain' | 'storm', left }`, saved with the world; change it with `state.setWeather`. The server tells clients `weather:now` and, in storms, `weather:thunder`. `fallsAt` says whether a column gets rain, snow or nothing, `keepsRainOut` and `skyOpen` what is a roof, and `rainedOn(game, x, y, z)` (server) whether a block is being watered. On the client, set `weatherDetail.low` to draw less.
 
+## Flowing water (`features/water.ts`, `server/src/water.ts`)
+
+`B.water` is a source. Ids 231-236 are water on the move: use `isWet(id)` for "any water" and `isFlow(id)` for the moving kind; `=== B.water` means a source only. Flowing water is never an edit. On the server, `state.get` counts it as air (for building, digging and undo) and `state.wet` and `game.getBlock` show it (for whatever moves or looks). It flows only into air, so every block holds it back. `state.set` and `state.commit` tell it what changed; code that changes blocks any other way must call `stir`. It is saved apart, as `flow` and `stirred` in `world.json`. The water mesh has a `flow` attribute, which way it runs at each corner (y below 0 where it falls), for a shader to use.
+
 ## Server (`hooks.ts`, `game.ts`)
 
 - `registerBehaviour(kind, tick | { tick, hurt, died, interact })`: what entities of a kind do. `walk` is cleared every tick, so call `game.moveToward` in each one.

@@ -3,7 +3,7 @@
  * This is all drawing: the server knows nothing of where Pip is.
  */
 import * as THREE from 'three';
-import { B, bodyBumps, type Vec3, type World } from '@speech-craft/shared';
+import { isWet, bodyBumps, type Vec3, type World } from '@speech-craft/shared';
 import { explorer } from './remote';
 import { textSprite } from './sprites';
 
@@ -57,7 +57,7 @@ export class PipFriend {
     this.clock += dt;
     const get = (x: number, y: number, z: number) => world.getBlock(x, y, z);
     const hits = (x: number, y: number, z: number) => bodyBumps(get, [x, y, z], WIDTH, TALL);
-    const wet = (x: number, y: number, z: number) => world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)) === B.water;
+    const wet = (x: number, y: number, z: number) => isWet(world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)));
     const [x, y, z] = this.pos;
     const away = Math.hypot(x - feet[0], z - feet[2]);
     const deep = wet(x, y + 0.8, z);
@@ -121,7 +121,7 @@ export class PipFriend {
     for (let y = Math.floor(feet[1]) + 2; y > Math.max(1, feet[1] - 48); y--) {
       if (bodyBumps(get, [at.x, y, at.z], WIDTH, TALL)) continue;
       if (!bodyBumps(get, [at.x, y - 0.1, at.z], WIDTH, 0.1)) continue;
-      return get(Math.floor(at.x), y, Math.floor(at.z)) === B.water ? undefined : [at.x, y, at.z];
+      return isWet(get(Math.floor(at.x), y, Math.floor(at.z))) ? undefined : [at.x, y, at.z];
     }
     return undefined;
   }

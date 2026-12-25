@@ -2,7 +2,7 @@
  * Items lying on the ground. Drop them with `dropItem`; walking close picks them up, in survival. Ordinary ones go after
  * a while. Those that fell from a player's bag (`owner`) stay until someone picks them up.
  */
-import { B, DROPPED_ITEM, HEIGHT, bumps, entityKind, itemDef, type Stack, type Vec3 } from '@speech-craft/shared';
+import { isWet, DROPPED_ITEM, HEIGHT, bumps, entityKind, itemDef, type Stack, type Vec3 } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from './game';
 import { registerBehaviour, registerSystem } from './hooks';
 import { addItem, bagOf, sendBag } from './inventory';
@@ -109,10 +109,10 @@ export function dropBag(game: Game, player: GamePlayer): void {
 function move(item: Entity, game: Game, dt: number): void {
   const [x, y, z] = item.pos;
   if (y < 1) { item.pos = reachable(game, item.pos); item.vel = [0, 0, 0]; return; }
-  const water = (h: number) => game.getBlock(Math.floor(x), Math.floor(y + h), Math.floor(z)) === B.water;
+  const water = (h: number) => isWet(game.getBlock(Math.floor(x), Math.floor(y + h), Math.floor(z)));
   // Lying still on the top of the water, once it has come up.
   if (!water(half) && water(-0.1) && item.vel[1] >= 0 && free(game, item.pos)) { item.vel = [0, 0, 0]; return; }
-  moveBody(game.state.get, item, size.width, size.height, dt);
+  moveBody(game.state.wet, item, size.width, size.height, dt);
   const slow = Math.exp((item.onGround ? -10 : -2) * dt);
   for (const i of [0, 2]) item.vel[i] = Math.abs(item.vel[i]) < 0.1 ? 0 : item.vel[i] * slow;
 }

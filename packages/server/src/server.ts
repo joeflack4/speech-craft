@@ -483,7 +483,7 @@ export async function startServer(options: ServerOptions = {}) {
         try { worlds.played(room.id); } catch (err) { console.error('could not note the time played:', err); }
         send(player, {
           type: 'welcome', id, name: player.name, world: room.id, seed: state.seed, gen: state.gen, spawn, time: state.time,
-          edits: state.world.serializeEdits(), players: [...players.values()].filter((p) => p.id !== id).map(info),
+          edits: [...state.world.serializeEdits(), ...state.world.flowCells()], players: [...players.values()].filter((p) => p.id !== id).map(info),
           ...room.game.welcome(player), safety: safety(), host: isHost(player),
         });
         broadcast(room, { type: 'player_join', player: info(player) }, id);
@@ -513,7 +513,7 @@ export async function startServer(options: ServerOptions = {}) {
           if (d <= 10 && spend() && msg.y > 1 && room.game.edit(player, [msg.x, msg.y, msg.z, msg.block])) flushEdits(room, 'player');
           else {
             // Rejected: put the sender's copy back.
-            send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.get(msg.x, msg.y, msg.z)]], source: 'player' });
+            send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.wet(msg.x, msg.y, msg.z)]], source: 'player' });
           }
           break;
         }

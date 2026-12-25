@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanText, defaultSettings, patchSettings, type GameMode, type WorldInfo } from '@speech-craft/shared';
+import { NEW_WORLD_WATER, cleanText, defaultSettings, patchSettings, type GameMode, type WorldInfo } from '@speech-craft/shared';
 import { GameState } from './state';
 
 export const MAIN_WORLD = 'main';
@@ -59,7 +59,8 @@ export class Worlds {
     const id = `w-${randomBytes(4).toString('hex')}`;
     const now = Date.now();
     const state = new GameState(seed);
-    if (mode !== 'creative') state.extra = { settings: patchSettings(defaultSettings(), { mode, features: { survival: { keepBag } } }) };
+    const settings = patchSettings(defaultSettings(), NEW_WORLD_WATER);
+    state.extra = { settings: mode === 'creative' ? settings : patchSettings(settings, { mode, features: { survival: { keepBag } } }) };
     state.save(this.dir(id));
     this.write(id, { name: unique, created: now, lastPlayed: now });
     return this.get(id)!;
