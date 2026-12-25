@@ -23,7 +23,7 @@ export interface WorldInfo { id: string; name: string; lastPlayed: number }
 export interface DeletedWorld { id: string; name: string; deletedAt: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 34;
+export const PROTOCOL = 35;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }
@@ -35,9 +35,25 @@ export interface Hosting {
   browser?: { addresses: string[]; code: string };
 }
 
+/** How long a player whose connection dropped is kept, so that the same `session` can take them up again. */
+export const RESUME_MS = 30_000;
+export type ClosingWhy = 'restart' | 'idle' | 'full';
+
+/**
+ * The answer of `GET /api/me`, so that the page never guesses from its address. `owner`: may use the grown-up
+ * switches, the world list's rename and delete, and "Invite friends". `hosted`: the server runs at a host, behind its
+ * proxy, not on somebody's own computer. `needsCode`: type the invite code (`POST /api/code`) before anything else.
+ * A hosted owner types the owner code at `POST /api/owner` with `{ code }`.
+ */
+export interface Me { owner: boolean; hosted: boolean; needsCode: boolean }
+
 export type ClientMessage =
-  /** `session` is a random id the client keeps for its tab, so the helper remembers "it" across reconnects. */
-  | { type: 'hello'; name: string; session?: string; world?: string }
+  /**
+   * `session` is a random id the client keeps for its tab, so the helper remembers "it" across reconnects, and so that
+   * coming back within `RESUME_MS` takes up the same player. `v` is the page's `PROTOCOL`: a page whose `v` is not the
+   * server's is told to `reload`. A hello without `v` is let in.
+   */
+  | { type: 'hello'; name: string; session?: string; world?: string; v?: number }
   | ({ type: 'state' } & PlayerState)
   | { type: 'edit'; x: number; y: number; z: number; block: number }
   | { type: 'chat'; text: string }
@@ -66,7 +82,8 @@ export type AgentEvent =
     };
 
 export type ServerMessage =
-  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety; host: boolean }
+  /** `resumed`: the same player as before the connection dropped (same id, place, health and bag). Others saw nothing. */
+  | { type: 'welcome'; id: string; name: string; world: string; seed: number; gen: number; spawn: Vec3; edits: Edit[]; players: PlayerInfo[]; time: number; settings: WorldSettings; entities: EntityView[]; vitals: Vitals; events: WorldEvent[]; safety: Safety; host: boolean; resumed?: boolean }
   | { type: 'player_join'; player: PlayerInfo }
   | ({ type: 'player_state'; id: string } & PlayerState)
   | { type: 'player_leave'; id: string }
@@ -79,6 +96,10 @@ export type ServerMessage =
   | { type: 'error'; message: string }
   /** The host has ended your visit. */
   | { type: 'removed' }
+  /** This page is from another version than the server. Load it again; the connection closes. */
+  | { type: 'reload' }
+  /** The server is about to end this connection on purpose. After `restart` and `idle`, try again; `full` means there is no room. */
+  | { type: 'closing'; why: ClosingWhy }
   | { type: 'entity_spawn'; entities: EntityView[] }
   | { type: 'entity_update'; changes: EntityChange[] }
   | { type: 'entity_remove'; ids: string[]; died: boolean }
@@ -118,6 +139,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         type: 'hello', name: cleanText(m.name, MAX_NAME),
         ...(typeof m.session === 'string' && /^[a-z0-9-]{8,40}$/i.test(m.session) ? { session: m.session } : {}),
         ...(typeof m.world === 'string' && /^[a-z0-9-]{1,40}$/i.test(m.world) ? { world: m.world } : {}),
+        ...(Number.isInteger(m.v) && m.v >= 0 && m.v < 1e6 ? { v: m.v } : {}),
       };
     case 'state':
       return vec(m.pos) && num(m.yaw) && num(m.pitch) ? { type: 'state', pos: m.pos, yaw: m.yaw, pitch: m.pitch } : null;

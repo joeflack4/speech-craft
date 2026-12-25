@@ -1,5 +1,6 @@
 /** "Play with friends" in the menu: open this world to others, and show the code they type. */
 import type { Hosting, PlayerInfo } from '@speech-craft/shared';
+import { me } from './me';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -90,7 +91,8 @@ export class Friends {
     $('browsercode').textContent = browser?.code ?? '';
     $('friends').hidden = !this.visiting && !this.hosting;
     $('visiting').hidden = !this.visiting;
-    $('invite').hidden = open || this.visiting;
+    // A hosted game is joined by its link, not from a home network.
+    $('invite').hidden = open || this.visiting || me.hosted;
     $('invited').hidden = !open;
     $('invitecode').textContent = codes[0]?.code ?? 'No network found';
     $('othercodes').hidden = codes.length < 2;

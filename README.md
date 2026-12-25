@@ -439,8 +439,8 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 - It can pick a wrong option when two are alike; F4 shows what happened and "undo" puts it back.
 - The chat model sometimes embellishes, or suggests something a little beyond what the game can do.
 - A new build may be nudged a few blocks to avoid earlier builds.
-- Tools: there is no bucket until water flows. Other players see your tool and swing, but not an arrow on your bowstring.
-- Water does not flow.
+- Tools: other players see your tool and swing, but not an arrow on your bowstring.
+- Water spreads 5 blocks from where it stands and falls any height, but only near players, and only in new worlds unless "Water flows" is switched on. It washes nothing away, and boats don't drift with it.
 - Sounds: you don't hear other players' footsteps, digging or swings. A browser plays nothing until your first click or key press.
 - A shut door or gate, a fence, or a wall two blocks high keeps creatures out, so they can be shot from somewhere they can't get to.
 - Things on the ground: with more than 100, the oldest vanishes. Anyone can pick up another player's fallen bag, and the arrow points to one thing of it at a time, the nearest. A block placed over a flower still loses the flower, and an arrow lying where it landed still goes after a minute.
