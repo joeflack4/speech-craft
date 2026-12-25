@@ -14,6 +14,8 @@ export interface BotOptions {
   /** The invite code, when the server is not this computer's. */
   code?: string;
   headers?: Record<string, string>;
+  /** Where the socket is, such as `/join?code=…` for a friend's game. */
+  path?: string;
   /** Show your own edits at once, as the game in a browser does. */
   optimistic?: boolean;
   /** Keep messages for `next`. Turn off for long runs, or they pile up. */
@@ -71,7 +73,7 @@ export class Bot {
   static async connect(where: number | string, options: BotOptions = {}): Promise<Bot> {
     const session = options.session ?? randomUUID();
     const headers = { ...options.headers, ...(options.code ? { Cookie: await enterCode(where, options.code) } : {}) };
-    const ws = new WebSocket(`${addressOf(where).replace(/^http/, 'ws')}/ws`, { headers });
+    const ws = new WebSocket(`${addressOf(where).replace(/^http/, 'ws')}${options.path ?? '/ws'}`, { headers });
     const bot = new Bot(ws, session, options);
     await new Promise<void>((resolve, reject) => { ws.once('open', () => resolve()); ws.once('error', reject); });
     // `v` is the version of the messages; a server from before it was asked for takes no notice.

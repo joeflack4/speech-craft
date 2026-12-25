@@ -4,34 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { B, PROTOCOL, type ClientMessage, type Hosting, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
+import { B, PROTOCOL, type Hosting, type ServerMessage, type WorldInfo } from '@speech-craft/shared';
 import { FRIEND_PORTS, decodeInvite, encodeInvite } from '../src/friends';
 import { startServer } from '../src/server';
+import { Bot } from '../../bot/src/bot';
 
-type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
-
-class Client {
-  private messages: ServerMessage[] = [];
-  private waiters: (() => void)[] = [];
-  private constructor(readonly ws: WebSocket) {
-    ws.on('message', (d) => { this.messages.push(JSON.parse(d.toString())); this.waiters.splice(0).forEach((w) => w()); });
-  }
-  static async join(port: number, name: string, world?: string, path = '/ws') {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-    const client = new Client(ws);
-    await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
-    client.send({ type: 'hello', name, world });
-    return { client, welcome: await client.next('welcome') };
-  }
-  send(msg: ClientMessage) { this.ws.send(JSON.stringify(msg)); }
-  async next<T extends ServerMessage['type']>(type: T, match: (m: Of<T>) => boolean = () => true): Promise<Of<T>> {
-    for (;;) {
-      const i = this.messages.findIndex((m) => m.type === type && match(m as Of<T>));
-      if (i >= 0) return this.messages.splice(i, 1)[0] as Of<T>;
-      await new Promise<void>((resolve) => this.waiters.push(resolve));
-    }
-  }
-}
+/** The bot player, joining by another path when a friend's code is used. */
+const Client = {
+  async join(port: number, name: string, world?: string, path?: string) {
+    const client = await Bot.join(port, { name, world, path });
+    return { client, welcome: client.welcome };
+  },
+};
 
 const dataDir = mkdtempSync(join(tmpdir(), 'speechcraft-ws-'));
 let server: Awaited<ReturnType<typeof startServer>>;
