@@ -5,6 +5,7 @@ In survival you make what you need from what you find. In [creative](Creative-An
 | [Every recipe](Recipes.md) | All recipes, by the place where you make them |
 | [Bag, chests and stations](Bag-And-Stations.md) | Keeping things, and the workbench and furnace |
 | [Tools](Tools.md) | Pickaxes, axes, shovels, hoes, shears |
+| [Upgraded tools and drops](Upgraded-Tools.md) | Tools of +1 to +4, and what creatures leave |
 | [Weapons](Weapons.md) | Swords, bow and arrows |
 | [Armour and shield](Armour.md) | What to wear, and how much it stops |
 | [Shaped blocks](Shaped-Blocks.md) | Doors, stairs, slabs, fences, ladders, torches |

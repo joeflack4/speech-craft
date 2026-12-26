@@ -2,9 +2,9 @@ This is a path through the first day of a new survival world. In [creative](Crea
 
 ## Make the world
 
-On the title screen click **+ New world**, type a name, choose **Survival** and click **Create**. Then press **Play**. It is morning, and you stand in a [meadow](Biomes.md#meadow).
+On the title screen click **+ New world**, type a name, choose **Survival** and press **Create and play**. It is morning, and you stand in a [meadow](Biomes.md#meadow).
 
-A whole day and night take 10 minutes. You have about four and a half minutes before it is dark.
+A whole day and night take 10 minutes. You have about four and a half minutes before it is dark. One or two [creatures](Hostile-Creatures.md) may come by day; at night there are more.
 
 ## In the morning
 
@@ -13,7 +13,8 @@ A whole day and night take 10 minutes. You have about four and a half minutes be
 3. **A [pickaxe](Tools.md).** Click **Wooden pickaxe** (3 Planks and 2 Sticks). It is made by hand.
 4. **A [workbench](Bag-And-Stations.md#workbench).** 4 Planks. Put it on the ground with the right mouse button. Right click it to make a [sword](Weapons.md#swords), an axe, a [chest](Bag-And-Stations.md#chest) and more.
 5. **Stone.** Dig down through the dirt with the pickaxe until you have about 12 Cobblestone. Three of them and 2 Sticks make a Stone pickaxe.
-6. **Food.** Leaves sometimes give [berries](Food.md) or apples. Hold one and right click to eat it.
+6. **A map.** 2 Planks and 1 Stick, by hand. **M** opens [it](Map-And-Compass.md).
+7. **Food.** Leaves sometimes give [berries](Food.md) or apples. Hold one and right click to eat it. For more, [hunt an animal](Hunting-And-Meat.md) and cook the meat.
 
 The small camp near where you start has a chest. It is between 26 and 56 blocks away.
 
@@ -32,6 +33,7 @@ The small camp near where you start has a chest. It is between 26 and 56 blocks 
 ## The days after
 
 - Dig for [iron](Caves-And-Ores.md#iron) and make better tools.
+- Find [a village](Villagers.md) and talk to the people there.
 - Plant [a field](Farming.md), and make friends with [animals](Animals-And-Pets.md).
 - Grow [plants that guard your home](Defense-Plants.md).
 

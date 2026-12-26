@@ -1,4 +1,4 @@
-Every recipe in the game. Recipes for tools are under [Tools](Tools.md#all-tools) and [Weapons](Weapons.md), [armour](Armour.md) under [Armour and shield](Armour.md#all-pieces), and furniture under [Furniture](Furniture.md#recipes).
+Every recipe in the game. [Upgraded tools](Upgraded-Tools.md) have none. Recipes for tools are under [Tools](Tools.md#all-tools) and [Weapons](Weapons.md), [armour](Armour.md) under [Armour and shield](Armour.md#all-pieces), and furniture under [Furniture](Furniture.md#recipes).
 
 ## By hand
 
@@ -30,6 +30,7 @@ Press **Tab**. No [workbench](Bag-And-Stations.md#workbench) needed.
 | 2 Stick | 3 Reeds |
 | 1 Dough | 2 Goldtuft |
 | 1 Glow Lamp | 2 Glowcap, 1 Stick |
+| 1 [Map](Map-And-Compass.md) | 2 Planks, 1 Stick |
 
 Two more are made by hand: the Wooden [pickaxe](Tools.md) and the Stone pickaxe, under [Tools](Tools.md#all-tools).
 
@@ -103,6 +104,10 @@ White Wool comes from any four leaves of one kind, or from a [Fluffkin](Animals-
 | 1 Soup pot | 1 Garden soup | 12 |
 | 1 Unbaked pie | 1 Puffgourd pie | 12 |
 | 1 Egg | 1 Fried egg | 8 |
+| 1 Raw puff chop | 1 Cooked puff chop | 9 |
+| 1 Raw butter steak | 1 Cooked butter steak | 9 |
+| 1 Raw tumblet drumstick | 1 Cooked tumblet drumstick | 9 |
+| 1 Raw nuzzlet cutlet | 1 Cooked nuzzlet cutlet | 9 |
 | 1 Dapplefish | 1 Cooked dapplefish | 9 |
 | 1 Glimmerfin | 1 Cooked glimmerfin | 9 |
 

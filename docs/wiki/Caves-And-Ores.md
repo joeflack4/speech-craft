@@ -1,4 +1,4 @@
-Winding tunnels and large caverns run under the land. Some open on hillsides, so you can walk in. It is dark down there, so take [torches](Shaped-Blocks.md): hostile creatures appear in the dark, by day as well.
+Winding tunnels and large caverns run under the land. Some open on hillsides, so you can walk in. It is dark down there, so take [torches](Shaped-Blocks.md): hostile creatures appear there too, but not where a torch shines.
 
 ![Coal, iron and glowing lanternstone in the wall of a cave](images/cave2.jpg)
 

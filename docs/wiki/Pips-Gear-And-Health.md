@@ -1,6 +1,6 @@
 ## Fighting beside you
 
-[Pip](Pip.md) hits a creature that attacks you or that you attack, as long as it is within about 10 blocks. Say "attack that mossling", "protect me" or "stop fighting". **Pip helps in fights** in the [menu](Settings.md#only-for-you) switches it off.
+[Pip](Pip.md) hits a creature that attacks you or that you attack, as long as it is within about 10 blocks. Say "attack that mossling", "protect me" or "stop fighting". **Pip helps in fights** in the [menu](Settings.md#only-for-you) switches it off. Pip never hurts [animals](Animals-And-Pets.md).
 
 A blow from Pip does a quarter of what yours would do. With a [sword](Weapons.md#swords) of its own, Pip does half of what that sword does.
 

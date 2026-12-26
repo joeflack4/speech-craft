@@ -1,8 +1,12 @@
 A raid is a battle that you start yourself, from **Enemy raid** in the [menu](Settings.md). After 5 seconds the raiders come in waves. They break what has been built, and in survival they go for you too.
 
+![Raiders breaking the wall of a wooden house, with the time and the raiders left on top](images/raid.jpg)
+
 In a usual raid one player meets 12 raiders in 3 waves: 3, then 4, then 5. It ends when all are gone, or after 3 minutes. Chase them all off in survival and you win a Brave Badge.
 
 Nothing is lost: **Repair everything** in the menu puts back what they broke, for free. You can stop a raid at any time.
+
+Raiders are not made stronger by the night, though they have the look of it. They leave nothing when they are beaten.
 
 ## Tuning
 

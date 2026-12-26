@@ -20,6 +20,7 @@
 - [Every recipe](Recipes.md)
 - [Bag, chests and stations](Bag-And-Stations.md)
 - [Tools](Tools.md)
+- [Upgraded tools and drops](Upgraded-Tools.md)
 - [Weapons](Weapons.md)
 - [Armour and shield](Armour.md)
 - [Shaped blocks](Shaped-Blocks.md)
@@ -28,12 +29,14 @@
 **[Survival](Survival.md)**
 - [Health and hunger](Health-And-Hunger.md)
 - [Food](Food.md)
+- [Hunting and meat](Hunting-And-Meat.md)
 - [Farming](Farming.md)
 - [Fishing](Fishing.md)
 - [Beds and running out of hearts](Beds-And-Dying.md)
 
 **[Creatures](Creatures.md)**
 - [Animals and pets](Animals-And-Pets.md)
+- [Villagers](Villagers.md)
 - [Hostile creatures](Hostile-Creatures.md)
 - [Enemy raid](Enemy-Raid.md)
 

@@ -2,7 +2,7 @@
 
 A bare hand takes 1 heart. How much a sword takes, what it is made of and how long it lasts is in the table of [all tools](Tools.md#all-tools). An [axe](Tools.md) also hits hard.
 
-After a hit, wait a moment: a blow is back at full strength after 0.7 seconds. The small bar under the crosshair shows it.
+After a hit, wait a moment: a blow is back at full strength after 0.7 seconds. The small bar under the crosshair shows it. [Upgraded swords](Upgraded-Tools.md) hit harder and are ready sooner.
 
 ## Bow
 

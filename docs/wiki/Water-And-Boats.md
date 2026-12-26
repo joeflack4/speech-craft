@@ -4,6 +4,10 @@
 
 Hold **Space** to swim up. In survival you can hold your breath for 12 seconds. After that you lose 1 heart every 1.5 seconds until you come up for air.
 
+## Climbing out
+
+Swim against a bank and hold **Space**: you climb out onto it. The bank may be up to one block above the water.
+
 ## Flowing water
 
 In a new world water flows. It runs when a block beside it is dug or changed: down, and up to 5 blocks sideways. It dries up when the water it came from is gone. It never washes anything away, and any block holds it back, even a [torch](Shaped-Blocks.md) or a door. The switch **Water flows** is in the [menu](Settings.md#for-the-whole-world).

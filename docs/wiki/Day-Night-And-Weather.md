@@ -6,7 +6,7 @@ One day and night take 10 minutes. It is dark for about four of them.
 | --- | --- |
 | ![A pink sky over dark hills](images/sunset.jpg) | ![A village with lamps under the stars](images/night.jpg) |
 
-At night, [hostile creatures](Hostile-Creatures.md) come out in survival. They go at sunrise. [Sleeping in a bed](Beds-And-Dying.md#sleeping) skips the rest of the night. You can also tell [Pip](Pip.md) "make it morning", "make it noon", "make it sunset" or "make it night".
+At night, more [hostile creatures](Hostile-Creatures.md) come in survival, and they are quicker and stronger. By day there are fewer: after dawn the extra ones slip away. [Sleeping in a bed](Beds-And-Dying.md#sleeping) skips the rest of the night. You can also tell [Pip](Pip.md) "make it morning", "make it noon", "make it sunset" or "make it night".
 
 ## Weather
 

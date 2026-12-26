@@ -6,11 +6,11 @@ Every world is made of blocks, one metre on a side, and goes on as far as you wa
 | --- | --- |
 | [Biomes](Biomes.md) | The eleven kinds of land, and what grows there |
 | [Caves and ores](Caves-And-Ores.md) | Coal, iron, diamond, lanternstone, breezestone |
-| [Water and boats](Water-And-Boats.md) | Swimming, flowing water, buckets, boats |
+| [Water and boats](Water-And-Boats.md) | Swimming, climbing out, flowing water, buckets, boats |
 | [Day, night and weather](Day-Night-And-Weather.md) | The clock, rain, snow and storms |
 | [Places to find](Places.md) | Villages, ruins, camps, mines, hidden rooms |
 | [Blocks](Blocks.md) | Every block, how long it takes to dig and what it gives |
-| [Map and compass](Map-And-Compass.md) | Finding your way |
+| [Map and compass](Map-And-Compass.md) | Making a map, markers and the minimap |
 
 ## Where you start
 

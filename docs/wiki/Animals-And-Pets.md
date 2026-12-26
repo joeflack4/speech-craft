@@ -1,4 +1,6 @@
-Friendly animals live on grass, snow and other open land. Nothing can hurt them.
+Friendly animals live on grass, snow and other open land.
+
+![A yellow Butterbun, a brown Nuzzlet, a blue Tumblet and a white Fluffkin](images/animals.jpg)
 
 | Animal | Lives in | Likes | Gives |
 | --- | --- | --- | --- |
@@ -10,9 +12,12 @@ Friendly animals live on grass, snow and other open land. Nothing can hurt them.
 - **Lead them:** hold food they like, and they follow you.
 - **Gifts:** right click a grown animal. It has something for you again after 4 minutes.
 - **Babies:** feed two of a kind. A baby grows up in 5 minutes, and a minute sooner for each time you feed it.
-- **They stay:** an animal you have fed never leaves the world.
+- **They stay:** an animal you have fed never leaves the world by itself.
+- **They can be hunted:** see [Hunting and meat](Hunting-And-Meat.md). A pet can't be hurt.
 
 ## Fluffkin
+
+![A woolly white Fluffkin on the grass](images/fluffkin.jpg)
 
 Gives 2 [White Wool](Recipes.md#wool-and-dyes), for beds and rugs.
 
@@ -30,5 +35,6 @@ Feed it 3 times and it is your pet. You can have 3. Right click it to give it a 
 
 ## See also
 
+- [Hunting and meat](Hunting-And-Meat.md)
 - [Farming](Farming.md)
 - [Food](Food.md)

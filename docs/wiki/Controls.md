@@ -6,7 +6,7 @@ The same list is at the bottom of the menu (**Esc**).
 | --- | --- |
 | **W A S D**, or arrow up and down | Walk |
 | **Mouse**, or arrow left and right | Look. Click the world first |
-| **Space** | Jump, swim up, fly up |
+| **Space** | Jump, swim up, [climb out of water](Water-And-Boats.md#climbing-out), fly up |
 | **Shift** | Run. When flying: down |
 | **C** | Down, when flying |
 | **F**, or **Space** twice | Start and stop flying (creative) |
@@ -23,17 +23,20 @@ You walk 4.5 blocks a second, run 7.2 and fly 12. You step up onto a block by yo
 | **Hold right click with a bow** | Draw. Let go to shoot |
 | **Hold right click with a shield** | Block what comes from the front |
 | **1** to **9**, or the mouse wheel | Pick a square of the bar |
+| **Q** | Drop one of what you hold (survival). **Ctrl+Q** drops all of it |
 
 ## Windows
 
 | Key | What it does |
 | --- | --- |
 | **Tab** or **E** | The bag in survival, all blocks in creative |
-| **M** | The map |
+| **M** | The [map](Map-And-Compass.md). In survival you make one first |
 | **B** | Put a boat on the water (creative) |
 | **R** | The plant tray, when the Defense plants mod is on (creative) |
 | **Esc** or **P** | The menu |
 | **F11** | Full screen |
+
+How to move things with the mouse is under [Moving things](Bag-And-Stations.md#moving-things).
 
 ## Pip and chat
 

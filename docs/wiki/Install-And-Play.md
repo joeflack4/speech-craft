@@ -4,7 +4,7 @@ You can install Speech Craft on Windows, or play it in a browser.
 
 1. Download **SpeechCraft-Setup.exe** from the [latest release](https://github.com/joeflack4/speech-craft/releases/latest).
 2. Run it. It needs no administrator rights. It is not code-signed, so Windows SmartScreen may warn you: choose **More info**, then **Run anyway**.
-3. Start **Speech Craft** from the Desktop or the Start [menu](Settings.md).
+3. Start **Speech Craft** from the Desktop or the Start menu.
 
 The speech program comes with it, so holding **V** and [talking to Pip](Talking-To-Pip.md#talking-out-loud) works at once. The app starts in full screen. **F11** changes that, and the app remembers your choice.
 

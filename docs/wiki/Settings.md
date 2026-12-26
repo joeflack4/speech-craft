@@ -53,7 +53,7 @@ Music and sounds each have a switch and a volume. **How often** sets how much qu
 
 ## For the host
 
-The **Developer** section shows only for the person who runs the game. It has the tuning for a [raid](Enemy-Raid.md#tuning), for [creatures](Hostile-Creatures.md#tuning) and for [Defense plants](Defense-Plants.md#tuning-for-the-host), [Pip](Pip.md)'s daily limit, and how Pip thinks:
+The **Developer** section shows only for the person who runs the game. It has buttons that call creatures and animals, a switch that gives [everyone the map](Map-And-Compass.md#each-character-their-own), a button that drops [upgraded tools](Upgraded-Tools.md), the tuning for a [raid](Enemy-Raid.md#tuning), for [creatures](Hostile-Creatures.md#tuning) and for [Defense plants](Defense-Plants.md#tuning-for-the-host), [Pip](Pip.md)'s daily limit, and how Pip thinks:
 
 | Setting | Choices |
 | --- | --- |

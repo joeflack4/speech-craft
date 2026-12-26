@@ -4,7 +4,7 @@ New worlds have places to come across. Apart from the small camp near the start,
 
 ## Village
 
-Coloured houses, gardens and lamps round a square. Every village has a name, such as Honeyfold, Puddleby, Bramblewick, Marigold Green, Dimpledale, Thistlecombe, Plum Hollow or Teacup Cross. No [hostile creatures](Hostile-Creatures.md) appear in it.
+Coloured houses, gardens and lamps round a square. Every village has a name, such as Honeyfold, Puddleby, Bramblewick, Marigold Green, Dimpledale, Thistlecombe, Plum Hollow or Teacup Cross. No [hostile creatures](Hostile-Creatures.md) appear in it. [Villagers](Villagers.md) live there, and tell you what is nearby.
 
 ## Camp
 

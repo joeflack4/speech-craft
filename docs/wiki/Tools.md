@@ -53,6 +53,8 @@ A tool breaks after its number of uses. The bar under it shows what is left, and
 | Shears | 2 Iron | Workbench | 1 heart | 200 |
 | [Bow](Weapons.md#bow) | 3 Stick, 3 Leaves | By hand | 1 heart | 200 |
 
+Wooden, stone and iron tools also come as +1 to +4, which creatures drop. See [Upgraded tools and drops](Upgraded-Tools.md).
+
 ## Special tools
 
 - **Breezestone** makes a pickaxe, an axe and a shovel. They are the fastest, and wear out soonest.
@@ -61,5 +63,6 @@ A tool breaks after its number of uses. The bar under it shows what is left, and
 ## See also
 
 - [Caves and ores](Caves-And-Ores.md)
+- [Upgraded tools and drops](Upgraded-Tools.md)
 - [Weapons](Weapons.md)
 - [Blocks](Blocks.md#digging-in-survival)

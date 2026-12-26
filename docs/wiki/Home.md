@@ -8,9 +8,9 @@ Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore
 
 - **[Getting started](Getting-Started.md):** [install or open it](Install-And-Play.md), [your first day](First-Day.md), [controls](Controls.md), [the tutorial](Tutorial.md), [settings](Settings.md)
 - **[The world](The-World.md):** [biomes](Biomes.md), [caves and ores](Caves-And-Ores.md), [water and boats](Water-And-Boats.md), [day, night and weather](Day-Night-And-Weather.md), [places to find](Places.md), [blocks](Blocks.md), [map and compass](Map-And-Compass.md)
-- **[Items and crafting](Items-And-Crafting.md):** [every recipe](Recipes.md), [bag, chests and stations](Bag-And-Stations.md), [tools](Tools.md), [weapons](Weapons.md), [armour and shield](Armour.md), [shaped blocks](Shaped-Blocks.md), [furniture](Furniture.md)
-- **[Survival](Survival.md):** [health and hunger](Health-And-Hunger.md), [food](Food.md), [farming](Farming.md), [fishing](Fishing.md), [beds and running out of hearts](Beds-And-Dying.md)
-- **[Creatures](Creatures.md):** [animals and pets](Animals-And-Pets.md), [hostile creatures](Hostile-Creatures.md), [enemy raid](Enemy-Raid.md)
+- **[Items and crafting](Items-And-Crafting.md):** [every recipe](Recipes.md), [bag, chests and stations](Bag-And-Stations.md), [tools](Tools.md), [upgraded tools](Upgraded-Tools.md), [weapons](Weapons.md), [armour and shield](Armour.md), [shaped blocks](Shaped-Blocks.md), [furniture](Furniture.md)
+- **[Survival](Survival.md):** [health and hunger](Health-And-Hunger.md), [food](Food.md), [hunting](Hunting-And-Meat.md), [farming](Farming.md), [fishing](Fishing.md), [beds and running out of hearts](Beds-And-Dying.md)
+- **[Creatures](Creatures.md):** [animals and pets](Animals-And-Pets.md), [villagers](Villagers.md), [hostile creatures](Hostile-Creatures.md), [enemy raid](Enemy-Raid.md)
 - **[Pip](Pip.md):** [talking to Pip](Talking-To-Pip.md), [what Pip can do](What-Pip-Can-Do.md), [Pip's gear and health](Pips-Gear-And-Health.md)
 - **[Characters](Characters.md):** your look, your name and what is kept with it
 - **[Worlds and playing together](Worlds-And-Multiplayer.md):** [making and keeping worlds](Making-Worlds.md), [playing with friends](Playing-With-Friends.md), [hosting](Hosting.md)
@@ -19,4 +19,15 @@ Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore
 
 ## Which version
 
-These pages describe Speech Craft **0.11.1**. The newest version is on the [releases page](https://github.com/joeflack4/speech-craft/releases/latest).
+These pages describe the newest version of the game. The web version at [jf4.dev/speech-craft](https://jf4.dev/speech-craft) gets it first, and the Windows app follows with the [next release](https://github.com/joeflack4/speech-craft/releases/latest).
+
+New since version 0.11.1:
+
+- A [map you make yourself](Map-And-Compass.md), with zoom, markers and a minimap
+- [Villagers](Villagers.md) in the villages
+- [Creatures by day and at night](Hostile-Creatures.md), with packs and leaders
+- [Upgraded tools](Upgraded-Tools.md) of +1 to +4, dropped by creatures
+- [Hunting and cooked meat](Hunting-And-Meat.md)
+- New ways to [move things in the bag and chests](Bag-And-Stations.md#moving-things), and labels that say what a thing does
+- [Climbing out of water](Water-And-Boats.md#climbing-out) with Space
+- [Create and play](Making-Worlds.md) in one press, and deleting and bringing back your own worlds

@@ -41,6 +41,14 @@ The [bag](Bag-And-Stations.md#bag) belongs to the [character's name](Characters.
 
 Worlds keep the land of the version that made them. A new world has the newest land.
 
+## M does not open the map
+
+In survival you have to make the map first, from 2 Planks and 1 Stick, and keep it in your bag. See [Map and compass](Map-And-Compass.md).
+
+## My world is not under My worlds
+
+The game knows your worlds by the browser or app you made them in. Look under **Other players' worlds**, or in **Deleted worlds**.
+
 ## Defense plants do nothing
 
 See [When something seems wrong](Defense-Plants.md#when-something-seems-wrong).

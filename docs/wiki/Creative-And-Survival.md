@@ -4,8 +4,10 @@
 | Breaking a block | At once | Takes time; a tool helps |
 | [Flying](Controls.md#moving-and-looking) | Yes, **F** | No |
 | Hearts and hunger | You heal by yourself, no hunger | Yes |
-| [Hostile creatures](Hostile-Creatures.md) | None, unless you switch them on | At night and in the dark |
+| [Hostile creatures](Hostile-Creatures.md) | None, unless you switch them on | By day, and more at night |
 | Pip builds with | Anything | What is in your bag |
+| [Map](Map-And-Compass.md) | You always have it | You make one first |
+| [Animals](Animals-And-Pets.md) that are hunted | Leave nothing | Leave [meat](Hunting-And-Meat.md) |
 | Tab or E opens | All blocks | Your bag |
 
 ## Changing over
