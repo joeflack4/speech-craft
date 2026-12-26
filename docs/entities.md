@@ -158,6 +158,10 @@ A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop`
 - `raid-damage.ts` holds `state.broken` (saved in `world.json`): `breakBlock` moves a block from the world to the list and `mend` moves it back. Raids give no items. Code that changes what Pip built should call `mendObject` first, as the executor does.
 - `startRaid`, `stopRaid`, `repair` and `raiding` are exported for other features.
 
+## Villagers (`features/villagers.ts`)
+
+Numbers, looks and names are in the shared file. They are `neutral`, `safe` and not saved: the server makes the folk of a village (`folkOf`, `who`, the same for the same village) when a player is within `VILLAGERS.near` of it and takes them away past `gone`. They use `walkTo`, so they never open doors. A right click sends `villagers:say` (id, text, voice) to everybody near; `lines` has what can be said.
+
 ## Friendly animals (`features/animals.ts`)
 
 Fluffkins, butterbuns, tumblets and nuzzlets. Kinds, foods, gifts, limits, timers, Pip's two actions and "how do I tame a ...?" are in the shared file; a new animal is a line in `ANIMALS`, a model, and a call in `CALLS` (`sound-recipes.ts`).

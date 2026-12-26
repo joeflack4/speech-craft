@@ -122,6 +122,10 @@ New worlds have places to come across: old ruins, abandoned camps, mine tunnels 
 - **Boats.** 5 planks at a workbench. Right click water to put one down (creative: **B**), right click the boat to get in, W A S D to row, Shift to get out, left click an empty boat to pick it up. There is room for one friend.
 - **Fishing** (survival). A rod is 3 sticks and a white wool, at a workbench. Right click water, wait for the float to dip, and right click again. Cook the fish in a furnace.
 
+## Villagers
+
+A few villagers live in each village. They stroll about by day and stand by their doors at night (or go in, if a door is open). Right click one: they turn to you, make a voice of their own and say a line about their village or a place nearby. Nothing can hurt them, and they never open a door. They work offline; no model is asked.
+
 ## Caves and ores
 
 Under new worlds there are winding tunnels and large caverns. Some open on hillsides, so you can walk in without digging. It is dark down there: take torches.

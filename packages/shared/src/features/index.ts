@@ -25,3 +25,4 @@ export * from './find';
 export * from './fishing';
 export * from './preview';
 export * from './water';
+export * from './villagers';
