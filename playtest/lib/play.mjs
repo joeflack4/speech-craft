@@ -60,7 +60,7 @@ export async function dig(game, cell, at = middle(cell)) {
     await game.aim(at);
     await game.page.mouse.down();
     try {
-      await game.waitFor(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z) === 0, cell, 12000);
+      await game.waitFor(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z) === 0, cell, 20000);
     } finally {
       await game.page.mouse.up();
     }
@@ -74,7 +74,7 @@ export async function dig(game, cell, at = middle(cell)) {
 /** Clicks a recipe in the open bag or workbench. Shift makes as many as there is stuff for. */
 export async function craft(game, id, all = false) {
   const button = game.page.locator(`#bag [data-recipe="${id}"]`);
-  await button.scrollIntoViewIfNeeded();
+  // A click scrolls there itself, and tries again if the book is drawn anew meanwhile.
   await button.click({ modifiers: all ? ['Shift'] : [] });
   await sleep(350);
 }

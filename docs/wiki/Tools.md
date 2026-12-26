@@ -6,18 +6,18 @@ A tool digs its own kind of block faster than a hand, and some ores need a good 
 | Axe | Wood and things made of it |
 | Shovel | Grass, Dirt, Sand, Snow, Mud |
 | Hoe | Right click the ground to till [a field](Farming.md) |
-| Shears | Leaves: 5 times faster, and always the leaves themselves |
+| Shears | Leaves and wool, and always the leaves themselves |
 
 ## Materials
 
 | Material | Speed | Uses | Extra damage | Head material |
 | --- | --- | --- | --- | --- |
-| Wooden | 2 times a hand | 60 | +0.5 hearts | Planks |
-| Stone | 4 times a hand | 130 | +1 heart | Cobblestone |
-| [Iron](Caves-And-Ores.md#iron) | 6 times a hand | 250 | +1.5 hearts | Iron |
-| [Diamond](Caves-And-Ores.md#diamond) | 8 times a hand | 600 | +2 hearts | Diamond |
-| [Breezestone](Caves-And-Ores.md#breezestone) | 12 times a hand | 45 | +1 heart | Breezestone |
-| [Lanternstone](Caves-And-Ores.md#lanternstone) | 4 times a hand | 180 | +1 heart | Lanternstone |
+| Wooden | 1 | 60 | +0.5 hearts | Planks |
+| Stone | 2 times wood | 130 | +1 heart | Cobblestone |
+| [Iron](Caves-And-Ores.md#iron) | 3 times wood | 250 | +1.5 hearts | Iron |
+| [Diamond](Caves-And-Ores.md#diamond) | 4 times wood | 600 | +2 hearts | Diamond |
+| [Breezestone](Caves-And-Ores.md#breezestone) | 6 times wood | 45 | +1 heart | Breezestone |
+| [Lanternstone](Caves-And-Ores.md#lanternstone) | 2 times wood | 180 | +1 heart | Lanternstone |
 
 A tool breaks after its number of uses. The bar under it shows what is left, and you are warned before it breaks. **Tools wear out** in the [menu](Settings.md#for-the-whole-world) switches that off.
 

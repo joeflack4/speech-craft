@@ -40,7 +40,7 @@ This path was played in a new Survival world, starting with an empty bag. All si
 | **Dirt** | 2 | Under the grass |
 | **Cobblestone** | 2 | Dig stone with a pickaxe, about 4 blocks down |
 
-Hold the left mouse button on leaves until they break: about a third of a second each by hand. About 9 in 10 give Leaves. The others give [Berries](Food.md) or an Apple, so reckon on digging 40 to 45. Now and then you get a sapling as well.
+Hold the left mouse button on leaves until they break: about 3 seconds each by hand, and a moment with [shears](Tools.md). About 9 in 10 give Leaves. The others give [Berries](Food.md) or an Apple, so reckon on digging 40 to 45. Now and then you get a sapling as well.
 
 You need a [pickaxe](Tools.md) for the Cobblestone. Press **Tab** and make 12 Planks from 3 Wood Logs, 4 Sticks from 2 Planks, and a Wooden pickaxe from 3 Planks and 2 Sticks. Keep 2 Wood Logs, 2 Sticks and 6 Planks for the plants.
 

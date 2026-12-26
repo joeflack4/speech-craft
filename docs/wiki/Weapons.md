@@ -1,6 +1,8 @@
 ## Swords
 
-A bare hand takes 1 heart. How much a sword takes, what it is made of and how long it lasts is in the table of [all tools](Tools.md#all-tools). An [axe](Tools.md) also hits hard.
+Use a sword on [hostile creatures](Hostile-Creatures.md): only swords and arrows do their full damage to them. Another tool, such as an axe or a shovel, does half, and a bare hand or anything else a third.
+
+A bare hand takes 1 heart from an animal. How much a sword takes, what it is made of and how long it lasts is in the table of [all tools](Tools.md#all-tools).
 
 After a hit, wait a moment: a blow is back at full strength after 0.7 seconds. The small bar under the crosshair shows it. [Upgraded swords](Upgraded-Tools.md) hit harder and are ready sooner.
 

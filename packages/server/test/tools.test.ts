@@ -75,6 +75,7 @@ describe('swinging', () => {
       const a = arena();
       if (item) a.give(item);
       const e = a.target([0.5, FLOOR + 1, -2]);
+      e.faction = 'friendly';
       const again = () => { e.pos = [0.5, FLOOR + 1, -2]; return hit(a, e); };
       expect(again()).toBe(full);
       a.run(0.4);
@@ -96,6 +97,16 @@ describe('swinging', () => {
     expect(strike()).toBe(9);
     e.faction = 'friendly';
     expect(strike()).toBe(6);
+  });
+
+  it('takes two times as many blows to a monster with a tool, and three times with a hand or anything else', () => {
+    for (const [item, damage] of [['wooden_sword', 5], ['wooden_axe', 2], ['wooden_shovel', 1.5], ['dirt', 0.67], ['bow', 0.67], ['', 0.67]] as const) {
+      const a = arena();
+      if (item) a.give(item);
+      const e = a.target([0.5, FLOOR + 1, -2]);
+      expect(e.faction).toBe('hostile');
+      expect(hit(a, e), item || 'a hand').toBeCloseTo(damage);
+    }
   });
 
   it('leaves creative as it was', () => {

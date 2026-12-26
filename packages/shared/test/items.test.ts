@@ -19,10 +19,21 @@ describe('blocks', () => {
 
 describe('digging', () => {
   it('is faster with the right tool only', () => {
-    expect(digSeconds(B.stone)).toBe(5);
+    expect(digSeconds(B.stone)).toBe(7.5);
     expect(digSeconds(B.stone, pick(1))).toBe(2.5);
     expect(digSeconds(B.log, pick(4))).toBe(digSeconds(B.log));
     expect(digSeconds(B.water)).toBe(Infinity);
+  });
+  it('takes at least ten swings of 0.3 seconds without the right tool', () => {
+    for (const b of BLOCK_LIST) {
+      if (!b.dig?.tool || b.dig.seconds === Infinity) continue;
+      for (const held of [undefined, itemDef('dirt'), itemDef('iron_hoe')]) {
+        expect(digSeconds(b.id, held), b.key).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(digSeconds(B.dirt, itemDef('wooden_shovel'))).toBeCloseTo(0.375);
+    // Nothing is meant for these.
+    expect([digSeconds(B.flower), digSeconds(B.glass)]).toEqual([0.05, 0.5]);
   });
   it('drops things, if the tool is good enough', () => {
     expect(blockDrops(B.stone)).toEqual([]);

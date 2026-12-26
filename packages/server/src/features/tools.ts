@@ -3,7 +3,7 @@
  * what it is doing.
  */
 import {
-  ARROW, ARROW_GRAVITY, KINDS, LEVELS, MIN_DRAW, blockItem, bowShot, forwardFromYaw, isBlockId, itemDef, swingDamage, upgradedId,
+  ARROW, ARROW_GRAVITY, KINDS, LEVELS, MIN_DRAW, blockItem, bowShot, forwardFromYaw, isBlockId, itemDef, swingDamage, upgradedId, weaponShare,
   type HandKind, type Vec3,
 } from '@speech-craft/shared';
 import { timeName } from '../context';
@@ -107,7 +107,9 @@ registerSystem({
     const tool = itemDef(inHand(game, player))?.tool;
     const extra = night ? tool?.nightDamage ?? 0 : 0;
     // Ticks are coarse, so allow one.
-    return swingDamage(amount + extra, since + 1 / 15, tool);
+    const full = swingDamage(amount + extra, since + 1 / 15, tool);
+    // Monsters shrug off what isn't a weapon.
+    return entity.faction === 'hostile' ? Math.max(0.1, Math.round(full * weaponShare(tool) * 100) / 100) : full;
   },
   edited(game, player) {
     // Creative breaks and places at a click.

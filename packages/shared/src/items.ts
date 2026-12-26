@@ -6,7 +6,7 @@ import { modOn, type WorldSettings } from './world-settings';
 export interface Tool {
   kind: ToolKind;
   tier: Tier;
-  /** Times faster than a hand on the right blocks. */
+  /** How many times faster than a block's own seconds, on the right blocks. */
   speed: number;
   /** Damage of a hit. A hand does 2. */
   damage: number;
@@ -67,10 +67,18 @@ export interface Stack { item: string; count: number; used?: number }
 
 const rightTool = (block: number, held?: ItemDef): boolean => !!BLOCKS[block]?.dig?.tool && held?.tool?.kind === BLOCKS[block].dig!.tool;
 
+/**
+ * Without the tool a block is meant for, it takes this many times its own seconds, and never fewer than this many: ten
+ * swings (a swing is 0.3 seconds). What no tool is meant for, such as a torch or glass, takes its own.
+ */
+export const WRONG_TOOL = { times: 1.5, least: 3 };
+
 /** Seconds to break a block in survival. Infinity if it can't be broken. */
 export function digSeconds(block: number, held?: ItemDef): number {
-  const seconds = BLOCKS[block]?.dig?.seconds ?? 1;
-  return rightTool(block, held) ? seconds / held!.tool!.speed : seconds;
+  const { seconds, tool } = BLOCKS[block]?.dig ?? { seconds: 1 };
+  if (rightTool(block, held)) return seconds / held!.tool!.speed;
+  if (!tool) return seconds;
+  return Math.max(WRONG_TOOL.least, seconds * WRONG_TOOL.times);
 }
 
 /** What breaking a block gives, which is nothing if it needs a better tool. */
