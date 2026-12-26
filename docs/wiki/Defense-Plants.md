@@ -122,7 +122,7 @@ It does nothing but stand there, and it takes ten times as many hits as a Bangle
 
 2 Glimmerdew, 2 Dirt. 7 hearts. Grows in 4 seconds.
 
-Creatures within 2.2 blocks of it go at less than half their speed (40%). You walk over it as usual. Put it where Breezebells and Pinchferns can reach.
+Creatures within 2.2 blocks of it go at less than half their speed (40%). You walk over it as usual. When you are not near, they stop to hit it, so put it where Breezebells and Pinchferns can reach.
 
 ## Pinchfern
 
