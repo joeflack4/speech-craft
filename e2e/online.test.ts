@@ -108,7 +108,8 @@ describe.skipIf(!!REMOTE)('the app and the web version', () => {
     const mine = page.locator('#onlineworlds button.on', { hasText: 'Ann online' });
     await mine.waitFor();
     expect(await page.locator('#worlds button.on').count()).toBe(0);
-    expect(await mine.textContent()).toMatch(/1 playing now/);
+    // She left at once: a place that is kept would count for thirty seconds.
+    await expect.poll(async () => { await page.click('#onlinerefresh'); return mine.textContent(); }, { timeout: 10_000, interval: 500 }).toMatch(/online1 playing now/);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }) + document.cookie)).not.toMatch(/made-?up-?invite/i);
     await page.click('#onlineforget');
     await page.click('#onlineforget');
@@ -122,6 +123,7 @@ describe.skipIf(!!REMOTE)('the app and the web version', () => {
   });
 
   it('says so when the online game is away, and the worlds here still open; and is gone with the friends switch', async () => {
+    await fetch(`${app.url}/api/online/code`, { method: 'DELETE' });
     const ann = await table.open('Ann', app.url);
     const { page } = ann;
     await page.click('#onlineopen');

@@ -367,28 +367,30 @@ describe('the app and the web version in one world', () => {
     const [x, y, z] = ann.welcome.spawn;
     ann.moveTo([x, y, z]);
     ben.moveTo([x, y, z - 1], Math.PI);
-    // Those who just came in are safe for a moment.
-    await sleep(3500);
-    const hit = (one: Bot, other: Bot) => one.send({ type: 'feature', name: 'friendly-fire:hit', data: { id: other.id } });
-    for (const [one, other] of [[ann, ben], [ben, ann]] as const) {
-      hit(one, other);
-      expect(await other.next('player_damage', (m) => m.id === other.id)).toMatchObject({ cause: `${one.name}'s blow` });
-    }
+    /** Swings until a blow lands, up to `tries` times: those who just came in are safe for a moment of the game's own time. */
+    const strikes = async (one: Bot, other: Bot, tries: number) => {
+      other.messages.length = 0;
+      for (let i = 0; i < tries; i++) {
+        one.send({ type: 'feature', name: 'friendly-fire:hit', data: { id: other.id } });
+        await one.barrier();
+        await other.barrier();
+        const blow = other.messages.find((m) => m.type === 'player_damage' && m.id === other.id && m.cause === `${one.name}'s blow`);
+        if (blow) return true;
+        await sleep(700);
+      }
+      return false;
+    };
+    expect(await strikes(ann, ben, 25)).toBe(true);
+    expect(await strikes(ben, ann, 25)).toBe(true);
     // Switched off from the app, and on again from the web.
     for (const [one, other, on] of [[ann, ben, false], [ben, ann, true]] as const) {
+      other.messages.length = 0;
       one.send({ type: 'settings', patch: { features: { [FRIENDLY_FIRE]: { on } } } });
       expect((await other.next('settings')).settings.features[FRIENDLY_FIRE]).toMatchObject({ on });
-      await one.next('settings');
-      await sleep(700);
-      for (const [a, b] of [[ann, ben], [ben, ann]] as const) {
-        b.messages.length = 0;
-        hit(a, b);
-        await a.barrier();
-        await b.barrier();
-        expect(b.messages.some((m) => m.type === 'player_damage' && m.id === b.id), `${a.name} hits ${b.name}, switch ${on}`).toBe(on);
-      }
+      expect(await strikes(ann, ben, on ? 25 : 3), `app to web, switch ${on}`).toBe(on);
+      expect(await strikes(ben, ann, on ? 25 : 3), `web to app, switch ${on}`).toBe(on);
     }
-  });
+  }, 60_000);
 
   it('worlds made, renamed, deleted and brought back in the app are those of the web, with who made them', async () => {
     const { app, far, viaApp } = await both();
@@ -500,7 +502,8 @@ describe('coming back online', () => {
     ann.send({ type: 'feature', name: 'survival:dig', data: { block: [x, y - 1, z], slot: 0 } });
     await sleep(digSeconds(ann.world.getBlock(x, y - 1, z)) * 1000 + 100);
     ann.break(x, y - 1, z);
-    await vi.waitFor(() => expect(bagOf(ann)).toHaveLength(1), { timeout: 5000 });
+    // A seed may come with the dirt.
+    await vi.waitFor(() => expect(bagOf(ann)).toContainEqual({ item: 'dirt', count: 1 }), { timeout: 5000 });
     ann.moveTo([x + 2.5, y, z + 0.5], 1);
     await ben.next('player_state', (m) => m.id === ann.id);
     const bag = bagOf(ann);
