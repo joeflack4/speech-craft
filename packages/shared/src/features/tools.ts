@@ -2,7 +2,7 @@
 import { BLOCKS, type Tier } from '../blocks';
 import { registerRecipe } from '../crafting';
 import { registerEntityKind } from '../entities';
-import { blockDrops, registerItem, type ItemDef } from '../items';
+import { blockDrops, registerItem, type ItemDef, type Tool } from '../items';
 import { registerFeatureSettings } from '../world-settings';
 
 export type HandKind = 'pickaxe' | 'axe' | 'shovel' | 'sword' | 'hoe';
@@ -84,10 +84,15 @@ export function toolDrops(block: number, held: ItemDef | undefined, roll: number
 
 /** Seconds for a swing to be ready again. */
 export const RECHARGE = 0.7;
-/** A full swing does full damage and a quicker one less, so clicking fast never pays. In halves of a point. */
-export function swingDamage(damage: number, since: number): number {
-  const ready = Math.min(1, Math.max(0, since / RECHARGE));
-  return Math.max(0.5, Math.round(damage * (0.2 + 0.8 * ready * ready) * 2) / 2);
+/**
+ * A full swing does full damage and a quicker one less, so clicking fast never pays. In halves of a point. An upgraded
+ * tool recharges faster, and its share is added after the rounding, so that no level comes out the same as the one below.
+ */
+export function swingDamage(damage: number, since: number, tool?: Tool): number {
+  const boost = tool?.boost ?? 1;
+  const ready = Math.min(1, Math.max(0, (since * (tool?.haste ?? 1)) / RECHARGE));
+  const plain = Math.max(0.5, Math.round((damage / boost) * (0.2 + 0.8 * ready * ready) * 2) / 2);
+  return Math.round(plain * boost * 100) / 100;
 }
 
 // ---------- the bow ----------

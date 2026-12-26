@@ -4,7 +4,7 @@
  */
 import { isWet,
   calmAt, BLOCKS, CREATIVE_NIGHT, CREATURES, DUSTNIP, NIGHTS, SPORE, WORLD_LIMIT, DAY_SECONDS, creature, forwardFromYaw, isSolid,
-  type Creature, type CreatureOptions, type Stack, type Vec3, isLeaves, isLog,
+  type Creature, type CreatureOptions, type Stack, type Vec3, isLeaves, isLog, ALSO_DROPS, dropMaterial, rareDrop,
 } from '@speech-craft/shared';
 import { step, standAt, walkTo } from '../creature-path';
 import { isCovered, isDark, isNight, sunIsUp } from '../darkness';
@@ -265,8 +265,12 @@ for (const c of CREATURES) {
     },
     died(e, game, by) {
       if (mindOf(e).noDrops) return;
-      const { item, min, max } = c.drop;
-      loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, !!(by.player || by.entity?.def.planted));
+      const won = !!(by.player || by.entity?.def.planted);
+      for (const { item, min, max } of [c.drop, ...(ALSO_DROPS[c.kind] ?? [])]) {
+        loot(game, [...e.pos], { item, count: min + Math.floor(dice.roll() * (max - min + 1)) }, won);
+      }
+      const rare = rareDrop(dropMaterial(c.kind, c.strength), dice.roll);
+      if (rare) loot(game, [...e.pos], { item: rare, count: 1 }, won);
     },
   });
 }

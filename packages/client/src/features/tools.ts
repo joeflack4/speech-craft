@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import {
   ARROW, B, BLOCKS, KINDS, TOOL_MATERIALS, MIN_DRAW, RECHARGE, allItems, blockItem, bowShot, canOpen, itemDef, writeLook, type ItemDef,
+  type Level,
 } from '@speech-craft/shared';
-import { registerClientFeature, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
+import { registerClientFeature, registerDeveloperSection, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { blockCube, makeHand } from '../hand';
 import { css, itemIcon, registerItemIcon } from '../item-icons';
-import { para, settingControls, withInfo } from '../menu';
+import { buttonControl, note, para, rowOf, settingControls, withInfo } from '../menu';
 import { CellLight } from '../light';
 import { hands } from '../remote';
 import { bagCount, held, select, usableBlocks } from './survival';
@@ -54,16 +55,21 @@ const SHAPES: Record<string, { grip: number; head: Dots; light: Dots }> = {
   },
 };
 
+/** Each level's colour. Its number is also shown by as many tally marks, for those who can't tell the colours apart. */
+const LEVEL_COLOURS: Record<Level, string> = { 1: '#6fe07a', 2: '#4fb4ff', 3: '#cd85ff', 4: '#ffc93a' };
+/** Where the tally marks sit, below and beside every shape. The thing in your hand leaves them out. */
+const tally = (x: number, y: number) => x >= 8 && y >= 13;
+
 /** A dark edge round everything drawn, so shapes read against any slot. */
-function outline(ctx: CanvasRenderingContext2D): void {
+function outline(ctx: CanvasRenderingContext2D, colour = INK): void {
   const { data } = ctx.getImageData(0, 0, 16, 16);
   const solid = (x: number, y: number) => x >= 0 && x < 16 && y >= 0 && y < 16 && data[(y * 16 + x) * 4 + 3] > 0;
-  painter(ctx)(INK, area(0, 0, 16, 16).filter(([x, y]) => !solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))));
+  painter(ctx)(colour, area(0, 0, 16, 16).filter(([x, y]) => !solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))));
 }
 
 function paintTool(ctx: CanvasRenderingContext2D, item: ItemDef): void {
   const px = painter(ctx);
-  const { kind, material } = item.tool!;
+  const { kind, material, level } = item.tool!;
   const m = TOOL_MATERIALS.find((x) => x.id === material)!;
   const shape = SHAPES[kind];
   px(WOOD, [...line(2, 13, 1, -1, shape.grip), ...line(2, 12, 1, -1, shape.grip - 1)]);
@@ -76,7 +82,18 @@ function paintTool(ctx: CanvasRenderingContext2D, item: ItemDef): void {
   if (material === 'diamond') marks('#ffffff', 7, 3);
   if (material === 'breezestone') marks('#ffffff', 3, 1);
   if (material === 'lanternstone') marks('#fff6a0', 4, 2);
-  outline(ctx);
+  if (level) {
+    const colour = LEVEL_COLOURS[level as Level];
+    // A bright edge, and a soft glow round that.
+    outline(ctx, colour);
+    ctx.globalAlpha = 0.35;
+    outline(ctx, colour);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < level; i++) {
+      ctx.clearRect(14 - 2 * i, 13, 2, 3);
+      px(colour, area(15 - 2 * i, 13, 1, 3));
+    }
+  } else outline(ctx);
   // Glints of light round a glowing one, and lines of wind behind a quick one.
   if (material === 'lanternstone') px('#fff6a0', [[1, 3], [3, 1], [1, 1], [14, 13], [12, 14], [14, 11]]);
   if (material === 'breezestone') px('#ffffff', [...line(10, 11, 1, 0, 5), ...line(11, 13, 1, 0, 3)]);
@@ -131,7 +148,8 @@ export function model(id: string): THREE.Object3D | null {
       object = blockCube(item.block!);
     } else {
       const { data } = itemIcon(id).getContext('2d')!.getImageData(0, 0, 16, 16);
-      const solid = area(0, 0, 16, 16).filter(([x, y]) => data[(y * 16 + x) * 4 + 3] > 100);
+      const marked = item.tool?.level;
+      const solid = area(0, 0, 16, 16).filter(([x, y]) => data[(y * 16 + x) * 4 + 3] > 100 && !(marked && tally(x, y)));
       const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1 / 16, 1 / 16, 1 / 12), new THREE.MeshLambertMaterial({ userData: { shared: true } }), solid.length);
       const at = new THREE.Matrix4();
       const colour = new THREE.Color();
@@ -337,7 +355,7 @@ registerClientFeature({
     }
     poseOwn(game, dt);
     poseOthers();
-    const ready = drawing ? bowShot(seconds() - drawing).power : (seconds() - hitAt) / RECHARGE;
+    const ready = drawing ? bowShot(seconds() - drawing).power : (seconds() - hitAt) * ((survival(game) && itemDef(held(game)?.item ?? '')?.tool?.haste) || 1) / RECHARGE;
     charge.hidden = !survival(game) || (!drawing && ready >= 1);
     charge.classList.toggle('full', ready >= 1);
     (charge.firstChild as HTMLElement).style.width = `${Math.min(1, ready) * 100}%`;
@@ -384,5 +402,15 @@ registerMenuSection({
       para('**On:** in survival, each tool and weapon lasts for a number of uses and then breaks. A bar under it shows how much is left, and you get a warning before it breaks. Better materials last longer.'),
       para('**Off:** tools last forever. Good for younger players.'),
     ])));
+  },
+});
+
+registerDeveloperSection({
+  id: 'tools', title: 'Upgraded tools', order: 30,
+  render(root, game) {
+    root.append(
+      note('Drops one tool of each level, +1 to +4, in front of you. Only survival players can pick them up.'),
+      rowOf(buttonControl('Drop upgraded tools', () => game.tell('tools:drop_upgrades'))),
+    );
   },
 });
