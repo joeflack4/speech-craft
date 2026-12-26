@@ -95,6 +95,13 @@ export function swingDamage(damage: number, since: number, tool?: Tool): number 
   return Math.round(plain * boost * 100) / 100;
 }
 
+/** How much of a blow a monster feels: all of it from a weapon, half from any other tool, a third from a hand or anything else. */
+export const NOT_A_WEAPON = { tool: 1 / 2, hand: 1 / 3 };
+export function weaponShare(tool?: Tool): number {
+  if (tool?.kind === 'sword') return 1;
+  return tool && tool.kind in KINDS ? NOT_A_WEAPON.tool : NOT_A_WEAPON.hand;
+}
+
 // ---------- the bow ----------
 
 export const ARROW = 'arrow';

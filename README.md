@@ -224,7 +224,7 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 
 Every one comes from the table in `packages/shared/src/features/tools.ts`. **Wood** ones are made by hand (so is the first stone pickaxe); the rest need a workbench.
 
-| Material | Speed (hand is 1) | Uses | Pickaxe can mine | Sword / axe / pickaxe / shovel damage |
+| Material | Speed (times the block's own) | Uses | Pickaxe can mine | Sword / axe / pickaxe / shovel damage |
 | --- | --- | --- | --- | --- |
 | Wood | 2 | 60 | Stone, coal | 5 / 4 / 3 / 3 |
 | Stone | 4 | 130 | and iron, lanternstone | 6 / 5 / 4 / 4 |
@@ -235,7 +235,9 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 
 - Each step up is better at everything. Breezestone is the fastest there is and wears out soon. A lanternstone pickaxe finds one more in an ore about one time in three; a lanternstone sword does 3 more to hostile creatures at night.
 - **Upgraded tools:** wooden, stone and iron tools also come as **+1** to **+4**. They can't be made, only won from creatures. Each step does 10% more than the plain tool to creatures and blocks and lasts 10% longer (so +4 is 40% more). From +2 they are also quicker to dig with and to swing again: +2 15%, +3 25%, +4 35%. Each has its level's colour (green, blue, purple, gold) and that many marks.
-- **Shears** (2 iron) take leaves and wool five times faster, and leaves always come away whole.
+- **Shears** (2 iron) make quick work of leaves and wool, and leaves always come away whole.
+- **Without the right tool** a block takes one and a half times its own time, and never less than 3 seconds, which is 10 swings (`WRONG_TOOL` in `packages/shared/src/items.ts`). What no tool is meant for, such as glass, torches and beds, comes away as before.
+- **Monsters** feel all of a sword's blow or an arrow, half of any other tool's, and a third of a hand's or anything else's (`NOT_A_WEAPON`). Animals feel all of it.
 - **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
 - **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
 - **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
@@ -278,12 +280,12 @@ Hold their food to lead them, into a fenced pen for example. Feed two of a kind 
 
 In survival, creatures come by day, and three times as often at night. They can hurt you, and you can fight back with your hands, a tool, a sword or a bow. Before each attack a yellow **!** appears and by day the eyes glow orange: step back, or hit a small one to stop it.
 
-| Creature | What it does | Hearts it takes | Hits from a hand (2 each) | Leaves you | From night |
+| Creature | What it does | Hearts it takes | Hits from a hand | Leaves you | From night |
 | --- | --- | --- | --- | --- | --- |
-| Mossling | A mossy stump that chases you | 1.5 | 6 | Berries | 1 |
-| Dustnip | Little fast dust fluffs | 0.5 | 2 | Goldtuft seeds | 1 |
-| Glumcap | A sulky mushroom that lobs glowing spores and backs away | 1.5 | 5 | A glowcap (2 and a stick make a lamp) and moonroot seeds | 3 |
-| Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Apples | 4 |
+| Mossling | A mossy stump that chases you | 1.5 | 18 | Berries | 1 |
+| Dustnip | Little fast dust fluffs | 0.5 | 6 | Goldtuft seeds | 1 |
+| Glumcap | A sulky mushroom that lobs glowing spores and backs away | 1.5 | 15 | A glowcap (2 and a stick make a lamp) and moonroot seeds | 3 |
+| Grumblestone | A slow walking boulder that hits hard | 3 | 45 | Apples | 4 |
 
 - Now and then one also leaves an upgraded tool, any kind alike: **+1** one time in 10, **+2** in 100, **+3** in 1,000, **+4** in 10,000. Dustnips and mosslings leave wooden ones, glumcaps stone, grumblestones iron. Raiders leave nothing, and diamond tools never come this way.
 - The first nights are gentle: two at most near you to begin with, six from the fourth night. By day the most is a third of that (at least one): after dawn the extra ones lose interest in you and slip away once out of sight. A "night" here is ten minutes of play in that world.

@@ -38,6 +38,10 @@ The player wiki is written in `docs/wiki/` and copied to the [GitHub wiki](https
 ## Working here
 
 - Run `npm run typecheck` and `AGENT=stub npm test` before you commit.
+- Where GitHub runs the tests is switchable ([docs/testing.md](docs/testing.md)). When Joe asks, flip it with
+  `npm run ci -- pr off|on` or `npm run ci -- main off|on`, and check with `npm run ci -- status`. For "only test on
+  main": `pr off`, `main on`. With pull request tests off, whoever merges first runs typecheck and the offline tests on
+  their own computer. The run before a deploy has no switch.
 - Finished, checked work is committed and pushed to `main` without asking. No Claude attribution in commits or pull requests.
 - Never print or commit secrets. `.env` is ignored by git.
 - The helper's models come from hosted services. Don't add a local model runner.

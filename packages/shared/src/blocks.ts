@@ -42,7 +42,7 @@ export type ToolKind = 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'shears' | 'sword'
 /** 0 is a bare hand, 1 wood, 2 stone, 3 iron, 4 diamond. */
 export type Tier = 0 | 1 | 2 | 3 | 4;
 export interface Dig {
-  /** Seconds by hand. Infinity can't be broken. */
+  /** Its own seconds, which the right tool divides by its speed and anything else makes longer (`digSeconds`). Infinity can't be broken. */
   seconds: number;
   /** The kind of tool that speeds it up. */
   tool?: ToolKind;
