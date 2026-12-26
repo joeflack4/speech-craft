@@ -104,7 +104,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
 | Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace (as does Esc) |
 | Q / Ctrl+Q | Drop one of what you hold, or the whole stack (survival). Walk over things to pick them up |
-| M | Your map |
+| M | Your map, over the whole screen (survival: once you have made one) |
 | B | Put a boat on the water you look at (creative) |
 | T or Enter | Type to Pip |
 | /say hello | Chat to other players |
@@ -118,7 +118,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 
 New worlds have places to come across: old ruins, abandoned camps, mine tunnels with a way back up, hidden rooms under a ring of stones with a ladder down, and friendly villages where nothing frightening appears. One little camp is a short walk from where you start. Their chests are filled the first time anyone opens them. Worlds made before keep their land as it was, without places.
 
-- **Map and compass.** **M** shows the land you have walked, your bed and the places you have found. The compass in the corner points to your bed, or to where you started.
+- **Map and compass.** In survival you make the map first: 2 planks and 1 stick in your bag. In creative you always have it. **M** shows all the land you have walked, however far, with your bed, the places you have found and your own markers. Drag to look around, zoom with the wheel or the buttons, and click to add a marker with a label, colour and picture (drag it to move it). Markers are yours alone. A minimap in the corner shows what is close, north up or turning with you. The compass, which everyone has, points to your bed, or to where you started.
 - **Ask Pip.** "Is there anything to find here?" or "where is the nearest village?" gives the way and roughly how far, for places within about 300 blocks. This works offline.
 - **Boats.** 5 planks at a workbench. Right click water to put one down (creative: **B**), right click the boat to get in, W A S D to row, Shift to get out, left click an empty boat to pick it up. There is room for one friend.
 - **Fishing** (survival). A rod is 3 sticks and a white wool, at a workbench. Right click water, wait for the float to dip, and right click again. Cook the fish in a furnace.

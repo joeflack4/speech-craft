@@ -49,7 +49,7 @@ Version 3 (`biomes.ts`) has more kinds of land, rivers, and its own woods, groun
 
 ## Map, boats and fishing
 
-`features/map.ts` keeps each player's walked chunks and found places by name (limits in `MAP`); `markFound` puts a place on one. `features/boats.ts`: a boat is a saved flying entity with `pick`, so it can be pointed at; its rower's game moves it and the server checks each move with `boatFits`. `features/fishing.ts` keeps each line, when it bites and whether the pull was in time.
+`features/map.ts` keeps each player's walked land, found places and markers by name (limits in `MAP`; the land is one bit for each chunk, by regions of 32 by 32); `markFound` puts a place on one, and `hasMap` says whether the map works for a player. On the client, `map-tiles.ts` paints the ground at several distances, `map-full.ts` is the whole-screen map and `map-mini.ts` the corner one. `features/boats.ts`: a boat is a saved flying entity with `pick`, so it can be pointed at; its rower's game moves it and the server checks each move with `boatFits`. `features/fishing.ts` keeps each line, when it bites and whether the pull was in time.
 
 ## Weather (`features/weather.ts`)
 
