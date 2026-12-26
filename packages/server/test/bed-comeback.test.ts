@@ -22,8 +22,9 @@ async function start() {
   let open = true;
   const close = async () => { if (open) { open = false; await server.close(); } };
   ends.push(close);
-  return { port: server.port, close };
+  return { port: server.port, rooms: server.rooms, close };
 }
+type Server = Awaited<ReturnType<typeof start>>;
 /** A friend with the invite code; with `owner`, the person who runs the server, who may change the mode. */
 async function enter(port: number, name: string, owner = false) {
   const post = async (path: string, code: string) => {
@@ -39,19 +40,23 @@ async function enter(port: number, name: string, owner = false) {
 const move = (bot: Bot, pos: Vec3) => bot.send({ type: 'state', pos, yaw: 0, pitch: 0 });
 const hint = (bot: Bot, text: RegExp) => bot.next('feature', (m) => m.name === 'survival:hint' && text.test(String(m.data)));
 
+/** Seconds of the world itself. On a busy computer its beats come late, and it runs slower than a watch. */
+const worldTime = (server: Server) => server.rooms.get('main')!.game.clock;
 /** Says where it is over and over, as the game does; falls are only judged when a position arrives. */
-async function stay(bot: Bot, pos: Vec3, ms: number) {
-  for (const until = Date.now() + ms; Date.now() < until; await sleep(100)) move(bot, [...pos]);
+async function stay(server: Server, bot: Bot, pos: Vec3, seconds: number) {
+  for (const until = worldTime(server) + seconds; worldTime(server) < until; await sleep(50)) move(bot, [...pos]);
 }
 
 /** Stands on the high ledge and lands on the floor, again and again until that is the end of them; then tries again. */
-async function dieAndComeBack(bot: Bot, x: number, floor: number, z: number): Promise<Vec3> {
+async function dieAndComeBack(server: Server, bot: Bot, x: number, floor: number, z: number): Promise<Vec3> {
   const dead = () => bot.messages.some((m) => m.type === 'player_death' && m.id === bot.id);
   bot.messages.length = 0;
-  // Four do when all goes well; on a busy computer a fall can be missed.
-  for (let falls = 0; falls < 12 && !dead(); falls++) {
-    await stay(bot, [x + 0.5, LEDGE + 1, z + 0.5], 2600);
-    await stay(bot, [x + 0.5, floor + 1, z + 0.5], 600);
+  // One heart left, so that the first fall is the last.
+  server.rooms.get('main')!.players.get(bot.id)!.vitals.hp = 2;
+  // A fall counts only after 2 seconds of the world's own time up there: whoever was just moved owes nothing.
+  for (let falls = 0; falls < 3 && !dead(); falls++) {
+    await stay(server, bot, [x + 0.5, LEDGE + 1, z + 0.5], 2.4);
+    await stay(server, bot, [x + 0.5, floor + 1, z + 0.5], 0.6);
   }
   await bot.next('player_death', (m) => m.id === bot.id);
   bot.send({ type: 'respawn' });
@@ -94,7 +99,7 @@ describe('a bed on a hosted world, in survival', () => {
     }
 
     const check = async (round: string) => {
-      const back = await Promise.all([dieAndComeBack(ana, beds[0][0] + 2, floor, beds[0][2]), dieAndComeBack(bo, beds[1][0] + 2, floor, beds[1][2])]);
+      const back = await Promise.all([dieAndComeBack(server, ana, beds[0][0] + 2, floor, beds[0][2]), dieAndComeBack(server, bo, beds[1][0] + 2, floor, beds[1][2])]);
       for (const [i, pos] of back.entries()) {
         expect(flat(pos, beds[i]), `${round}, player ${i + 1} at ${pos}`).toBeLessThan(2.3);
         expect(pos[1]).toBe(floor + 1);

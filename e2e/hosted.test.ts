@@ -117,14 +117,28 @@ describe.skipIf(!!REMOTE)('a hosted game', () => {
       await joined(cat);
 
       const [x, y, z] = (await position(cat)).map(Math.floor);
+      // A flower underfoot, as the land may have by itself: it goes into the bag before the ground is reached.
+      const mode = (to: string) => page.evaluate((m) => (window as any).speechcraft.game.send({ type: 'settings', patch: { mode: m } }), to);
+      await mode('creative');
+      await page.waitForFunction(() => (window as any).speechcraft.game.settings.mode === 'creative');
+      await page.evaluate(([a, b, c, block]) => (window as any).speechcraft.game.edit([a, b, c, block]), [x, y, z, B.flower]);
+      await mode('survival');
+      await page.waitForFunction(() => (window as any).speechcraft.game.settings.mode === 'survival');
       // Digs the ground underfoot as a player does: in survival an edit alone is refused.
       await page.evaluate(() => { (window as any).speechcraft.player.pitch = -1.55; });
+      const hole = [x, y - 1, z];
+      expect(await blockAt(cat, hole)).not.toBe(0);
       await page.mouse.move(320, 200);
       await page.mouse.down();
-      await expect.poll(() => hotbar(cat), { timeout: 30_000 }).not.toEqual([]);
+      await expect.poll(() => blockAt(cat, hole), { timeout: 60_000 }).toBe(0);
       await page.mouse.up();
-      const hole = [x, y - 1, z];
-      expect(await blockAt(cat, hole)).toBe(0);
+      await expect.poll(() => hotbar(cat), { timeout: 30_000 }).toContain('Dirt');
+      // Seeds found in the grass come in a message of their own, right after the dirt. The answer to a later question
+      // comes after both.
+      await page.evaluate(() => (window as any).speechcraft.game.send({ type: 'settings', patch: { peaceful: false } }));
+      await page.waitForFunction(() => (window as any).speechcraft.game.settings.peaceful === false);
+      await page.evaluate(() => (window as any).speechcraft.game.send({ type: 'settings', patch: { peaceful: true } }));
+      await page.waitForFunction(() => (window as any).speechcraft.game.settings.peaceful === true);
       const bag = await hotbar(cat);
 
       wire.cut();
