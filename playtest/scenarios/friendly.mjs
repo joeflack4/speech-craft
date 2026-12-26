@@ -17,7 +17,7 @@ export async function run() {
     world: {
       time: 0.4, blocks: lawn(7, 9), settings: { mode: 'survival', peaceful: true },
       // Not hungry enough to heal meanwhile.
-      players: { Builder: { bag: [['diamond_sword', 1]] }, Friend: { bag: [['apple', 2]], hunger: 7 } },
+      players: { Builder: { bag: [['diamond_sword', 1]] }, Friend: { bag: [['apple', 2]], hunger: 5 } },
     },
   });
   await host.say('Friendly fire: the one with the sword');
@@ -30,7 +30,7 @@ export async function run() {
 
   await friend.walkTo([X + 0.5, Z - 1.5], { near: 0.3 });
   await friend.aim([X + 0.5, Y + 1.4, Z + 0.5]);
-  await take(host, 'Diamond Sword');
+  await take(host, 'Diamond sword');
   await host.aim([X + 0.5, Y + 1.1, Z - 1.5]);
   // Past the safety of just having come in.
   await sleep(3500);
@@ -65,7 +65,12 @@ export async function run() {
   await host.closeMenu();
   await friend.need('The friend is told it is on again', () => document.body.textContent.includes('Friendly fire is on'), null, 8000);
   for (let i = 0; i < 4 && await hp(friend) > 0; i++) {
-    await host.aim(await friend.page.evaluate(() => { const [x, y, z] = window.speechcraft.player.pos; return [x, y + 1.1, z]; }));
+    // Each blow knocks them further off: after them.
+    const [x, y, z] = await friend.page.evaluate(() => window.speechcraft.player.pos);
+    await host.walkTo([x, z], { near: 2.5, timeout: 5000 });
+    // The quiet run's pointer wanders, and may have clicked another slot of the hotbar.
+    await take(host, 'Diamond sword');
+    await host.aim([x, y + 1.1, z]);
     await host.button('left');
     await sleep(1000);
   }
