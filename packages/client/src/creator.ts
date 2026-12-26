@@ -18,11 +18,11 @@ type Row = [part: LookPart, title: string, framing?: Framing, turn?: number];
 const SECTIONS: { title: string; rows: Row[] }[] = [
   { title: 'Face', rows: [['skin', 'Skin'], ['eyes', 'Eyes', 'eyes'], ['eyeColour', 'Eye colour'], ['mouth', 'Mouth', 'mouth'], ['cheeks', 'Cheeks', 'cheeks']] },
   { title: 'Hair', rows: [['hair', 'Style', 'head'], ['hairColour', 'Colour']] },
-  { title: 'Clothes', rows: [['outfit', 'Outfit', 'clothes'], ['colour', 'Main colour'], ['second', 'Second colour'], ['shoes', 'Shoes']] },
+  { title: 'Clothes', rows: [['body', 'Body', 'body'], ['outfit', 'Outfit', 'clothes'], ['colour', 'Main colour'], ['second', 'Second colour'], ['shoes', 'Shoes']] },
   { title: 'Extras', rows: [['hat', 'On the head', 'head'], ['glasses', 'Glasses', 'face'], ['neck', 'Round the neck', 'bust'], ['ears', 'Ears', 'face', -1.05], ['extra', 'Colour of the extras']] },
 ];
 /** What would be in the way in a picture of something else. */
-const PLAIN: Partial<Record<LookPart, Partial<Look>>> = { eyes: { glasses: 0, hat: 0 }, mouth: { glasses: 0 }, cheeks: { glasses: 0, hat: 0 }, hair: { hat: 0 }, glasses: { hat: 0 }, ears: { hat: 0, glasses: 0 }, neck: { hat: 0 } };
+const PLAIN: Partial<Record<LookPart, Partial<Look>>> = { body: { hair: 13, hat: 0, neck: 0 }, eyes: { glasses: 0, hat: 0 }, mouth: { glasses: 0 }, cheeks: { glasses: 0, hat: 0 }, hair: { hat: 0 }, glasses: { hat: 0 }, ears: { hat: 0, glasses: 0 }, neck: { hat: 0 } };
 
 export class Creator {
   private readonly dialog = el('dialog', { id: 'characters' });

@@ -8,7 +8,7 @@ You can have 5 characters, and swap at any time, also in the middle of a world.
 
 ![Making a character: the person on the left, faces and colours to choose from on the right](images/character-creator.jpg)
 
-Choose under **Face**, **Hair**, **Clothes** and **Extras**. Drag the picture to turn it. **Surprise me** makes up a look. A name has up to 20 letters.
+Choose under **Face**, **Hair**, **Clothes** and **Extras**. Drag the picture to turn it. **Surprise me** makes up a look. **Body**, under **Clothes**, changes only how wide the shoulders, waist and hips are: everybody is as tall and as fast, and can choose any hair, face and clothes. A name has up to 20 letters.
 
 | Part | Choices |
 | --- | --- |
@@ -19,6 +19,7 @@ Choose under **Face**, **Hair**, **Clothes** and **Extras**. Drag the picture to
 | Eye colour | Brown, Dark brown, Hazel, Green, Blue, Grey, Violet, Amber |
 | Mouth | Smile, Big smile, Small, Cat smile, Calm, Surprised |
 | Cheeks | Blush, Freckles, Blush and freckles, Plain |
+| Body | Even, Broad shoulders, Broad hips |
 | Outfit | T-shirt and shorts, Hoodie, Dungarees, Dress, Skirt and blouse, Raincoat, Striped jumper, Tunic, Cardigan, Tracksuit |
 | Main colour | Cream, Mustard, Terracotta, Berry, Rose, Lilac, Navy, Denim, Sky blue, Teal, Sage, Forest, Cocoa, Charcoal, Stone, White |
 | Second colour | Cream, Mustard, Terracotta, Berry, Rose, Lilac, Navy, Denim, Sky blue, Teal, Sage, Forest, Cocoa, Charcoal, Stone, White |

@@ -28,6 +28,22 @@ describe('how a player looks', () => {
     expect(readLook('5z')).toEqual({ ...STARTER, skin: 5 });
   });
 
+  it('reads what was saved before there was a body to choose as the even body', () => {
+    const old = writeLook(STARTER).slice(0, -1);
+    expect(old).toHaveLength(PART_NAMES.indexOf('body'));
+    expect(readLook(old)).toEqual(STARTER);
+    // Also where the rest is made up for somebody, and in somebody who has no look.
+    expect(readLook(old, lookFor('p3')).body).toBe(0);
+    for (let i = 0; i < 40; i++) expect(lookFor(`p${i}`).body).toBe(0);
+    for (let body = 0; body < LOOK_PARTS.body.length; body++) expect(readLook(writeLook({ ...STARTER, body }))).toEqual({ ...STARTER, body });
+    expect(readLook(`${old}z`).body).toBe(0);
+  });
+
+  it('may give any body to somebody who asks to be surprised', () => {
+    expect(randomLook(() => 0).body).toBe(0);
+    expect(randomLook(() => 0.999999999).body).toBe(LOOK_PARTS.body.length - 1);
+  });
+
   it('is always the same for the same id, and differs between ids', () => {
     expect(lookFor('p7')).toEqual(lookFor('p7'));
     const all = Array.from({ length: 40 }, (_, i) => lookFor(`p${i}`));

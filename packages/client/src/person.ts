@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { writeLook, type Look, type Vec3 } from '@speech-craft/shared';
 import { look as scenery } from './look';
-import { ARM, BONES, HEAD, PIVOTS, SHOULDER, makeShape, type Bone, type Colours, type Shape } from './person-shape';
+import { ARM, BONES, HEAD, PIVOTS, buildOf, makeShape, pivotsOf, type Bone, type Build, type Colours, type Shape } from './person-shape';
 
 /** A little brighter than the land, so that faces read. Copied for each person who stands in the world, to take the light there (light.ts). */
 const skin = new THREE.MeshLambertMaterial({ color: new THREE.Color(1.16, 1.15, 1.13), vertexColors: true, side: THREE.DoubleSide, userData: { shared: true } });
@@ -48,6 +48,7 @@ export class Person {
   private readonly bones: Record<Bone, THREE.Bone>;
   private readonly mesh: THREE.SkinnedMesh;
   private readonly bright: THREE.SkinnedMesh;
+  private readonly build: Build;
   private key = '';
   private worn: readonly string[] = [];
   private step = 0;
@@ -58,17 +59,20 @@ export class Person {
 
   /** `own` is for somebody whose colours are not in the lists; `name` then keeps their shape apart from others'. */
   constructor(readonly look: Look, private readonly own?: { name: string; colours: Colours; more?: (s: Shape) => void }) {
+    this.build = buildOf(look);
+    const pivots = pivotsOf(this.build);
     this.bones = Object.fromEntries(BONES.map((name) => [name, Object.assign(new THREE.Bone(), { name })])) as Record<Bone, THREE.Bone>;
     for (const name of BONES) {
       const on = name === 'eyes' || name === 'lids' ? this.bones.head : this.root;
-      const [x, y, z] = PIVOTS[name];
+      const [x, y, z] = pivots[name];
       const from = on === this.root ? [0, 0, 0] : PIVOTS.head;
       this.bones[name].position.set(x - from[0], y - from[1], z - from[2]);
       on.add(this.bones[name]);
     }
     this.body = this.bones.body;
     this.head = this.bones.head;
-    this.hands.forEach((hand, i) => hand.position.set(i ? REST[0] : -REST[0], REST[1], REST[2]));
+    const out = REST[0] + this.build.hand;
+    this.hands.forEach((hand, i) => hand.position.set(i ? out : -out, REST[1], REST[2]));
     this.root.add(...this.hands);
     this.root.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(BONES.map((name) => this.bones[name]));
@@ -141,15 +145,16 @@ export class Person {
     head.position.y = HEAD + bob + breath * 0.006;
     head.rotation.z = calm ? 0 : Math.sin(t * 0.53) * 0.022 + swing * 0.02;
 
+    const { hand: more, shoulder } = this.build;
     this.hands.forEach((hand, i) => {
       if (hand.userData.busy) return;
       const side = i ? 1 : -1;
       const to = i ? swing : -swing;
-      if (pose === 'sit') hand.position.set(side * 0.2, 0.55, -0.2);
-      else if (pose === 'lie') hand.position.set(side * 0.27, 0.53, -0.05);
-      else hand.position.set(side * (REST[0] + wide * 0.02 + breath * 0.003), REST[1] + Math.abs(to) * 0.05 + bob, REST[2] - to * 0.21);
+      if (pose === 'sit') hand.position.set(side * (0.2 + more), 0.55, -0.2);
+      else if (pose === 'lie') hand.position.set(side * (0.27 + more), 0.53, -0.05);
+      else hand.position.set(side * (REST[0] + more + wide * 0.02 + breath * 0.003), REST[1] + Math.abs(to) * 0.05 + bob, REST[2] - to * 0.21);
     });
-    for (const [bone, side] of [['armL', -1], ['armR', 1]] as const) this.bones[bone].position.set(side * SHOULDER[0], SHOULDER[1] + bob * 0.8, 0);
+    for (const [bone, side] of [['armL', -1], ['armR', 1]] as const) this.bones[bone].position.set(side * (PIVOTS.armR[0] + shoulder), PIVOTS.armR[1] + bob * 0.8, 0);
     this.reach();
     const every = this.beat * (calm ? 2 : 1);
     this.blink(pose === 'lie' || t % every > every - 0.13);

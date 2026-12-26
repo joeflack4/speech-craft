@@ -66,6 +66,49 @@ describe('the shape of a person', () => {
   });
 });
 
+describe('a body', () => {
+  /** How far out the trunk comes between two heights. */
+  const trunk = (s: Shape, low: number, top: number): number => Math.max(...Array.from({ length: s.count }, (_, i) => (s.bone[i] === 0 && s.pos[i * 3 + 1] >= low && s.pos[i * 3 + 1] <= top ? Math.abs(s.pos[i * 3]) : 0)));
+  const [even, broad, round] = [0, 1, 2].map((body) => makeShape({ ...STARTER, outfit: 0, body }).shape);
+
+  it('differs a little in width at the shoulders and hips', () => {
+    const shoulders = (s: Shape) => trunk(s, 0.8, 0.88);
+    const hips = (s: Shape) => trunk(s, 0.4, 0.5);
+    expect(shoulders(broad) / shoulders(even)).toBeGreaterThan(1.05);
+    expect(shoulders(round) / shoulders(even)).toBeLessThan(0.95);
+    expect(hips(round) / hips(even)).toBeGreaterThan(1.05);
+    expect(hips(broad) / hips(even)).toBeLessThan(0.97);
+    for (const s of [broad, round]) expect(Math.abs(size(s).max.x - size(even).max.x)).toBeLessThan(0.04);
+  });
+
+  it('is the same in height, head and everything that is drawn', () => {
+    for (const s of [broad, round]) {
+      expect(s.count).toBe(even.count);
+      s.pos.forEach((n, i) => { if (i % 3 || s.bone[Math.floor(i / 3)] === 1) expect(n).toBe(even.pos[i]); });
+    }
+  });
+
+  it('wears every outfit and armor', () => {
+    for (const body of [1, 2]) {
+      LOOK_PARTS.outfit.forEach((_, outfit) => {
+        for (const { id } of ARMOR_MATERIALS) {
+          const { shape, glow } = makeShape({ ...STARTER, outfit, body }, set(id));
+          expect([...shape.pos, ...shape.normal, ...glow.pos].every(Number.isFinite)).toBe(true);
+        }
+      });
+    }
+  });
+
+  it('has its arms and hands as far out as its shoulders and hips need', () => {
+    const people = [0, 1, 2].map((body) => new Person({ ...STARTER, body }));
+    for (const p of people) p.live(0.05, { speed: 0 });
+    const [a, b, c] = people.map((p) => p.hands[1].position.x);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeGreaterThan(a);
+    for (const p of people) p.dispose();
+  });
+});
+
 describe('a person', () => {
   it('shares a shape with those who look the same, and lets go of it with the last of them', () => {
     const before = shapesKept();
