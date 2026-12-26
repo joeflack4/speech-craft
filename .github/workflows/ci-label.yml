@@ -1,0 +1,12 @@
+# Adding the label run-tests to a pull request runs the tests although TESTS_ON_PR is off (docs/testing.md).
+# Later pushes to a labelled pull request are tested by ci.yml itself.
+name: CI by label
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  run-tests:
+    if: github.event.label.name == 'run-tests' && vars.TESTS_ON_PR == 'off'
+    uses: ./.github/workflows/ci.yml

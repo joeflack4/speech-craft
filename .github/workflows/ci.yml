@@ -1,14 +1,37 @@
-# Every test, on each push and pull request.
+# Every test, on each push and pull request, unless switched off with the repository variable TESTS_ON_PR or
+# TESTS_ON_MAIN (docs/testing.md). A run by hand, and the run a deploy asks for, have no switch.
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_call: # so a deploy can wait for it
+  workflow_call: # so a deploy, and the run-tests label, can ask for it
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  # A new test job needs the same two lines as `test`: `needs: switch` and its `if`.
+  switch:
+    name: ${{ (github.event_name == 'pull_request' && vars.TESTS_ON_PR == 'off' && !contains(github.event.pull_request.labels.*.name, 'run-tests') || github.event_name == 'push' && vars.TESTS_ON_MAIN == 'off') && 'Tests skipped by the switch' || 'Test switch is on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      run: ${{ steps.switch.outputs.run }}
+    steps:
+      - id: switch
+        env:
+          RUN: ${{ !(github.event_name == 'pull_request' && vars.TESTS_ON_PR == 'off' && !contains(github.event.pull_request.labels.*.name, 'run-tests') || github.event_name == 'push' && vars.TESTS_ON_MAIN == 'off') }}
+        run: |
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          if [ "$RUN" != true ]; then
+            message="Tests skipped by the switch (TESTS_ON_PR or TESTS_ON_MAIN is off). Nothing was tested."
+            echo "::notice title=Tests skipped::$message"
+            echo "$message" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   test:
+    needs: switch
+    if: needs.switch.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

@@ -57,41 +57,57 @@ jobs:
       - if: always()
         run: docker logs speech-craft || true
 
-  # The CI workflow (browser tests) must pass for this commit too, when the repo has one.
-  ci:
-    if: github.ref == 'refs/heads/main'
+  # A deploy needs the CI workflow (browser tests) passed for this commit. A passed run of the same commit is
+  # used; if there is none (it failed, or TESTS_ON_MAIN switched it off), the tests run here. No switch.
+  tested:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       actions: read
-      contents: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
     steps:
-      - name: Wait for CI on this commit
+      - id: look
+        name: Look for a passed CI run of this commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if ! gh api "repos/$REPO/contents/.github/workflows/ci.yml?ref=$SHA" --silent 2>/dev/null; then
-            echo "No ci.yml at this commit: nothing to wait for."; exit 0
-          fi
-          for i in $(seq 1 120); do
-            run="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
-            case "$run" in
-              "completed success") echo "CI passed."; exit 0 ;;
-              completed*) echo "::error::CI did not pass for this commit ($run)"; exit 1 ;;
-              # CI doesn't run for every commit (it may skip some paths). Give it 3 minutes to show up.
-              ""|"null null") if [ "$i" -gt 18 ]; then echo "CI has no run for this commit: not waiting."; exit 0; fi ;;
-            esac
+          passed=false
+          for _ in $(seq 1 120); do
+            # Not pull request runs: they test the commit merged with main.
+            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | "\(.id) \(.status) \(.conclusion)"' || true)"
+            running=false
+            while read -r id status conclusion; do
+              [ -n "$id" ] || continue
+              if [ "$status" != completed ]; then running=true; continue; fi
+              [ "$conclusion" = success ] || continue
+              # A run whose `test` job the switch skipped tested nothing.
+              count="$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "test" and .conclusion == "success")] | length' || echo 0)"
+              if [ "$count" -gt 0 ]; then passed=true; echo "CI run $id passed."; fi
+            done <<< "$runs"
+            if [ "$passed" = true ] || [ "$running" = false ]; then break; fi
             sleep 10
           done
-          echo "::error::CI was still running after 20 minutes"; exit 1
+          if [ "$passed" = false ]; then echo "No passed CI run of this commit: testing it now."; fi
+          echo "passed=$passed" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: tested
+    if: needs.tested.outputs.passed == 'false'
+    uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: [container, ci]
+    needs: [container, tested, ci]
     # Only when asked (gh workflow run deploy.yml), never on a push: a deploy starts a new copy while players
     # may still be on the old one, and two copies would each hold their own world. Deploy when nobody is playing.
-    if: vars.GCP_PROJECT_ID != '' && github.event_name == 'workflow_dispatch'
+    # `ci` is skipped when `tested` found a passed run, hence !cancelled() and the results by name.
+    if: >-
+      !cancelled() && vars.GCP_PROJECT_ID != '' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && needs.container.result == 'success' &&
+      (needs.tested.outputs.passed == 'true' || needs.ci.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: read
