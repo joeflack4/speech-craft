@@ -49,7 +49,8 @@ function world({ mode = 'survival' as 'survival' | 'creative', state = undefined
     game.joined(player);
     return player;
   };
-  if (!open) game.changeSettings({ mode, peaceful });
+  // Only raiders: none come by themselves.
+  if (!open) game.changeSettings({ mode, peaceful, features: { creatures: { on: false } } });
   const list = names.map((n) => join(n));
   const [ana] = list;
   const run = (seconds: number, each?: () => void) => { for (let i = 0; i < Math.round(seconds * 15); i++) { game.tick(); each?.(); } };

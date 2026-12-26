@@ -36,7 +36,8 @@ function world({ keepBag = false, mode = 'survival' as 'survival' | 'creative', 
     broadcast: (m) => { for (const p of players) got.get(p.id)!.push(m); },
     flushEdits: () => {},
   });
-  game.changeSettings({ mode, ...(keepBag ? {} : { features: { survival: { keepBag } } }) });
+  // None come by themselves: these runs are long, and they come by day too.
+  game.changeSettings({ mode, features: { creatures: { on: false }, ...(keepBag ? {} : { survival: { keepBag } }) } });
   names.forEach((name, i) => {
     const player: GamePlayer = { id: `p${i + 1}`, name, pos: [stand[0] - i * 8, stand[1], stand[2]], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
     got.set(player.id, []);
