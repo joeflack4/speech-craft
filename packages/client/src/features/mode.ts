@@ -12,6 +12,7 @@ const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Armor and shield', creative: 'Not needed', survival: 'They soften blows' },
   { what: 'Workbench and recipe book', creative: 'Not needed', survival: 'Make things from what you collect' },
   { what: 'Chests and furnaces', creative: 'They work too', survival: 'Store things and bake them' },
+  { what: 'Map', creative: 'You always have it', survival: 'You make one first' },
   { what: 'Flying', creative: 'Press F', survival: 'No flying' },
   { what: 'Falls and deep water', creative: 'Harmless', survival: 'They can hurt you' },
   { what: 'Creatures at night', creative: 'None, unless you turn them on. They can\'t hurt you', survival: 'Yes, unless the world is peaceful' },

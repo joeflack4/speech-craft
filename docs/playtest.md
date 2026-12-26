@@ -49,7 +49,7 @@ Each takes under a minute on a computer with a graphics card.
 | `raid` | An enemy raid on a wall: it is damaged, the raiders are beaten, the wall is repaired. |
 | `garden` | Defense plants switched on, planted, and seeing off a mossling. |
 | `pip` | Typing to Pip, with the offline rules: build, "it", undo, a preview with no and yes, what can't be done. |
-| `map` | Asking after a camp, walking there, the map, and a boat on the lake. |
+| `map` | Asking after a camp, walking there, the map, and a boat on the lake. Then in survival: making a map, a marker, zoom kept over a reload, a small and a large window, and drawing times over a huge explored land. |
 | `menu` | A new world, Esc and the menu, the parents' switches, deleting a world and bringing it back. |
 | `together` | Two players: one builds by hand, the other sees it, leaves and comes back with the same bag. Quiet only. |
 | `edges` | Looking around with the window in five places on the screen. Real only. |

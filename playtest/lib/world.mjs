@@ -13,8 +13,9 @@ export const SPAWN = [30.5, 37, -29.5];
  *   settings  { mode, peaceful, mods, features }
  *   players   by name: { bag: [['stick', 4], ...], hp, hunger }
  *   blocks    [[x, y, z, id], ...] that stand there from the start
+ *   map       what players have explored and marked (server/src/features/map.ts)
  */
-export function writeWorld(dir, { time = 0.4, settings = {}, players = {}, blocks = [] } = {}) {
+export function writeWorld(dir, { time = 0.4, settings = {}, players = {}, blocks = [], map } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const survival = {
     players: Object.fromEntries(Object.entries(players).map(([name, { bag = [], ...rest }]) => {
@@ -27,7 +28,7 @@ export function writeWorld(dir, { time = 0.4, settings = {}, players = {}, block
     weather: { kind: 'clear', left: 1e9 },
     edits: blocks,
     // Nothing of what is there from the start counts as built by hand, so Pip may build over it.
-    hands: [], game: { settings, data: { survival } },
+    hands: [], game: { settings, data: { survival, ...(map ? { map } : {}) } },
   }));
 }
 

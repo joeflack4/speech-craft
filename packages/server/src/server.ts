@@ -7,6 +7,7 @@ import { loadModeration, makeHelper, type Helper } from './agent';
 import { makeConnections } from './connection';
 import { BrowserCode, browserAddresses, onlyHere } from './door';
 import { useNameCheck } from './features/animals';
+import { useMarkerCheck } from './features/map';
 import './features';
 import { TICK } from './game';
 import type { HostingHooks } from './hosting';
@@ -53,6 +54,7 @@ export async function startServer(options: ServerOptions = {}) {
   const parents = new Parents(dataDir);
   const moderate = await loadModeration();
   useNameCheck(moderate);
+  useMarkerCheck(moderate);
 
   const rooms = new Rooms(worlds, hooks);
   const pip = pipStatus(parents, helper, rooms);
