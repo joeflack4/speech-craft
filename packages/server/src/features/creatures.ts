@@ -95,6 +95,8 @@ interface Mind {
   stays: boolean;
   noDrops: boolean;
   leavesPlayers?: boolean;
+  /** One too many by day: it has lost interest in players, and goes once nobody would see it go. */
+  leaving?: boolean;
   attack?: number;
   notice?: number;
   ownNumbers?: boolean;
@@ -318,7 +320,7 @@ function rules(game: Game) {
   const { often, most } = settings(game);
   const mine = (night.perPlayer * most) / 100;
   return {
-    // Those left from the night stay; by day no more come while there are this many.
+    // By day no more come while there are this many, and those too many from the night drift off (`thinOut`).
     perPlayer: Math.max(1, Math.round(isNight(game.state.time) ? mine : mine / DAY_FEWER)),
     world: Math.round((WORLD_LIMIT * most) / 100),
     every: (night.every * 100) / often,
@@ -327,8 +329,8 @@ function rules(game: Game) {
 
 /** `left` is how long until the next arrival, in seconds of a settled night; `after` is when to try again. */
 interface Wait { left: number; after: number }
-interface Scratch { check: number; nights: number; played: number; next: Map<GamePlayer, Wait> }
-const scratch = (game: Game) => game.scratch<Scratch>('creatures', () => ({ check: 0, nights: 0, played: 0, next: new Map() }));
+interface Scratch { check: number; thinned: number; nights: number; played: number; next: Map<GamePlayer, Wait> }
+const scratch = (game: Game) => game.scratch<Scratch>('creatures', () => ({ check: 0, thinned: 0, nights: 0, played: 0, next: new Map() }));
 
 /** How fast that time goes by: slower by day, and in a new world. */
 const pace = (game: Game) => (isNight(game.state.time) ? 1 : 1 / DAY_EVERY) * (playedOf(game) < NEW_WORLD.seconds ? NEW_WORLD.often : 1);
@@ -452,6 +454,33 @@ function leave(game: Game): void {
   }
 }
 
+/** Seconds between two losing interest by day, and how far off one must be to go. */
+const DRIFT = 5;
+const DRIFT_FAR = 8;
+/** By day those over the day's limit lose interest, the furthest first, and go when out of everyone's sight. */
+function thinOut(game: Game): void {
+  const night = isNight(game.state.time);
+  const here = natural(game);
+  for (const e of here) {
+    const mind = mindOf(e);
+    if (!mind.leaving) continue;
+    if (night) mind.leaving = mind.leavesPlayers = false;
+    else if (game.players.every((p) => flat(p.pos, e.pos) > DRIFT_FAR && hidden(game, p, e.pos, e.def.height))) game.despawn(e);
+  }
+  const s = scratch(game);
+  if (night || game.clock < s.thinned) return;
+  s.thinned = game.clock + DRIFT;
+  const { perPlayer } = rules(game);
+  for (const player of game.alive) {
+    const near = here.filter((e) => !mindOf(e).leaving && flat(e.pos, player.pos) <= GONE);
+    if (near.length <= perPlayer) continue;
+    const mind = mindOf(near.reduce((a, b) => (flat(b.pos, player.pos) > flat(a.pos, player.pos) ? b : a)));
+    mind.leaving = mind.leavesPlayers = true;
+    mind.target = undefined;
+    mind.strikeAt = undefined;
+  }
+}
+
 /** Dawn and dusk change them over. Each keeps its hearts, so its share of them too. */
 function changeForms(game: Game): void {
   const night = isNight(game.state.time);
@@ -491,6 +520,7 @@ registerSystem({
     s.check = 0;
     changeForms(game);
     leave(game);
+    thinOut(game);
     // Time played in this world counts whatever is switched on.
     if (playedOf(game) < NEW_WORLD.seconds && (s.played += passed) >= 10) {
       daysOf(game).played = playedOf(game) + s.played;

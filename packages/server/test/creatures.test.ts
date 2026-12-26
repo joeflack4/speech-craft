@@ -617,17 +617,30 @@ describe('what arrives', () => {
     const [first, fourth] = measured;
     expect(first.longDay).toBeLessThan(first.longNight);
     expect(fourth.longDay).toBeLessThan(fourth.longNight / 2);
+    for (const m of measured) expect(m.turning.day).toBeLessThan(m.turning.night * 0.6);
   }, 180000);
 
-  it('by day brings no more while at the day\'s limit, and keeps the night\'s', () => {
+  it('by day the night\'s extra ones lose interest and go, but never in sight, and no more come', () => {
     const a = arena({ time: MIDNIGHT });
     a.night(3);
     a.run(120);
     const left = a.about().map((e) => e.id);
     expect(left).toHaveLength(6);
     a.state.setTime(NOON);
-    a.run(300);
-    expect(a.about().map((e) => e.id)).toEqual(left);
+    // Any that goes was out of sight a moment before.
+    const eye = a.game.eyes(a.player);
+    for (let i = 0; i < 300 && a.about().length > 2; i++) {
+      const before = new Map(a.about().map((e) => [e.id, [...e.pos] as Vec3]));
+      a.player.vitals = freshVitals();
+      a.run(1);
+      const now = new Set(a.about().map((e) => e.id));
+      for (const [id, pos] of before) {
+        if (now.has(id)) continue;
+        expect(Math.hypot(pos[0] - eye[0], pos[2] - eye[2])).toBeGreaterThan(6);
+      }
+    }
+    expect(a.about()).toHaveLength(2);
+    expect(a.about().every((e) => left.includes(e.id))).toBe(true);
     for (const e of a.about()) a.game.despawn(e);
     a.run(600);
     expect(a.about()).toHaveLength(2);
