@@ -127,6 +127,25 @@ describe('playing together', () => {
     expect(await ann.page.evaluate(() => JSON.parse(localStorage.getItem('speech-craft-characters')!).list.length)).toBe(2);
   });
 
+  it('the day goes on at its own pace on a page that draws slowly', async () => {
+    const ann = await table.join('Ann', server.url);
+    // A quarter of a second lost in every frame, for some seconds.
+    const [day, real] = await ann.page.evaluate(() => new Promise<[number, number]>((done) => {
+      const time = () => (window as any).speechcraft.game.dayTime as number;
+      requestAnimationFrame((began) => {
+        const from = time();
+        const slow = (now: number) => {
+          for (const until = performance.now() + 250; performance.now() < until;);
+          if (now - began < 6000) requestAnimationFrame(slow);
+          else done([(((time() - from + 1) % 1) * 600), (now - began) / 1000]);
+        };
+        requestAnimationFrame(slow);
+      });
+    }));
+    expect(real).toBeGreaterThan(5);
+    expect(Math.abs(day - real), `${day.toFixed(1)} s of the day in ${real.toFixed(1)} s`).toBeLessThan(1);
+  });
+
   // A server of its own, with room for one. A remote one can't be filled on purpose.
   it.skipIf(!!REMOTE)('a full server says so kindly', async () => {
     const small = await startGame({ MAX_PLAYERS: '1' });

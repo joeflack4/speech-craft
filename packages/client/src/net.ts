@@ -16,6 +16,8 @@ const OPEN = 1;
 export const WAITS = [500, 1000, 2000, 4000, 8000, 10_000];
 /** A try that gets nowhere in this long is given up. */
 export const TRY_MS = 10_000;
+/** A goodbye the server doesn't answer in this long is not waited for. */
+export const GOODBYE_MS = 1000;
 export const NO_ROOM = 'There is no room just now. Try again in a while.';
 export const IDLE = 'You were away for a while. Press Play to come back.';
 
@@ -89,6 +91,21 @@ export class Net {
     this.timer = undefined;
     this.release();
     this.state = 'idle';
+  }
+
+  /**
+   * Says goodbye, and resolves once the server has heard it. A page that is only loaded again may go without a word when
+   * the computer is busy: the server takes that for a cut line and keeps the player in the world for half a minute.
+   */
+  leave(): Promise<void> {
+    const { socket } = this;
+    this.stop();
+    if (socket?.readyState !== OPEN) return Promise.resolve();
+    return new Promise((done) => {
+      const late = setTimeout(done, GOODBYE_MS);
+      socket.onclose = () => { clearTimeout(late); done(); };
+      socket.close();
+    });
   }
 
   private release(): void {
