@@ -18,8 +18,8 @@ export function writeWorld(dir, { time = 0.4, settings = {}, players = {}, block
   fs.mkdirSync(dir, { recursive: true });
   const survival = {
     players: Object.fromEntries(Object.entries(players).map(([name, { bag = [], ...rest }]) => {
-      const slots = Array.from({ length: 36 }, (_, i) => (bag[i] ? { item: bag[i][0], count: bag[i][1] } : null));
-      return [`@${name.toLowerCase()}`, { bag: slots, seen: [...new Set(bag.map(([item]) => item))], ...rest }];
+      const slots = Array.from({ length: 36 }, (_, i) => (bag[i]?.[0] ? { item: bag[i][0], count: bag[i][1] } : null));
+      return [`@${name.toLowerCase()}`, { bag: slots, seen: [...new Set(bag.map((s) => s?.[0]).filter(Boolean))], ...rest }];
     })),
   };
   fs.writeFileSync(path.join(dir, 'world.json'), JSON.stringify({

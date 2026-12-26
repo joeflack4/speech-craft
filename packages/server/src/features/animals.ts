@@ -1,6 +1,6 @@
 /**
  * The friendly animals: how they wander, follow food, have babies, give things and keep a friend company, when a few
- * appear, and what Pip can do with them. The server decides all of it. The numbers are in the shared file.
+ * appear, how they are hunted, and what Pip can do with them. The server decides all of it. The numbers are in the shared file.
  */
 import { isWet,
   ANIMALS, ANIMAL_LIMITS, ANIMAL_SETTINGS, ANIMAL_TIMES, B, CROPS, PET_MODES, PET_NAME, animal, animalTitle, biomeAt, blockItem,
@@ -10,7 +10,7 @@ import { standAt, walkTo } from '../creature-path';
 import { isNight } from '../darkness';
 import { dropItem } from '../dropped-items';
 import type { Entity, Game, GamePlayer } from '../game';
-import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
+import { registerBehaviour, registerClientMessage, registerSystem, type HurtBy } from '../hooks';
 import { addItem, bagOf, sendBag } from '../inventory';
 import { heldSlot } from './survival';
 
@@ -28,6 +28,10 @@ const PEN = 400;
 const FIRST = 6;
 /** Untouched animals this far from everyone may make room for new ones. */
 const FAR = 64;
+/** Seconds it runs from whoever hit it, how much faster, and how long it winces. */
+const FLEE = 5;
+const FAST = 1.7;
+const WINCE = 0.4;
 
 let checkName: (text: string) => string | null = () => 'unchecked';
 /** The check that player and world names go through, given by the server. Until then no name is taken. */
@@ -143,6 +147,15 @@ function birth(game: Game, a: Entity, b: Entity): void {
   if (spawnAnimal(game, a.kind, [...a.pos], { baby: true })) noise(game, a, 'happy');
 }
 
+/** Away from a spot, or off to one side if water or a drop is in the way. */
+function flee(game: Game, e: Entity, from: Vec3): void {
+  const away = Math.atan2(e.pos[2] - from[2], e.pos[0] - from[0]);
+  for (const turn of [0, 1.2, -1.2, 2.4, -2.4]) {
+    game.moveToward(e, [e.pos[0] + Math.cos(away + turn) * 4, e.pos[1], e.pos[2] + Math.sin(away + turn) * 4], e.def.speed * FAST);
+    if (careful(game, e)) return;
+  }
+}
+
 function think(e: Entity, game: Game): void {
   const m = e.memory;
   const [x, y, z] = e.pos;
@@ -151,13 +164,20 @@ function think(e: Entity, game: Game): void {
   const owner = ownerOf(game, e);
   const mode = e.state.mode as PetMode | undefined;
   let sleeping = false;
+  // One saved before animals had hearts of their own size keeps its share of them.
+  const { hp } = animal(e.kind)!;
+  if (e.maxHp !== hp) [e.hp, e.maxHp] = [Math.ceil((e.hp / e.maxHp) * hp), hp];
+  if (e.state.hurt && e.age >= (m.winceUntil ?? 0)) e.state.hurt = false;
+  const scared = m.flee && e.age < m.flee.until ? (m.flee.from as Vec3) : undefined;
   const lead = m.lead && e.age < m.lead.until ? game.alive.find((p) => p.name === m.lead.name) : undefined;
   const lure = lead ?? (mode === 'sit' || mode === 'stay' ? undefined : game.alive
     .filter((p) => apart(p.pos, e.pos) <= LURE && animal(e.kind)!.foods.includes(holding(game, p) ?? ''))
     .sort((a, b) => apart(a.pos, e.pos) - apart(b.pos, e.pos))[0]);
   const partner = count(e, 'love') > 0 && adult(e) ? all(game).find((o) => o !== e && o.kind === e.kind && adult(o) && count(o, 'love') > 0 && apart(o.pos, e.pos) < 8) : undefined;
 
-  if (lure) {
+  if (scared) {
+    flee(game, e, scared);
+  } else if (lure) {
     approach(game, e, lure.pos);
     if (lead && flat(e.pos, lead.pos) <= CLOSE) m.lead = undefined;
   } else if (partner) {
@@ -246,15 +266,35 @@ function use(e: Entity, game: Game, player: GamePlayer): void {
   hint(game, player, a.tame ? `${a.name}s love ${a.likes}. Feed one ${a.tame} times to make a friend.` : `${some(e)} needs a little while. It likes ${a.likes}.`);
 }
 
-/** Nothing hurts an animal. It gives a little hop. */
-function startled(e: Entity, game: Game, player?: GamePlayer): void {
-  if (!player || e.age < (e.memory.hopAt ?? 0)) return;
-  e.memory.hopAt = e.age + 3;
-  game.jump(e, 5);
-  hint(game, player, "Animals are friends. You can't hurt them.");
+// ---------- hunting ----------
+
+/** Only a player's own blow or shot does harm, never Pip's, and never to a friend. */
+const spared = (e: Entity, by: HurtBy) => !by.player || !!by.pip || !!e.state.owner;
+
+function hurt(e: Entity, game: Game, amount: number, { player, pip }: HurtBy): void {
+  if (!player || pip) return;
+  const m = e.memory;
+  if (!amount) {
+    // A blow on a friend, which gives a little hop.
+    if (e.age < (m.hopAt ?? 0)) return;
+    m.hopAt = e.age + 3;
+    game.jump(e, 5);
+    return hint(game, player, ownedBy(e, player) ? "That is your friend. Friends can't be hurt." : `That is ${String(e.state.owner)}'s friend. Friends can't be hurt.`);
+  }
+  m.flee = { from: [...player.pos], until: e.age + FLEE };
+  m.winceUntil = e.age + WINCE;
+  m.lead = m.goal = undefined;
+  Object.assign(e.state, { hurt: true, sleep: false, love: 0 });
+  if (e.state.trust) e.state.trust = 0;
 }
 
-for (const a of ANIMALS) registerBehaviour(a.kind, { tick: think, interact: use, hurt: (e, game, _amount, by) => startled(e, game, by.player) });
+function died(e: Entity, game: Game): void {
+  if (game.settings.mode !== 'survival' || !adult(e)) return;
+  const amount = 1 + Math.min(2, Math.floor(animalDice.roll() * 3));
+  dropItem(game, [e.pos[0], e.pos[1] + 0.5, e.pos[2]], { item: animal(e.kind)!.meat.id, count: amount });
+}
+
+for (const a of ANIMALS) registerBehaviour(a.kind, { tick: think, interact: use, spared, hurt, died });
 
 // ---------- appearing, growing and staying ----------
 

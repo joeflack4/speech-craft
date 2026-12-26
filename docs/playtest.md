@@ -46,6 +46,7 @@ Each takes under a minute on a computer with a graphics card.
 | `session` | Walking, breaking, placing, flying, the bag, the menu and chat, with the four-direction look check after each. |
 | `survival` | Digging a tree, a workbench, a pickaxe, eating, a bed and sleeping until morning. |
 | `creatures` | A mossling called from the menu, hearts lost, a fight, and night bringing another. |
+| `hunting` | A butterbun called, chased and beaten, its steak cooked in a furnace and eaten. |
 | `raid` | An enemy raid on a wall: it is damaged, the raiders are beaten, the wall is repaired. |
 | `garden` | Defense plants switched on, planted, and seeing off a mossling. |
 | `pip` | Typing to Pip, with the offline rules: build, "it", undo, a preview with no and yes, what can't be done. |

@@ -125,7 +125,7 @@ const no = (message: string): Done => ({ ok: false, message });
 function attack(game: Game, player: GamePlayer, wanted: string | null, ctx: TurnContext): Done {
   const f = fighterOf(player);
   if (wanted?.startsWith('foe:player:')) return no(`${ctx.pip!.foes.get(wanted)} is a friend! I only fight creatures`);
-  if (wanted?.startsWith('foe:animal:')) return no("Animals are friends! I'd never fight one");
+  if (wanted?.startsWith('foe:animal:')) return no('I never hurt animals. I only fight creatures');
   if (wanted?.startsWith('foe:thing:')) return no(`I only fight creatures, so I won't hit the ${ctx.pip!.foes.get(wanted)}`);
   if (!f.fights) return no('"Pip helps in fights" is switched off. You can turn it on in the menu');
   if (!f.shown) return no("I'm hiding. Press H so I can come out and help");
