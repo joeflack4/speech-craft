@@ -21,7 +21,7 @@ Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore
 
 These pages describe the newest version of the game. The web version at [jf4.dev/speech-craft](https://jf4.dev/speech-craft) gets it first, and the Windows app follows with the [next release](https://github.com/joeflack4/speech-craft/releases/latest).
 
-New since version 0.11.1:
+New in version 0.12.0:
 
 - A [map you make yourself](Map-And-Compass.md), with zoom, markers and a minimap
 - [Villagers](Villagers.md) in the villages
@@ -32,3 +32,5 @@ New since version 0.11.1:
 - [Climbing out of water](Water-And-Boats.md#climbing-out) with Space
 - [Create and play](Making-Worlds.md) in one press, and deleting and bringing back your own worlds
 - A [frames-per-second meter](Settings.md#only-for-you) that you can switch on
+- A [body type](Characters.md) for your character
+- Choosing your [microphone](Talking-To-Pip.md) and testing it in the menu
