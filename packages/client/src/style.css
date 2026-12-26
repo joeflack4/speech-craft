@@ -133,6 +133,11 @@ progress::-moz-progress-bar { background: #7ff0c0; }
 .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 52vh; overflow: auto; margin-bottom: 10px; }
 .picker button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; font-size: 13px; }
 .picker canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+.blocksearch { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.blocklist { height: 48vh; overflow: auto; margin-bottom: 6px; }
+.blocklist h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 0; background: #26304f; }
+.blocklist .picker { max-height: none; overflow: visible; }
+.blocklist [hidden] { display: none; }
 /* A question that waits for a newer one to be answered (questions.ts). */
 .waiting { display: none !important; }
 #netsign { right: 10px; top: 46px; background: rgba(20, 28, 50, 0.65); padding: 4px 10px; border-radius: 999px; font-size: 13px; pointer-events: none; }

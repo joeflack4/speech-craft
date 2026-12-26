@@ -2,6 +2,16 @@ Every block can be placed in [creative](Creative-And-Survival.md). In survival y
 
 ![Three shelves with a row of ground and wood, a row of made blocks, and a row of wool and leaves](images/blocks.jpg)
 
+## The list in creative
+
+![The list of all blocks with "red" typed in the search: Red Wool, Red Bed, Red Rug and Red Curtains](images/block-list.jpg)
+
+Press **Tab** or **E**. The blocks are in groups, such as Building, Lights and Furniture.
+
+- **Search:** just start typing. The list shows the blocks with that in their name when you press **Enter**, or half a second after you stop. "stairs wood" finds Wood Stairs too.
+- **E** closes the list, so to search for a word that begins with E, click the search box first.
+- **Hold a block:** click it. **1** to **9** pick the place in the bar it goes to.
+
 ## Groups
 
 - **Ground:** Grass, Dirt, Sand, Snow, Mud, Moss Grass, Leaf Litter, Stone, Cobblestone

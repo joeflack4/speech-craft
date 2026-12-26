@@ -108,7 +108,7 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | 1-9, mouse wheel | Pick a block |
 | Hold right click with a bow | Draw; let go to shoot (survival) |
 | Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
-| Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace (as does Esc) |
+| Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative), in groups; start typing to search them. Also closes a chest or furnace (as does Esc) |
 | Q / Ctrl+Q | Drop one of what you hold, or the whole stack (survival). Walk over things to pick them up |
 | M | Your map, over the whole screen (survival: once you have made one) |
 | B | Put a boat on the water you look at (creative) |

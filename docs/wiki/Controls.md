@@ -29,7 +29,7 @@ You walk 4.5 blocks a second, run 7.2 and fly 12. You step up onto a block by yo
 
 | Key | What it does |
 | --- | --- |
-| **Tab** or **E** | The bag in survival, all blocks in creative |
+| **Tab** or **E** | The bag in survival, [all blocks](Blocks.md#the-list-in-creative) in creative |
 | **M** | The [map](Map-And-Compass.md). In survival you make one first |
 | **B** | Put a boat on the water (creative) |
 | **R** | The plant tray, when the Defense plants mod is on (creative) |

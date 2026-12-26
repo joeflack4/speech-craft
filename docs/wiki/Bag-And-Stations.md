@@ -6,7 +6,7 @@ Press **Tab** or **E** in survival. The bag holds 36 stacks. The 9 in the bottom
 
 What you dig comes to you by itself. A thing that is dropped stays on the ground for 5 minutes.
 
-In [creative](Creative-And-Survival.md), **Tab** or **E** opens a list of all blocks instead. Click one to put it in the bar.
+In [creative](Creative-And-Survival.md), **Tab** or **E** opens a [list of all blocks](Blocks.md#the-list-in-creative) instead, with a search. Click one to put it in the bar.
 
 ## Moving things
 

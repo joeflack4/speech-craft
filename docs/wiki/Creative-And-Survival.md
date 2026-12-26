@@ -9,7 +9,7 @@
 | Pip builds with | Anything | What is in your bag |
 | [Map](Map-And-Compass.md) | You always have it | You make one first |
 | [Animals](Animals-And-Pets.md) that are hunted | Leave nothing | Leave [meat](Hunting-And-Meat.md) |
-| Tab or E opens | All blocks | Your bag |
+| Tab or E opens | [All blocks](Blocks.md#the-list-in-creative), with a search | Your bag |
 
 ## Changing over
 
