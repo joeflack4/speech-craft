@@ -3,9 +3,11 @@
  * what it is doing.
  */
 import {
-  ARROW, ARROW_GRAVITY, MIN_DRAW, blockItem, bowShot, isBlockId, itemDef, swingDamage, type Vec3,
+  ARROW, ARROW_GRAVITY, KINDS, LEVELS, MIN_DRAW, blockItem, bowShot, forwardFromYaw, isBlockId, itemDef, swingDamage, upgradedId,
+  type HandKind, type Vec3,
 } from '@speech-craft/shared';
 import { timeName } from '../context';
+import { dropItem } from '../dropped-items';
 import type { Game, GamePlayer } from '../game';
 import { registerClientMessage, registerSystem } from '../hooks';
 import { bagOf, sendBag, takeItems } from '../inventory';
@@ -41,6 +43,17 @@ function stop(hand: Hand): void {
 }
 
 registerProjectile(ARROW);
+
+// Developer: one tool of each level on the ground in front, of a kind picked at random.
+registerClientMessage('tools:drop_upgrades', (game, player) => {
+  const kinds = Object.keys(KINDS) as HandKind[];
+  const [fx, fz] = forwardFromYaw(player.yaw);
+  for (const level of LEVELS) {
+    const item = upgradedId('stone', kinds[Math.floor(Math.random() * kinds.length)], level);
+    const side = level - 2.5;
+    dropItem(game, [player.pos[0] + fx * 3 - fz * side, player.pos[1] + 0.5, player.pos[2] + fz * 3 + fx * side], { item, count: 1 });
+  }
+}, { host: true });
 
 registerClientMessage('tools:act', (_game, player, data) => {
   const { act } = object(data);
@@ -91,9 +104,10 @@ registerSystem({
     const since = game.clock - hand.swung;
     hand.swung = game.clock;
     const night = entity.faction === 'hostile' && timeName(game.state.time) === 'night';
-    const extra = night ? itemDef(inHand(game, player))?.tool?.nightDamage ?? 0 : 0;
+    const tool = itemDef(inHand(game, player))?.tool;
+    const extra = night ? tool?.nightDamage ?? 0 : 0;
     // Ticks are coarse, so allow one.
-    return swingDamage(amount + extra, since + 1 / 15);
+    return swingDamage(amount + extra, since + 1 / 15, tool);
   },
   edited(game, player) {
     // Creative breaks and places at a click.

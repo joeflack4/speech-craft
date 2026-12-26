@@ -218,6 +218,7 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 | Lanternstone (pickaxe, sword) | 4 | 180 | as stone | 6 / - / 4 / - |
 
 - Each step up is better at everything. Breezestone is the fastest there is and wears out soon. A lanternstone pickaxe finds one more in an ore about one time in three; a lanternstone sword does 3 more to hostile creatures at night.
+- **Upgraded tools:** wooden, stone and iron tools also come as **+1** to **+4**. They can't be made, only won from creatures. Each step does 10% more than the plain tool to creatures and blocks and lasts 10% longer (so +4 is 40% more). From +2 they are also quicker to dig with and to swing again: +2 15%, +3 25%, +4 35%. Each has its level's colour (green, blue, purple, gold) and that many marks.
 - **Shears** (2 iron) take leaves and wool five times faster, and leaves always come away whole.
 - **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
 - **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
@@ -262,10 +263,11 @@ In survival, creatures come out at night, and at any time in dark places under g
 | Creature | What it does | Hearts it takes | Hits from a hand (2 each) | Leaves you | From night |
 | --- | --- | --- | --- | --- | --- |
 | Mossling | A mossy stump that chases you | 1.5 | 6 | Berries | 1 |
-| Dustnip | Little fast dust fluffs, in threes | 0.5 | 2 | Sticks | 2 |
-| Glumcap | A sulky mushroom that lobs glowing spores and backs away | 1.5 | 5 | A glowcap (2 and a stick make a lamp) | 3 |
-| Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Coal | 4 |
+| Dustnip | Little fast dust fluffs, in threes | 0.5 | 2 | Goldtuft seeds | 2 |
+| Glumcap | A sulky mushroom that lobs glowing spores and backs away | 1.5 | 5 | A glowcap (2 and a stick make a lamp) and moonroot seeds | 3 |
+| Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Apples | 4 |
 
+- Now and then one also leaves an upgraded tool, any kind alike: **+1** one time in 10, **+2** in 100, **+3** in 1,000, **+4** in 10,000. Dustnips and mosslings leave wooden ones, glumcaps stone, grumblestones iron. Raiders leave nothing, and diamond tools never come this way.
 - The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
 - They never appear close by, in plain sight, near where you start, where a torch, lamp or other light is shining (a torch keeps them 9 steps away), or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
 - Those out in the open leave at sunrise. They can't open doors, break blocks or climb.

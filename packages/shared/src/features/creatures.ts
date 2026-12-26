@@ -46,11 +46,11 @@ export const CREATURES: readonly Creature[] = [
   { kind: MOSSLING, name: 'Mossling', width: 0.7, height: 1.1, hp: 12, speed: 2.6, damage: 3, reach: 0.8, windup: 0.7, rest: 1.6, flinches: true,
     group: 1, fromNight: 0, chance: 4, strength: 2, drop: { item: 'berries', min: 1, max: 2 } },
   { kind: DUSTNIP, name: 'Dustnip', width: 0.5, height: 0.6, hp: 4, speed: 3.8, damage: 1, reach: 0.6, windup: 0.5, rest: 2, flinches: true,
-    group: 3, fromNight: 1, chance: 2, strength: 1, drop: { item: 'stick', min: 1, max: 2 } },
+    group: 3, fromNight: 1, chance: 2, strength: 1, drop: { item: 'goldtuft_seeds', min: 1, max: 2 } },
   { kind: GLUMCAP, name: 'Glumcap', width: 0.7, height: 1.3, hp: 10, speed: 2, damage: 3, reach: 0, windup: 1, rest: 3, flinches: true,
     throws: { near: 4, far: 11, speed: 11, gravity: 12 }, group: 1, fromNight: 2, chance: 2, strength: 3, drop: { item: 'glowcap', min: 1, max: 1 } },
   { kind: GRUMBLESTONE, name: 'Grumblestone', width: 0.9, height: 1.6, hp: 30, speed: 1.5, damage: 6, reach: 0.9, windup: 1.1, rest: 2.5, flinches: false,
-    group: 1, fromNight: 3, chance: 1, strength: 5, drop: { item: 'coal', min: 1, max: 3 } },
+    group: 1, fromNight: 3, chance: 1, strength: 5, drop: { item: 'apple', min: 1, max: 3 } },
 ];
 export const creature = (kind: string): Creature | undefined => CREATURES.find((c) => c.kind === kind);
 

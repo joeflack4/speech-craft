@@ -52,6 +52,7 @@ Each takes under a minute on a computer with a graphics card.
 | `map` | Asking after a camp, walking there, the map, and a boat on the lake. |
 | `menu` | A new world, Esc and the menu, the parents' switches, deleting a world and bringing it back. |
 | `together` | Two players: one builds by hand, the other sees it, leaves and comes back with the same bag. Quiet only. |
+| `upgrades` | Upgraded tools in the bag and in hand, seen by a second player, and the Developer drop button. Quiet only. |
 | `edges` | Looking around with the window in five places on the screen. Real only. |
 
 No model is called: Pip uses its offline rules, the server gets none of this computer's keys and reads no `.env`.

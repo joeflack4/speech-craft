@@ -8,7 +8,7 @@ const tool = (id: string) => itemDef(id)!.tool!;
 
 describe('the tool table', () => {
   it('keeps the ids that saved bags use', () => {
-    const ids = allItems().filter((i) => i.tool).map((i) => i.id).sort();
+    const ids = allItems().filter((i) => i.tool && !i.tool.level).map((i) => i.id).sort();
     expect(ids).toEqual([
       'bow', 'breezestone_axe', 'breezestone_pickaxe', 'breezestone_shovel', 'diamond_axe', 'diamond_hoe', 'diamond_pickaxe', 'diamond_shovel', 'diamond_sword',
       'iron_axe', 'iron_hoe', 'iron_pickaxe', 'iron_shovel', 'iron_sword', 'lanternstone_pickaxe', 'lanternstone_sword', 'shears',
@@ -30,7 +30,7 @@ describe('the tool table', () => {
   });
   it('has recipes for things that exist, with stone and up at the workbench', () => {
     for (const r of craftRecipes()) for (const id of [r.output.item, ...Object.keys(r.inputs)]) expect(itemDef(id), `${r.id} uses ${id}`).toBeDefined();
-    for (const item of allItems()) if (item.tool || item.id === 'arrow') expect(craftRecipes().some((r) => r.output.item === item.id), item.id).toBe(true);
+    for (const item of allItems()) if ((item.tool && !item.tool.level) || item.id === 'arrow') expect(craftRecipes().some((r) => r.output.item === item.id), item.id).toBe(true);
     const byHand = handRecipes(defaultSettings()).map((r) => r.output.item).filter((id) => itemDef(id)?.tool || id === 'arrow').sort();
     expect(byHand).toEqual(['arrow', 'bow', 'stone_pickaxe', 'wooden_axe', 'wooden_hoe', 'wooden_pickaxe', 'wooden_shovel', 'wooden_sword']);
     for (const id of ['shears', 'iron_sword', 'lanternstone_pickaxe']) expect(craftRecipes().find((r) => r.output.item === id)!.place).toBe('workbench');

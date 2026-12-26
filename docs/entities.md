@@ -99,7 +99,7 @@ For anything that flies: arrows now, and thrown or shot things for other feature
 
 ## Tools (`features/tools.ts`)
 
-`TOOL_MATERIALS` and `KINDS` in the shared file make every tool. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
+`TOOL_MATERIALS` and `KINDS` in the shared file make every tool, and `tool-upgrades.ts` the +1 to +4 ones (`tool.level`, `boost`, `haste`; no recipes). What enemies leave is in `enemy-drops.ts`; **Developer > Upgraded tools** drops one of each level. A tool's `material`, `extraFinds` and `nightDamage` are on `item.tool`. `toolDrops(block, held, roll)` is what digging gives, `swingDamage(damage, since)` the swing rule. In survival the client keeps the server told which slot is picked; what others see in your hand is read from the server's copy of the bag. Wear is `wear(game, player)` in the server's survival feature, which heeds the `tools.wear` setting.
 
 ## People
 

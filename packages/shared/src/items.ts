@@ -18,6 +18,10 @@ export interface Tool {
   extraFinds?: number;
   /** More damage to hostile creatures at night. */
   nightDamage?: number;
+  /** For an upgraded tool (+1 to +4): its level, how many times the plain one's damage, and how much faster it recharges. */
+  level?: number;
+  boost?: number;
+  haste?: number;
 }
 export interface ItemDef {
   id: string;

@@ -297,7 +297,7 @@ describe('attacking', () => {
     expect(e.pos[2]).toBeLessThan(z);
     a.game.damageEntity(e, 100, { player: ben });
     a.game.damageEntity(e, 100, { player: ben });
-    expect(drops(a.game).map((d) => [d.state.item, d.state.count])).toEqual([['coal', 1]]);
+    expect(drops(a.game).map((d) => [d.state.item, d.state.count])).toEqual([['apple', 1]]);
     expect(Math.hypot(drops(a.game)[0].pos[0] - e.pos[0], drops(a.game)[0].pos[2] - e.pos[2])).toBeLessThan(1);
   });
 
