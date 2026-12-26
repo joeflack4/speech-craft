@@ -3,7 +3,7 @@
  * shared file. A raid or a mod uses `spawnCreature`, and `addTargets` to give them something else to go for.
  */
 import { isWet,
-  calmAt, BLOCKS, CREATIVE_NIGHT, CREATURES, DAY_EVERY, LEADER, NEW_WORLD, NIGHTS, NIGHT_FORM, PACKS, SPORE, WORLD_LIMIT, DAY_SECONDS,
+  calmAt, BLOCKS, CREATIVE_NIGHT, CREATURES, DAY_EVERY, DAY_FEWER, LEADER, NEW_WORLD, NIGHTS, NIGHT_FORM, PACKS, SPORE, WORLD_LIMIT, DAY_SECONDS,
   creature, entityKind, forwardFromYaw, isSolid, type Creature, type CreatureOptions, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { step, standAt, walkTo } from '../creature-path';
@@ -307,12 +307,14 @@ const daysOf = (game: Game) => game.data<Days>('creatures', () => ({ seconds: 0,
 const playedOf = (game: Game): number => daysOf(game).played ?? daysOf(game).seconds;
 /** Which night of this world it is, from 0, counting only time played with creatures about. */
 export const nightNumber = (game: Game): number => Math.floor(daysOf(game).seconds / DAY_SECONDS);
-/** Tonight's numbers, as the settings have them. */
+/** The numbers for this hour of this night of the world, as the settings have them. */
 function rules(game: Game) {
   const night = NIGHTS[Math.min(NIGHTS.length - 1, nightNumber(game))];
   const { often, most } = settings(game);
+  const mine = (night.perPlayer * most) / 100;
   return {
-    perPlayer: Math.max(1, Math.round((night.perPlayer * most) / 100)),
+    // Those left from the night stay; by day no more come while there are this many.
+    perPlayer: Math.max(1, Math.round(isNight(game.state.time) ? mine : mine / DAY_FEWER)),
     world: Math.round((WORLD_LIMIT * most) / 100),
     every: (night.every * 100) / often,
   };

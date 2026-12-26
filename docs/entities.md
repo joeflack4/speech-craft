@@ -117,7 +117,7 @@ On the client, `person.wear(itemIds)` puts pieces on somebody (see [People](#peo
 
 ## Hostile creatures (`features/creatures.ts`)
 
-Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids, and a `chance` that goes down as strength goes up), `NIGHTS`, `WORLD_LIMIT`, `DAY_EVERY`, `NEW_WORLD`, `NIGHT_FORM`, `PACKS` and `LEADER`. Developer > Creatures (`creatures` settings) scales them, and the menu's `creative_night` lets them into creative, where those that come by themselves only wander. The server file has:
+Every number is in the shared file: `CREATURES` (each with a rough `strength` for making up raids, and a `chance` that goes down as strength goes up), `NIGHTS`, `WORLD_LIMIT`, `DAY_EVERY`, `DAY_FEWER`, `NEW_WORLD`, `NIGHT_FORM`, `PACKS` and `LEADER`. Developer > Creatures (`creatures` settings) scales them, and the menu's `creative_night` lets them into creative, where those that come by themselves only wander. The server file has:
 
 - `spawnCreature(game, kind, pos, { target, stays, noDrops, yaw, health, attack, notice, leader, ownNumbers })`. `target` is where to go when no player is within 8 blocks: a position or a `Target`. `stays` keeps it when far from players. `leader` makes it a pack's leader, and `ownNumbers` gives it the night's look without the night's strength. Those spawned this way don't count toward the night's limits. `setTarget(entity, target)` changes it later.
 - `Target` is `{ pos, height, alive(), hurt(game, amount, cause, from) }`. `placeTarget(pos, hit)` makes one for a spot or a block (the blow only calls `hit`; breaking anything is up to you), `entityTarget(game, entity)` for an entity.
