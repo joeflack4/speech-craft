@@ -92,6 +92,8 @@ export async function startServer(options: ServerOptions = {}) {
     get code() { return browserCode.code; },
     /** Writes out what has changed, as the timer does. */
     saveAll: () => rooms.saveAll(),
+    /** For the random player (packages/bot): the open worlds, and a way in for a connection with no network under it. */
+    rooms, connect: connections.connect,
     addresses: onlyHere(host) ? [] : browserAddresses(host, (http.address() as AddressInfo).port),
     async close(): Promise<void> {
       clearInterval(autosave);

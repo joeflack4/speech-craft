@@ -1,7 +1,7 @@
 /** A player without a browser: it speaks the game's messages and keeps its own copy of the world. */
 import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
-import { PROTOCOL, World, type ClientMessage, type ServerMessage, type Vec3 } from '@speech-craft/shared';
+import { PROTOCOL, World, type ClientMessage, type EntityState, type ServerMessage, type Vec3 } from '@speech-craft/shared';
 
 export type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 export type Welcome = Of<'welcome'>;
@@ -54,7 +54,7 @@ export class Bot {
   /** The cells that were ever changed, as "x,y,z". */
   readonly changed = new Set<string>();
   readonly players = new Map<string, { name: string; pos: Vec3 }>();
-  readonly entities = new Map<string, { kind: string; pos: Vec3; hp: number }>();
+  readonly entities = new Map<string, { kind: string; pos: Vec3; hp: number; state: EntityState }>();
   /** Messages received, and when the last change to the world arrived. */
   received = 0;
   lastEditAt = 0;
@@ -77,9 +77,17 @@ export class Bot {
     const ws = new WebSocket(`${addressOf(where).replace(/^http/, 'ws')}${options.path ?? '/ws'}`, { headers });
     const bot = new Bot(ws, session, options);
     await new Promise<void>((resolve, reject) => { ws.once('open', () => resolve()); ws.once('error', reject); });
+    return bot.hello();
+  }
+
+  /** A player over a connection that is open already, such as one with no network under it. */
+  static over(ws: WebSocket, options: BotOptions = {}): Bot { return new Bot(ws, options.session ?? randomUUID(), options).hello(); }
+
+  private hello(): this {
+    const { name = 'Bot', look, world } = this.options;
     // `v` is the version of the messages; a server from before it was asked for takes no notice.
-    bot.send({ type: 'hello', name: options.name ?? 'Bot', look: options.look, world: options.world, session, v: PROTOCOL } as ClientMessage);
-    return bot;
+    this.send({ type: 'hello', name, look, world, session: this.session, v: PROTOCOL } as ClientMessage);
+    return this;
   }
 
   static async join(where: number | string, options: BotOptions = {}): Promise<Bot> {
@@ -97,15 +105,15 @@ export class Bot {
         this.changed.clear();
         this.apply(msg.edits);
         for (const p of msg.players) this.players.set(p.id, { name: p.name, pos: p.pos });
-        for (const e of msg.entities) this.entities.set(e.id, { kind: e.kind, pos: e.pos, hp: e.hp });
+        for (const e of msg.entities) this.entities.set(e.id, { kind: e.kind, pos: e.pos, hp: e.hp, state: e.state });
         break;
       case 'edits': this.apply(msg.edits); break;
       case 'player_join': this.players.set(msg.player.id, { name: msg.player.name, pos: msg.player.pos }); break;
       case 'player_state': { const p = this.players.get(msg.id); if (p) p.pos = msg.pos; break; }
       case 'player_leave': this.players.delete(msg.id); break;
       case 'teleport': this.pos = [...msg.pos]; break;
-      case 'entity_spawn': for (const e of msg.entities) this.entities.set(e.id, { kind: e.kind, pos: e.pos, hp: e.hp }); break;
-      case 'entity_update': for (const c of msg.changes) { const e = this.entities.get(c.id); if (e) { e.pos = c.pos ?? e.pos; e.hp = c.hp ?? e.hp; } } break;
+      case 'entity_spawn': for (const e of msg.entities) this.entities.set(e.id, { kind: e.kind, pos: e.pos, hp: e.hp, state: e.state }); break;
+      case 'entity_update': for (const c of msg.changes) { const e = this.entities.get(c.id); if (e) { e.pos = c.pos ?? e.pos; e.hp = c.hp ?? e.hp; e.state = c.state ?? e.state; } } break;
       case 'entity_remove': for (const id of msg.ids) this.entities.delete(id); break;
     }
     // A barrier's answer is not news.
