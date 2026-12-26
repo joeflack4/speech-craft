@@ -7,6 +7,7 @@ import {
 import { registerClientFeature, registerDeveloperSection, registerEntityModel, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { blockCube, makeHand } from '../hand';
 import { css, itemIcon, registerItemIcon } from '../item-icons';
+import { labelExtras } from '../label';
 import { buttonControl, note, para, rowOf, settingControls, withInfo } from '../menu';
 import { CellLight } from '../light';
 import { hands } from '../remote';
@@ -57,6 +58,12 @@ const SHAPES: Record<string, { grip: number; head: Dots; light: Dots }> = {
 
 /** Each level's colour. Its number is also shown by as many tally marks, for those who can't tell the colours apart. */
 const LEVEL_COLOURS: Record<Level, string> = { 1: '#6fe07a', 2: '#4fb4ff', 3: '#cd85ff', 4: '#ffc93a' };
+labelExtras.push((label, stack) => {
+  const { level, haste } = itemDef(stack.item)?.tool ?? {};
+  if (!level) return;
+  label.colour = LEVEL_COLOURS[level as Level];
+  if (haste && haste > 1) label.lines.push(`${Math.round((haste - 1) * 100)}% quicker to use`);
+});
 /** Where the tally marks sit, below and beside every shape. The thing in your hand leaves them out. */
 const tally = (x: number, y: number) => x >= 8 && y >= 13;
 

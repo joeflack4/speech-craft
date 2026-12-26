@@ -49,7 +49,12 @@ export async function run() {
   const d = Math.hypot(first.pos[0] - me[0], first.pos[2] - me[2]);
   await walkUp(day, first.id);
   await day.picture('a villager');
-  await day.button('right');
+  // They stroll about, so the first try may miss.
+  for (let i = 0; i < 4 && !(await day.page.evaluate(() => window.__play.got.some((m) => m.name === 'villagers:say'))); i++) {
+    if (i) await walkUp(day, first.id);
+    await day.button('right');
+    await sleep(700);
+  }
   await day.need('It answered', () => window.__play.got.some((m) => m.name === 'villagers:say'), null, 8000);
   await day.expect('With its voice', await day.page.evaluate(() => window.sounds.asked.some((s) => s.name.startsWith('villager_voice_'))), `${d.toFixed(0)} blocks away at first`);
   await sleep(500);

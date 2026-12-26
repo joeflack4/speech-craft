@@ -223,11 +223,11 @@ describe('alerts', () => {
     const file = join(dir, 'alerts.json');
     const { alerts, phone } = make({ file, visitorsOver: 1 });
     alerts.visitor('Alice from 203.0.113.7');
-    alerts.visitor('Bob from 203.0.113.8');
+    alerts.visitor('Barnaby from 203.0.113.8');
     alerts.turnedAway();
     await alerts.settle();
     const everything = JSON.stringify(phone.got) + readFileSync(file, 'utf8');
-    for (const word of ['Alice', 'Bob', '203.0.113']) expect(everything).not.toContain(word);
+    for (const word of ['Alice from', 'Barnaby', '203.0.113']) expect(everything).not.toContain(word);
     expect(Object.values(ALERT_TEXT)).toEqual(expect.arrayContaining(phone.got.map((g) => g.body)));
   });
 

@@ -34,7 +34,7 @@ export interface WorldInfo {
 export interface DeletedWorld { id: string; name: string; deletedAt: number }
 
 /** Goes up when messages or blocks change, so that two versions that don't fit together say so. */
-export const PROTOCOL = 38;
+export const PROTOCOL = 39;
 
 /** A code that lets friends join, and the network it works on. */
 export interface InviteCode { network: string; code: string }

@@ -68,7 +68,7 @@ export async function run() {
     await game.picture('steak on the ground');
     await game.walkTo([lying[0][0], lying[0][2]], { near: 0.3 });
   }
-  await game.need('Raw butter steak is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.title.startsWith('Raw butter steak')));
+  await game.need('Raw butter steak is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => (s.getAttribute('aria-label') ?? '').includes('Raw butter steak')));
 
   await game.say('Putting a furnace down');
   // Somewhere with room, back by the start.
@@ -80,12 +80,12 @@ export async function run() {
   await game.aim([stove[0] + 0.5, stove[1] + 0.5, stove[2] + 0.9]);
   await game.button('right');
   await game.need('The furnace is open', () => document.querySelector('#panel h2, .box.furnace h2')?.textContent === 'Furnace');
-  const slot = (title) => game.page.locator(`.box.furnace [data-area="bag"] button[title^="${title}"]`);
+  const slot = (title) => game.page.locator(`.box.furnace [data-area="bag"] button[aria-label^="${title}"]`);
   await slot('Coal').click({ modifiers: ['Shift'] });
   await slot('Raw butter steak').click({ modifiers: ['Shift'] });
   await game.picture('cooking');
   await game.say('Waiting for it to cook');
-  const ready = game.page.locator('.box.furnace [aria-label="Ready"] button[title^="Cooked butter steak"]');
+  const ready = game.page.locator('.box.furnace [aria-label="Ready"] button[aria-label^="Cooked butter steak"]');
   await ready.waitFor({ timeout: 40000 });
   await sleep(500);
   await ready.click({ modifiers: ['Shift'] });
