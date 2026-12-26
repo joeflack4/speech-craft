@@ -320,7 +320,7 @@ const clientGame: ClientGame = {
   get menuOpen() { return menuOpen(); },
   closeMenu: () => { if (menuOpen()) setMenu(false); },
   get host() { return host; },
-  get worldId() { return friendCode ? 'friend' : worldId; },
+  get worldId() { return friendCode ? 'friend' : online ? `online:${worldId}` : worldId; },
   mod: (id) => modOn(worldSettings, id),
   options: (feature) => featureSettings(worldSettings, feature),
   send,
@@ -651,7 +651,7 @@ const handlers: Handlers = {
     } else chunks = new Chunks(scene, world, atlas, msg.seed, msg.edits);
     applyDistance();
     msg.players.forEach((p) => { remotes.add(p); others.set(p.id, p); });
-    friends.entered(msg.world, !!friendCode, msg.host);
+    friends.entered(msg.world, friendCode ? 'friend' : online ? 'online' : '', msg.host);
     friends.showPlayers([...others.values()]);
     joined = true;
     worldSettings = msg.settings;
@@ -785,6 +785,8 @@ function tabSession(): string {
 
 /** The code we joined a friend with, or '' in our own world. */
 let friendCode = '';
+/** In a world of the web version, through the app's own server. */
+let online = false;
 /** A world to open other than the one picked in the list: the tutorial's. */
 let wantedWorld = '';
 /** Kept over the reload that goes back to the title screen. */
@@ -795,7 +797,7 @@ const net = new Net({
   handlers,
   before: (msg) => { if (joined) each((f) => f.message?.(clientGame, msg)); },
   // A friend's game, and a server from before this, are left to the reload below.
-  comesBack: () => !friendCode && newServer,
+  comesBack: () => !friendCode && (online || newServer),
   lost() {
     clientGame.closePanel();
     addLog('system', '', 'Lost the connection to the world. Coming back…');
@@ -815,7 +817,7 @@ const net = new Net({
       location.reload();
       return;
     }
-    const why = refusal || (friendCode ? "Couldn't join your friend's game." : '');
+    const why = refusal || (friendCode ? "Couldn't join your friend's game." : online ? "The online game can't be reached just now. Try again in a little while." : '');
     // Turned away after playing: the reason is shown on a fresh title screen.
     if (why && wasIn) {
       sessionStorage.setItem(GOODBYE, why);
@@ -844,13 +846,14 @@ const net = new Net({
 const myself = () => ({ name: characters.current.name, look: writeLook(characters.look) });
 
 function connect(): void {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : '/ws'}`;
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : online ? '/online' : '/ws'}`;
   net.connect(url, () => ({ type: 'hello', ...myself(), session: tabSession(), world: wantedWorld || title.world, v: PROTOCOL }));
 }
 
-/** Leaves the title screen for the picked world, or for a friend's. */
-function enter(code = '', worldToOpen = ''): void {
+/** Leaves the title screen for the picked world, or for a friend's, or for an online one. */
+function enter(code = '', worldToOpen = '', far = false): void {
   friendCode = code;
+  online = far;
   wantedWorld = worldToOpen;
   $('start').hidden = true;
   title.problem('');
@@ -858,7 +861,7 @@ function enter(code = '', worldToOpen = ''): void {
   connect();
   lock();
 }
-$('play').addEventListener('click', () => void title.ready().then((ready) => { if (ready) enter(); }));
+$('play').addEventListener('click', () => void title.ready().then((ready) => { if (ready) enter('', title.world, title.online); }));
 $('tutorialstart').textContent = tutorialLabel();
 $('tutorialstart').onclick = async () => {
   const button = $<HTMLButtonElement>('tutorialstart');
@@ -878,7 +881,7 @@ characters.changed = () => {
 drawHotbar();
 void whoAmI();
 // No ping on the computer that runs the game, or through a friend's game, where it would measure nothing.
-netSign(net, () => ({ measure: !friendCode, ping: !me.owner || me.hosted }));
+netSign(net, () => ({ measure: !friendCode, ping: online || !me.owner || me.hosted, online }));
 
 // ---------- loop ----------
 let last = performance.now();

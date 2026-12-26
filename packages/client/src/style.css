@@ -82,22 +82,22 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #group-keys .controls { margin: 6px 0; }
 #section-pip-voice button { margin: 6px 8px 0 0; }
 .card h3 { margin: 14px 0 6px; font-size: 17px; color: #ffd76a; }
-#worlds { display: grid; gap: 6px; max-height: 216px; overflow: auto; margin-bottom: 8px; }
-#worlds h4 { margin: 4px 0 0; font-size: 13px; font-weight: 600; opacity: 0.8; }
-#worlds h4:first-child { margin-top: 0; }
-#worlds button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: rgba(255,255,255,0.14); color: #fff; }
-#worlds button b { overflow-wrap: anywhere; }
-#worlds button small { font-weight: 400; white-space: nowrap; }
-#worlds button.on { background: #ffd76a; color: #2b2440; }
-#worldbuttons, #newform, #joinform, #ownerform, #codeform { display: flex; gap: 8px; }
+#worlds, #onlineworlds { display: grid; gap: 6px; max-height: 216px; overflow: auto; margin-bottom: 8px; }
+#worlds h4, #onlineworlds h4 { margin: 4px 0 0; font-size: 13px; font-weight: 600; opacity: 0.8; }
+#worlds h4:first-child, #onlineworlds h4:first-child { margin-top: 0; }
+#worlds button, #onlineworlds button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: rgba(255,255,255,0.14); color: #fff; }
+#worlds button b, #onlineworlds button b { overflow-wrap: anywhere; }
+#worlds button small, #onlineworlds button small { font-weight: 400; white-space: nowrap; }
+#worlds button.on, #onlineworlds button.on { background: #ffd76a; color: #2b2440; }
+#worldbuttons, #newform, #joinform, #ownerform, #codeform, #onlineform, #onlinebuttons { display: flex; gap: 8px; }
 #codeform { flex-wrap: wrap; }
 #codeform p { flex-basis: 100%; margin: 0; }
-#newform input:not([type=checkbox]), #joinform input, #ownerform input, #codeform input { flex: 1; min-width: 0; }
+#newform input:not([type=checkbox]), #joinform input, #ownerform input, #codeform input, #onlineform input { flex: 1; min-width: 0; }
 #newform { flex-wrap: wrap; }
 #newkeeprow { order: 1; width: 100%; }
 #newkeeprow[hidden] { display: none; }
-#joincode, #entrycode { text-transform: uppercase; }
-#joincode::placeholder, #entrycode::placeholder { text-transform: none; }
+#joincode, #entrycode, #onlinecode { text-transform: uppercase; }
+#joincode::placeholder, #entrycode::placeholder, #onlinecode::placeholder { text-transform: none; }
 #friends p { margin: 8px 0; font-size: 15px; }
 #friends p:empty { display: none; }
 #friends #invitecode, #friends #browsercode { font: 700 28px ui-monospace, Consolas, monospace; color: #ffd76a; user-select: all; }
@@ -105,6 +105,12 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #othercodes { margin: 8px 0; font-size: 15px; }
 #invite { margin-top: 8px; }
 #startproblem { margin: 8px 0 0; color: #ffb3c4; font-weight: 600; }
+#online { margin: 12px 0; padding: 10px 12px 12px; border-radius: 12px; background: rgba(0,0,0,0.18); }
+#online h3 { margin-top: 0; }
+#onlinesays { margin: 0 0 8px; font-size: 15px; }
+#onlinesays:empty { display: none; }
+#onlinesays.wrong { color: #ffb3c4; font-weight: 600; }
+#onlineupdate { display: inline-block; margin-bottom: 8px; padding: 6px 12px; border-radius: 10px; background: #ffd76a; color: #2b2440; font-weight: 700; text-decoration: none; }
 #play { margin-top: 14px; }
 #tint, #tint div, #hurt { position: fixed; inset: 0; pointer-events: none; }
 #tint .pulse { animation: breathe 2.4s ease-in-out infinite alternate; }

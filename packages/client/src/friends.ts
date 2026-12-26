@@ -1,12 +1,14 @@
 /** "Play with friends" in the menu: open this world to others, and show the code they type. */
 import type { Hosting, PlayerInfo } from '@speech-craft/shared';
 import { me } from './me';
+import { WEB_LINK } from './online';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export class Friends {
   private hosting: Hosting | null = null;
   private world = '';
+  /** In a friend's world, or in an online one. */
   private visiting = false;
   private players: PlayerInfo[] = [];
   private host = false;
@@ -21,10 +23,13 @@ export class Friends {
   }
 
   /** Called on entering a world. Players in a browser on another computer can't invite, so they don't see this. */
-  entered(world: string, visiting: boolean, host: boolean): void {
+  entered(world: string, visiting: '' | 'friend' | 'online', host: boolean): void {
     this.world = world;
     this.host = host;
-    this.visiting = visiting;
+    this.visiting = !!visiting;
+    $('visiting').textContent = visiting === 'online'
+      ? `This is an online world. Others can join it in the app, under "Online worlds", or in a browser at ${WEB_LINK}. They need the invite code, which the person who runs the online game gives out.`
+      : "You are visiting a friend's world. It is saved on their computer.";
     if (!visiting) void this.ask('GET');
     else this.draw();
   }

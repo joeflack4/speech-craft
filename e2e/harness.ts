@@ -52,7 +52,8 @@ export async function startGame(env: Record<string, string> = {}, prepare?: (sav
     child = spawn(process.execPath, ['--require', join(ROOT, 'e2e/stop.cjs'), join(ROOT, 'packages/server/dist/server.cjs')], {
       // Its own folder, so that no .env is read.
       cwd: data,
-      env: { ...clean, ...env, AGENT: 'stub', HOST: '127.0.0.1', PORT: String(port), DATA_DIR: join(data, 'saves'), CLIENT_DIR: join(ROOT, 'packages/client/dist') },
+      // Nor may one reach the real online game: port 9 answers nobody.
+      env: { ...clean, SPEECH_CRAFT_ONLINE_URL: 'http://127.0.0.1:9', ...env, AGENT: 'stub', HOST: '127.0.0.1', PORT: String(port), DATA_DIR: join(data, 'saves'), CLIENT_DIR: join(ROOT, 'packages/client/dist') },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     let out = '';

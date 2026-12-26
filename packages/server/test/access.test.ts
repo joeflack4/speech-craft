@@ -43,7 +43,12 @@ function call(port: number, method: string, path: string, { headers = {}, body }
     req.end(body === undefined ? undefined : JSON.stringify(body));
   });
 }
-const me = async (port: number, headers: Record<string, string> = {}) => (await call(port, 'GET', '/api/me', { headers })).body as Me;
+const me = async (port: number, headers: Record<string, string> = {}) => {
+  const { protocol, ...rest } = (await call(port, 'GET', '/api/me', { headers })).body as Me;
+  // For an app that comes to play online.
+  expect(protocol).toBe(PROTOCOL);
+  return rest;
+};
 
 async function open(port: number, headers: Record<string, string> = {}) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });

@@ -2,6 +2,7 @@
 import type { WorldInfo } from '@speech-craft/shared';
 import { askForCode, ownerCodeForm } from './entry-code';
 import { whoAmI } from './me';
+import { ONLINE_API, OnlineWorlds } from './online';
 import { saveSettings, type Settings } from './settings';
 import { WorldTools } from './world-admin';
 
@@ -29,9 +30,14 @@ export function about(world: WorldInfo): string {
   return parts.join(' · ');
 }
 
+/** Before the id of a picked world that is online: the same ids are in use on this computer. */
+const ONLINE = 'online:';
+
 export class Title {
   private worlds: WorldInfo[] = [];
-  private readonly tools = new WorldTools(() => this.worlds.find((w) => w.id === this.settings.world), () => this.load());
+  /** The worlds of the web version, in the app. */
+  private readonly far = new OnlineWorlds(() => this.onlineChanged());
+  private readonly tools = new WorldTools(() => this.picked, () => (this.online ? this.far : undefined), async (online) => { await (online ? this.far.refresh() : this.load()); });
 
   /** `join` enters a friend's world with their code. `myName` is what the player is called right now. */
   constructor(private readonly settings: Settings, join: (code: string) => void, private readonly myName: () => string = () => '') {
@@ -50,6 +56,7 @@ export class Title {
     void whoAmI().then(({ owner, hosted }) => {
       $('joinfriend').hidden = !owner || hosted;
       $('owneropen').hidden = owner || !hosted;
+      if (owner && !hosted) void this.far.start();
     });
     $('newform').addEventListener('submit', (e) => { e.preventDefault(); void this.create(); });
     const mode = $<HTMLSelectElement>('newmode');
@@ -64,8 +71,28 @@ export class Title {
   /** Whether the list has been shown at least once (not while the invite code is still asked for). */
   private listed = false;
 
+  /** Is the picked world an online one? Not before it is in the list: until then Play opens one on this computer. */
+  get online(): boolean { return this.far.worlds.some((w) => ONLINE + w.id === this.settings.world); }
+
   /** The world that Play opens. */
-  get world(): string { return this.settings.world; }
+  get world(): string { return this.picked?.id ?? this.settings.world; }
+
+  private get picked(): WorldInfo | undefined {
+    if (this.online) return this.far.worlds.find((w) => ONLINE + w.id === this.settings.world);
+    // A first visit goes where the friends are, if anybody is playing; otherwise to the world played last.
+    return this.worlds.find((w) => w.id === this.settings.world) ?? [...this.worlds].sort((a, b) => (b.players ?? 0) - (a.players ?? 0))[0];
+  }
+
+  /** Another list of online worlds, or none any more. */
+  private onlineChanged(): void {
+    const { worlds, joined } = this.far;
+    if (this.settings.world.startsWith(ONLINE) && !this.online) {
+      // Deleted, or the code was forgotten. While the list can't be had the choice is kept for later.
+      if (worlds.length) return this.pick(ONLINE + worlds[0].id);
+      if (!joined && this.worlds.length) return this.pick(this.world);
+    }
+    this.draw();
+  }
 
   problem(message: string): void {
     $('startproblem').textContent = message;
@@ -85,9 +112,8 @@ export class Title {
       if (!quiet) this.problem("The worlds couldn't be listed. Reload to try again.");
       return;
     }
-    // A first visit goes where the friends are, if anybody is playing; otherwise to the world played last.
-    if (!this.worlds.some((w) => w.id === this.settings.world)) this.pick([...this.worlds].sort((a, b) => (b.players ?? 0) - (a.players ?? 0))[0].id);
-    else this.draw();
+    if (this.settings.world.startsWith(ONLINE) || this.world === this.settings.world) this.draw();
+    else this.pick(this.world);
   }
 
   private pick(id: string): void {
@@ -103,13 +129,26 @@ export class Title {
   async ready(): Promise<boolean> {
     if (!$('newform').hidden) return this.create();
     if (!$('joinform').hidden && $<HTMLInputElement>('joincode').value.trim()) { $<HTMLFormElement>('joinform').requestSubmit(); return false; }
-    return true;
+    if (!this.online) return true;
+    // It may be asleep, of another version, or without that world by now: better to know before leaving this screen.
+    const wanted = this.world;
+    const play = $<HTMLButtonElement>('play');
+    if (play.disabled) return false;
+    play.disabled = true;
+    try {
+      const there = await this.far.refresh();
+      const same = this.online && this.world === wanted;
+      this.problem(!there ? this.far.problem : same ? '' : 'That world is not here any more.');
+      return there && same;
+    } finally { play.disabled = false; }
   }
 
   private showForm(form = '', field = ''): void {
     $('play').textContent = form === 'newform' ? 'Create and play' : 'Play';
     for (const id of ['newform', 'joinform', 'ownerform']) $(id).hidden = id !== form;
     $('worldbuttons').hidden = !!form;
+    $('newplace').hidden = !this.far.joined || !this.far.worlds.length;
+    if (form === 'newform') $<HTMLSelectElement>('newplace').value = this.online ? 'online' : 'here';
     this.problem('');
     if (field) $(field).focus();
   }
@@ -120,16 +159,17 @@ export class Title {
     const button = $<HTMLButtonElement>('newcreate');
     if (button.disabled) return false;
     button.disabled = true;
+    const online = !$('newplace').hidden && $<HTMLSelectElement>('newplace').value === 'online';
     try {
-      const res = await fetch('/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value, by: this.myName(), mode: $<HTMLSelectElement>('newmode').value, keepBag: $<HTMLInputElement>('newkeep').checked }) });
+      const res = await fetch(online ? `${ONLINE_API}/worlds` : '/api/worlds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.value, by: this.myName(), mode: $<HTMLSelectElement>('newmode').value, keepBag: $<HTMLInputElement>('newkeep').checked }) });
       const made = await res.json();
       if (!res.ok) { this.problem(made.message ?? "The new world couldn't be made."); return false; }
-      this.worlds.unshift(made);
+      (online ? this.far.worlds : this.worlds).unshift(made);
       name.value = '';
       $<HTMLInputElement>('newkeep').checked = true;
       this.showForm();
-      this.pick(made.id);
-      $('worlds').scrollTop = 0;
+      this.pick(online ? ONLINE + made.id : made.id);
+      (online ? this.far.list : $('worlds')).scrollTop = 0;
       $('play').focus();
       return true;
     } catch {
@@ -142,9 +182,14 @@ export class Title {
 
   private draw(): void {
     this.tools.update();
+    this.fill($('worlds'), this.worlds, false);
+    this.fill(this.far.list, this.far.worlds, true);
+  }
+
+  private fill(list: HTMLElement, all: WorldInfo[], online: boolean): void {
     const row = (world: WorldInfo) => {
       const button = document.createElement('button');
-      const active = world.id === this.settings.world;
+      const active = online === this.online && world.id === this.world;
       button.type = 'button';
       button.classList.toggle('on', active);
       button.setAttribute('aria-pressed', String(active));
@@ -153,20 +198,20 @@ export class Title {
       const played = document.createElement('small');
       played.textContent = about(world);
       button.append(name, played);
-      button.onclick = () => this.pick(world.id);
+      button.onclick = () => this.pick(online ? ONLINE + world.id : world.id);
       button.ondblclick = () => $('play').click();
       return button;
     };
     // A server from before worlds had makers says nothing of whose they are: then they are all in one list, as before.
-    const sorted = this.worlds.some((w) => w.kind);
-    const scroll = $('worlds').scrollTop;
-    $('worlds').replaceChildren(...(sorted ? GROUPS.flatMap(({ kind, title }) => {
-      const worlds = this.worlds.filter((w) => (w.kind ?? 'other') === kind);
+    const sorted = all.some((w) => w.kind);
+    const scroll = list.scrollTop;
+    list.replaceChildren(...(sorted ? GROUPS.flatMap(({ kind, title }) => {
+      const worlds = all.filter((w) => (w.kind ?? 'other') === kind);
       if (!worlds.length) return [];
       const head = document.createElement('h4');
       head.textContent = title;
       return [head, ...worlds.map(row)];
-    }) : this.worlds.map(row)));
-    $('worlds').scrollTop = scroll;
+    }) : all.map(row)));
+    list.scrollTop = scroll;
   }
 }

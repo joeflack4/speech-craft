@@ -1,6 +1,7 @@
 /** Rename, delete and bring back the worlds you made. The one who runs the game can delete and bring back any. */
 import type { DeletedWorld, WorldInfo } from '@speech-craft/shared';
 import { whoAmI } from './me';
+import { ONLINE_API } from './online';
 import { sum } from './parents';
 import './world-admin.css';
 
@@ -22,11 +23,18 @@ export class WorldTools {
   private readonly told = el('p');
   private readonly rename = button('Rename', () => this.showRename());
   private readonly remove = button('Delete', () => this.showDelete());
-  private readonly bin = button('Deleted worlds', () => void this.showDeleted());
+  private readonly bin = button('Deleted worlds', () => { this.aim(); void this.showDeleted(); });
   private readonly overlay = el('div', '', 'overlay');
   private readonly card = el('div', '', 'card');
 
-  constructor(private readonly picked: () => WorldInfo | undefined, private readonly reload: () => Promise<void>) {}
+  /** Where the world in the open window is. Kept from when it opened: the same ids are in use here and online. */
+  private api = '/api';
+
+  /** `online`: the picked world is online, with these deleted ones. */
+  constructor(private readonly picked: () => WorldInfo | undefined, private readonly online: () => { deleted: DeletedWorld[] } | undefined, private readonly again: (online: boolean) => Promise<void>) {}
+
+  private aim(): void { this.api = this.online() ? ONLINE_API : '/api'; }
+  private reload(): Promise<void> { return this.again(this.api === ONLINE_API); }
 
   /** The buttons go on the page once there is one to show. */
   private mount(): void {
@@ -47,7 +55,9 @@ export class WorldTools {
 
   /** When the list is drawn again. */
   update(): void {
-    void whoAmI().then(async ({ owner, hosted }) => {
+    void whoAmI().then(async ({ owner: runs, hosted }) => {
+      // Online we are a player like any other.
+      const owner = runs && !this.online();
       // Only its maker names a world.
       const mine = this.picked()?.kind === 'mine' || (owner && !hosted);
       const waiting = (await this.deleted()).length > 0;
@@ -61,6 +71,8 @@ export class WorldTools {
   }
 
   private async deleted(): Promise<DeletedWorld[]> {
+    const online = this.online();
+    if (online) return online.deleted;
     try {
       const res = await fetch('/api/deleted-worlds');
       return res.ok ? await res.json() : [];
@@ -94,6 +106,7 @@ export class WorldTools {
   }
 
   private showRename(): void {
+    this.aim();
     const world = this.picked();
     if (!world) return;
     const form = el('form');
@@ -103,7 +116,7 @@ export class WorldTools {
     form.append(name, el('button', 'Save', 'big'), button('Cancel', () => this.close(), 'big quiet'));
     form.onsubmit = (e) => {
       e.preventDefault();
-      void this.ask('POST', `/api/worlds/${world.id}/rename`, { name: name.value }).then(async (ok) => {
+      void this.ask('POST', `${this.api}/worlds/${world.id}/rename`, { name: name.value }).then(async (ok) => {
         if (!ok) return;
         this.close();
         await this.reload();
@@ -114,13 +127,14 @@ export class WorldTools {
   }
 
   private showDelete(): void {
+    this.aim();
     const world = this.picked();
     if (!world) return;
     const keep = button('No, keep it', () => this.close(), 'big');
     this.show(`Delete "${world.name}"?`,
       el('p', 'It moves to "Deleted worlds", where "Bring back" returns it. Nothing in it is lost.'),
       keep,
-      sum('Delete this world', () => void this.ask('DELETE', `/api/worlds/${world.id}`).then(async (ok) => {
+      sum('Delete this world', () => void this.ask('DELETE', `${this.api}/worlds/${world.id}`).then(async (ok) => {
         if (!ok) return;
         this.close();
         await this.reload();
@@ -130,12 +144,12 @@ export class WorldTools {
   }
 
   private async showDeleted(): Promise<void> {
-    const worlds = await this.deleted();
+    const worlds = this.api === ONLINE_API ? this.online()?.deleted ?? [] : await this.deleted();
     const rows = worlds.map((world) => {
       const row = el('div', '', 'deletedworld');
       const name = el('span');
       name.append(el('b', world.name), el('small', `deleted ${new Date(world.deletedAt).toLocaleDateString()}`));
-      row.append(name, button('Bring back', () => void this.ask('POST', `/api/deleted-worlds/${world.id}/restore`).then(async (ok) => {
+      row.append(name, button('Bring back', () => void this.ask('POST', `${this.api}/deleted-worlds/${world.id}/restore`).then(async (ok) => {
         if (!ok) return;
         this.close();
         await this.reload();
@@ -152,7 +166,7 @@ export class WorldTools {
     this.show(`Remove "${world.name}" for good?`,
       el('p', 'Everything built in it will be gone. This cannot be undone.'),
       keep,
-      sum('Remove for good', () => void this.ask('DELETE', `/api/deleted-worlds/${world.id}`).then(async (ok) => {
+      sum('Remove for good', () => void this.ask('DELETE', `${this.api}/deleted-worlds/${world.id}`).then(async (ok) => {
         if (!ok) return;
         this.close();
         await this.reload();

@@ -1,11 +1,14 @@
 /** "Coming back…", and how long the server takes to answer. */
+import type { OnlineState } from '@speech-craft/shared';
 import { registerDeveloperSection } from './hooks';
 import { note } from './menu';
 import type { Net } from './net';
+import { ONLINE_API } from './online';
 
 const EVERY_MS = 4000;
 
-export function netSign(net: Net, show: () => { ping: boolean; measure: boolean }): void {
+/** `online`: our own server answers for the online game, and measures the way there. */
+export function netSign(net: Net, show: () => { ping: boolean; measure: boolean; online: boolean }): void {
   const sign = document.createElement('div');
   sign.id = 'netsign';
   sign.setAttribute('role', 'status');
@@ -30,8 +33,9 @@ export function netSign(net: Net, show: () => { ping: boolean; measure: boolean 
     asking = true;
     const from = performance.now();
     try {
-      await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(EVERY_MS) });
-      delay = Math.round(performance.now() - from);
+      const { online } = show();
+      const res = await fetch(online ? ONLINE_API : '/api/health', { cache: 'no-store', signal: AbortSignal.timeout(EVERY_MS) });
+      delay = online ? ((await res.json()) as OnlineState).delay : Math.round(performance.now() - from);
       missed = 0;
     } catch {
       // A line that has died without saying so: nothing from the server, and no answer to two asks.
