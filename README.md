@@ -102,7 +102,8 @@ Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker 
 | 1-9, mouse wheel | Pick a block |
 | Hold right click with a bow | Draw; let go to shoot (survival) |
 | Hold right click with a shield | Block what comes from the front; you walk slowly (survival) |
-| Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace |
+| Tab or E | Bag and recipe book (survival), or all blocks to fill your hotbar (creative). Also closes a chest or furnace (as does Esc) |
+| Q / Ctrl+Q | Drop one of what you hold, or the whole stack (survival). Walk over things to pick them up |
 | M | Your map |
 | B | Put a boat on the water you look at (creative) |
 | T or Enter | Type to Pip |
@@ -196,7 +197,12 @@ All of them are made in code as the game runs (`packages/client/src/sound-recipe
 Pick **Survival** when you make a world, or switch **Creative mode** off in the menu at any time. What you have built and what is in your bag stay.
 
 - **Digging** takes a moment, quicker with the right tool. What you dig goes into your bag. Stone gives cobblestone, and needs a pickaxe.
-- **Bag** (**E**): 9 hotbar slots and 27 more. Click to pick up and put down, right click for half, Shift click to move across. Craft planks, sticks, wooden tools, a stone pickaxe, a bow and arrows there.
+- **Bag** (**E**): 9 hotbar slots and 27 more. Craft planks, sticks, wooden tools, a stone pickaxe, a bow and arrows there. Point at anything to see its name and what it does. The bag, workbench, furnace, chest and gear slots work like this:
+  - Click picks up or puts down a stack, adds to the same thing, or swaps. Right click takes half, or puts down one.
+  - Drag while carrying to share a stack out evenly; drag with the right button to put one in each.
+  - Shift click sends a stack across; hold Shift and drag to send each one you pass. Double click gathers the same thing into one stack.
+  - 1 to 9 over a slot swaps it with that hotbar square. Q drops one from a slot, Ctrl+Q the stack. Click outside the window to drop what you carry (right click: one).
+  - Closing the window puts what you carry back in your bag, or on the ground if there is no room.
 - **Recipe book** (in the bag): pictures of what you can make and what is missing. Click to make one, Shift click to make as many as you can. A recipe appears, with a star, the first time you hold one of its materials.
 - **Workbench** (4 planks): right click it to make chests, furnaces, glow lamps and wool as well. There are no sheep: wool is pressed out of leaves, then coloured.
 - **Furnace** (8 cobblestone, at a workbench): put something on top and coal, logs, planks or sticks below. Raw iron becomes iron, sand glass, cobblestone stone, dirt brick and logs coal. It carries on while closed, as long as someone is in the world.

@@ -4,8 +4,6 @@
 .slot canvas { image-rendering: pixelated; }
 .slots { display: grid; grid-template-columns: repeat(9, minmax(0, 52px)); gap: 4px; justify-content: center; }
 .slots .slot { width: 100%; height: auto; aspect-ratio: 1; color: #fff; }
-.slots .slot.picked { border-color: #7ff0c0; background: rgba(127, 240, 192, 0.3); }
-.slots .slot.half { border-style: dashed; }
 .hotbarrow { margin-top: 10px; }
 .recipes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 230px; overflow: auto; }
 .recipes button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 4px 4px; }

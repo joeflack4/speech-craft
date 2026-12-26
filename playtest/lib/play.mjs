@@ -41,7 +41,7 @@ export async function putOn(game, ground, what) {
 /** Picks the hotbar slot that holds the thing with this name. */
 export async function take(game, name) {
   const slot = await game.waitFor((name) => {
-    const at = [...document.querySelectorAll('#hotbar .slot')].findIndex((s) => s.title === name || s.title.startsWith(`${name},`));
+    const at = [...document.querySelectorAll('#hotbar .slot')].findIndex((s) => s.ariaLabel === name || s.ariaLabel.startsWith(`${name},`));
     return at < 0 ? null : at + 1;
   }, name, 8000);
   await game.press(`Digit${slot}`);
@@ -49,7 +49,7 @@ export async function take(game, name) {
 }
 
 /** What the bag window or the hotbar says there is of something, by the name shown. */
-export const hotbar = (game) => game.page.evaluate(() => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.title));
+export const hotbar = (game) => game.page.evaluate(() => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.ariaLabel));
 
 /**
  * Holds the left button on a block until it is gone. A busy server may find the dig too short and put the block back:

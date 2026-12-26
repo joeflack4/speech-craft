@@ -79,6 +79,13 @@ function sync(game: Game, player: GamePlayer): void {
 }
 const syncAll = (game: Game) => { for (const player of game.players) sync(game, player); };
 
+/** The chest or furnace a player has open, for the cursor's moves. */
+export function openBox(game: Game, player: GamePlayer): { kind: BoxKind; slots: Slots; keep(slots: Slots): void } | undefined {
+  const view = openView(game, player);
+  return view && view.kind !== 'workbench' ? { kind: view.kind, ...slotsOf(game, view as BoxView) } : undefined;
+}
+export const syncBoxes = syncAll;
+
 // ---------- moving things ----------
 
 const object = (data: unknown): Record<string, unknown> => (data && typeof data === 'object' ? (data as Record<string, unknown>) : {});

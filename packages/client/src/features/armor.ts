@@ -5,6 +5,7 @@ import {
 import { shieldModel } from '../armor-art';
 import { registerClientFeature, registerServerMessage, type ClientGame } from '../hooks';
 import { itemIcon } from '../item-icons';
+import { itemLabel, setLabel } from '../label';
 import { note } from '../menu';
 import { figures } from '../remote';
 import { picture } from '../studio';
@@ -67,22 +68,26 @@ bagAddon.section = (game, picker) => {
   const slots = picker.grid('armor', worn);
   slots.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
     const stack = worn[i];
-    if (stack) { button.title = `${button.title}. Click then click a bag slot, or Shift click, to take off`; return; }
+    if (stack) {
+      const label = itemLabel(stack);
+      setLabel(button, () => ({ ...label, lines: [...label.lines, 'Shift click to take off'] }));
+      return;
+    }
     const at = best(i);
-    button.title = at < 0 ? WHAT[i] : `${WHAT[i]}: click to put on`;
-    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-label', at < 0 ? WHAT[i] : `${WHAT[i]}: click to put on`);
+    setLabel(button, () => ({ name: WHAT[i], lines: at < 0 ? [] : ['Click to put on'] }));
     const ghost = itemIcon(at < 0 ? `iron_${ARMOR_SLOTS[i]}` : bagSlots()[at]!.item);
     ghost.classList.add('ghost');
     button.append(ghost);
     if (at < 0) return;
     button.classList.add('ready');
-    const usual = button.onclick!;
     // One click puts it on, unless something is being carried.
-    button.onclick = (e) => (picker.holding ? usual.call(button, e) : game.tell('armor:wear', { from: at, slot: i }));
+    picker.easy(button, () => game.tell('armor:wear', { from: at, slot: i }));
   });
   const shields = document.createElement('div');
   shields.className = 'shields';
-  shields.title = `Armor: ${halves() / 2} of ${ICONS} shields`;
+  const worth = `${halves() / 2} of ${ICONS} shields`;
+  setLabel(shields, () => ({ name: 'Armor', lines: [worth] }));
   shields.append(...shieldRow());
   const powers = [
     ids().some((id) => id.startsWith('breezestone_')) && 'Breezestone softens falls.',
@@ -93,23 +98,6 @@ bagAddon.section = (game, picker) => {
   section.append(me, side);
   return section;
 };
-bagAddon.move = (game, from, to) => {
-  if (from.area === 'armor') {
-    if (to.area === 'bag') game.tell('armor:off', { slot: from.index, to: to.index });
-  } else if (to.area === 'armor') {
-    const stack = bagSlots()[from.index];
-    if (stack && itemDef(stack.item)?.armor?.slot === ARMOR_SLOTS[to.index]) game.tell('armor:wear', { from: from.index, slot: to.index });
-    else game.hint("That doesn't go there.");
-  } else return false;
-  return true;
-};
-bagAddon.quick = (game, from) => {
-  if (from.area === 'armor') game.tell('armor:off', { slot: from.index });
-  else if (itemDef(bagSlots()[from.index]?.item ?? '')?.armor) game.tell('armor:wear', { from: from.index });
-  else return false;
-  return true;
-};
-
 registerServerMessage('armor:worn', (game, slots: (Stack | null)[]) => {
   worn = slots;
   showRow(game);

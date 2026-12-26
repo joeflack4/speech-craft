@@ -3,16 +3,16 @@ import { B, BAG_SLOTS, HOTBAR_SLOTS, bookRecipes, canOpen, digSeconds, facingFro
 import { registerClientFeature, registerServerMessage, type Aim, type ClientGame } from '../hooks';
 import { note } from '../menu';
 import { recipeBook } from '../recipe-book';
-import { SlotPicker, slotContents, slotLabel, type SlotRef } from '../slots';
+import { itemLabel } from '../label';
+import { SlotPicker, slotContents, slotLabel } from '../slots';
+import { putAway } from './cursor';
 import './survival.css';
 
 /** Right clicking one of these sends 'interact' instead of placing against it. Add a block that does something. */
 export const usableBlocks = new Set<number>();
-/** What another feature adds to the bag window, such as armor slots. `move` and `quick` say true if it was theirs. */
+/** What another feature adds to the bag window, such as armor slots. */
 export const bagAddon: {
   section?(game: ClientGame, picker: SlotPicker): Node;
-  move?(game: ClientGame, from: SlotRef, to: SlotRef): boolean;
-  quick?(game: ClientGame, from: SlotRef): boolean;
 } = {};
 
 let bag: (Stack | null)[] = Array.from({ length: BAG_SLOTS }, () => null);
@@ -55,6 +55,9 @@ function stopDigging(): void {
 }
 addEventListener('mouseup', (e) => { if (e.button === 0) stopDigging(); });
 
+/** How the slots of any window are worked. */
+export const SLOT_HELP = 'Click, right click, drag, Shift click. 1–9: hotbar. Q: drop.';
+
 export function redrawBag(game: ClientGame): void {
   if (!panel || !picker) return;
   const heading = document.createElement('h2');
@@ -70,7 +73,7 @@ export function redrawBag(game: ClientGame): void {
   });
   const scroll = panel.querySelector('.recipes')?.scrollTop ?? 0;
   panel.replaceChildren(
-    heading, ...(bagAddon.section ? [bagAddon.section(game, picker)] : []), picker.grid('bag', bag, HOTBAR_SLOTS), hotbar, note('Click to pick up and put down. Right click takes half. Shift click moves it across.'),
+    heading, ...(bagAddon.section ? [bagAddon.section(game, picker)] : []), picker.grid('bag', bag, HOTBAR_SLOTS), hotbar, note(SLOT_HELP),
     title, list, note('Click a picture to make one. Shift click makes lots.'),
   );
   list.scrollTop = scroll;
@@ -82,12 +85,8 @@ export function openBag(game: ClientGame, at?: string, closed?: () => void): voi
   place = at;
   panel = document.createElement('div');
   panel.id = 'bag';
-  picker = new SlotPicker(
-    (from, to, half) => { if (!bagAddon.move?.(game, from, to)) game.tell('survival:move', { from, to, half }); },
-    (from) => { if (!bagAddon.quick?.(game, from)) game.tell('survival:quick', { index: from.index }); },
-    () => redrawBag(game),
-  );
-  game.openPanel(panel, () => { panel = null; picker = null; fresh.clear(); closed?.(); });
+  picker = new SlotPicker((act) => game.tell('cursor:act', act));
+  game.openPanel(panel, () => { panel = null; picker = null; fresh.clear(); putAway(game); closed?.(); });
   redrawBag(game);
 }
 
@@ -155,6 +154,7 @@ registerClientFeature({
     if (!survival(game)) return null;
     return bag.slice(0, HOTBAR_SLOTS).map((stack) => ({
       name: stack ? slotLabel(stack) : 'Empty', block: (stack && itemDef(stack.item)?.block) || B.air, contents: slotContents(stack),
+      ...(stack ? { label: itemLabel(stack) } : {}),
     }));
   },
   settingsChanged(game) {

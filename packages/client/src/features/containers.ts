@@ -6,7 +6,8 @@ import { itemIcon } from '../item-icons';
 import { note } from '../menu';
 import { picture } from '../recipe-book';
 import { SlotPicker } from '../slots';
-import { openBag, usableBlocks } from './survival';
+import { putAway } from './cursor';
+import { SLOT_HELP, openBag, usableBlocks } from './survival';
 
 interface View { kind: 'chest' | 'furnace' | 'workbench'; at: Vec3; slots: (Stack | null)[]; bag: (Stack | null)[]; flame?: number; done?: number }
 
@@ -56,7 +57,7 @@ function draw(): void {
     el('h2', '', view.kind === 'chest' ? (slots.length > 27 ? 'Big chest' : 'Chest') : 'Furnace'),
     ...top,
     el('h3', '', 'Your bag'), picker.grid('bag', bag, HOTBAR_SLOTS), hotbar,
-    note('Click to pick up and put down. Right click takes half. Shift click moves it across.'),
+    note(SLOT_HELP),
   );
   meters(panel, view);
 }
@@ -80,13 +81,9 @@ registerServerMessage('containers:view', (game, view: View | null) => {
   }
   if (open?.kind !== view.kind || !open.panel) {
     const panel = el('div', `box ${view.kind}`);
-    const picker = new SlotPicker(
-      (from, to, half) => game.tell('containers:move', { from, to, half }),
-      (from) => game.tell('containers:quick', { from }),
-      () => { if (open) { open.drawn = undefined; draw(); } },
-    );
+    const picker = new SlotPicker((act) => game.tell('cursor:act', act));
     // Before `open` is set, since this closes any window that was there.
-    game.openPanel(panel, () => { open = null; game.tell('containers:close'); });
+    game.openPanel(panel, () => { open = null; putAway(game); game.tell('containers:close'); });
     open = { kind: view.kind, panel, picker };
   }
   open.view = view;

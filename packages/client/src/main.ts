@@ -16,6 +16,7 @@ import { bindFullscreen } from './fullscreen';
 import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
 import { Friends } from './friends';
+import { setLabel } from './label';
 import { eventHandlers, features, messageHandlers, type Aim, type ClientFeature, type ClientGame, type HotbarSlot } from './hooks';
 import { look as scenery, move } from './look';
 import { choiceControl, drawMenuSections, note, para, toggleControl, withInfo } from './menu';
@@ -44,7 +45,7 @@ const HELPER = 'Pip';
 const CONTROLS: [string, string][] = [
   ['W A S D', 'Walk'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Run (down when flying)'],
   ['F', 'Fly (or tap Space twice)'], ['Left click', 'Break'], ['Right click', 'Place or open'], ['1-9, wheel', 'Pick a block'],
-  ['Tab or E', 'Bag, or all blocks'],
+  ['Tab or E', 'Bag, or all blocks'], ['Q', 'Drop one (Ctrl+Q: all)'],
   ['M', 'Map'], ['B', 'Boat on water (creative)'], ['R', 'Plant tray (Defense plants)'], ['T or Enter', 'Type to Pip'], ['Hold V', 'Talk to Pip'], ['H', 'Show / hide Pip'], ['F4', 'How Pip decided'], ['F11', 'Full screen'], ['Esc or P', 'Menu'],
 ];
 
@@ -117,7 +118,10 @@ function drawHotbar(): void {
   $('hotbar').replaceChildren(...hotbar.map((block, i) => {
     const slot = document.createElement('button');
     slot.className = `slot${i === selected ? ' selected' : ''}`;
-    slot.title = own ? own[i].name : BLOCKS[block].name;
+    const called = own ? own[i].name : BLOCKS[block].name;
+    slot.setAttribute('aria-label', called);
+    const label = own ? own[i].label : { name: called, lines: [] };
+    if (label) setLabel(slot, () => label);
     const number = document.createElement('span');
     number.textContent = String(i + 1);
     slot.append(...(own ? own[i].contents : [blockIcon(atlas, block)]), number);
@@ -389,14 +393,15 @@ function toggleFly(): void {
 }
 
 /** Tab opens and closes the bag or the blocks, as E does. */
-const codeOf = (e: KeyboardEvent): string => (e.code === 'Tab' ? 'KeyE' : e.code);
+const codeOf = (e: KeyboardEvent): string => (e.code === 'Tab' ? 'KeyE' : e.code === 'KeyQ' && e.ctrlKey ? 'Ctrl+KeyQ' : e.code);
 
 addEventListener('keydown', (e) => {
   if (!joined || !$('start').hidden || dead()) return;
   if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(true); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true))) e.preventDefault(); return; }
   if (chatOpen()) { if (e.key === 'Escape') { closeChat(false); captureOnEscUp = true; } return; }
   if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false, e.key === 'Escape'); return; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // Ctrl+Q is the game's: it throws down a whole stack.
+  if ((e.ctrlKey && e.code !== 'KeyQ') || e.metaKey || e.altKey) return;
   if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(); return; }
   if (e.code === 'Slash') { e.preventDefault(); openChat(); chatInput.value = '/'; return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { setMenu(true); return; }

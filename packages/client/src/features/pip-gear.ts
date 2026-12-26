@@ -5,6 +5,7 @@ import {
 import type { Avatar } from '../avatar';
 import { registerClientFeature, registerMenuSection, registerServerMessage, type ClientGame } from '../hooks';
 import { itemIcon } from '../item-icons';
+import { itemLabel, setLabel } from '../label';
 import { buttonControl, choiceControl, para, settingControls, withInfo } from '../menu';
 import { wearOn } from '../pip-wear';
 import type { SlotPicker } from '../slots';
@@ -66,8 +67,15 @@ function section(game: ClientGame, picker: SlotPicker): HTMLElement {
   slots.querySelectorAll<HTMLButtonElement>('button').forEach((button, i) => {
     const slot = PIP_SLOTS[i];
     const stack = own.slots[i];
-    button.title = stack ? `${WHAT[slot]}: ${button.title}. Shift click to take back` : fitting(slot) < 0 ? WHAT[slot] : `${WHAT[slot]}: click to give`;
-    button.setAttribute('aria-label', button.title);
+    if (stack) {
+      const label = itemLabel(stack);
+      button.setAttribute('aria-label', `${WHAT[slot]}: ${label.name}`);
+      setLabel(button, () => ({ ...label, lines: [...label.lines, `${WHAT[slot]}. Shift click to take back`] }));
+    } else {
+      const give = fitting(slot) < 0 ? [] : ['Click to give'];
+      button.setAttribute('aria-label', [WHAT[slot], ...give].join(': '));
+      setLabel(button, () => ({ name: WHAT[slot], lines: give }));
+    }
     if (stack) return;
     const at = fitting(slot);
     const ghost = itemIcon(at < 0 ? GHOSTS[slot] : bagSlots()[at]!.item);
@@ -75,14 +83,14 @@ function section(game: ClientGame, picker: SlotPicker): HTMLElement {
     button.append(ghost);
     if (at < 0) return;
     button.classList.add('ready');
-    const usual = button.onclick!;
-    button.onclick = (e) => (picker.holding ? usual.call(button, e) : game.tell('pip:give', { from: at, slot: i }));
+    picker.easy(button, () => game.tell('pip:give', { from: at, slot: i }));
   });
   root.append(title, slots);
   if (own.hurt) {
     const row = document.createElement('div');
     row.className = 'piphealth';
-    row.title = health();
+    const now = health();
+    setLabel(row, () => ({ name: 'Pip', lines: [now] }));
     row.append(...heartRow());
     const side = document.createElement('div');
     side.append(row);
@@ -92,28 +100,13 @@ function section(game: ClientGame, picker: SlotPicker): HTMLElement {
   return root;
 }
 
-// Beside what is already in the bag window, such as armor, which hears of anything that isn't Pip's.
-const before = { ...bagAddon };
+// Beside what is already in the bag window, such as armor.
+const before = bagAddon.section;
 bagAddon.section = (game, picker) => {
   const both = document.createElement('div');
-  if (before.section) both.append(before.section(game, picker));
+  if (before) both.append(before(game, picker));
   both.append(section(game, picker));
   return both;
-};
-bagAddon.move = (game, from, to) => {
-  if (from.area === 'pip') {
-    if (to.area === 'bag') game.tell('pip:take', { slot: from.index, to: to.index });
-  } else if (to.area === 'pip') {
-    const stack = bagSlots()[from.index];
-    if (from.area === 'bag' && stack && pipCarries(PIP_SLOTS[to.index], stack.item)) game.tell('pip:give', { from: from.index, slot: to.index });
-    else game.hint("That doesn't go there.");
-  } else return before.move?.(game, from, to) ?? false;
-  return true;
-};
-bagAddon.quick = (game, from) => {
-  if (from.area !== 'pip') return before.quick?.(game, from) ?? false;
-  game.tell('pip:take', { slot: from.index });
-  return true;
 };
 
 // ---------- the menu ----------

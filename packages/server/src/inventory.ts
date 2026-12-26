@@ -8,6 +8,12 @@ export type Slots = (Stack | null)[];
 export const newSlots = (length: number): Slots => Array.from({ length }, () => null);
 export const copySlots = (slots: Slots): Slots => slots.map((s) => s && { ...s });
 const room = (item: string) => itemDef(item)?.stack ?? 1;
+/** The same thing, so that two can be one stack: everything about them but the number is equal. */
+export function alike(a: Stack, b: Stack): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Stack>;
+  keys.delete('count');
+  return [...keys].every((key) => a[key] === b[key]);
+}
 
 /** Puts a stack in, topping up what is there first. Returns what didn't fit, or null. `from` and `to` limit where. */
 export function addItem(slots: Slots, stack: Stack, from = 0, to = slots.length): Stack | null {
@@ -15,7 +21,7 @@ export function addItem(slots: Slots, stack: Stack, from = 0, to = slots.length)
   const most = room(stack.item);
   for (let i = from; i < to && left > 0; i++) {
     const s = slots[i];
-    if (!s || s.item !== stack.item || s.used !== stack.used || s.count >= most) continue;
+    if (!s || !alike(s, stack) || s.count >= most) continue;
     const n = Math.min(left, most - s.count);
     s.count += n;
     left -= n;
@@ -63,7 +69,7 @@ export function moveSlot(from: Slots, i: number, to: Slots, j: number, half = fa
   if (!a) return false;
   const want = half ? Math.ceil(a.count / 2) : a.count;
   // Worn or hurt ones are only stacked with others just like them.
-  if (b && (b.item !== a.item || b.used !== a.used || room(a.item) === 1)) {
+  if (b && (!alike(a, b) || room(a.item) === 1)) {
     if (half && want < a.count) return false;
     from[i] = b;
     to[j] = a;
@@ -94,7 +100,7 @@ export function quickMove(from: Slots, i: number, to: Slots, start = 0, end = to
 export interface PipRecord { slots: Slots; dress?: string[]; hp?: number; sleep?: number }
 
 /** `seen` is every item they have ever held, which decides what is in their recipe book. */
-export interface SurvivalRecord { bag: Slots; worn?: Slots; pip?: PipRecord; hp?: number; hunger?: number; seen?: string[] }
+export interface SurvivalRecord { bag: Slots; cursor?: Stack; worn?: Slots; pip?: PipRecord; hp?: number; hunger?: number; seen?: string[] }
 
 /**
  * What is saved for a player, by name whatever its capitals. So anyone who takes the same name later gets the same bag.
@@ -108,7 +114,7 @@ export function recordOf(game: Game, player: GamePlayer): SurvivalRecord {
   if (all.length >= CAPS.names) {
     // Only a name with nothing to its name makes way.
     const here = new Set(game.players.map((p) => `@${p.name.toLowerCase()}`));
-    const bare = all.find((k) => !here.has(k) && [...players[k].bag, ...(players[k].worn ?? []), ...(players[k].pip?.slots ?? [])].every((s) => !s));
+    const bare = all.find((k) => !here.has(k) && [...players[k].bag, ...(players[k].worn ?? []), ...(players[k].pip?.slots ?? []), players[k].cursor].every((s) => !s));
     if (!bare) return game.scratch(`bag:${key}`, () => ({ bag: newSlots(BAG_SLOTS) }));
     delete players[bare];
   }
