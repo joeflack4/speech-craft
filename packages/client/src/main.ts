@@ -572,7 +572,7 @@ function bindMenu(): void {
   bindFullscreen($<HTMLInputElement>('fullscreen'));
   $('resume').onclick = () => setMenu(false);
   // The server saves the world when its last player leaves.
-  $('home').onclick = () => location.reload();
+  $('home').onclick = () => void net.leave().then(() => location.reload());
   // A web page can't close its own tab, so only the desktop app has this one.
   $('exit').hidden = !navigator.userAgent.includes('Electron/');
   $('exit').onclick = () => window.close();
@@ -914,7 +914,8 @@ function frame(now: number): void {
   camera.rotation.set(player.pitch, player.yaw, 0);
   chunks.update(player.pos[0], player.pos[2]);
   move(dt);
-  dayTime = (dayTime + dt / DAY_SECONDS) % 1;
+  // By the clock, not by `dt`: a page that draws slowly or was in the background would fall behind the server's day.
+  dayTime = (dayTime + Math.max(0, elapsed) / DAY_SECONDS) % 1;
   sky.under = !chunks.lightAt(...(camera.position.toArray().map(Math.floor) as Vec3))[0];
   sky.update(dayTime, camera.position);
   remotes.update(dt);

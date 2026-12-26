@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@speech-craft/shared';
-import { IDLE, NO_ROOM, Net, TRY_MS, type NetSocket } from '../src/net';
+import { GOODBYE_MS, IDLE, NO_ROOM, Net, TRY_MS, type NetSocket } from '../src/net';
 
 class FakeSocket implements NetSocket {
   readyState = 0;
@@ -43,6 +43,36 @@ describe('net', () => {
     sockets[0].say({ type: 'time', time: 0.5 });
     sockets[0].say({ type: 'removed' });
     expect(seen).toEqual(['before welcome', 'welcome', 'before time', 'time 0.5', 'before removed']);
+  });
+
+  it('says goodbye before the page is left, so that the player is gone at once', async () => {
+    vi.useFakeTimers();
+    try {
+      const { net, sockets, closed, join } = setup();
+      const left = vi.fn();
+      join();
+      sockets[0].open();
+      sockets[0].say({ type: 'welcome' });
+      void net.leave().then(left);
+      // Asked to close, and waited for.
+      expect(sockets[0].readyState).toBe(3);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(left).not.toHaveBeenCalled();
+      sockets[0].drop();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(left).toHaveBeenCalledTimes(1);
+      // It is meant, so nothing tries to come back or says that the line was lost.
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([sockets.length, closed.mock.calls.length]).toEqual([1, 0]);
+
+      // A server that doesn't answer is not waited for long, and with no line there is nobody to tell.
+      join();
+      sockets[1].open();
+      void net.leave().then(left);
+      await vi.advanceTimersByTimeAsync(GOODBYE_MS);
+      await net.leave();
+      expect(left).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
   });
 
   it('drops what cannot be sent', () => {
