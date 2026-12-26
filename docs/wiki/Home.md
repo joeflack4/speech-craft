@@ -31,3 +31,4 @@ New since version 0.11.1:
 - New ways to [move things in the bag and chests](Bag-And-Stations.md#moving-things), and labels that say what a thing does
 - [Climbing out of water](Water-And-Boats.md#climbing-out) with Space
 - [Create and play](Making-Worlds.md) in one press, and deleting and bringing back your own worlds
+- A [frames-per-second meter](Settings.md#only-for-you) that you can switch on
