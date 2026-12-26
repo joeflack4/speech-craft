@@ -1,4 +1,5 @@
 /** Push-to-talk (recorded for whisper on this computer, or the browser's speech service after a yes). Spoken replies are in say.ts. */
+import { micPermission, noMicrophone, noWords, openMic, type Mic } from './mic';
 import { micOpen } from './say';
 import { encodeWav, RATE } from './wav';
 
@@ -10,6 +11,10 @@ export interface VoiceEvents {
   interim(text: string): void;
   final(text: string): void;
   problem(message: string): void;
+  /** The browser is about to ask whether the page may use the microphone: the mouse has to be free. */
+  asking?(): void;
+  /** How loud it is, 0 to 1, many times a second. */
+  level?(now: number): void;
 }
 
 const Recognition: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
@@ -25,8 +30,11 @@ export class VoiceInput {
   active = false;
   private events: VoiceEvents;
 
-  /** `pick` says how to listen, or null if we may not or can't. It tells the player why. */
-  constructor(events: VoiceEvents, private pick: () => 'local' | 'browser' | null) {
+  /**
+   * `pick` says how to listen, or null if we may not or can't. It tells the player why. `device` is the microphone that
+   * was picked in the menu, or '' for the usual one.
+   */
+  constructor(events: VoiceEvents, private pick: () => 'local' | 'browser' | null, private device: () => string = () => '') {
     // Pip stops as soon as the player starts to talk.
     this.events = { ...events, listening: (active, how) => { micOpen(active); events.listening(active, how); } };
   }
@@ -36,10 +44,8 @@ export class VoiceInput {
     const how = this.pick();
     if (!how) return;
     this.active = true;
-    this.session++;
     this.events.listening(true, how);
-    if (how === 'browser') this.startBrowser();
-    else void this.startRecorder(this.session);
+    void this.listen(++this.session, how);
   }
 
   stop(): void {
@@ -51,7 +57,42 @@ export class VoiceInput {
     if (this.recorder?.state === 'recording') this.recorder.stop();
   }
 
-  private startBrowser(): void {
+  /** Has the browser ask for the microphone now, while the mouse is free, so that it is ready for the first word. */
+  async prepare(): Promise<boolean> {
+    try {
+      if (await micPermission() === 'prompt') this.events.asking?.();
+      (await openMic(this.device())).close();
+      return true;
+    } catch (err) {
+      this.events.problem(noMicrophone((err as Error).name, isElectron));
+      return false;
+    }
+  }
+
+  private async listen(session: number, how: 'local' | 'browser'): Promise<void> {
+    let mic: Mic;
+    let asked = false;
+    try {
+      asked = await micPermission() === 'prompt';
+      if (asked) this.events.asking?.();
+      mic = await openMic(this.device(), (now) => { if (session === this.session) this.events.level?.(now); });
+    } catch (err) {
+      if (session !== this.session) return;
+      if (this.active) this.events.listening(false, how);
+      this.active = false;
+      this.events.problem(noMicrophone((err as Error).name, isElectron));
+      return;
+    }
+    if (!this.active || session !== this.session) {
+      mic.close(); // released before the mic was ready
+      if (asked && session === this.session) this.events.problem('The microphone is on now. Hold V (or Talk) and speak.');
+      return;
+    }
+    if (how === 'browser') this.startBrowser(mic);
+    else this.startRecorder(mic);
+  }
+
+  private startBrowser(mic: Mic): void {
     const r = new Recognition();
     this.recognition = r;
     r.lang = navigator.language || 'en-US';
@@ -59,6 +100,8 @@ export class VoiceInput {
     r.continuous = true;
     let finalText = '';
     let lastInterim = '';
+    let told = false;
+    const problem = (message: string) => { told = true; this.events.problem(message); };
     r.onresult = (e: any) => {
       lastInterim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -70,38 +113,33 @@ export class VoiceInput {
     r.onerror = (e: any) => {
       if (['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)) {
         browserBroken = true;
-        this.events.problem("The browser's speech service isn't working. You can type to me instead!");
-      } else if (e.error === 'not-allowed') this.events.problem('Please allow the microphone so I can hear you.');
+        problem("The browser's speech service isn't working. Chrome does this best. You can type to me instead!");
+      } else if (e.error === 'not-allowed') problem(noMicrophone('NotAllowedError'));
+      else if (e.error === 'audio-capture') problem(noMicrophone('NotReadableError'));
     };
     r.onend = () => {
       if (this.recognition === r) this.recognition = null;
       this.active = false;
+      const peak = mic.peak();
+      mic.close();
       this.events.listening(false, 'browser');
       const text = (finalText || lastInterim).trim();
       if (text) this.events.final(text);
+      else if (!told) problem(noWords(peak, mic.name, /Edg\//.test(navigator.userAgent)));
     };
-    r.start();
+    // From the microphone we opened. By itself the service takes the computer's usual one, which may be a silent one.
+    // Browsers that don't know about this leave the track out.
+    try { r.start(mic.track); } catch { r.start(); }
   }
 
-  private async startRecorder(session: number): Promise<void> {
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (err) {
-      if (session !== this.session) return;
-      this.active = false;
-      this.events.listening(false, 'local');
-      this.events.problem(noMicrophone((err as Error).name));
-      return;
-    }
-    const release = () => stream.getTracks().forEach((t) => t.stop());
-    if (!this.active || session !== this.session) { release(); return; } // released before the mic was ready
-    const recorder = new MediaRecorder(stream);
+  private startRecorder(mic: Mic): void {
+    const recorder = new MediaRecorder(mic.stream);
     this.recorder = recorder;
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => chunks.push(e.data);
     recorder.onstop = async () => {
-      release();
+      const peak = mic.peak();
+      mic.close();
       const type = recorder.mimeType.split(';')[0] || 'audio/webm';
       this.events.interim('(working out what you said…)');
       try {
@@ -112,7 +150,7 @@ export class VoiceInput {
         const body = await res.json().catch(() => ({}));
         if (!res.ok) this.events.problem(res.status === 501 ? "Voice isn't set up on this computer yet. You can type to me instead!" : body.message ?? 'Voice did not work.');
         else if (body.text) this.events.final(body.text);
-        else this.events.problem("I didn't catch that.");
+        else this.events.problem(noWords(peak, mic.name));
       } catch {
         this.events.problem('Voice did not work. You can type to me instead!');
       }
@@ -128,11 +166,4 @@ async function toWav(recording: Blob): Promise<Blob> {
   const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await recording.arrayBuffer());
   const channels = Array.from({ length: audio.numberOfChannels }, (_, i) => audio.getChannelData(i));
   return new Blob([encodeWav(channels)], { type: 'audio/wav' });
-}
-
-/** What to say when the microphone couldn't be opened, by the name of the browser's error. */
-export function noMicrophone(error: string): string {
-  if (error === 'NotFoundError') return "I can't find a microphone. Ask a grown-up to plug one in. You can type to me instead!";
-  if (error === 'NotAllowedError') return "I'm not allowed to use the microphone. A grown-up can allow it in the computer's privacy settings. You can type to me instead!";
-  return "I can't use the microphone right now. Another program may be using it. You can type to me instead!";
 }

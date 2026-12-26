@@ -28,6 +28,8 @@ export interface Settings {
   /** 0 to 1. */
   soundVolume: number;
   voiceMode: VoiceMode;
+  /** The microphone picked in the menu, or '' for the computer's usual one. */
+  microphone: string;
   showTrace: boolean;
   /** Frames a second, in a corner. */
   showFps: boolean;
@@ -45,7 +47,7 @@ export interface Settings {
 
 const KEY = 'speech-craft-settings';
 const DEFAULTS: Settings = {
-  name: '', renderDistance: 6, distancePicked: false, detail: 'auto', calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, sensitivity: 1, brightness: 0.25, avatar: true, pipLook: 'lantern', pipFights: true, otherPips: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', showTrace: false, showFps: false, lantern: true,
+  name: '', renderDistance: 6, distancePicked: false, detail: 'auto', calm: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, sensitivity: 1, brightness: 0.25, avatar: true, pipLook: 'lantern', pipFights: true, otherPips: true, helperVoice: true, voiceVolume: 1, sounds: true, soundVolume: 0.7, voiceMode: 'auto', microphone: '', showTrace: false, showFps: false, lantern: true,
   music: true, musicVolume: 0.7, musicFrequency: 'normal', titleTrack: '', world: 'main',
 };
 

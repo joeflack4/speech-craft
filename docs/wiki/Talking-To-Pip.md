@@ -15,7 +15,11 @@ Look at a spot or a thing before you ask. "Here" and "there" are where you look.
 
 ## Talking out loud
 
-Hold **V** and speak, then let go. In the Windows app your speech is turned into text on your own computer. It understands English. In a browser, voice needs Chrome or Edge, and uses the browser's own speech service. Choose under **Voice input** in the [menu](Settings.md#only-for-you).
+Hold **V** and speak, then let go. In the Windows app your speech is turned into text on your own computer. It understands English. In a browser, voice uses the browser's own speech service, which works best in **Chrome**. Edge may send back no words, and Firefox has no such service.
+
+The first time, the game shows a notice and asks for a yes, and then the browser asks to use the microphone: choose **Allow**. The green bar beside **Listening…** moves when Pip can hear you.
+
+To set it up without the game in the way, open the [menu](Settings.md#only-for-you) and find **Talking to Pip**. Pick your microphone, press **Test my microphone** and say something. It shows what it heard.
 
 ## Big builds
 

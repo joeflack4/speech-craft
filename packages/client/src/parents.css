@@ -16,3 +16,6 @@
 #forparents input[type=checkbox] { flex: none; }
 #forparents .key input { flex: 1; min-width: 0; }
 #forparents .key .controlrow { align-items: center; }
+/* How loud the microphone is. */
+.micbar { align-self: center; width: 90px; height: 10px; border-radius: 5px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.micbar i { display: block; height: 100%; width: 0; border-radius: 5px; background: #7dff9a; }

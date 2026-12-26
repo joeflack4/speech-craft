@@ -19,7 +19,8 @@ Click the world first. **Esc** lets the mouse go again and opens the menu.
 ## Holding V does nothing
 
 - **Voice input** may be off under [For parents](Privacy-And-Switches.md).
-- In a browser, use Chrome or Edge and allow the microphone. Browsers allow it only on a secure (https) page or on the computer that runs the game.
+- Press **Test my microphone** in the menu, under **Talking to Pip**. It says what is wrong. If the green bar doesn't move, pick another microphone there.
+- In a browser, use Chrome and allow the microphone: click the icon to the left of the web address. Browsers allow it only on a secure (https) page or on the computer that runs the game.
 
 ## My friend can't join
 

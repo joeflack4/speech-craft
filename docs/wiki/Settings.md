@@ -40,6 +40,7 @@ The **Enemy [raid](Enemy-Raid.md)** button is in the menu too.
 | **Show other players' Pips** | On or off |
 | **Pip talks out loud**, **Pip's voice volume** | See [Pip's voice](Talking-To-Pip.md#pips-voice) |
 | **Show how Pip decided** | Also **F4** |
+| **Microphone**, **Test my microphone** | See [Talking out loud](Talking-To-Pip.md#talking-out-loud) |
 | **Voice input** | Automatic, browser speech service, or on this computer |
 | **Lightning flashes** | A soft brightening of the sky in a storm |
 | **Red screen during raids** | On or off |

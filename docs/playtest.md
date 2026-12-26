@@ -45,6 +45,7 @@ Each takes under a minute on a computer with a graphics card.
 | --- | --- |
 | `session` | Walking, breaking, placing, flying, the bag, the menu and chat, with the four-direction look check after each. |
 | `survival` | Digging a tree, a workbench, a pickaxe, eating, a bed and sleeping until morning. |
+| `jump` | Space pressed over and over: one jump at a time in survival, and flying in creative. |
 | `bag` | The bag and a chest worked with the mouse: take, share, gather, swap, throw down, the label and the seed pictures. Quiet only. |
 | `creatures` | A mossling called from the menu, hearts lost, a fight, night bringing another, the night form and a leader's pack. |
 | `hunting` | A butterbun called, chased and beaten, its steak cooked in a furnace and eaten. |

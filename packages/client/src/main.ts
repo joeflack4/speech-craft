@@ -39,6 +39,7 @@ import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
 import { VitalsHud } from './vitals';
 import { VoiceInput } from './voice';
+import { barWidth, voiceSetup } from './voice-setup';
 import { chirpMs, hush, speak } from './say';
 import './style.css';
 
@@ -207,7 +208,7 @@ const friends = new Friends((id) => send({ type: 'remove', id }));
 const others = new Map<string, PlayerInfo>();
 const parents = new ForParents({ opened: () => { keys.clear(); release(); }, left: () => { if (playing()) lock(); } });
 $('parentsopen').onclick = () => parents.open();
-const voice = new VoiceInput({
+const voice: VoiceInput = new VoiceInput({
   listening(active, how) {
     music.setListening(active);
     setListening(active);
@@ -219,7 +220,13 @@ const voice = new VoiceInput({
   interim(text) { chatInput.value = text; },
   final(text) { chatInput.value = ''; void submit(text); },
   problem(message) { chatInput.value = ''; addLog('system', '', message); },
-}, () => parents.voice(settings.voiceMode, (message) => addLog('system', '', message)));
+  asking() { release(); flashHint('Choose "Allow", so that Pip can hear you'); },
+  level(now) { $('miclevel').style.width = barWidth(now); },
+}, () => parents.voice(settings.voiceMode, (message) => addLog('system', '', message), () => {
+  // The notice has just closed and the mouse is on its way back to the game: the browser asks after that.
+  setTimeout(async () => { if (await voice.prepare()) addLog('system', '', 'Ready! Hold V (or Talk) and speak.'); }, 250);
+}), () => settings.microphone);
+voiceSetup(settings, (tell, ready) => parents.voice(settings.voiceMode, tell, ready));
 
 $('mic').addEventListener('pointerdown', (e) => { e.preventDefault(); voice.start(); });
 for (const type of ['pointerup', 'pointerleave', 'pointercancel']) $('mic').addEventListener(type, () => voice.stop());
@@ -388,6 +395,8 @@ function toggleAvatar(): void {
 }
 
 function toggleFly(): void {
+  // Even a moment of flying would be a jump in the air.
+  if (worldSettings.mode !== 'creative') return;
   player.flying = !player.flying;
   player.vel[1] = 0;
   flashHint(player.flying ? 'Flying: Space up, Shift down' : 'Walking');

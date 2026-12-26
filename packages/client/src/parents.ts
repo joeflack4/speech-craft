@@ -74,18 +74,19 @@ export class ForParents {
     return yes === true;
   }
 
-  /** How to listen now, or null when we can't. `tell` gets the reason. */
-  voice(mode: VoiceMode, tell: (message: string) => void): 'local' | 'browser' | null {
+  /** How to listen now, or null when we can't. `tell` gets the reason. `ready` is called after a yes to the notice. */
+  voice(mode: VoiceMode, tell: (message: string) => void, ready: () => void): 'local' | 'browser' | null {
     if (!this.info) { void this.load(); tell('Voice is still starting. Try again in a moment.'); return null; }
     const how = pickVoice({ mode, on: this.info.switches.voice, local: this.info.localVoice, browser: hasBrowserSpeech(), agreed: this.agreed });
     if (how === 'local' || how === 'browser') return how;
     if (how === 'off') tell('Voice is switched off on this computer. You can type to me instead!');
-    else if (how === 'none') tell('I can\'t hear you on this computer yet. You can type to me instead! A grown-up can set up voice: see "For parents" in the menu.');
+    else if (how === 'none') tell(hasBrowserSpeech() ? 'Voice needs a yes first: see "For parents" in the menu (Esc). You can type to me instead!' : "This browser can't turn speech into words. Chrome can. You can type to me instead!");
     else {
       void this.ask('Before the browser listens', speechNotice(), 'Yes, let the browser listen', 'No, keep it on this computer').then((yes) => {
         if (yes === undefined) return;
         this.agree({ speech: yes });
-        tell(yes ? 'Thank you! Hold V again to talk.' : 'Okay, no listening. You can type to me instead!');
+        if (yes) ready();
+        else tell('Okay, no listening. You can type to me instead!');
       });
     }
     return null;
@@ -240,9 +241,9 @@ export class ForParents {
   }
 
   private voiceExtra({ localVoice }: ParentsInfo): HTMLElement[] {
-    const out: HTMLElement[] = [note(localVoice ? 'Speech recognition on this computer: ready. The sound is not kept.' : 'Speech recognition on this computer: not set up. It needs whisper.cpp and a speech model.')];
+    const out: HTMLElement[] = [note(localVoice ? 'Speech recognition on this computer: ready. The sound is not kept.' : 'Speech recognition on this computer: not set up. You don\'t need it: the browser\'s own service below works without setting anything up.')];
     if (!localVoice) {
-      const how = el('a', 'How to set it up');
+      const how = el('a', 'How to set up speech recognition on this computer');
       Object.assign(how, { href: HELP_PAGE, target: '_blank', rel: 'noreferrer' });
       out.push(rowOf(how));
     }
