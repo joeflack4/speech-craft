@@ -26,11 +26,70 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Same world | `bots-same-world.test.ts` | five players and Pip change one spot at once; all copies, a late joiner's and the save agree |
 | Bad network | `bots-network.test.ts` | delay and jitter, a cut while building, a slow reader, two windows with one session. `packages/bot/src/proxy.ts` makes the trouble |
 | Load, short | `bots-soak.test.ts` | the load test for 6 s with loose limits, after the other tests |
+| Random players | `random-player.test.ts` | three players doing anything at random in eight worlds, held to the rules below |
 | Smoke, local | `bots-smoke.test.ts` | the smoke test against a server of its own |
 | Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |
+| Pictures | `e2e/pictures.test.ts` | every item, every creature and the first characters against approved pictures; on the build server the bag and chest windows too |
 | Playtest | `playtest/` | see [playtest.md](playtest.md) |
 
 Coming back within and after the wait is covered there and in `coming-back.test.ts`.
+
+## Chance
+
+Every test starts `Math.random` from `TEST_SEED` (1 unless given) and its own name (`testing/chance.ts`), so luck is the
+same alone and in the whole suite, and on every computer. A failure prints the command that shows it again.
+
+```
+npm run steady                                        the suite 10 times, each with other luck
+npm run steady -- packages/server/test/raid.test.ts --times 50
+npm run steady -- --at-once 3                         three runs side by side, for tests that mind a busy computer
+npm run steady -- --e2e --times 5                     the browser tests, after `npm run build`
+```
+
+It lists what didn't always pass, how often, and with which seeds.
+
+A test that waits for the game should wait for the world's own time (`server.rooms.get('main').game.clock`), not for the
+clock on the wall: on a busy computer the world runs slower.
+
+## Random players
+
+```
+npm run random-player                                 20 new worlds, a minute of play in each
+npm run random-player -- --seed 7 --show              world 7 again, telling each step
+npm run random-player -- --seeds 300 --minutes 3 --players 4
+npm run planted                                       puts eight known bugs into a scratch copy, one at a time, and expects each to be caught
+```
+
+`packages/bot/src/random-player.ts` runs the real server in one process, with pretend time and pretend wires
+(`pretend.ts`), so a minute of play takes a second or two and the same seed plays the same game. The players use the
+browser game's own movement. They walk, dig, place, craft, move things with every kind of click, use chests, furnaces and
+workbenches, eat, throw, fight creatures and each other, die, sleep, dress, fish, row, ask Pip, change settings and
+characters, leave, are cut off and come back, and the server restarts under them.
+
+What must hold, whatever they do (`random-rules.ts`):
+
+- nothing is copied or lost: bags, hands, armor, Pip's things, chests, furnaces and the ground are counted before and
+  after each message and each beat of the world. Only what Pip builds with, boats, and seeds found by tilling are not counted
+- every number is a number, and hearts and hunger stay in range
+- nobody is stuck: not inside a block, and never unable to step or climb onto free ground right beside them
+- after messages have arrived, every page shows the server's blocks, players, creatures, bag, hand, hearts and settings
+- a save read back is the same world
+- the server writes no error
+
+A new way to play goes into `Actor` as one more thing to choose. A new message that only moves things goes into `MOVES`.
+
+## Approved pictures
+
+`e2e/pictures.test.ts` draws them on their own, in software, with nothing moving. When one differs, the test names it and
+leaves `e2e/artifacts/<name>-difference.png`, with what changed in pink. If the change is meant:
+`UPDATE_PICTURES=1 npm run e2e -- pictures`, look at `e2e/approved`, and commit it. The two windows hold letters, which
+every system draws its own way, so they are approved from the build server: take `window-*-now.png` from the
+`e2e-failures` artifact of the run.
+
+## How much of the code runs
+
+`npm run coverage` for the unit and server tests (`coverage/index.html`). For the browser game, `testing/browser-coverage.mjs`
+says how much of it the play tests ran. [testing-review.md](testing-review.md) has the numbers and what they don't say.
 
 ## Load
 
@@ -75,8 +134,12 @@ E2E_URL=https://the-address E2E_CODE=the-code npm run e2e
 It plays in that game's main world, so point it at one where a few test blocks don't matter. The full server,
 cut-connection and restart tests are left out there.
 
-`.github/workflows/ci.yml` runs all of this: typecheck, `npm test` (with the short load test), the container and its
-`/api/health`, then the browser tests.
+`.github/workflows/ci.yml` runs all of this in jobs side by side: typecheck, `npm test` (with the short load test and the
+random players), the container and its `/api/health`; the browser tests; and the play tests in four shares
+(`playtests.yml`), which end with an artifact called `pictures`: one page with every picture of the run, to look over.
+
+`.github/workflows/nightly.yml` runs what takes too long for a push: the suite ten times and the browser tests five times
+with other luck, the play tests five times, 600 new worlds of random players, and the planted bugs.
 
 ## Where GitHub runs them
 

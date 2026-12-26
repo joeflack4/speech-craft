@@ -29,6 +29,7 @@ npm run playtest -- session --real --my-world --only bottom
 | `--real` | The desktop app in view, with real mouse and keyboard input. |
 | `--repeat <n>` | Runs what was chosen that many times. A failed round keeps its folder. |
 | `--software` | Quiet runs: draws in software, with less to draw. |
+| `--part 2/3` | The second of three shares of about the same length, for jobs side by side. |
 | `--only inside,bottom,right,left,full` | Real runs: which window places to use. `session` uses the first one. |
 | `--old` | Real runs: captures the mouse the way the game did before the camera fix. |
 | `--my-world` | Plays a copy of the world saved by the installed game. The original is never touched. |
@@ -77,9 +78,13 @@ One command after `npm run build`: `npm run playtest -- --software`. It needs No
 used (`PLAYTEST_BROWSER=msedge`, `chrome` or `chromium` picks one). Read the exit code, and keep `playtest/out/` when
 it isn't 0. The server takes a free port from 8490 to 8499, or any if those are busy.
 
-It should run on Linux, as nothing in a quiet run is about Windows, but that has not been tried. It is not part of
-CI. The browser tests in [`e2e/`](../e2e/play.test.ts) are, and they check what players see of each other: blocks,
-chat, joining late. Play tests play through the game's features instead.
+They run on Linux in CI, in four jobs side by side (`.github/workflows/playtests.yml`). A failed run keeps its videos. Every
+run keeps one page with all its pictures, the artifact `pictures`; `npm run pictures` makes the same page from
+`playtest/out`. By hand, to see whether some are steady there:
+`gh workflow run playtests.yml -f scenarios="bag pip" -f repeat=5`.
+
+The browser tests in [`e2e/`](../e2e/play.test.ts) check what players see of each other: blocks, chat, joining late. Play
+tests play through the game's features instead.
 
 ## What a quiet run can't find
 
@@ -126,7 +131,9 @@ await game.expect('Pip built', answer.results.some((r) => r.ok));
 return [{ name: 'My test', ...(await game.finish()) }];
 ```
 
-Wait for a state and not for a time, so that a slow computer passes too. `world.mjs` writes the saved world
+Wait for a state and not for a time, so that a slow computer passes too: the build server draws a few pictures a second,
+and a page that draws slowly moves slowly. Something that is over in a blink is best noted from what the server says
+(`window.__play.got`). `world.mjs` writes the saved world
 (`lawn()` gives level ground), and `play.mjs` has digging, crafting, fighting and the like.
 
 ## Running the real way without taking the owner's mouse
