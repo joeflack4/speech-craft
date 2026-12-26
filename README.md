@@ -90,7 +90,7 @@ Only this computer can open it. Ctrl+C stops it. This world is saved separately 
 | `npm run desktop` | Opens the game in its own window (Electron) |
 | `npm run dist:win` | Packages an installer (`SpeechCraft-Setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
 
-The player wiki is written in [docs/wiki](docs/wiki/Home.md): change the pages there, not on GitHub, where they are overwritten. `.github/workflows/wiki.yml` copies them to the wiki with every release tag, or when somebody runs it by hand.
+The player wiki is written in [docs/wiki](docs/wiki/Home.md): change the pages there, not on GitHub, where they are overwritten. `.github/workflows/wiki.yml` copies them to the wiki with every release tag, or when somebody runs it by hand. The wiki also has [its own site](docs/wiki-site.md), with search and a help assistant, updated by the deploy.
 
 Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`. The invite code is in the container's log.
 

@@ -134,6 +134,8 @@ printf 'new-code-here' | gcloud secrets versions add speech-craft-invite-code --
 
 Cloud Run bills only while the server is awake: about 9 cents an hour of play for this size, less the monthly free allowance, so a few evenings a week stay within a few dollars a month. The bucket holds a few megabytes: cents a month. Joe's spend cap on Cloud Run applies.
 
+The player wiki's own site is a second, separate service on Cloud Run, deployed after the game when the wiki has changed: see [wiki-site.md](wiki-site.md).
+
 ## Still to do before strangers
 
 - One code for everyone is not enough for strangers: accounts, or a code for each player, and bags tied to them rather than to names.

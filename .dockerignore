@@ -14,3 +14,4 @@ docs
 .github
 playtest/out
 *.log
+wiki-site

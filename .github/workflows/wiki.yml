@@ -1,10 +1,12 @@
 # Copies the player wiki (docs/wiki) to the repository's wiki, when a version is tagged or when somebody asks.
+# The deploy of the wiki's site calls it too (wiki-site.yml).
 # GitHub makes the wiki's own repository when its first page is saved by hand; until then the second checkout fails.
 name: Wiki
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: write
 concurrency: wiki

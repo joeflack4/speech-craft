@@ -171,3 +171,14 @@ jobs:
           export INVITE_CODE SMOKE_URL="$APP_URL"
           ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
           npm run smoke
+
+  # The player wiki's own site: another Cloud Run service, updated only when the wiki or wiki-site/ has changed
+  # (docs/wiki-site.md). It is after the game's deploy and apart from it: if it fails, the game's deploy stands.
+  wiki-site:
+    needs: deploy
+    # !cancelled() and the result by name, as `ci` above is skipped when a passed run was found.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    permissions:
+      contents: write # to publish docs/wiki to the GitHub wiki
+      id-token: write
+    uses: ./.github/workflows/wiki-site.yml
