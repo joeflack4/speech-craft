@@ -92,6 +92,12 @@ describe('a blow on another player', () => {
     expect(soon).toBeLessThan(8);
   });
 
+  it('is felt in full whatever it is struck with, unlike by a monster', () => {
+    const a = arena();
+    a.give(a.ana, 'diamond_pickaxe');
+    expect(a.hit(a.ana, a.ben)).toBe(itemDef('diamond_pickaxe')!.tool!.damage);
+  });
+
   it('gives a moment of safety afterwards, whoever strikes', () => {
     const a = arena(['Ana', 'Ben', 'Cat']);
     a.cat.pos = [1.5, Y, -1.5];
