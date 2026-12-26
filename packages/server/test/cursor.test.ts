@@ -252,6 +252,8 @@ describe('who may', () => {
 
   it('two in one chest never copy or lose a thing, whatever they press', () => {
     const w = world();
+    // A creature that falls here would leave things of its own, which are not copies.
+    w.game.changeSettings({ peaceful: true });
     let seed = 7;
     const pick = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
     const things = ['dirt', 'dirt', 'stick', 'cobble', 'iron_helmet', 'iron_chest', 'iron_sword', 'bread'];
