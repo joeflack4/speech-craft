@@ -34,12 +34,14 @@ export interface GameServer {
   close(): Promise<void>;
 }
 
-export async function startGame(env: Record<string, string> = {}): Promise<GameServer> {
+/** `prepare` may put a made-up world in the folder of the saves first. */
+export async function startGame(env: Record<string, string> = {}, prepare?: (saves: string) => void): Promise<GameServer> {
   if (REMOTE) {
     const nothing = async () => {};
     return { url: REMOTE, port: 0, stop: nothing, restart: async () => { throw new Error('cannot restart a remote server'); }, close: nothing };
   }
   const data = mkdtempSync(join(tmpdir(), 'speech-craft-e2e-'));
+  prepare?.(join(data, 'saves'));
   let child: ChildProcess | undefined;
   let port = 0;
   const run = () => new Promise<void>((done, fail) => {
@@ -115,7 +117,7 @@ export class Table {
 
   /** Opens the title screen. `door` gets past what a hosted game asks first. */
   async open(name: string, url: string, door?: (page: Page) => Promise<void>): Promise<Seat> {
-    const context = await this.browser.newContext({ viewport: { width: 640, height: 400 } });
+    const context = await this.browser.newContext({ viewport: { width: 640, height: 400 }, ...(process.env.E2E_VIDEO ? { recordVideo: { dir: join(process.env.E2E_VIDEO, name), size: { width: 640, height: 400 } } } : {}) });
     for (const content of STUBS) await context.addInitScript({ content });
     const page = await context.newPage();
     const seat: Seat = { name, page, context, log: [] };
