@@ -24,7 +24,9 @@
     "playtest": "node playtest/run.mjs",
     "e2e": "npm run build && vitest run --config e2e/vitest.config.mts",
     "soak": "npm run build -w @speech-craft/effects && tsx packages/bot/src/soak.ts",
-    "smoke": "tsx packages/bot/src/smoke.ts"
+    "smoke": "tsx packages/bot/src/smoke.ts",
+    "wiki:check": "node scripts/publish-wiki.mjs --check",
+    "wiki:build": "node scripts/publish-wiki.mjs --out"
   },
   "overrides": {
     "semver@~7.7.3": "~7.8.6"

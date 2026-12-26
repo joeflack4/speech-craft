@@ -1,0 +1,17 @@
+## Swords
+
+A bare hand takes 1 heart. How much a sword takes, what it is made of and how long it lasts is in the table of [all tools](Tools.md#all-tools). An [axe](Tools.md) also hits hard.
+
+After a hit, wait a moment: a blow is back at full strength after 0.7 seconds. The small bar under the crosshair shows it.
+
+## Bow
+
+A Bow is 3 Sticks and 3 Leaves, by hand, and lasts 200 shots. One Stick and one Cobblestone make 4 Arrows.
+
+Hold the right button to draw and let go to shoot. A full draw takes 1 second and does 4 [hearts](Health-And-Hunger.md). A short one does as little as 1.5 hearts and falls short.
+
+## See also
+
+- [Armour and shield](Armour.md)
+- [Hostile creatures](Hostile-Creatures.md)
+- [Enemy raid](Enemy-Raid.md)

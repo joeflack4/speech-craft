@@ -1,0 +1,37 @@
+## Bag
+
+Press **Tab** or **E** in survival. The bag holds 36 stacks, and the 9 in the bottom row are the bar on your screen. Most things stack to 64. A tool takes a square of its own. Beside the bag is the recipe book.
+
+What you dig comes to you by itself. A thing that is dropped stays on the ground for 5 minutes.
+
+In [creative](Creative-And-Survival.md), **Tab** or **E** opens a list of all blocks instead. Click one to put it in the bar.
+
+## Workbench
+
+4 Planks, by hand. Right click it for the recipes [made at a workbench](Recipes.md#at-a-workbench).
+
+## Chest
+
+8 Planks at a workbench. Right click to open it. Two chests side by side make one big one. If you break a chest, what is in it comes out.
+
+## Furnace
+
+8 Cobblestone at a workbench. Right click it, then put something to heat on top and fuel below. It goes on working while you do other things.
+
+| Fuel | Burns for | Iron it makes |
+| --- | --- | --- |
+| [Coal](Caves-And-Ores.md#coal) | 64 s | 6.4 |
+| Coal Block | 640 s | 64 |
+| [Wood Log](Biomes.md#wood-and-leaves) | 16 s | 1.6 |
+| Jungle Wood Log | 16 s | 1.6 |
+| Amber Wood Log | 16 s | 1.6 |
+| Planks | 12 s | 1.2 |
+| Stick | 4 s | 0.4 |
+
+The last column is how many things that take 10 seconds each, such as [Iron](Caves-And-Ores.md#iron) or Bread, one piece of fuel is enough for.
+
+## See also
+
+- [Every recipe](Recipes.md)
+- [Food](Food.md)
+- [Shaped blocks](Shaped-Blocks.md)

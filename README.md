@@ -5,6 +5,8 @@ Point somewhere and say "build me a house here", "add a waterfall here" or "move
 
 ![Another player by a house built by asking, with Pip hovering nearby](docs/screenshots/multiplayer-builds.jpg)
 
+**[Player wiki](https://github.com/joeflack4/speech-craft/wiki):** how to play, every recipe, creature and setting, and the Defense plants mod step by step.
+
 More: [asking Pip](docs/screenshots/helper-scene.jpg), [how Pip decided](docs/screenshots/decision-trace.jpg). Open questions: [docs/questions.md](docs/questions.md).
 
 ## Install and play (Windows)
@@ -83,8 +85,12 @@ Only this computer can open it. Ctrl+C stops it. This world is saved separately 
 | `npm start` | Runs the built server, which also serves the game |
 | `npm test` | All tests, offline (no model is called) |
 | `npm run typecheck` | Type checks |
+| `npm run wiki:check` | Checks the player wiki: links, headings, pictures and the sidebar (also part of `npm test`) |
+| `npm run wiki:build -- <folder>` | Writes the wiki into a checkout of the GitHub wiki |
 | `npm run desktop` | Opens the game in its own window (Electron) |
 | `npm run dist:win` | Packages an installer (`SpeechCraft-Setup.exe`) and a portable exe in `release/` (unsigned, so Windows SmartScreen may warn) |
+
+The player wiki is written in [docs/wiki](docs/wiki/Home.md): change the pages there, not on GitHub, where they are overwritten. `.github/workflows/wiki.yml` copies them to the wiki with every release tag, or when somebody runs it by hand.
 
 Docker, for a later Cloud Run deploy: `docker build -t speech-craft . && docker run -p 8080:8080 speech-craft`. The invite code is in the container's log.
 

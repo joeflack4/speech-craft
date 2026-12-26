@@ -1,0 +1,54 @@
+## Windows warns about the installer
+
+The installer is not code-signed. Choose **More info**, then **Run anyway**. Take it only from the [releases page](https://github.com/joeflack4/speech-craft/releases/latest).
+
+## The game is slow
+
+In the menu, lower **How far you can see**, and set **Detail** to Normal or Low.
+
+## The mouse does not look around
+
+Click the world first. **Esc** lets the mouse go again and opens the menu.
+
+## Pip does not understand me
+
+- Use short, clear words, such as "build a tower here", and look at the spot.
+- Without the online helper, [Pip](Pip.md) knows only simple phrases: see [What Pip can do](What-Pip-Can-Do.md).
+- In survival, Pip may be missing blocks. It tells you which.
+
+## Holding V does nothing
+
+- **Voice input** may be off under [For parents](Privacy-And-Switches.md).
+- In a browser, use Chrome or Edge and allow the microphone. Browsers allow it only on a secure (https) page or on the computer that runs the game.
+
+## My friend can't join
+
+- Both computers must be on the same network.
+- On the [host](Hosting.md)'s computer, choose **Allow** when Windows asks about the firewall.
+- Try the other codes under **That code doesn't work?**.
+- The code changes with every invitation.
+
+## The hosted game says it is full
+
+At most 10 people play at once, with 6 in a world. Somebody who does nothing for 15 minutes is sent back to the title screen, so try again later.
+
+## My bag is empty
+
+The [bag](Bag-And-Stations.md#bag) belongs to the [character's name](Characters.md#what-belongs-to-a-character). Pick the character you played with, or give it the old name again.
+
+## My world has no caves or villages
+
+Worlds keep the land of the version that made them. A new world has the newest land.
+
+## Defense plants do nothing
+
+See [When something seems wrong](Defense-Plants.md#when-something-seems-wrong).
+
+## Something else
+
+Tell us on the [issues page](https://github.com/joeflack4/speech-craft/issues).
+
+## See also
+
+- [Install and play](Install-And-Play.md)
+- [Settings](Settings.md)

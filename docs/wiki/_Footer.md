@@ -1,0 +1,1 @@
+[Home](Home.md) | [Download](https://github.com/joeflack4/speech-craft/releases/latest) | [Source code](https://github.com/joeflack4/speech-craft) | These pages are kept in [docs/wiki](https://github.com/joeflack4/speech-craft/tree/main/docs/wiki).

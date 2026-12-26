@@ -1,0 +1,22 @@
+Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore by yourself or with friends, and you can change the world by talking to **Pip**, a lantern robot that travels with you. Point at a spot and say "build me a house here", and a house goes up.
+
+![A meadow beside a forest and a river, seen from the air](images/hero.jpg)
+
+**New here?** Read [Install and play](Install-And-Play.md), then [Your first day](First-Day.md).
+
+## Sections
+
+- **[Getting started](Getting-Started.md):** [install or open it](Install-And-Play.md), [your first day](First-Day.md), [controls](Controls.md), [the tutorial](Tutorial.md), [settings](Settings.md)
+- **[The world](The-World.md):** [biomes](Biomes.md), [caves and ores](Caves-And-Ores.md), [water and boats](Water-And-Boats.md), [day, night and weather](Day-Night-And-Weather.md), [places to find](Places.md), [blocks](Blocks.md), [map and compass](Map-And-Compass.md)
+- **[Items and crafting](Items-And-Crafting.md):** [every recipe](Recipes.md), [bag, chests and stations](Bag-And-Stations.md), [tools](Tools.md), [weapons](Weapons.md), [armour and shield](Armour.md), [shaped blocks](Shaped-Blocks.md), [furniture](Furniture.md)
+- **[Survival](Survival.md):** [health and hunger](Health-And-Hunger.md), [food](Food.md), [farming](Farming.md), [fishing](Fishing.md), [beds and running out of hearts](Beds-And-Dying.md)
+- **[Creatures](Creatures.md):** [animals and pets](Animals-And-Pets.md), [hostile creatures](Hostile-Creatures.md), [enemy raid](Enemy-Raid.md)
+- **[Pip](Pip.md):** [talking to Pip](Talking-To-Pip.md), [what Pip can do](What-Pip-Can-Do.md), [Pip's gear and health](Pips-Gear-And-Health.md)
+- **[Characters](Characters.md):** your look, your name and what is kept with it
+- **[Worlds and playing together](Worlds-And-Multiplayer.md):** [making and keeping worlds](Making-Worlds.md), [playing with friends](Playing-With-Friends.md), [hosting](Hosting.md)
+- **[Modes and mods](Modes-And-Mods.md):** [creative and survival](Creative-And-Survival.md), [Defense plants](Defense-Plants.md)
+- **[Privacy and switches](Privacy-And-Switches.md)** and **[Troubleshooting](Troubleshooting.md)**
+
+## Which version
+
+These pages describe Speech Craft **0.11.1**. The newest version is on the [releases page](https://github.com/joeflack4/speech-craft/releases/latest).
