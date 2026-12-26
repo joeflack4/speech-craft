@@ -32,6 +32,17 @@ describe('characters on the server', () => {
     for (const bot of [a, b, c]) await bot.leave();
   });
 
+  it('lets two players see each other\'s body', async () => {
+    const [broad, round] = [1, 2].map((body) => writeLook({ ...STARTER, body }));
+    const a = await Bot.join(server.port, { name: 'Ada', look: broad });
+    const b = await Bot.join(server.port, { name: 'Ben', look: round });
+    expect(b.welcome.players).toMatchObject([{ name: 'Ada', look: broad }]);
+    expect((await a.next('player_join')).player).toMatchObject({ name: 'Ben', look: round });
+    a.send({ type: 'character', name: 'Ada', look: round });
+    expect(await b.next('character')).toMatchObject({ id: a.id, look: round });
+    for (const bot of [a, b]) await bot.leave();
+  });
+
   it('tells everybody of a new look at once, and leaves the bag alone', async () => {
     const a = await Bot.join(server.port, { name: 'Ada', look: RED });
     const b = await Bot.join(server.port, { name: 'Ben' });

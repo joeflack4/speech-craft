@@ -39,6 +39,8 @@ export const LOOK_PARTS = {
   neck: named('Nothing', 'Scarf', 'Bandana', 'Necklace'),
   ears: named('Nothing', 'Hearing aids', 'Earrings', 'Cochlear implant'),
   extra: CLOTH,
+  /** Small differences of width only (person-shape.ts). The first is what everybody had before there was a choice. */
+  body: named('Even', 'Broad shoulders', 'Broad hips'),
 } as const satisfies Record<string, readonly Choice[]>;
 
 export type LookPart = keyof typeof LOOK_PARTS;
@@ -49,7 +51,7 @@ export const PART_NAMES = Object.keys(LOOK_PARTS) as LookPart[];
 /** What is used where a look says nothing that is known. */
 export const STARTER: Look = {
   skin: 3, hair: 1, hairColour: 2, eyes: 0, eyeColour: 0, mouth: 0, cheeks: 0, outfit: 2, colour: 7, second: 1, shoes: 12, hat: 0,
-  glasses: 0, neck: 0, ears: 0, extra: 2,
+  glasses: 0, neck: 0, ears: 0, extra: 2, body: 0,
 };
 
 export const writeLook = (look: Look): string => PART_NAMES.map((part) => look[part].toString(36)).join('');
@@ -78,7 +80,7 @@ export function randomLook(random: () => number): Look {
   const hat = now(0.4, 'hat');
   return {
     skin: any('skin'), hair: random() < 0.04 ? 14 : Math.min(13, any('hair')), hairColour: of(HAIRS), eyes: any('eyes'), eyeColour: any('eyeColour'), mouth: any('mouth'), cheeks: any('cheeks'),
-    outfit: any('outfit'), colour, second, shoes, hat: hat === 8 ? 0 : hat, glasses: now(0.25, 'glasses'), neck: now(0.25, 'neck'), ears: now(0.15, 'ears'), extra,
+    outfit: any('outfit'), colour, second, shoes, hat: hat === 8 ? 0 : hat, glasses: now(0.25, 'glasses'), neck: now(0.25, 'neck'), ears: now(0.15, 'ears'), extra, body: any('body'),
   };
 }
 
@@ -86,10 +88,12 @@ export function randomLook(random: () => number): Look {
 export function lookFor(id: string): Look {
   let n = 2166136261;
   for (const ch of id) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
-  return randomLook(() => {
+  const look = randomLook(() => {
     n = (n + 0x6d2b79f5) | 0;
     let t = Math.imul(n ^ (n >>> 15), 1 | n);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   });
+  // A body is only ever chosen, or rolled by somebody who asks.
+  return { ...look, body: 0 };
 }

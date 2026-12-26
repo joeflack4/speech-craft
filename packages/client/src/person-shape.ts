@@ -23,6 +23,23 @@ export const PIVOTS: Record<Bone, V> = {
   body: [0, 0, 0], head: [0, HEAD, 0], armL: [-SHOULDER[0], SHOULDER[1], 0], armR: SHOULDER, legL: [-HIP[0], HIP[1], 0], legR: HIP,
   eyes: [0, HEAD, 0], lids: [0, HEAD, 0],
 };
+/**
+ * How a body differs from the even one: how much further out the shoulder and the hip bones are, and a resting hand,
+ * and how much wider the trunk is at heights from the top down. The head, every height and the hit box are the same.
+ */
+export interface Build { shoulder: number; hip: number; hand: number; wide: readonly (readonly [number, number])[] }
+/** In the order of LOOK_PARTS.body. */
+export const BUILDS: readonly Build[] = [
+  { shoulder: 0, hip: 0, hand: 0, wide: [] },
+  { shoulder: 0.02, hip: -0.005, hand: 0.018, wide: [[0.945, 1], [0.86, 1.11], [0.76, 1.09], [0.62, 0.97], [0.5, 0.94]] },
+  { shoulder: -0.015, hip: 0.007, hand: 0.012, wide: [[0.945, 1], [0.86, 0.92], [0.76, 0.91], [0.63, 0.91], [0.5, 1.09]] },
+];
+export const buildOf = (look: Look): Build => BUILDS[look.body] ?? BUILDS[0];
+/** Where each bone turns in that body. */
+export function pivotsOf({ shoulder, hip }: Build): Record<Bone, V> {
+  const out = ([x, y, z]: V, by: number): V => [x + Math.sign(x) * by, y, z];
+  return { ...PIVOTS, armL: out(PIVOTS.armL, shoulder), armR: out(PIVOTS.armR, shoulder), legL: out(PIVOTS.legL, hip), legR: out(PIVOTS.legR, hip) };
+}
 /** Above this, a hat or a helmet presses the hair flat, and this is how far out the flat hair may come. */
 export const BRIM = 0.115;
 export const PRESSED = 1.045;
@@ -909,6 +926,33 @@ function drawArmor(s: Shape, glow: Shape, slot: ArmorSlot, material: string): vo
   }
 }
 
+// ---------- the body ----------
+
+/**
+ * Fits what has been drawn, clothes, armor and all, to a body. Everything on the trunk is widened by the same amount at
+ * the same height, so that what was over something stays over it. Arms and legs only move out or in.
+ */
+function fit(s: Shape, build: Build): void {
+  const { wide } = build;
+  if (!wide.length) return;
+  const at = (y: number): number => {
+    if (y >= wide[0][0]) return wide[0][1];
+    for (let i = 1; i < wide.length; i++) if (y >= wide[i][0]) return lerp(wide[i][1], wide[i - 1][1], (y - wide[i][0]) / (wide[i - 1][0] - wide[i][0]));
+    return wide.at(-1)![1];
+  };
+  const pivots = pivotsOf(build);
+  s.bone.forEach((b, i) => {
+    const bone = BONES[b];
+    if (bone === 'body') {
+      const k = at(s.pos[i * 3 + 1]);
+      s.pos[i * 3] *= k;
+      const [x, y, z] = [s.normal[i * 3] / k, s.normal[i * 3 + 1], s.normal[i * 3 + 2]];
+      const l = hypot(x, y, z) || 1;
+      [s.normal[i * 3], s.normal[i * 3 + 1], s.normal[i * 3 + 2]] = [x / l, y / l, z / l];
+    } else if (pivots[bone] !== PIVOTS[bone]) s.pos[i * 3] += pivots[bone][0] - PIVOTS[bone][0];
+  });
+}
+
 // ---------- all together ----------
 
 export interface Made { shape: Shape; glow: Shape }
@@ -936,5 +980,6 @@ export function makeShape(look: Look, worn: readonly string[] = [], colours = co
   drawClothes(shape, seen, boots ? { ...colours, shoes: shade(colours.shoes, 0.8) } : colours);
   for (const a of armor) drawArmor(shape, glow, a.slot, a.material);
   more?.(shape);
+  for (const s of [shape, glow]) fit(s, buildOf(look));
   return { shape, glow };
 }

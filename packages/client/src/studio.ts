@@ -4,11 +4,13 @@ import type { Look } from '@speech-craft/shared';
 import { Person } from './person';
 import { HEAD } from './person-shape';
 
-export type Framing = 'whole' | 'bust' | 'head' | 'face' | 'eyes' | 'mouth' | 'cheeks' | 'clothes';
+export type Framing = 'whole' | 'bust' | 'head' | 'face' | 'eyes' | 'mouth' | 'cheeks' | 'clothes' | 'body';
 /** What the picture is about: the middle of it, how much of the height it shows, and from how far round and above. */
 const FRAMES: Record<Framing, [number, number, number, number]> = {
   whole: [0.93, 2.06, 0.42, 0.1], bust: [0.95, 0.72, 0.36, 0.05], head: [HEAD + 0.03, 1.24, 0.55, 0.1], face: [HEAD - 0.02, 0.9, 0.5, 0.05], eyes: [HEAD - 0.03, 0.56, 0, 0], mouth: [HEAD - 0.15, 0.32, 0, 0],
   cheeks: [HEAD - 0.12, 0.44, 0.6, 0], clothes: [0.47, 1.06, 0.42, 0.08],
+  // Straight from the front, shoulders to hips: where one body differs from another.
+  body: [0.6, 0.7, 0, 0.05],
 };
 
 let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined;
