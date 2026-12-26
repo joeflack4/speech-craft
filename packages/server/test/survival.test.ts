@@ -31,7 +31,8 @@ function world(mode: 'survival' | 'creative' = 'survival', state = new GameState
   const sent: ServerMessage[] = [];
   const player: GamePlayer = { id: 'p1', name, pos: [...stand], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
   const game = new Game(state, stand, { players: () => [player], send: (_p, m) => sent.push(m), broadcast: (m) => sent.push(m), flushEdits: () => {} });
-  game.changeSettings({ mode });
+  // None come by themselves: these runs are long, and they come by day too.
+  game.changeSettings({ mode, features: { creatures: { on: false } } });
   game.joined(player);
   const run = (seconds: number) => { for (let i = 0; i < Math.round(seconds * 15); i++) game.tick(); };
   const tell = (what: string, data: unknown) => game.message(player, `survival:${what}`, data);
