@@ -60,6 +60,8 @@ export const PACKS = { led: { chance: 0.02, size: 7 }, small: { chance: 0.1, siz
 export const LEADER = { size: 1.5, health: 3.5, damage: 1.33 };
 /** Arrivals by day are this many times further apart than by night. */
 export const DAY_EVERY = 3;
+/** By day, one player has this many times fewer about them before no more come (never less than 1). */
+export const DAY_FEWER = 3;
 /** While a world has been played less than this, they come this often. */
 export const NEW_WORLD = { seconds: 600, often: 0.5 };
 

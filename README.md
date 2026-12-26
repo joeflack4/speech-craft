@@ -280,7 +280,7 @@ In survival, creatures come by day, and three times as often at night. They can 
 | Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Apples | 4 |
 
 - Now and then one also leaves an upgraded tool, any kind alike: **+1** one time in 10, **+2** in 100, **+3** in 1,000, **+4** in 10,000. Dustnips and mosslings leave wooden ones, glumcaps stone, grumblestones iron. Raiders leave nothing, and diamond tools never come this way.
-- The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
+- The first nights are gentle: two at most near you to begin with, six from the fourth night. By day the most is a third of that (at least one): those left from the night stay, but no more come until there are fewer. A "night" here is ten minutes of play in that world.
 - They never appear close by, in plain sight, near where you start, where a torch, lamp or other light is shining (a torch keeps them 9 steps away), or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
 - **At night** (by the clock, not by how dark a place is) every one takes its night form: red eyes and teeth, a fifth faster, and a third stronger both ways (its blows do 1.33 times as much, and yours count 1.33 times less). One that lasts through dawn or dusk changes over and keeps its share of hearts.
 - **Packs:** of the times one appears, about 1 in 10 is a pack of 2 or 3 of a kind, and about 1 in 50 a pack of 7 with a leader: half as big again, 3.5 times the hearts and 1.33 times the damage (on top of the night's). The rest come alone.

@@ -4,7 +4,7 @@ import {
   distanceToEntity, freshVitals, rayToEntity, shapeId, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
-import { isDark } from '../src/darkness';
+import { isDark, isNight } from '../src/darkness';
 import { addTargets, chooseTarget, dice, mayAppear, placeTarget, spawnCreature, type Target } from '../src/features/creatures';
 import { Game, type Entity, type GamePlayer } from '../src/game';
 import { drops } from '../src/dropped-items';
@@ -583,6 +583,55 @@ describe('what arrives', () => {
     expect(byStrength).toEqual([...byStrength].sort((a, b) => b - a));
     expect(new Set(byStrength).size).toBe(CREATURES.length);
   }, 180000);
+
+  /**
+   * The average number about over `hours` with nobody fighting: the player stands still and is kept well. `timeAt`
+   * gives the time of day after so many seconds.
+   */
+  function about(hours: number, night: number, timeAt: (seconds: number) => number) {
+    const a = arena({ time: timeAt(0) });
+    dice.roll = seeded(11);
+    a.night(night);
+    const sum = { day: [0, 0], night: [0, 0] };
+    for (let i = 0; i < hours * 3600 * 5; i++) {
+      a.state.setTime(timeAt(i / 5));
+      a.player.vitals = freshVitals();
+      a.night(night);
+      a.game.tick(0.2);
+      const part = sum[isNight(a.state.time) ? 'night' : 'day'];
+      part[0] += a.about().length;
+      part[1]++;
+    }
+    return { day: sum.day[0] / (sum.day[1] || 1), night: sum.night[0] / (sum.night[1] || 1) };
+  }
+
+  it('has a third as many about by day, when nobody fights them', () => {
+    const measured = [0, 3].map((n) => ({
+      night: n + 1,
+      longDay: about(1, n, () => NOON).day,
+      longNight: about(1, n, () => MIDNIGHT).night,
+      // Days and nights in turn, from a morning.
+      turning: about(2, n, (s) => (0.25 + s / DAY_SECONDS) % 1),
+    }));
+    console.log(JSON.stringify(measured));
+    const [first, fourth] = measured;
+    expect(first.longDay).toBeLessThan(first.longNight);
+    expect(fourth.longDay).toBeLessThan(fourth.longNight / 2);
+  }, 180000);
+
+  it('by day brings no more while at the day\'s limit, and keeps the night\'s', () => {
+    const a = arena({ time: MIDNIGHT });
+    a.night(3);
+    a.run(120);
+    const left = a.about().map((e) => e.id);
+    expect(left).toHaveLength(6);
+    a.state.setTime(NOON);
+    a.run(300);
+    expect(a.about().map((e) => e.id)).toEqual(left);
+    for (const e of a.about()) a.game.despawn(e);
+    a.run(600);
+    expect(a.about()).toHaveLength(2);
+  });
 
   it('counts a new world\'s time whatever is switched on, and saves it', () => {
     const a = arena({ mode: 'creative', fresh: true });
