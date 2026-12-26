@@ -29,7 +29,7 @@ Any player in the world can do this, and it counts for everybody in it. It works
 
 ## From nothing to all six plants
 
-This path was played in a new Survival world, starting with an empty bag. All six kinds were in the ground 5 minutes after the world began.
+This path was played in a new Survival world, starting with an empty bag. All six kinds stood in the ground at once, 5 minutes and 18 seconds after the world began. Nothing came near until night fell; then one Mossling did, and the wooden pickaxe was enough to beat it.
 
 ### Step 1: gather
 
@@ -58,7 +58,7 @@ Press **Tab** and click **Glimmerdew**. Each click turns 8 Leaves into 1. Do it 
 
 ### Step 3: plant two Dewcups
 
-Make 2 **Dewcups** (2 Glimmerdew and 3 Planks each). Hold one and right click the ground in the open. Put them where you will be working, and not in front.
+Make 2 **Dewcups** (2 Glimmerdew and 3 Planks each). If a plant lands in the upper part of your bag, point at it and press a number from **1** to **9** to put it in the bar. Hold one and right click the ground in the open. Put them where you will be working, and not in front.
 
 A Dewcup takes 10 seconds to grow. Then it gathers 1 Glimmerdew every 20 seconds, so two of them make 6 a minute.
 
@@ -76,7 +76,13 @@ They need 14 Glimmerdew together, which two Dewcups make in about two and a half
 4. **Syrupmoss:** 2 Glimmerdew, 2 Dirt
 5. **Bangleberry:** 3 Glimmerdew, 3 Leaves
 
-Night falls about four and a half minutes after a new world begins, and creatures come with it. If you are slow, make the Rootknot and the Breezebell first and stay behind them.
+### Creatures on the way
+
+[Creatures](Hostile-Creatures.md) come by day too, but in a new world there are few. The first can come about a minute after you begin. After that, one comes every two to four minutes, and by day no more than one, or one small pack, is near you at a time. Night falls about four and a half minutes after a new world begins. Then they come three times as often, and they are quicker and stronger.
+
+- They don't appear within 24 blocks of where the world began, so a garden near the start is the safest first garden.
+- Hit back with the pickaxe, or make a Wooden sword (2 Planks and 1 Stick).
+- If you are slow, make the Rootknot and the Breezebell first, and stay behind them.
 
 ### With leaves only
 
@@ -90,7 +96,7 @@ You don't have to wait for Dewcups. One of each costs 16 Glimmerdew, which is 12
 | A Dewcup | 1 every 20 seconds, up to 5 waiting |
 | Creative | 20 to start with, and 1 more every 5 seconds, up to 99 |
 
-Creatures don't drop it, and it is not in chests.
+Creatures don't drop it, and it is not in the chests of the places you find.
 
 ## Dewcup
 
@@ -167,9 +173,24 @@ Players can't hurt plants by hitting them.
 
 ![Breezebells blowing puffs at a creature that stands at the row of Rootknots](images/plant-fight.jpg)
 
+### By night
+
+At night every creature is a third stronger, and so harder for your plants to beat:
+
+| | By day | At night |
+| --- | --- | --- |
+| A puff from a Breezebell | 1 heart | 0.75 hearts |
+| A pinch from a Pinchfern | 3 hearts | 2.25 hearts |
+| A Bangleberry | 7 hearts | 5.25 hearts |
+| A Mossling's blow on a plant | 1.5 hearts | 2 hearts |
+
+A Mossling has 6 hearts. One Bangleberry beats it by day, and leaves it with less than 1 heart at night. A pack or its leader takes more: add Breezebells, and mend the Rootknots each morning.
+
+Raiders are the exception. They have the look of the night, but not its strength.
+
 ## A good layout
 
-Seen from above. Creatures come from the top.
+Seen from above. Trouble comes from the top.
 
 ```
 . . . . B . . . .      B  Bangleberry, a few steps ahead
