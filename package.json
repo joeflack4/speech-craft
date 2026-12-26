@@ -25,6 +25,7 @@
     "e2e": "npm run build && vitest run --config e2e/vitest.config.mts",
     "soak": "npm run build -w @speech-craft/effects && tsx packages/bot/src/soak.ts",
     "smoke": "tsx packages/bot/src/smoke.ts",
+    "ci": "node scripts/ci.mjs",
     "wiki:check": "node scripts/publish-wiki.mjs --check",
     "wiki:build": "node scripts/publish-wiki.mjs --out"
   },

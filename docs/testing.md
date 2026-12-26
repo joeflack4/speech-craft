@@ -75,5 +75,26 @@ E2E_URL=https://the-address E2E_CODE=the-code npm run e2e
 It plays in that game's main world, so point it at one where a few test blocks don't matter. The full server,
 cut-connection and restart tests are left out there.
 
-`.github/workflows/ci.yml` runs all of this on every push and pull request: typecheck, `npm test` (with the short load
-test), the container and its `/api/health`, then the browser tests.
+`.github/workflows/ci.yml` runs all of this: typecheck, `npm test` (with the short load test), the container and its
+`/api/health`, then the browser tests.
+
+## Where GitHub runs them
+
+Two repository variables switch the runs. Unset means on. Changing one needs no commit and counts from the next run.
+
+| Run | Switch | Off with |
+|---|---|---|
+| Pull requests | `TESTS_ON_PR` | `npm run ci -- pr off` (`gh variable set TESTS_ON_PR --body off`) |
+| Pushes to `main` | `TESTS_ON_MAIN` | `npm run ci -- main off` (`gh variable set TESTS_ON_MAIN --body off`) |
+| Before a deploy | none | always tested |
+| A release (`v*` tag) | none | typecheck and `npm test`, always |
+
+`on` switches back; `npm run ci -- status` shows both. Only the value `off` switches anything off.
+
+- A switched-off run takes a few seconds. It shows a check named "Tests skipped by the switch" and `test` as skipped,
+  so the pull request is not left waiting and does not look failed. No branch protection requires a check.
+- A deploy uses a passed run of the same commit. If there is none, it runs the tests itself first.
+- To test a branch whatever the switches say: `npm run ci -- run [branch]` (`gh workflow run ci.yml --ref <branch>`), or
+  add the label `run-tests` to its pull request.
+- With pull request tests off, whoever merges first runs typecheck and the offline tests (above) on their own computer.
+- A pull request from a fork cannot read the variables, so it is always tested.
