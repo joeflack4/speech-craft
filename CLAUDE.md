@@ -25,6 +25,16 @@ Joe's direction (2026-12-25): Speech Craft is **for everyone, all ages, like Min
 - **Art and words:** cosy and cute is fine, but it should please teenagers and adults too. No nursery look, no baby talk. Plain, short words stay.
 - **Safety stays as it is:** the chat guardrails, the "For parents" switches, and content that is safe for children. Never weaken them because of this note. Documents about safety and privacy may talk about children.
 
+## Keep the wiki up to date
+
+The player wiki is written in `docs/wiki/` and copied to the [GitHub wiki](https://github.com/joeflack4/speech-craft/wiki).
+
+- **When:** you add or change a feature that affects players in any way: the world, items, recipes, creatures, controls, menus, settings, Pip, multiplayer, how the game plays. The same agent updates the wiki in the same change, before the work counts as done.
+- **Not needed for:** bug fixes that make the game do what the wiki already says, tests, speed, refactoring, logging, hosting and build work.
+- **What to update:** every page that mentions the thing, its numbers (take them from the code), its links, the sidebar when a page is new, and screenshots that no longer match.
+- **Never edit the GitHub wiki directly:** the next copy overwrites it.
+- Put this rule in the brief of every helper that builds such a feature.
+
 ## Working here
 
 - Run `npm run typecheck` and `AGENT=stub npm test` before you commit.
