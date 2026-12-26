@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { open, run } from './lib/game.mjs';
 
-const SCENARIOS = ['session', 'survival', 'creatures', 'raid', 'garden', 'pip', 'map', 'menu', 'together', 'edges'];
+const SCENARIOS = ['session', 'survival', 'creatures', 'hunting', 'raid', 'garden', 'pip', 'map', 'menu', 'together', 'edges'];
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);

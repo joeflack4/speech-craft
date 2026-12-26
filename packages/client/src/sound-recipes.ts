@@ -115,7 +115,7 @@ for (const c of CREATURES) {
 
 // ---------- friendly animals ----------
 
-/** Quiet and low in the mix: a soft call, a brighter one when fed, and a little chime for a gift. */
+/** Quiet and low in the mix: a soft call, a brighter one when fed, a chime for a gift, a yelp and a soft puff. */
 const CALLS: Record<string, Layer[]> = {
   [FLUFFKIN]: [soft(420, 0.3, 0.07, { to: 360, attack: 0.08, flutter: [9, 0.5] })],
   [BUTTERBUN]: [soft(170, 0.34, 0.09, { to: 140, attack: 0.1 }), tone(340, 0.2, 0.03, { at: 0.08, to: 300, attack: 0.06 })],
@@ -129,6 +129,8 @@ for (const { kind } of ANIMALS) {
   animalSounds[`${kind}_idle`] = sound(call, { gap: 2, far: 14, vary: 0.12 });
   animalSounds[`${kind}_happy`] = sound([...call, tone(top * 1.5, 0.14, 0.05, { at: 0.24, to: top * 2, attack: 0.02 })], { gap: 0.5, far: 16, vary: 0.08 });
   animalSounds[`${kind}_give`] = sound([...call, ...tune([784, 1047], 0.09, 0.16, 0.08, 0.3)], { gap: 0.5, far: 16 });
+  animalSounds[`${kind}_hurt`] = sound([soft(top * 1.8, 0.14, 0.14, { to: top * 1.1, attack: 0.01 })], { gap: 0.15, far: 18, vary: 0.1 });
+  animalSounds[`${kind}_gone`] = sound([noise(1200, 0.3, 0.14, { to: 500, q: 0.8, attack: 0.03 }), soft(top, 0.3, 0.07, { to: top * 0.6, attack: 0.02 })], { far: 20 });
 }
 
 // ---------- everything else ----------

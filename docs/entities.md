@@ -17,7 +17,7 @@ Prefix names with the feature (`raid:start`, `raid_brute`), because every regist
 
 ## Shared
 
-- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted?, safe? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback; `safe` can't be hurt: shots pass, and a player's blow only reaches the `hurt` behaviour, with 0; `planted` is for what stands in a plant block (below). `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
+- `registerEntityKind({ kind, name, width, height, hp, speed, faction, saved?, rooted?, safe? })`. `saved` keeps it with the world (plants); `rooted` ignores knockback; `safe` can't be hurt: shots pass, and a player's blow only reaches the `hurt` behaviour, with 0; `planted` is for what stands in a plant block (below). A kind whose safety depends on who strikes gives a `spared` behaviour instead. `flies` is for projectiles and `item` for things on the ground (both below). Faction is `hostile`, `friendly` or `neutral`.
 - `registerFeatureSettings(feature, fields)`: `number`, `toggle` and `choice` fields with defaults. Only declared settings are accepted, and numbers are kept in range. `{ host: true }` is for tuning that only the host's Developer menu shows: a guest's changes to it are dropped.
 - `registerMod({ id, name, description })`: a switch in the Mods section, off by default.
 - `registerRecipe({ id, name, inputs, output, feature?, place? })`, `craftRecipes(feature?)`, `canCraft(recipe, have)`. Items are strings: a block key or your own id. Recipes without a `place` are made by hand in the bag screen (`handRecipes(settings)`); give the others one, such as `'workbench'`. A recipe with `place: 'furnace'` has one input and `seconds`; fuels and the station recipes are in `features/stations.ts`. The bag shows a recipe once the player has held one of its inputs (`seen` in their record).
@@ -163,7 +163,8 @@ A world event (`startEvent('raid', { seconds })`) with `raid:start`, `raid:stop`
 Fluffkins, butterbuns, tumblets and nuzzlets. Kinds, foods, gifts, limits, timers, Pip's two actions and "how do I tame a ...?" are in the shared file; a new animal is a line in `ANIMALS`, a model, and a call in `CALLS` (`sound-recipes.ts`).
 
 - `spawnAnimal(game, kind, pos, { baby })` keeps to the world's limit of 60. `meadow(game, x, z)` says whether one may appear there, and `penned(game, entity)` whether it is shut in.
-- They are `friendly`, `saved` and `safe`. Everything lasting is in `entity.state`, with timers in whole seconds.
+- They are `friendly` and `saved`. Their `spared` behaviour lets only a player's own blow or shot do harm, never Pip's, and never to a tamed friend. A grown one hunted in survival leaves its `meat`, which the furnace cooks.
+- Everything lasting is in `entity.state`, with timers in whole seconds.
 - One that was fed or befriended is never removed. Untouched ones far from everyone make room when new ones are wanted.
 - Creative hotbars are only known to the player's own screen, which sends `animals:hold`; in survival the server reads the bag.
 - `useNameCheck` gives it the check that player names go through. Until then every pet name is refused.

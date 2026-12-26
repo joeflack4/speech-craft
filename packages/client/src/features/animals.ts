@@ -67,12 +67,16 @@ function heart(parent: THREE.Object3D, at: At): THREE.Group {
   return group;
 }
 
-/** Wraps a body with what they all share: walking, sleeping, sitting, being little, hearts and a name. */
+/** Wraps a body with what they all share: walking, sleeping, sitting, being little, wincing, the puff, hearts and a name. */
 function model(parts: Parts): EntityModel {
   const object = new THREE.Group();
   object.add(parts.body);
   const legs = joint(object, [0, 0, 0]);
   for (const foot of parts.feet) legs.add(foot);
+  const puff = joint(object, [0, parts.height / 2, 0]);
+  puff.visible = false;
+  const white = bright(0xfff6e8);
+  const bits = Array.from({ length: 8 }, () => ball(puff, [0.24, 0.24, 0.24], [0, 0, 0], white));
   const hearts = joint(object, [0, parts.height + 0.2, 0]);
   const each = [-0.22, 0, 0.22].map((x) => heart(hearts, [x, 0, 0]));
   hearts.visible = false;
@@ -91,6 +95,19 @@ function model(parts: Parts): EntityModel {
   return {
     object,
     dispose: drop,
+    // Gone in a puff: it shrinks away while soft bits drift outwards.
+    leaving(left) {
+      const gone = 1 - left;
+      for (const part of [parts.body, legs]) part.scale.setScalar(Math.max(0.01, left * left));
+      hearts.visible = false;
+      drop();
+      puff.visible = true;
+      bits.forEach((bit, i) => {
+        const angle = (i / bits.length) * Math.PI * 2;
+        bit.position.set(Math.cos(angle) * gone * 0.8, gone * (i % 2 ? 0.5 : 0.15), Math.sin(angle) * gone * 0.8);
+        bit.scale.setScalar(Math.max(0.01, 0.3 * left));
+      });
+    },
     update(entity, dt, { speed, time }) {
       const { state } = entity;
       const walk = Math.min(1, speed / 1.2);
@@ -102,11 +119,14 @@ function model(parts: Parts): EntityModel {
       // Sitting, the front goes up and the back legs tuck under.
       parts.body.rotation.x = sitting && !asleep ? 0.22 : 0;
       legs.visible = !asleep;
+      // A wince: squashed for a moment, eyes squeezed shut.
+      const wince = state.hurt === true;
+      parts.body.scale.set(wince ? 1.12 : 1, wince ? 0.82 : 1, wince ? 1.12 : 1);
       parts.feet.forEach((foot, i) => {
         foot.position.z = parts.steps[i] + (i % 2 ? -swing : swing) * 0.09;
         foot.visible = !sitting || parts.steps[i] <= 0;
       });
-      for (const eye of parts.eyes) eye.scale.y = asleep ? 0.12 : 1;
+      for (const eye of parts.eyes) eye.scale.y = asleep || wince ? 0.12 : 1;
       parts.pose({ entity, time, speed: walk, ready: state.ready === true && !state.baby });
       // Hearts after a bite, while looking for a partner, and when a friend is being made.
       const bites = Number(state.trust ?? 0);
@@ -283,6 +303,17 @@ let idleAt = 0;
 
 registerClientFeature({
   id: 'animals',
+  message(game, msg) {
+    if (msg.type === 'entity_damage') {
+      const e = game.entities.get(msg.id);
+      if (e && animal(e.kind) && msg.hp > 0) play(`${e.kind}_hurt`, { at: e.pos });
+    } else if (msg.type === 'entity_remove' && msg.died) {
+      for (const id of msg.ids) {
+        const e = game.entities.get(id);
+        if (e && animal(e.kind)) play(`${e.kind}_gone`, { at: e.pos });
+      }
+    }
+  },
   entered() { told = -1; },
   settingsChanged() { told = -1; },
   frame(game: ClientGame) {
@@ -328,6 +359,41 @@ registerItemIcon('fried_egg', (ctx) => {
   dot('#ffe28a', 7, 7, 1);
 });
 
+/** Each kind's meat has a shape of its own: a chop on a bone, a wide steak, a drumstick and two small cutlets. */
+type Oval = [x: number, y: number, w: number, h: number];
+const MEATS: Record<string, { meat: Oval[]; bone?: Oval[]; fat?: Oval[] }> = {
+  [FLUFFKIN]: { bone: [[3, 13, 2, 2], [4.5, 11.5, 2, 2]], fat: [[9.5, 7, 6, 5.5]], meat: [[9.5, 7, 4.5, 4]] },
+  [BUTTERBUN]: { fat: [[8, 9, 7, 5]], meat: [[8, 9, 5.8, 3.8]], bone: [[6, 8, 1.6, 1.4]] },
+  [TUMBLET]: { bone: [[4, 12.5, 2, 2], [3, 11, 1.4, 1.4], [5.5, 13.5, 1.4, 1.4]], meat: [[10, 6.5, 4.5, 4.5], [7.5, 9, 2.5, 2.5]] },
+  [NUZZLET]: { fat: [[5.5, 6.5, 4.2, 3.6], [10.5, 11, 4.2, 3.6]], meat: [[5.5, 6.5, 3, 2.5], [10.5, 11, 3, 2.5]] },
+};
+for (const { kind, meat } of ANIMALS) {
+  for (const cooked of [false, true]) {
+    const flesh = cooked ? '#b8733f' : `#${meat.colour.toString(16).padStart(6, '0')}`;
+    registerItemIcon(cooked ? `cooked_${meat.id}` : meat.id, (ctx) => {
+      const ovals = (colour: string, list: Oval[] = []) => {
+        ctx.fillStyle = colour;
+        for (const [x, y, w, h] of list) {
+          ctx.beginPath();
+          ctx.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      };
+      const { meat: main, fat, bone } = MEATS[kind];
+      // The butterbun's bone is inside its steak; the others stick out from under.
+      if (kind !== BUTTERBUN) ovals('#f6ecd6', bone);
+      ovals(cooked ? '#8a4f28' : '#fbe3d2', fat);
+      ovals(flesh, main);
+      if (kind === BUTTERBUN) ovals('#f6ecd6', bone);
+      if (cooked) {
+        ctx.fillStyle = '#6b3a1e';
+        // Slanting marks from the fire.
+        for (const [x, y, w] of main) for (const dx of [-w / 2, w / 4]) for (let i = -1; i < 2; i++) ctx.fillRect(Math.round(x + dx) + i, Math.round(y) - i, 1, 1);
+      }
+    });
+  }
+}
+
 registerMenuSection({
   id: ANIMAL_SETTINGS, title: 'Animals', order: 40,
   render(root, game) {
@@ -335,7 +401,8 @@ registerMenuSection({
     root.append(
       withInfo(on, 'friendly animals', () => [
         ...ANIMALS.map((a) => para(`**${a.name}:** likes ${a.likes}. ${a.tame ? `Feed it ${a.tame} times and it is your friend.` : `Right click a grown-up for ${a.gives.what}.`}`)),
-        para('Hold food and they follow you, so you can lead them into a fenced pen. Feed two of a kind and they have a baby. Nothing can hurt them.'),
+        para('Hold food and they follow you, so you can lead them into a fenced pen. Feed two of a kind and they have a baby.'),
+        para('In survival a grown one that is hunted leaves raw meat, which a furnace cooks. A friend you have tamed can\'t be hurt, and Pip never hurts an animal.'),
         para('Ones you have fed or befriended stay for good. Switched off, no new ones come, and the ones you have not met leave.'),
       ]),
       note('Friendly animals live on grass and snow.'),

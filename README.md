@@ -244,7 +244,7 @@ Four pieces (helmet or cap, chest, legs, boots), made at a workbench from the ta
 
 ## Friendly animals
 
-Creative, survival and peaceful worlds have a few gentle animals on grass and snow. Nothing can hurt them.
+Creative, survival and peaceful worlds have a few gentle animals on grass and snow. You can hunt them for meat; friends you have tamed can't be hurt.
 
 | Animal | Comes for | Right click a grown one for |
 | --- | --- | --- |
@@ -254,6 +254,8 @@ Creative, survival and peaceful worlds have a few gentle animals on grass and sn
 | Nuzzlet | berries, apples or saplings | a present of seeds, once it is your friend |
 
 Hold their food to lead them, into a fenced pen for example. Feed two of a kind and they have a baby. Feed a nuzzlet three times and it is your friend: right click it to name it and have it follow, sit or stay. Ask Pip "where is Biscuit?" or "how do I tame a nuzzlet?". Animals you have fed or befriended stay for good. The menu has a switch to turn animals off.
+
+**Hunting.** Left click an animal to hit it: it flinches and runs, and a bigger one takes more hits. In survival a grown one leaves 1 to 3 raw meat (puff chops, butter steaks, tumblet drumsticks or nuzzlet cutlets); babies leave nothing, and nothing drops in creative. Raw meat fills a little, and cooked in a furnace it fills much more. A tamed friend can't be hurt by anyone, and neither Pip nor creatures hunt animals. New ones keep arriving where there are few.
 
 ## Creatures
 

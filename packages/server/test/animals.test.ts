@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent, RulesDecider } from '@speech-craft/effects';
 import {
   ANIMALS, ANIMAL_LIMITS, ANIMAL_TIMES, ARROW, B, BUTTERBUN, CATALOGUE, FLUFFKIN, MOSSLING, NUZZLET, TUMBLET, animal, catalogueFor, defaultSettings,
-  freshVitals, shapeId, validateCall, type PlayerView, type ServerMessage, type TurnInput, type Vec3,
+  craftRecipes, freshVitals, itemDef, shapeId, validateCall, type PlayerView, type ServerMessage, type TurnInput, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
 import { loadModeration } from '../src/agent';
@@ -105,7 +105,7 @@ function pen(a: Arena, from: number, to: number) {
 const inside = (e: Entity, from: number, to: number) => e.pos[0] > from && e.pos[0] < to + 1 && e.pos[2] > from && e.pos[2] < to + 1;
 
 describe('the animals', () => {
-  it.each(ANIMALS.map((a) => [a.name, a] as const))('%s: comes for each of its foods, eats it, and cannot be hurt', (_name, a) => {
+  it.each(ANIMALS.map((a) => [a.name, a] as const))('%s: comes for each of its foods and eats it', (_name, a) => {
     for (const food of a.foods) {
       const w = arena();
       const e = w.call(a.kind, [0.5, UP, -7.5]);
@@ -115,10 +115,6 @@ describe('the animals', () => {
       w.use(e);
       expect(w.have()[food], food).toBe(9);
       expect(e.state.fed).toBe(true);
-      w.hold('diamond_sword', 1);
-      w.game.attack(w.player, e.id);
-      expect([e.hp, e.maxHp, bagOf(w.game, w.player)[0]?.used]).toEqual([10, 10, undefined]);
-      expect(w.hints().at(-1)).toContain("can't hurt");
     }
   });
 
@@ -229,6 +225,120 @@ describe('where they walk', () => {
     w.run(8);
     expect(e.state.sleep).toBe(false);
     expect(gap(e, w.player)).toBeLessThan(3);
+  });
+});
+
+describe('hunting', () => {
+  /** Hits until it is gone, waiting between blows, and says how many it took. */
+  const beat = (w: Arena, e: Entity, who = w.player) => {
+    let blows = 0;
+    while (w.game.entity(e.id) && blows < 20) {
+      who.pos = [e.pos[0], e.pos[1], e.pos[2] + 1.5];
+      w.game.attack(who, e.id);
+      blows++;
+      w.run(1.5);
+    }
+    return blows;
+  };
+  const dropped = (w: Arena) => drops(w.game).map((d) => [d.state.item, d.state.count]);
+
+  it.each(ANIMALS.map((a) => [a.name, a] as const))('%s: has hearts for its size and leaves its own meat', (_name, a) => {
+    const w = arena();
+    animalDice.roll = () => 0.99;
+    const e = w.call(a.kind, [0.5, UP, -3.5]);
+    expect([e.hp, e.maxHp]).toEqual([a.hp, a.hp]);
+    expect(beat(w, e)).toBe(Math.ceil(a.hp / 2));
+    w.run(2);
+    // Picked up off the ground, or still lying there.
+    const got = (w.have()[a.meat.id] ?? 0) + drops(w.game).reduce((n, d) => n + Number(d.state.count), 0);
+    expect(got).toBe(3);
+    expect(w.sent).toContainEqual({ type: 'entity_remove', ids: [e.id], died: true });
+  });
+
+  it('a grown one leaves one to three; a baby and creative leave nothing', () => {
+    for (const [roll, count] of [[0, 1], [0.5, 2], [0.99, 3]] as const) {
+      const w = arena();
+      animalDice.roll = () => roll;
+      const e = w.call(TUMBLET, [0.5, UP, -8.5]);
+      w.game.damageEntity(e, 99, { player: w.player });
+      expect(dropped(w)).toEqual([['tumblet_drumstick', count]]);
+    }
+    for (const [mode, baby] of [['survival', true], ['creative', false]] as const) {
+      const w = arena({ mode });
+      const e = w.call(BUTTERBUN, [0.5, UP, -3.5], { baby });
+      beat(w, e);
+      expect(w.game.entity(e.id)).toBeUndefined();
+      expect(dropped(w)).toEqual([]);
+    }
+  });
+
+  it('flinches and runs from whoever hit it, then settles', () => {
+    const w = arena();
+    const e = w.call(FLUFFKIN, [0.5, UP, -2.5]);
+    w.hold('flower');
+    w.game.attack(w.player, e.id);
+    expect(e.state.hurt).toBe(true);
+    w.run(3);
+    expect(e.state.hurt).toBe(false);
+    // Even food in the hand doesn't bring it back yet.
+    expect(gap(e, w.player)).toBeGreaterThan(8);
+    w.run(3);
+    w.player.pos = [e.pos[0], UP, e.pos[2] + 7];
+    w.run(8);
+    expect(gap(e, w.player)).toBeLessThan(3);
+  });
+
+  it('a friend can\'t be hurt by any player, by hand or by arrow', () => {
+    const w = arena();
+    const bo = w.join('Bo');
+    const e = w.call(NUZZLET, [0.5, UP, -4.5]);
+    w.tame(e);
+    w.game.message(w.player, 'animals:mode', { id: e.id, mode: 'sit' });
+    for (const who of [w.player, bo]) {
+      w.hold('diamond_sword', 1, who);
+      who.pos = [e.pos[0], e.pos[1], e.pos[2] + 1.5];
+      w.game.attack(who, e.id);
+      w.run(4);
+      expect([e.hp, bagOf(w.game, who)[0]?.used]).toEqual([e.maxHp, undefined]);
+      expect(w.hints().at(-1)).toContain("can't be hurt");
+      w.game.damageEntity(e, 99, { player: who });
+    }
+    expect([w.game.entity(e.id), e.state.hurt]).toEqual([e, undefined]);
+  });
+
+  it('one saved with the old health keeps its share of the new', () => {
+    const w = arena();
+    const e = w.call(TUMBLET, [0.5, UP, -3.5]);
+    [e.hp, e.maxHp] = [10, 10];
+    w.run(0.2);
+    expect([e.hp, e.maxHp]).toEqual([4, 4]);
+  });
+
+  it('an area hunted empty fills again', () => {
+    const w = arena({ on: true, half: 32 });
+    w.run(60);
+    for (const e of w.animals()) w.game.damageEntity(e, 99, { player: w.player });
+    expect(w.animals()).toEqual([]);
+    w.run(60);
+    expect(w.animals().length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('meat fills a little raw and clearly more cooked, and Pip can say how', () => {
+    const say = (text: string) => recipeAnswer(text, defaultSettings());
+    for (const { meat, name } of ANIMALS) {
+      const [raw, cooked] = [itemDef(meat.id)!, itemDef(`cooked_${meat.id}`)!];
+      expect(raw.food).toBeLessThanOrEqual(3);
+      expect(cooked.food).toBeGreaterThanOrEqual(7);
+      expect(craftRecipes('survival').find((r) => r.output.item === cooked.id)).toMatchObject({ place: 'furnace', inputs: { [meat.id]: 1 } });
+      expect(say(`how do I cook a ${meat.name}?`)).toContain(`raw ${meat.name} in a furnace`);
+      expect(say(`how do I make a cooked ${meat.name}?`)).toContain('furnace');
+      expect(say(`how do I get a raw ${meat.name}?`)).toContain(`grown-up ${name.toLowerCase()}`);
+    }
+    expect(say('How do I cook meat?')).toContain('raw meat in a furnace');
+    expect(say('how do I cook a fluffkin')).toContain('raw puff chop');
+    expect(say('how do I get meat')).toContain('hit a grown-up animal');
+    expect(say('how do I hunt a butterbun?')).toContain('grown-up butterbun');
+    expect(say('how do I hunt treasure')).toBeNull();
   });
 });
 
@@ -381,20 +491,27 @@ describe('a friend', () => {
 });
 
 describe('others leave them alone', () => {
-  it('creatures and raiders never go for them, and shots pass by', () => {
+  it('creatures and raiders never go for them, and only a player\'s shots find them', () => {
     const w = arena();
     const e = w.call(FLUFFKIN, [0.5, UP, -4.5]);
     w.player.pos = [...AWAY];
     const foe = spawnCreature(w.game, MOSSLING, [0.5, UP, -5.5], { stays: true })!;
     expect(chooseTarget(w.game, foe)).toBeUndefined();
-    for (const shot of [{ spares: 'hostile' as const }, { by: { player: w.player } }]) {
+    for (const shot of [{ spares: 'hostile' as const }, { by: { entity: foe } }, { by: { player: w.player, pip: true } }, { hurtsPlayers: true }]) {
       w.game.despawn(foe);
       const arrow = launch(w.game, ARROW, [0.5, UP + 0.5, -1.5], [0, 0, -12], { damage: 5, gravity: 0, ...shot })!;
       w.run(0.5);
       expect(arrow.pos[2]).toBeLessThan(-5);
-      expect(e.hp).toBe(10);
+      expect(e.hp).toBe(e.maxHp);
       w.game.despawn(arrow);
     }
+    e.pos = [0.5, UP, -4.5];
+    launch(w.game, ARROW, [0.5, UP + 0.5, -1.5], [0, 0, -12], { damage: 5, gravity: 0, by: { player: w.player } });
+    w.run(0.5);
+    expect(e.hp).toBe(e.maxHp - 5);
+    // Nor can anything else do them harm.
+    w.game.damageEntity(e, 50, { cause: 'a fall' });
+    expect(e.hp).toBe(e.maxHp - 5);
   });
 
   it('crops and farm soil are left as they were', () => {
@@ -539,7 +656,7 @@ describe('Pip', () => {
     const ctx = pipTurn(w.game, w.player, buildContext(w.state, view, 'Ana'), 'attack the fluffkin');
     const target = ctx.candidates.find((c) => c.id === `foe:animal:${e.id}`)!;
     expect(target.refType).toBe('creature');
-    expect(ctx.pip!.act('attack', { target: target.id })).toEqual({ ok: false, message: "Animals are friends! I'd never fight one" });
+    expect(ctx.pip!.act('attack', { target: target.id })).toEqual({ ok: false, message: 'I never hurt animals. I only fight creatures' });
     ctx.pip!.act('attack', { target: null });
     w.run(5);
     expect(w.sent.filter((m) => m.type === 'entity_damage')).toEqual([]);

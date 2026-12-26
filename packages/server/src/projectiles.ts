@@ -64,7 +64,7 @@ function fly(arrow: Entity, game: Game, flight: Flight, dt: number): void {
   let near = block?.distance ?? length;
   let hit: (() => void) | undefined;
   for (const target of game.entities) {
-    if (target.def.flies || target.def.item || target.def.safe || target.hp <= 0 || target === shot.by?.entity || target.faction === shot.spares) continue;
+    if (target.def.flies || target.def.item || target.def.safe || target.hp <= 0 || target === shot.by?.entity || target.faction === shot.spares || game.spared(target, shot.by ?? {})) continue;
     // Arrows go past the garden, and a puff goes past all but those it is for.
     if ((target.def.planted && shot.by?.player) || (shot.only && target.faction !== shot.only)) continue;
     const d = rayToEntity(target, from, dir);

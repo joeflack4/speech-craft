@@ -197,7 +197,7 @@ export class Game {
 
   /** Hurts an entity. `from` pushes it away from that point. */
   damageEntity(entity: Entity, amount: number, by: HurtBy = {}, from?: Vec3): void {
-    if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.def.safe || entity.hp <= 0 || !(amount > 0)) return;
+    if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.def.safe || entity.hp <= 0 || !(amount > 0) || this.spared(entity, by)) return;
     // Players never hurt what is planted, and nothing does while its mod is off.
     if (entity.def.planted && (by.player || (entity.def.mod && !this.mod(entity.def.mod)))) return;
     entity.hp = Math.max(0, entity.hp - amount);
@@ -215,6 +215,9 @@ export class Game {
     this.each((s) => s.entityDied?.(this, entity, by));
     this.despawn(entity, true);
   }
+
+  /** Whether this blow or shot would do it no harm, by its kind's own rule. */
+  spared(entity: Entity, by: HurtBy): boolean { return !!behaviours.get(entity.kind)?.spared?.(entity, by); }
 
   // ---- finding and moving ----
 
@@ -327,7 +330,7 @@ export class Game {
     if (!this.inReach(player, entity)) return;
     this.lastAttack.set(player, this.clock);
     // Nothing is hurt, worn or joined in with; it only hears of it.
-    if (entity.def.safe) { this.guard(entity.kind, () => behaviours.get(entity.kind)?.hurt?.(entity, this, 0, { player })); return; }
+    if (entity.def.safe || this.spared(entity, { player })) { this.guard(entity.kind, () => behaviours.get(entity.kind)?.hurt?.(entity, this, 0, { player })); return; }
     let amount = ATTACK_DAMAGE;
     this.each((s) => { amount = s.playerAttacks?.(this, player, entity, amount) ?? amount; });
     this.damageEntity(entity, amount, { player }, player.pos);
