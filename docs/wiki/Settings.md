@@ -10,6 +10,7 @@ These change the world for everyone who is in it, and any player may change them
 | --- | --- | --- |
 | **Creative mode** | Switches between creative and survival | As you chose |
 | **Keep your bag when you run out of hearts** | Survival only | On |
+| **Friendly fire: players can hurt each other** | [Blows and arrows hurt other players](Playing-With-Friends.md#friendly-fire), in survival | On |
 | **Peaceful** | No hostile creatures | On in creative, off in survival |
 | **Night creatures in creative** | Creatures walk about but can't hurt you | Off |
 | **Ask before big builds** | Pip shows a big build before it is made | On in survival, off in creative |

@@ -186,7 +186,7 @@ registerClientFeature({
     if (!survival(game)) return false;
     if (!down) { if (button === 0) stopDigging(); return false; }
     // Hitting and using creatures works as usual, with what is in hand.
-    if (aim.entity) { select(game); return false; }
+    if (aim.entity || aim.player) { select(game); return false; }
     if (button === 0) { digging = true; keepDigging(game); } else if (button === 2) use(game, aim);
     return true;
   },

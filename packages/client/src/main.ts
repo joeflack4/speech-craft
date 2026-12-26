@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  B, BLOCKS, DAY_SECONDS, PROTOCOL, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, modOn, placement, raycast, writeLook,
+  B, BLOCKS, DAY_SECONDS, PROTOCOL, REACH, World, canOpen, defaultSettings, facingFromYaw, featureSettings, friendlyFire, modOn, placement, raycast, writeLook,
   type ClientMessage, type Edit, type PlayerInfo, type PlayerView, type Safety, type Vec3,
 } from '@speech-craft/shared';
 import { Avatar } from './avatar';
@@ -367,11 +367,15 @@ function each(run: (feature: ClientFeature) => boolean | void): boolean {
   return taken;
 }
 
-function aim(): Aim {
+function aim(button: number): Aim {
   const picked = entities.pick(player.eye, player.direction, REACH);
+  // Only a blow is meant for another player: a right click goes past them.
+  const other = button === 0 && friendlyFire(worldSettings) ? remotes.pick(player.eye, player.direction, picked?.distance ?? REACH) : null;
   const block = raycast(world, player.eye, player.direction, 6, false);
-  // Whether the entity is in front of the block.
-  const wall = picked && raycast(world, player.eye, player.direction, Math.max(0, picked.distance - 0.01), false);
+  // Whether the player or entity is in front of the block.
+  const near = other ?? picked;
+  const wall = near && raycast(world, player.eye, player.direction, Math.max(0, near.distance - 0.01), false);
+  if (other && !wall) return { entity: null, block: null, player: other.id };
   return { entity: picked && !wall ? picked.entity : null, block };
 }
 
@@ -463,8 +467,9 @@ function localEdit(x: number, y: number, z: number, block: number): void {
 canvas.addEventListener('mousedown', (e) => {
   if (!playing()) { if (chatOpen()) closeChat(); return; }
   if (document.pointerLockElement !== canvas) { lock(); return; }
-  const target = aim();
+  const target = aim(e.button);
   if (each((f) => f.mouse?.(clientGame, e.button, true, target))) return;
+  if (target.player) return clientGame.tell('friendly-fire:hit', { id: target.player });
   if (target.entity) {
     if (e.button === 0) send({ type: 'attack', id: target.entity.id });
     else if (e.button === 2) send({ type: 'interact', id: target.entity.id });
@@ -483,7 +488,7 @@ canvas.addEventListener('mousedown', (e) => {
     if (!player.blockedBy(edits)) localEdit(...edits[0]);
   }
 });
-addEventListener('mouseup', (e) => { if (playing()) { const target = aim(); each((f) => f.mouse?.(clientGame, e.button, false, target)); } });
+addEventListener('mouseup', (e) => { if (playing()) { const target = aim(e.button); each((f) => f.mouse?.(clientGame, e.button, false, target)); } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('wheel', (e) => { if (playing()) select(selected + Math.sign(e.deltaY)); }, { passive: true });
 let hadLock = false;
@@ -687,12 +692,15 @@ const handlers: Handlers = {
   entity_damage(msg) { entities.hit(msg.id, msg.hp); },
   vitals(msg) { vitals.set(msg.vitals); each((f) => f.vitalsChanged?.(clientGame)); },
   player_damage(msg) {
-    if (msg.id !== myId) return;
+    if (msg.id !== myId) {
+      remotes.hurt(msg.id);
+      return;
+    }
     vitals.flashHurt();
     if (msg.push) player.push(msg.push);
   },
   player_death(msg) {
-    if (msg.id !== myId) { addLog('system', '', `${msg.name} ran out of hearts (${msg.cause}).`); return; }
+    if (msg.id !== myId) { remotes.out(msg.id, true); addLog('system', '', `${msg.name} ran out of hearts (${msg.cause}).`); return; }
     keys.clear();
     closeChat(false);
     clientGame.closePanel();
@@ -702,7 +710,7 @@ const handlers: Handlers = {
     each((f) => f.died?.(clientGame, msg.cause));
   },
   player_respawn(msg) {
-    if (msg.id !== myId) return;
+    if (msg.id !== myId) return remotes.out(msg.id, false);
     vitals.showDeath(null);
     lock();
     each((f) => f.respawned?.(clientGame));

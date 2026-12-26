@@ -2,7 +2,7 @@
  * Things that fly in an arc, such as arrows. Each step is checked along its whole path, so however fast one goes it
  * can't skip over a wall or a thin target. Register a flying entity kind (`flies: true`), then `launch` one.
  */
-import { B, BLOCKS, rayBoxes, rayToEntity, raycast, type Faction, type Vec3, type World } from '@speech-craft/shared';
+import { B, BLOCKS, playerBox, rayBoxes, rayToEntity, raycast, type Box, type Faction, type Vec3, type World } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from './game';
 import { registerBehaviour, type HurtBy } from './hooks';
 import { addItem, bagOf, sendBag } from './inventory';
@@ -18,8 +18,10 @@ export interface Shot {
   gravity?: number;
   /** An item left lying to be picked up if it misses. */
   pickup?: string;
-  /** Players are passed through unless this is set. */
+  /** Players are passed through unless this is set, or `playerBody` gives them. */
   hurtsPlayers?: boolean;
+  /** For a player's own shot: where another player can be hit, or undefined to pass through them. Asked as it flies. */
+  playerBody?: (game: Game, player: GamePlayer) => { pos: Vec3; box: Box[] } | undefined;
   /** Entities of this side are passed through, so creatures don't hit each other. */
   spares?: Faction;
   /** If set, everything of other sides is passed through, such as for a plant's puff. */
@@ -70,10 +72,11 @@ function fly(arrow: Entity, game: Game, flight: Flight, dt: number): void {
     const d = rayToEntity(target, from, dir);
     if (d !== null && d <= near) { near = d; hit = () => game.damageEntity(target, shot.damage, shot.by, from); }
   }
-  if (shot.hurtsPlayers) {
+  if (shot.hurtsPlayers || shot.playerBody) {
     for (const player of game.alive) {
       if (player === shot.by?.player) continue;
-      const d = rayBoxes([[-0.3, 0, -0.3, 0.3, 1.8, 0.3]], player.pos, from, dir)?.t;
+      const body = shot.playerBody ? shot.playerBody(game, player) : { pos: player.pos, box: playerBox(false) };
+      const d = body && rayBoxes(body.box, body.pos, from, dir)?.t;
       if (d !== undefined && d <= near) { near = d; hit = () => game.damagePlayer(player, shot.damage, shot.by?.cause ?? 'an arrow', from); }
     }
   }

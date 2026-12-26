@@ -57,6 +57,7 @@ Each takes under a minute on a computer with a graphics card.
 | `villagers` | Flying to a village, speaking with a villager, and finding them at their doors at night. |
 | `water` | Falling into a pool and climbing out onto the bank, walking and holding only Space. |
 | `together` | Two players: one builds by hand, the other sees it, leaves and comes back with the same bag. Quiet only. |
+| `friendly` | Two players in survival: one hits the other, the hearts go down, the switch goes off and nothing happens. Quiet only. |
 | `upgrades` | Upgraded tools in the bag and in hand, seen by a second player, and the Developer drop button. Quiet only. |
 | `edges` | Looking around with the window in five places on the screen. Real only. |
 

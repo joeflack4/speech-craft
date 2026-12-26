@@ -5,6 +5,7 @@
 | [Flying](Controls.md#moving-and-looking) | Yes, **F** | No |
 | Hearts and hunger | You heal by yourself, no hunger | Yes |
 | [Hostile creatures](Hostile-Creatures.md) | None, unless you switch them on | By day, and more at night |
+| [Other players](Playing-With-Friends.md#friendly-fire) | Can't hurt you | Can, unless friendly fire is off |
 | Pip builds with | Anything | What is in your bag |
 | [Map](Map-And-Compass.md) | You always have it | You make one first |
 | [Animals](Animals-And-Pets.md) that are hunted | Leave nothing | Leave [meat](Hunting-And-Meat.md) |

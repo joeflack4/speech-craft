@@ -16,7 +16,7 @@ const ATTACK_DAMAGE = 2;
 const ATTACK_WAIT = 0.35;
 /** After a hit, a player can't be hurt again for this long, so a crowd is not instantly deadly. */
 const SAFE_AFTER_HIT = 0.5;
-const SAFE_AFTER_RESPAWN = 3;
+export const SAFE_AFTER_RESPAWN = 3;
 
 export interface GamePlayer extends PlayerInfo {
   vitals: Vitals;
@@ -327,14 +327,26 @@ export class Game {
 
   attack(player: GamePlayer, id: string): void {
     const entity = this.all.get(id);
-    if (!entity || entity.def.flies || entity.def.item || entity.def.planted || player.vitals.dead || this.clock - (this.lastAttack.get(player) ?? -1) < ATTACK_WAIT) return;
+    if (!entity || entity.def.flies || entity.def.item || entity.def.planted || !this.ready(player)) return;
     if (!this.inReach(player, entity)) return;
-    this.lastAttack.set(player, this.clock);
     // Nothing is hurt, worn or joined in with; it only hears of it.
-    if (entity.def.safe || this.spared(entity, { player })) { this.guard(entity.kind, () => behaviours.get(entity.kind)?.hurt?.(entity, this, 0, { player })); return; }
+    if (entity.def.safe || this.spared(entity, { player })) {
+      this.lastAttack.set(player, this.clock);
+      this.guard(entity.kind, () => behaviours.get(entity.kind)?.hurt?.(entity, this, 0, { player }));
+      return;
+    }
+    this.damageEntity(entity, this.swing(player, entity), { player }, player.pos);
+  }
+
+  /** Whether a player can swing again yet. */
+  ready(player: GamePlayer): boolean { return !player.vitals.dead && this.clock - (this.lastAttack.get(player) ?? -1) >= ATTACK_WAIT; }
+
+  /** A swing that lands: how hard it is, with what is in hand. `entity` is left out for a blow on another player. */
+  swing(player: GamePlayer, entity?: Entity): number {
+    this.lastAttack.set(player, this.clock);
     let amount = ATTACK_DAMAGE;
     this.each((s) => { amount = s.playerAttacks?.(this, player, entity, amount) ?? amount; });
-    this.damageEntity(entity, amount, { player }, player.pos);
+    return amount;
   }
 
   interact(player: GamePlayer, target: { id?: string; block?: Vec3 }): void {

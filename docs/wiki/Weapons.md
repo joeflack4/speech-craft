@@ -12,6 +12,10 @@ A Bow is 3 Sticks and 3 Leaves, by hand, and lasts 200 shots. One Stick and one 
 
 Hold the right button to draw and let go to shoot. A full draw takes 1 second and does 4 [hearts](Health-And-Hunger.md). A short one does as little as 1.5 hearts and falls short.
 
+## Other players
+
+In survival, weapons work on other players too, unless [friendly fire](Playing-With-Friends.md#friendly-fire) is switched off.
+
 ## See also
 
 - [Armour and shield](Armour.md)

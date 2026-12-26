@@ -99,7 +99,7 @@ registerSystem({
   id: 'pip',
   tick(game) { for (const player of game.players) fight(game, player); },
   playerAttacks(game, player, entity) {
-    if (hostile(entity) && fair(game, player, entity)) fighterOf(player).target = entity.id;
+    if (entity && hostile(entity) && fair(game, player, entity)) fighterOf(player).target = entity.id;
   },
   playerHurt(game, player, _amount, cause) {
     const f = fighterOf(player);

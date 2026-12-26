@@ -31,7 +31,7 @@ export interface System {
   /** Return a different amount to change the damage, such as for armor. 0 stops it. `from` is where the blow came from. */
   playerHurt?(game: Game, player: GamePlayer, amount: number, cause: string, from?: Vec3): number | void;
   /** Return a different amount, such as for a sword. */
-  playerAttacks?(game: Game, player: GamePlayer, entity: Entity, amount: number): number | void;
+  playerAttacks?(game: Game, player: GamePlayer, entity: Entity | undefined, amount: number): number | void;
   /** A player wants to change a block by hand. Return false to refuse it. */
   allowEdit?(game: Game, player: GamePlayer, edit: Edit): boolean | void;
   /** After a change by hand. `previous` is the block that was there. */
