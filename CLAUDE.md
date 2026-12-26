@@ -33,6 +33,7 @@ The player wiki is written in `docs/wiki/` and copied to the [GitHub wiki](https
 - **Not needed for:** bug fixes that make the game do what the wiki already says, tests, speed, refactoring, logging, hosting and build work.
 - **What to update:** every page that mentions the thing, its numbers (take them from the code), its links, the sidebar when a page is new, and screenshots that no longer match.
 - **Never edit the GitHub wiki directly:** the next copy overwrites it.
+- **The wiki's own site** ([docs/wiki-site.md](docs/wiki-site.md)) follows the GitHub wiki at each deploy, so it needs no separate edit.
 - Put this rule in the brief of every helper that builds such a feature.
 
 ## Working here

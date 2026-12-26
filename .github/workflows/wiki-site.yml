@@ -1,0 +1,155 @@
+# The player wiki's own site, on Google Cloud Run as speech-craft-wiki. The deploy of the game calls this after its
+# own job; it can also be run by hand (gh workflow run wiki-site.yml). See docs/wiki-site.md.
+# It publishes docs/wiki to the GitHub wiki, and deploys the site only if that wiki or wiki-site/ differs from what
+# is live. Sign-in is keyless: no Google key is stored in GitHub.
+# Until the GCP_* and WIKI_RUNTIME_SA repository variables are set, the deploy job is skipped.
+name: Wiki site
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Deploy even if nothing has changed (after changing a setting or a secret)
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  SERVICE: speech-craft-wiki
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/wiki.yml
+
+  deploy:
+    needs: publish
+    if: >-
+      !cancelled() && needs.publish.result == 'success' && vars.GCP_PROJECT_ID != '' &&
+      vars.WIKI_RUNTIME_SA != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    # One deploy at a time. A newer one waits, and already contains the older one's changes.
+    concurrency:
+      group: deploy-speech-craft-wiki
+      cancel-in-progress: false
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # What players see: the GitHub wiki as it is now.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki-checkout
+          token: ${{ github.token }}
+          persist-credentials: false
+      # Keyless sign-in: GitHub's short-lived token is exchanged for Google credentials.
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      # The live service carries, as labels, which wiki and which wiki-site/ it was built from.
+      - name: Has anything changed?
+        id: look
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          WIKI_REVISION="$(git -C wiki-checkout rev-parse HEAD)"
+          SITE_REVISION="$(git rev-parse HEAD:wiki-site)"
+          live="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json || echo '{}')"
+          live_wiki="$(jq -r '.metadata.labels["wiki-revision"] // ""' <<< "$live")"
+          live_site="$(jq -r '.metadata.labels["site-revision"] // ""' <<< "$live")"
+          changed=true
+          if [ "$FORCE" != true ] && [ "$live_wiki" = "$WIKI_REVISION" ] && [ "$live_site" = "$SITE_REVISION" ]; then
+            changed=false
+            echo "::notice title=Wiki site::Nothing has changed since it was last deployed: skipped."
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "WIKI_REVISION=$WIKI_REVISION" >> "$GITHUB_ENV"
+          echo "SITE_REVISION=$SITE_REVISION" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.look.outputs.changed == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: wiki-site/package-lock.json
+      - name: Test, and build the pages from the wiki
+        if: steps.look.outputs.changed == 'true'
+        working-directory: wiki-site
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          node prepare-wiki.mjs ../wiki-checkout
+      # The same container Cloud Run will run: built, started, and asked a few questions.
+      - name: Build and check the container
+        if: steps.look.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          docker build -t speech-craft-wiki wiki-site
+          docker run -d --name speech-craft-wiki -p 8080:8080 -e PORT=8080 -e WIKI_OWNER_CODE=made-up-owner-code-for-ci --memory 512m speech-craft-wiki
+          trap 'docker logs speech-craft-wiki; docker rm -f speech-craft-wiki > /dev/null' EXIT
+          for _ in $(seq 1 30); do curl -fsS http://localhost:8080/api/health && break || sleep 1; done
+          test "$(curl -fsS http://localhost:8080/api/health | jq -r .revision)" = "$WIKI_REVISION"
+          curl -fsS http://localhost:8080/ | grep -i "<title>" > /dev/null
+          curl -fsS http://localhost:8080/Getting-Started > /dev/null
+          curl -fsS http://localhost:8080/robots.txt | grep -x "Disallow: /" > /dev/null
+          curl -fsSI http://localhost:8080/ | grep -i "content-security-policy" > /dev/null
+          test "$(docker exec speech-craft-wiki id -u)" != "0"
+      - name: Deploy
+        id: deploy
+        if: steps.look.outputs.changed == 'true'
+        env:
+          RUNTIME_SA: ${{ vars.WIKI_RUNTIME_SA }}
+          BUILDER_SA: ${{ vars.GCP_BUILDER_SA }}
+          HELP_URL: ${{ vars.WIKI_HELP_URL }}
+        run: |
+          set -euo pipefail
+          APP_URL="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
+          echo "APP_URL=$APP_URL" >> "$GITHUB_ENV"
+          # One small copy at most, asleep when nobody reads. Without WIKI_HELP_URL the site has no help assistant.
+          gcloud run deploy "$SERVICE" --source wiki-site \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --build-service-account "projects/$PROJECT_ID/serviceAccounts/$BUILDER_SA" \
+            --service-account "$RUNTIME_SA" --no-invoker-iam-check \
+            --min-instances 0 --max-instances 1 --concurrency 80 \
+            --cpu 1 --memory 512Mi --timeout 60 \
+            --set-env-vars "NODE_ENV=production,APP_URL=$APP_URL,HELP_URL=$HELP_URL" \
+            --set-secrets "HELP_APP_KEY=speechcraft-agents-app-key:latest,WIKI_OWNER_CODE=speech-craft-wiki-owner-code:latest" \
+            --labels "wiki-revision=$WIKI_REVISION,site-revision=$SITE_REVISION" \
+            --quiet
+      - name: The live address answers, with this wiki
+        if: steps.look.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 20); do
+            [ "$(curl -fsS "$APP_URL/api/health" | jq -r .revision)" = "$WIKI_REVISION" ] && break || sleep 3
+          done
+          curl -fsS "$APP_URL/api/health"
+          test "$(curl -fsS "$APP_URL/api/health" | jq -r .revision)" = "$WIKI_REVISION"
+          curl -fsS "$APP_URL/Getting-Started" | grep "<h1>" > /dev/null
+          test "$(curl -fsS "$APP_URL/pages.json" | jq -r .revision)" = "$WIKI_REVISION"
+          curl -fsS "$APP_URL/robots.txt" | grep -x "Disallow: /" > /dev/null
+      # A deploy that did not work must not look up to date to the next run.
+      - name: Forget the labels of a failed deploy
+        if: failure() && steps.deploy.outcome != 'skipped'
+        run: gcloud run services update "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --remove-labels wiki-revision,site-revision --quiet || true

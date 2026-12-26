@@ -1,0 +1,6 @@
+# What a deploy sends to be built. wiki/ is not in git, and has to go along.
+node_modules/
+dist/
+test/
+.gitignore
+.gcloudignore
