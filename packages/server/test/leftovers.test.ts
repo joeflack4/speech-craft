@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, beforeEach, expect, it, vi } from 'vitest';
 import {
   B, BLOCKS, BLOCK_LIST, Canvas, MOSSLING, PLAN_IDS, STRUCTURES, blockDrops, freeLeaf, blockItem, bodyBumps, blockBoxes, fenceJoins, freshVitals, isLeaves, itemDef, placement, shapeId,
   type ActionCall, type Edit, type ServerMessage, type Vec3,
@@ -11,7 +11,7 @@ import { boxAt, boxKind, containersIn } from '../src/containers';
 import { buildContext } from '../src/context';
 import { executeCalls } from '../src/executor';
 import '../src/features';
-import { spawnCreature } from '../src/features/creatures';
+import { dice, spawnCreature } from '../src/features/creatures';
 import { breakable } from '../src/features/raid';
 import { dropLoose } from '../src/features/shaped-blocks';
 import { Game, type GamePlayer } from '../src/game';
@@ -32,6 +32,9 @@ function arena(mode: 'creative' | 'survival' = 'creative') {
   return { state, game, player, sent, hold, have };
 }
 const top = (block: Vec3) => ({ block, adjacent: [block[0], block[1] + 1, block[2]] as Vec3, point: [block[0] + 0.5, block[1] + 0.5, block[2] + 0.5] as Vec3 });
+
+// Nothing rare by chance.
+beforeEach(() => { dice.roll = () => 0.25; });
 
 describe('two slabs', () => {
   it.each([['wood_slab', 'planks'], ['stone_slab', 'stone']] as const)('%s and another make %s', (slab, whole) => {

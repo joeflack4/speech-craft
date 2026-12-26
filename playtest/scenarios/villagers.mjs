@@ -75,7 +75,14 @@ export async function run() {
   await night.enter();
   await goThere(night, 3);
   await night.need('Villagers are there at night', () => [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'villager').length >= 3, null, 30000);
-  await sleep(8000);
+  // Those who were out walk home first.
+  const spots = () => night.page.evaluate(() => [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'villager').map((e) => [...e.pos]));
+  for (let i = 0, last = await spots(); i < 20; i++) {
+    await sleep(2000);
+    const now = await spots();
+    if (now.length === last.length && now.every((p, j) => Math.hypot(p[0] - last[j][0], p[2] - last[j][2]) < 0.1)) break;
+    last = now;
+  }
   const at = await night.page.evaluate(folk);
   await night.aim([VX - 9, VY + 2, VZ - 4]);
   await night.picture('a house by night');
