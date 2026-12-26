@@ -4,7 +4,7 @@ const path = require('node:path');
 const { startServer } = require('./build/server.cjs');
 const { pickPort } = require('./port.cjs');
 const { keepScreen } = require('./screen.cjs');
-const { openKeys, serveKeys, findEnvFile } = require('./keys.cjs');
+const { openKeys, secretBox, serveKeys, findEnvFile } = require('./keys.cjs');
 
 let server;
 let win;
@@ -34,6 +34,7 @@ async function main() {
     clientDir: path.join(__dirname, 'build', 'client'),
     dataDir: path.join(app.getPath('userData'), 'world'),
     env: keys.env,
+    secretBox: await secretBox(safeStorage),
   });
   const origin = `http://127.0.0.1:${server.port}`;
   const ours = (url) => typeof url === 'string' && (url === origin || url.startsWith(origin + '/'));

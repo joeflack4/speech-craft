@@ -1,6 +1,7 @@
 /** Puts the server together: the web routes, who may come in, the open worlds, the connections, Pip and the friends' party. */
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import type { Agent } from '@speech-craft/shared';
 import { makeAccess } from './access';
 import { loadModeration, makeHelper, type Helper } from './agent';
@@ -11,6 +12,7 @@ import { useMarkerCheck } from './features/map';
 import './features';
 import { TICK } from './game';
 import type { HostingHooks } from './hosting';
+import { Online, onlineAddress, type SecretBox } from './online';
 import { Parents } from './parents';
 import { Party } from './party';
 import type { PipHealth } from './pip-health';
@@ -42,6 +44,8 @@ export interface ServerOptions {
   resumeMs?: number;
   /** What a hosted version wants to hear about: players, saves, those turned away. Each is cheap and never throws. */
   hosting?: HostingHooks;
+  /** Encrypts what is kept for the online worlds. */
+  secretBox?: SecretBox;
 }
 
 export async function startServer(options: ServerOptions = {}) {
@@ -52,6 +56,8 @@ export async function startServer(options: ServerOptions = {}) {
   const worlds = new Worlds(dataDir, options.seed ?? 1337, settings.hosted ? 'Starter world' : 'My world');
   const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir, options.env);
   const parents = new Parents(dataDir);
+  // At a host there is nothing to go on to.
+  const online = settings.hosted ? undefined : await Online.load({ address: onlineAddress(options.env), file: join(dataDir, 'online.json'), parents, box: options.secretBox });
   const moderate = await loadModeration();
   useNameCheck(moderate);
   useMarkerCheck(moderate);
@@ -63,7 +69,7 @@ export async function startServer(options: ServerOptions = {}) {
   const access = makeAccess(settings, parents, browserCode);
   const sockets = new Sockets(options.pingMs);
   const connections = makeConnections({
-    settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, host, resumeMs: options.resumeMs,
+    settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, online, host, resumeMs: options.resumeMs,
     party: () => party,
     handleAgent: makePipTurn({ rooms, parents, helper, pip, moderate }),
   });
@@ -73,7 +79,7 @@ export async function startServer(options: ServerOptions = {}) {
     friendsHost: (options.friendsHost ?? process.env.FRIENDS_HOST) || '0.0.0.0',
     connect: (ws, world, from) => connections.connect(ws, { from, owner: false, invitedTo: world }),
   });
-  const http = createServer(makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, clientDir: options.clientDir, changeCode: connections.changeCode }));
+  const http = createServer(makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, clientDir: options.clientDir, changeCode: connections.changeCode }));
   connections.attach(http);
 
   // A limit ends with its day, with nobody asking anything.

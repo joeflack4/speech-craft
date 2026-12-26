@@ -54,9 +54,18 @@ export type ClosingWhy = 'restart' | 'idle' | 'full';
  * The answer of `GET /api/me`, so that the page never guesses from its address. `owner`: may use the grown-up
  * switches, the world list's rename and delete, and "Invite friends". `hosted`: the server runs at a host, behind its
  * proxy, not on somebody's own computer. `needsCode`: type the invite code (`POST /api/code`) before anything else.
- * A hosted owner types the owner code at `POST /api/owner` with `{ code }`.
+ * A hosted owner types the owner code at `POST /api/owner` with `{ code }`. `protocol` is the server's `PROTOCOL`, for an
+ * app that comes to play online; servers from before that don't say it.
  */
-export interface Me { owner: boolean; hosted: boolean; needsCode: boolean }
+export interface Me { owner: boolean; hosted: boolean; needsCode: boolean; protocol?: number }
+
+/**
+ * The app's way to the web version's worlds, `GET /api/online`. `joined`: the invite code is kept. `allowed`: "Playing with
+ * friends" is on. `delay`: how long the online game takes to answer while playing there, in milliseconds.
+ */
+export interface OnlineState { joined: boolean; allowed: boolean; delay: number | null }
+/** `GET /api/online/worlds`. */
+export interface OnlineList { worlds: WorldInfo[]; deleted: DeletedWorld[] }
 
 export type ClientMessage =
   /**

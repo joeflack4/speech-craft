@@ -11,7 +11,7 @@ export const MAX_WORLDS = 100;
 export const MAX_OWN_WORLDS = 5;
 const MAX_WORLD_NAME = 30;
 /** Ids become folder names, so nothing else is accepted. */
-const ID = /^(main|w-[0-9a-f]{8})$/;
+export const WORLD_ID = /^(main|w-[0-9a-f]{8})$/;
 
 /** A deleted world's folder waits here until it is brought back or removed for good. */
 const DELETED = 'deleted-worlds';
@@ -29,12 +29,12 @@ export class Worlds {
   constructor(private readonly dataDir: string, private readonly mainSeed: number, private readonly mainName = 'My world') {}
 
   private dir(id: string): string {
-    if (!ID.test(id)) throw new Error('Not a world id');
+    if (!WORLD_ID.test(id)) throw new Error('Not a world id');
     return id === MAIN_WORLD ? this.dataDir : join(this.dataDir, 'worlds', id);
   }
 
   private trash(id: string): string {
-    if (!ID.test(id)) throw new Error('Not a world id');
+    if (!WORLD_ID.test(id)) throw new Error('Not a world id');
     return join(this.dataDir, DELETED, id);
   }
 
@@ -73,7 +73,7 @@ export class Worlds {
   }
 
   get(id: string): KeptWorld | undefined {
-    const saved = ID.test(id) ? this.read(id) : undefined;
+    const saved = WORLD_ID.test(id) ? this.read(id) : undefined;
     return saved && { id, name: saved.name, lastPlayed: saved.lastPlayed, ...(saved.maker ? { maker: saved.maker } : {}), ...(saved.by ? { by: saved.by } : {}) };
   }
 
@@ -111,7 +111,7 @@ export class Worlds {
   deleted(): (DeletedWorld & { maker?: string })[] {
     let ids: string[] = [];
     try { ids = readdirSync(join(this.dataDir, DELETED)); } catch { /* none yet */ }
-    return ids.filter((id) => ID.test(id)).flatMap((id) => {
+    return ids.filter((id) => WORLD_ID.test(id)).flatMap((id) => {
       try {
         const { name, deletedAt = 0, maker } = this.load(this.trash(id));
         return [{ id, name, deletedAt, ...(maker ? { maker } : {}) }];

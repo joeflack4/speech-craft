@@ -77,38 +77,66 @@ const SAY = {
   unreachable: "Couldn't reach your friend's game. Check that you are both on the same Wi-Fi, and that your friend's game is open and allowed through the firewall.",
 };
 
+/** Tells our page why not, and ends it. */
+export function refuse(page: WebSocket, message: string): void {
+  if (page.readyState !== page.OPEN) return;
+  page.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
+  page.close(1008, 'refused');
+}
+
+/** How the two kinds of visit differ. */
+export interface Visit {
+  /** What to say when the other game can't be reached, or turned the line down with this status. Nothing: the page is only cut off. */
+  unreachable(status?: number): string | undefined;
+  /** The other game may keep the place of a page that is cut off. */
+  resumes?: boolean;
+  /** Sees each message first. An answer ends the visit, with those words. */
+  ends?(raw: string): Promise<string> | undefined;
+}
+
 /**
- * Joins a friend's world: passes messages between our own page and the friend's game. Going through our own server
- * keeps the page, its settings and its microphone local.
+ * Passes messages between our own page and a game elsewhere. Going through our own server keeps the page, its settings
+ * and its microphone local, and holds the visit to this computer's switches.
  */
-export function relay(page: WebSocket, code: string, parents: Parents): void {
-  const refuse = (message: string) => {
-    if (page.readyState !== page.OPEN) return;
-    page.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
-    page.close(1008, 'refused');
-  };
-  page.on('error', () => page.terminate());
-  if (!parents.switches.friends) { refuse(OFF.friends); return; }
-  const invite = decodeInvite(code);
-  if (!invite) { refuse(SAY.code); return; }
+export function pass(page: WebSocket, there: WebSocket, parents: Parents, { unreachable, resumes, ends }: Visit): void {
   const filter = new VisitFilter(parents);
-  const friend = new WebSocket(`ws://${invite.address}:${invite.port}/friend?key=${invite.key}&v=${PROTOCOL}`, { handshakeTimeout: 7000, maxPayload: 64 * 1024 * 1024 });
   const waiting: string[] = [];
   let open = false;
+  let ending = false;
+  const cut = (reason: string) => page.close(1000, reason);
+  const fail = (status?: number) => { const why = unreachable(status); if (why) refuse(page, why); else cut('away'); };
+  page.on('error', () => page.terminate());
   page.on('message', (data) => {
     const { send, answer } = filter.out(data.toString());
     if (answer) page.send(JSON.stringify(answer));
     if (send === undefined) return;
-    if (open) friend.send(send);
+    if (open) there.send(send);
     else if (waiting.length < 20) waiting.push(send);
   });
-  page.on('close', () => { if (open) friend.close(); else friend.terminate(); });
-  friend.on('open', () => { open = true; for (const m of waiting.splice(0)) friend.send(m); });
-  friend.on('message', (data) => {
-    const kept = page.readyState === page.OPEN ? filter.in(data.toString()) : null;
+  // 1006: the page never said goodbye.
+  page.on('close', (code) => { if (open && !(resumes && code === 1006)) there.close(); else there.terminate(); });
+  there.on('open', () => { open = true; for (const m of waiting.splice(0)) there.send(m); });
+  there.on('message', (data) => {
+    if (page.readyState !== page.OPEN || ending) return;
+    // Switched off during the visit.
+    if (!parents.switches.friends) { refuse(page, OFF.friends); return; }
+    const raw = data.toString();
+    const end = ends?.(raw);
+    if (end) { ending = true; void end.then((why) => refuse(page, why)); return; }
+    const kept = filter.in(raw);
     if (kept !== null) page.send(kept);
   });
-  friend.on('unexpected-response', (req, res) => { req.destroy(); refuse(res.statusCode === 426 ? SAY.version : SAY.old); });
-  friend.on('error', () => { if (!open) refuse(SAY.unreachable); });
-  friend.on('close', () => { if (open) page.close(1000, 'friend left'); });
+  there.on('unexpected-response', (req, res) => { req.destroy(); fail(res.statusCode); });
+  there.on('error', () => { if (!open) fail(); });
+  // 'gone': put out on purpose, so the page must not come back by itself.
+  there.on('close', (_code, reason) => { if (open && !ending) cut(reason.toString() === 'gone' ? 'gone' : 'left'); });
+}
+
+/** Joins a friend's world with their code. */
+export function relay(page: WebSocket, code: string, parents: Parents): void {
+  if (!parents.switches.friends) { refuse(page, OFF.friends); return; }
+  const invite = decodeInvite(code);
+  if (!invite) { refuse(page, SAY.code); return; }
+  const friend = new WebSocket(`ws://${invite.address}:${invite.port}/friend?key=${invite.key}&v=${PROTOCOL}`, { handshakeTimeout: 7000, maxPayload: 64 * 1024 * 1024 });
+  pass(page, friend, parents, { unreachable: (status) => (status === 426 ? SAY.version : status ? SAY.old : SAY.unreachable) });
 }

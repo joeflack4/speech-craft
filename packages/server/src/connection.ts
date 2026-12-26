@@ -10,6 +10,7 @@ import { relay } from './friends';
 import { isHost } from './game';
 import type { HostingHooks } from './hosting';
 import { remembered } from './inventory';
+import type { Online } from './online';
 import { OFF, type Parents } from './parents';
 import type { Party } from './party';
 import type { AgentRequest, PipStatus } from './pip-turn';
@@ -40,6 +41,8 @@ export interface ConnectionDeps {
   pip: PipStatus;
   moderate: Moderate;
   hooks: HostingHooks;
+  /** The way to the online worlds. Not at a host. */
+  online?: Online;
   /** What the game listens on. */
   host: string;
   /** How long a player whose connection dropped is kept. */
@@ -63,7 +66,7 @@ const IDLE_CHECK_MS = 15_000;
 /** How long the connections get to hear that the server is stopping. */
 const GOODBYE_MS = 300;
 
-export function makeConnections({ settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, host, resumeMs = RESUME_MS, party, handleAgent }: ConnectionDeps) {
+export function makeConnections({ settings, rooms, sockets, parents, access, browserCode, pip, moderate, hooks, online, host, resumeMs = RESUME_MS, party, handleAgent }: ConnectionDeps) {
   let nextPlayer = 1;
   let stopping = false;
   /** Players whose connection dropped, and when their place is given up. */
@@ -350,7 +353,7 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
     });
   }
 
-  /** Takes the game's connections from the web server: the page's own, and the way out to a friend's game. */
+  /** Takes the game's connections from the web server: the page's own, and the ways out to a friend's game and to the online worlds. */
   function attach(http: Server): void {
     http.on('upgrade', (req, socket, head) => {
       socket.on('error', () => socket.destroy());
@@ -367,6 +370,7 @@ export function makeConnections({ settings, rooms, sockets, parents, access, bro
           }
         });
       } else if (url?.pathname === '/join' && !settings.hosted && access.isOwner(req)) sockets.accept(req, socket, head, (ws) => relay(ws, url.searchParams.get('code') ?? '', parents));
+      else if (url?.pathname === '/online' && online && access.isOwner(req)) sockets.accept(req, socket, head, (ws) => online.join(ws));
       else rejectUpgrade(socket, '403 Forbidden');
     });
   }

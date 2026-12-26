@@ -37,7 +37,7 @@ export interface Access {
   browser(req: IncomingMessage): { mark: string; cookie?: string };
 }
 
-const ME_COOKIE = 'speech-craft-me';
+export const ME_COOKIE = 'speech-craft-me';
 /** What is kept with a world is a mark made from the cookie, so that a look at the saves doesn't let anybody pose as its maker. */
 const markOf = (id: string) => createHash('sha256').update(`${ME_COOKIE}:${id}`).digest('hex').slice(0, 24);
 

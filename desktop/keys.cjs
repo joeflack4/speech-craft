@@ -117,6 +117,15 @@ async function openKeys({ file, safeStorage, environment, env }) {
   return { env: started, status, set, remove };
 }
 
+/** The same encryption for what the game server keeps for the online worlds. None where this computer can't encrypt. */
+async function secretBox(safeStorage) {
+  try { if (!await safeStorage.isAsyncEncryptionAvailable()) return undefined; } catch { return undefined; }
+  return {
+    seal: async (text) => (await safeStorage.encryptStringAsync(text)).toString('base64'),
+    open: async (sealed) => (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result,
+  };
+}
+
 /** Only the game's own page, in the game's window, may ask. */
 function serveKeys(ipcMain, keys, win, ours) {
   const fromGame = ({ sender, senderFrame }) => sender === win.webContents && !!senderFrame && !senderFrame.parent && ours(senderFrame.url);
@@ -126,4 +135,4 @@ function serveKeys(ipcMain, keys, win, ours) {
   on('keys:remove', (id) => keys.remove(id));
 }
 
-module.exports = { openKeys, serveKeys, findEnvFile, NAMES };
+module.exports = { openKeys, secretBox, serveKeys, findEnvFile, NAMES };

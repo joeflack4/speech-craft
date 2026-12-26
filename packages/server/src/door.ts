@@ -8,7 +8,7 @@ import { LETTERS, tidyCode } from './friends';
 
 /** Codes no longer good that are remembered, so that a browser still holding one isn't taken for a guesser. */
 const OLD_KEPT = 50;
-const COOKIE = 'speech-craft-code';
+export const CODE_COOKIE = 'speech-craft-code';
 
 export const newCode = (): string => Array.from({ length: 12 }, () => LETTERS[randomInt(LETTERS.length)]).join('').match(/.{4}/g)!.join('-');
 
@@ -67,10 +67,10 @@ export class BrowserCode {
 }
 
 /** The code a browser was given, kept in a cookie so that it stays out of addresses. */
-export const cookieCode = (req: IncomingMessage): string => new RegExp(`(?:^|;)\\s*${COOKIE}=([0-9A-Z]{8,40})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? '';
+export const cookieCode = (req: IncomingMessage): string => new RegExp(`(?:^|;)\\s*${CODE_COOKIE}=([0-9A-Z]{8,40})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1] ?? '';
 
 /** `secure`: only over HTTPS, as at a host. */
-export const codeCookie = (code: string, secure = false): string => `${COOKIE}=${tidyCode(code)}; Path=/; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict`;
+export const codeCookie = (code: string, secure = false): string => `${CODE_COOKIE}=${tidyCode(code)}; Path=/; HttpOnly;${secure ? ' Secure;' : ''} SameSite=Strict`;
 
 const same = (a: string, b: string) => {
   const [x, y] = [Buffer.from(tidyCode(a)), Buffer.from(tidyCode(b))];

@@ -9,6 +9,7 @@ export default defineConfig({
       // Not the shorthand, which changes the Host: the server takes only its own page for the host's.
       '/api': { target },
       '/ws': { target, ws: true },
+      '/online': { target, ws: true },
     },
   },
   resolve: { tsconfigPaths: true },

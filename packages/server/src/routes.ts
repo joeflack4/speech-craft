@@ -3,12 +3,13 @@ import { existsSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import express, { type Express } from 'express';
-import { MAX_TEXT, type WorldInfo } from '@speech-craft/shared';
+import { MAX_TEXT, PROTOCOL, type WorldInfo } from '@speech-craft/shared';
 import type { Access } from './access';
 import type { Helper, Moderate } from './agent';
 import { CODE_PLEASE, CODE_WAIT } from './connection';
 import type { BrowserCode } from './door';
 import type { HostingHooks } from './hosting';
+import { onlineRoutes, type Online } from './online';
 import { OFF, parentRoutes, type Parents } from './parents';
 import type { Party } from './party';
 import type { PipStatus } from './pip-turn';
@@ -35,13 +36,15 @@ export interface RouteDeps {
   party: Party;
   moderate: Moderate;
   hooks: HostingHooks;
+  /** The way to the online worlds. Not at a host. */
+  online?: Online;
   /** Where the built page is, if it is. */
   clientDir?: string;
   /** A new invite code for browsers. */
   changeCode(): void;
 }
 
-export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, clientDir, changeCode }: RouteDeps): Express {
+export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, clientDir, changeCode }: RouteDeps): Express {
   const isOwner = (req: IncomingMessage) => access.isOwner(req);
   let sttRunning = 0;
   void sweepRecordings();
@@ -81,7 +84,7 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
     if (!cookie) { res.status(may === 'wait' ? 429 : 401).json({ message: may === 'wait' ? CODE_WAIT : CODE_WRONG }); return; }
     res.set('Set-Cookie', cookie).json({ ok: true });
   });
-  app.get('/api/me', (req, res) => { res.set('Cache-Control', 'no-store').json(access.me(req)); });
+  app.get('/api/me', (req, res) => { res.set('Cache-Control', 'no-store').json({ ...access.me(req), protocol: PROTOCOL }); });
   // The owner code, where there is one: at a host.
   app.post('/api/owner', express.json({ limit: '1kb' }), (req, res) => {
     if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
@@ -126,6 +129,7 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
       res.status(500).json({ message: "The new world couldn't be saved." });
     }
   });
+  if (online) onlineRoutes(app, online, isOwner);
   worldRoutes(app, worlds, {
     isOwner,
     mayAsk: (req) => access.sameOrigin(req) && access.mayEnter(req) === 'ok',
