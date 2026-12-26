@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findEnvFile, openKeys, serveKeys } from '../keys.cjs';
+import { findEnvFile, openKeys, secretBox, serveKeys } from '../keys.cjs';
 
 let dir: string, file: string, hf: string;
 beforeEach(() => {
@@ -226,5 +226,16 @@ describe('desktop wiring', () => {
     api.set('typesafe', 'test-key-2');
     api.remove('typesafe');
     expect(sent).toEqual([['keys:status'], ['keys:set', 'typesafe', 'test-key-2'], ['keys:remove', 'typesafe']]);
+  });
+});
+
+describe('what is kept for the online worlds', () => {
+  it('is encrypted the same way, or not by the app where the computer cannot', async () => {
+    const box = await secretBox(safe());
+    const sealed = await box!.seal('{"code":"MADEUPCODE"}');
+    expect(sealed).not.toContain('MADEUPCODE');
+    expect(await box!.open(sealed)).toBe('{"code":"MADEUPCODE"}');
+    expect(await secretBox(safe(false))).toBeUndefined();
+    expect(await secretBox({ isAsyncEncryptionAvailable: () => { throw new Error('not here'); } } as never)).toBeUndefined();
   });
 });

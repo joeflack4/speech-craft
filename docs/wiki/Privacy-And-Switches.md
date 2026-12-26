@@ -1,4 +1,4 @@
-**For parents**, on the title screen and in the [menu](Settings.md), has four switches. They belong to the computer that runs the game, and can be changed only there (or, at a [host](Hosting.md), by its owner). A sum comes first.
+**For parents**, on the title screen and in the [menu](Settings.md), has four switches. They belong to the computer that runs the game, and can be changed only there (or, at a [host](Hosting.md), by its owner). In the app, your own switches also count while you visit a friend or play in an [online world](Playing-With-Friends.md#online-worlds). A sum comes first.
 
 ![The For parents window asking a sum before it shows the switches](images/parents.jpg)
 
@@ -7,7 +7,7 @@
 | **Pip's online helper** | Pip uses simple rules on this computer, and nothing you say to it goes to a company |
 | **Voice input** | Holding **V** does nothing |
 | **Chat between players** | Players can't read what others type |
-| **Playing with friends** | No inviting and no joining |
+| **Playing with friends** | No inviting, no joining, and no online worlds |
 
 ## What is sent
 
@@ -15,6 +15,7 @@
 - **Voice in the Windows app:** the sound stays on your computer.
 - **Voice in a browser:** the browser's own speech service gets the sound, after a yes to that as well.
 - **Worlds** are saved on the computer that runs the game.
+- **Online worlds in the app:** the app contacts the online game only after you click **Play online** and type the code. From then on it asks for the list of worlds when the title screen opens. While you play there, your character's name and look, where you are, what you build and carry, what you type to the others, and what you say to Pip as text go to the online game, over an encrypted line. The sound of your voice does not. The invite code is kept on your computer, encrypted for your Windows user, until you press **Forget the code**.
 
 There are no accounts, and messages between computers on your own network are not encrypted, so invite people only on a network you trust.
 

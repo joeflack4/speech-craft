@@ -24,13 +24,23 @@ At a host:
 - Without `OWNER_CODE` there is no owner: nobody can change the switches.
 - The owner needs no invite code.
 - "Invite friends" opens no second port. `GET /api/friends` tells the owner the link and the invite code.
-- `Join a friend` (the relay to another computer's game) is not there.
+- `Join a friend` (the relay to another computer's game) and `Online worlds` (the way to the web version) are not there.
 - `GET /api/health` says only `{ "ok": true }` to anybody but the owner.
 - The invite code is not printed, as a host keeps what is printed.
 
 Whose world is whose: there are no accounts, so each browser gets a cookie (`speech-craft-me`, a random number, a year), and a world keeps a mark made from its maker's cookie. `GET /api/worlds` says of each world whether it is `made` (it came with the game), `mine` or `other`, who made it (the name they played under), and how many are in it now. Only a world's maker can rename it; the ready-made world keeps its name. Its maker can also delete it, bring it back and remove it for good, and so can the owner. Clearing the cookies makes a browser a stranger to its own worlds: it can still play in them, but not rename or delete them. One browser can have five worlds at a host, and five deleted ones.
 
-`GET /api/me` answers `{ owner, hosted, needsCode }` for either kind, so the page never guesses from its address.
+`GET /api/me` answers `{ owner, hosted, needsCode, protocol }` for either kind, so the page never guesses from its address. `protocol` tells the app, before it joins, whether it fits.
+
+## The app plays here too
+
+The app's page only ever speaks to the app's own server. For **Online worlds** that server (`packages/server/src/online.ts`) speaks to the web version, at one fixed address (`SPEECH_CRAFT_ONLINE_URL` replaces it; https only, but for this computer).
+
+- **Routes**, all under `/api/online` and only for the owner's own page: what is known (`GET /api/online`, contacts nothing), the code (`POST` and `DELETE /api/online/code`), and the worlds, by the same paths as here (`/api/online/worlds`, `/api/online/deleted-worlds`). The WebSocket `/online` passes the game's messages on, through the same code and the same "For parents" switches as **Join a friend**.
+- **What it holds:** the invite code and the browser mark, in `online.json` in the data folder, encrypted by the app for the Windows user (a home server run from source has no such thing: there the file is only closed to other users). They are never in an answer to the page, or in a log. To the web version the app is one more browser with those two cookies; it can't be the owner.
+- **Contact:** nothing before the player types the code. Then the list is asked for when the title screen opens, on **Refresh**, before joining, and every 30 seconds for at most four minutes while somebody is at the title screen, so that the server here can sleep.
+
+**When `PROTOCOL` changes, release the app and deploy the web version together.** Until both are out, one of them can't play online: an app that is older is sent to the newest release, and one that is newer is asked to wait. Deploy first, then release at once, so that the update the app points to is already there or minutes away.
 
 ## Settings
 
@@ -53,7 +63,7 @@ With `INVITE_CODE` set, the code can't be changed from the game ("new code" answ
 
 ## What the page and the server agree on
 
-- `hello` carries `v`, the page's `PROTOCOL`. A page from another version gets `{ type: 'reload' }` and loads itself again.
+- `hello` carries `v`, the page's `PROTOCOL`. A page from another version gets `{ type: 'reload' }` and loads itself again. The app's server turns that into words for its page, which would only load the same version again.
 - Coming back: a connection that is cut without a goodbye keeps its player's place for 30 seconds (`RESUME_MS`). A `hello` with the same `session` for the same world in that time takes the player up again: the same id, place, health and bag, `welcome` has `resumed: true`, and the others are told nothing. Meanwhile the player stands still and can't be hurt. The same holds when the old connection hasn't noticed it is dead; it is closed. After 30 seconds the others see the player leave, and coming back is joining anew. A page that closes properly leaves at once.
 - `{ type: 'closing', why }` comes before the server ends a connection on purpose: `restart` when the server stops (it then closes with code 1001; try again soon), `idle` for a player who did nothing for `IDLE_MINUTES` (standing still doesn't count as doing something), `full` when there is no room. After `idle` and `full` a sentence to show follows as `{ type: 'error', message }`.
 - The page itself is sent with `Cache-Control: no-store`; the files under `/assets` have their contents in their names and are kept for a year.

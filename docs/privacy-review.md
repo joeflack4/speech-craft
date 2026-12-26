@@ -28,6 +28,8 @@ How to read it:
 | What Pip says, with an (online) voice picked in the menu. It can hold the player's name | The voice's maker, such as Microsoft or Google. Without that pick, only voices on the computer are used | Up to them |
 | Player name and look (picked from lists, never a photo) | This browser's storage; other players in the same world; the name also goes into the world's save file, next to what they built and carry | Until the world is deleted (a deleted world is kept until somebody removes it for good). Sent to a model only if somebody types it to Pip |
 | `/say` chat | Other players in the same world | Not saved |
+| In an online world, played from the app: the name and look, position, builds, bag, chat, and the words said to Pip (never the sound) | The hosted web version, over HTTPS, and the players there. Nothing goes there before the player clicks **Play online** and types the invite code. The switches of the player's own computer count too | As in the lines above, on the host |
+| The invite code of the online game, and a random mark that says which online worlds are one's own | `online.json` on the player's computer, encrypted for that Windows user by the app. Sent only to the web version | The code until **Forget the code**; the mark stays |
 | Position and builds | Other players; builds are in the save file | Builds until the world is deleted |
 | What "it" means to Pip: ids and kinds of the last things built, by player name, never words | The world's save file | Until the world is deleted |
 | Keys typed into the app | `keys.json` on the computer that runs the game, encrypted for that Windows user. Each goes only to its own service, and they are not passed on to other programs | Until removed |

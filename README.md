@@ -41,7 +41,9 @@ In the game: click the world to look around, press **T** to type to Pip or hold 
 
 ### Play with friends
 
-Everyone needs the game on their own computer, on the same Wi-Fi or network.
+**Online, from anywhere:** the app and the web version play in the same worlds. On the title screen, under **Online worlds**, click **Play online** and type the invite code. The list shows who is playing in each world. The app contacts the online game only once you have asked for that; **Forget the code** ends it. An app that is older than the online game says so, with a button to the update.
+
+**On the same Wi-Fi or network,** with the game on each computer:
 
 1. The host opens a world, presses **Esc** and clicks **Invite friends**. If Windows asks about the firewall, choose **Allow**.
 2. Each friend clicks **Join a friend** on the title screen and types the host's code.
@@ -60,7 +62,7 @@ The **Developer** group of the menu is only for the player on the computer that 
 
 ## Play in a browser, or with other players
 
-**Play in a browser with friends, nothing to install:** open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge and type the invite code the owner gave you. It is invite-only. The title screen lists the ready-made world, the worlds you made, and other players' worlds, and says how many are playing in each, so you can find your friends. Anybody with the code can make a world (five each); only its maker can rename it. The first visit after a quiet spell takes a few seconds longer, while the server wakes. Pip uses his simple offline rules there. [How it is hosted](docs/hosting.md).
+**Play in a browser with friends, nothing to install:** open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge and type the invite code the owner gave you. It is invite-only. The [Windows app](#play-with-friends) plays in the same worlds. The title screen lists the ready-made world, the worlds you made, and other players' worlds, and says how many are playing in each, so you can find your friends. Anybody with the code can make a world (five each); only its maker can rename it. The first visit after a quiet spell takes a few seconds longer, while the server wakes. Pip uses his simple offline rules there. [How it is hosted](docs/hosting.md).
 
 To run it yourself instead:
 
@@ -430,10 +432,10 @@ The Hugging Face token is also picked up from `hf auth login`. Daily limits keep
 | Pip's online helper | Pip uses the offline rules only |
 | Voice input | Nothing is recorded, and the server takes no recordings |
 | Chat between players | Nobody reads what others type, to each other or to Pip |
-| Playing with friends | No inviting, no joining, and no playing in a browser on another computer |
+| Playing with friends | No inviting, no joining, no online worlds in the app, and no playing in a browser on another computer |
 
 - The switches are kept in `parents.json` in `DATA_DIR` and count for everyone who plays on that computer's server. The server keeps to them; they are not only hidden. They can only be changed in a browser on that computer. In Docker, or without a screen, edit the file (`{"helper":false,"voice":true,"chat":true,"friends":true}`) and restart.
-- When you visit a friend's world, your own computer's switches count as well as your friend's.
+- When you visit a friend's world or play in an online one, your own computer's switches count as well as those there.
 - The yes to the notice is kept in the browser, for each browser. If somebody new gets the words, it asks again.
 - **The computer that hosts has to agree too.** A yes or no given in a browser on that computer is also kept in `parents.json`, and the server sends nothing online without a yes there, so guests can't switch the helper on for themselves. A server that nobody opens on its own computer, such as one in Docker or Cloud Run, stays offline unless `parents.json` there has `"agreed":{"yes":true,"to":"..."}`, where `to` is the list from `/api/parents` joined with `; `.
 - **A small hurdle, not real protection:** all this is behind a multiplication sum. After a wrong answer there is a short, growing wait and a new sum. An older child can do it, look it up, or edit the file.
@@ -472,6 +474,7 @@ Saves are written to a new file first and then put in place. The save before is 
 | `HOST` | `127.0.0.1` | `0.0.0.0` lets others on your network in, with the invite code |
 | `DATA_DIR` | `./data` | Where worlds are saved, every 10 s and when the last player leaves: the first one in `world.json`, the others under `worlds/`, deleted ones under `deleted-worlds/`. The desktop app uses its own user-data folder |
 | `FRIENDS_HOST` | `0.0.0.0` | Network address that **Invite friends** listens on (ports 38420 to 38423), only while inviting |
+| `SPEECH_CRAFT_ONLINE_URL` | the web version | Where **Online worlds** are: another hosted copy, over https (or this computer, for tests). Not used at a host |
 | `WORLD_SEED` | `1337` | Seed for the first world (others get a random one) |
 | `TYPESAFE_API_KEY`, `HF_TOKEN` | none (HF: saved login) | Switch on Jev and the chat model |
 | `LLM_MAX_CALLS_PER_DAY`, `JEV_MAX_CALLS_PER_DAY` (and `..._TOKENS_...`) | `500`, `3000` | Daily limits |

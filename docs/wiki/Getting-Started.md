@@ -1,6 +1,6 @@
 Everything you need before and during your first hour.
 
-![The title screen with a character, a world and the Play button](images/title.jpg)
+![The title screen with a character, a world, the online worlds and the Play button](images/title.jpg)
 
 | Article | What is in it |
 | --- | --- |

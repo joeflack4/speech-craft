@@ -10,7 +10,7 @@ npm run build
 npm start
 ```
 
-Then open `http://localhost:8080`. Only that computer can open it. To let others on your network in, start it with the setting `HOST=0.0.0.0`. It then shows the address and an [invite code](Playing-With-Friends.md#in-a-browser).
+Then open `http://localhost:8080`. Only that computer can open it. To let others on your network in, start it with the setting `HOST=0.0.0.0`. It then shows the address and an [invite code](Playing-With-Friends.md#online-worlds).
 
 ## On the internet
 
@@ -25,7 +25,7 @@ The settings for a real host are explained in [docs/hosting.md](https://github.c
 
 ## The owner
 
-At home, the owner is whoever plays on the computer that runs the game. At a host, it is whoever types the owner code, under **I run this game** on the title screen. The owner can delete any world, remove players, change the [privacy switches](Privacy-And-Switches.md) and tune the game under **Developer**.
+At home, the owner is whoever plays on the computer that runs the game. At a host, it is whoever types the owner code, under **I run this game** on the title screen in a browser. The app has no place for the owner code. The owner can delete any world, remove players, change the [privacy switches](Privacy-And-Switches.md) and tune the game under **Developer**.
 
 ## See also
 

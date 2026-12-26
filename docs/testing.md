@@ -120,7 +120,7 @@ npm run e2e
 ```
 
 It builds the game, starts a server with `AGENT=stub` and a temporary data folder, and plays it with two and three
-headless pages: placing and breaking blocks, walking, chat, joining late, a full server, a cut connection and a restart. Before any page
+headless pages: placing and breaking blocks, walking, chat, joining late, a full server, a cut connection and a restart; and the app's page and the web version's in one online world. Before any page
 script runs, pointer lock, speech and the microphone are replaced (`e2e/harness.ts`), and the browser is never shown.
 On Windows it uses the installed Edge; elsewhere run `npx playwright-core install chromium` first
 (`E2E_BROWSER_CHANNEL` picks another). A failed test leaves a screenshot and each page's messages in `e2e/artifacts/`.

@@ -94,6 +94,7 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #codeform p { flex-basis: 100%; margin: 0; }
 #newform input:not([type=checkbox]), #joinform input, #ownerform input, #codeform input, #onlineform input { flex: 1; min-width: 0; }
 #newform { flex-wrap: wrap; }
+#newform:has(#newplace:not([hidden])) #newname { flex: 1 0 100%; }
 #newkeeprow { order: 1; width: 100%; }
 #newkeeprow[hidden] { display: none; }
 #joincode, #entrycode, #onlinecode { text-transform: uppercase; }

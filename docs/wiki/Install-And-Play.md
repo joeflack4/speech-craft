@@ -1,4 +1,4 @@
-You can install Speech Craft on Windows, or play it in a browser. There is no version for consoles, such as PlayStation, Xbox or Switch.
+You can install Speech Craft on Windows, or play it in a browser. Both can play [in the same online worlds](Playing-With-Friends.md#online-worlds). There is no version for consoles, such as PlayStation, Xbox or Switch.
 
 ## Install it on Windows
 
@@ -10,17 +10,18 @@ The speech program comes with it, so holding **V** and [talking to Pip](Talking-
 
 ## Play in a browser
 
-Open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge. There is nothing to install, but you need an **[invite code](Playing-With-Friends.md#in-a-browser)** from the person who hosts it. The first visit after a quiet spell takes a few seconds longer, while the server wakes up.
+Open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge. There is nothing to install, but you need an **[invite code](Playing-With-Friends.md#online-worlds)** from the person who hosts it. The first visit after a quiet spell takes a few seconds longer, while the server wakes up.
 
 You can also run a server of your own: see [Hosting](Hosting.md).
 
 ## The title screen
 
-![The title screen: your character on top, then the list of worlds, then Play and Tutorial](images/title.jpg)
+![The title screen of the app: your character on top, then the worlds on this computer, the online worlds, Play and Tutorial](images/title.jpg)
 
 - **Your character** is at the top. Click it to pick or make [another one](Characters.md).
 - **Worlds** lists the worlds you can enter. **New world** makes one: see [Making and keeping worlds](Making-Worlds.md).
-- **Join a friend** is for [playing with friends](Playing-With-Friends.md) who also have the app.
+- **Online worlds**, in the app only, are the [worlds of the web version](Playing-With-Friends.md#online-worlds). **Play online** asks for the invite code.
+- **Join a friend** is for [friends on the same Wi-Fi](Playing-With-Friends.md#join-a-friend-on-the-same-wi-fi) who also have the app.
 - **Play** opens the world that is picked.
 - **Tutorial** starts the [tutorial](Tutorial.md).
 - **For parents** has the [privacy switches](Privacy-And-Switches.md).

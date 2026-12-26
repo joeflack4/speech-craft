@@ -23,6 +23,10 @@ Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore
 
 These pages describe the newest version of the game. The web version at [jf4.dev/speech-craft](https://jf4.dev/speech-craft) gets it first, and the Windows app follows with the [next release](https://github.com/joeflack4/speech-craft/releases/latest).
 
+New since version 0.12.0:
+
+- The Windows app and the web version play together in the same [online worlds](Playing-With-Friends.md#online-worlds)
+
 New in version 0.12.0:
 
 - A [map you make yourself](Map-And-Compass.md), with zoom, markers and a minimap

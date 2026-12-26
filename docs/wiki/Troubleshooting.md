@@ -24,12 +24,25 @@ Click the world first. **Esc** lets the mouse go again and opens the menu.
 
 ## My friend can't join
 
+For **Join a friend**:
+
 - Both computers must be on the same network.
 - On the [host](Hosting.md)'s computer, choose **Allow** when Windows asks about the firewall.
 - Try the other codes under **That code doesn't work?**.
 - The code changes with every invitation.
 
-## The hosted game says it is full
+If you are not on the same network, use an [online world](Playing-With-Friends.md#online-worlds).
+
+## The app does not show the online worlds
+
+- **There is no "Online worlds" part:** **Playing with friends** is off under [For parents](Privacy-And-Switches.md).
+- **Waking up the online game:** it was asleep. Wait up to half a minute.
+- **The online game can't be reached:** check your internet connection, then press **Refresh**. The worlds on your computer work without it.
+- **The invite code is not right any more:** it was changed. Ask the person who runs the online game.
+- **The online game has a newer version:** press **Get the update**, install it and start again.
+- **The online game is being updated:** your app is newer. Try again in a little while.
+
+## The online game says it is full
 
 At most 10 people play at once, with 6 in a world. Somebody who does nothing for 15 minutes is sent back to the title screen, so try again later.
 
@@ -47,7 +60,7 @@ In survival you have to make the map first, from 2 Planks and 1 Stick, and keep 
 
 ## My world is not under My worlds
 
-The game knows your worlds by the browser or app you made them in. Look under **Other players' worlds**, or in **Deleted worlds**.
+The game knows your worlds by the browser or app you made them in, so one made in a browser is not under **My worlds** in the app. Look under **Other players' worlds**, or in **Deleted worlds**.
 
 ## Digging takes very long
 
