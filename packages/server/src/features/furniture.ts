@@ -232,7 +232,7 @@ registerSystem({
     if (!home) return;
     const bed = bedAt(game, home);
     const spot = bed && furnitureOf(game.getBlock(...home))?.piece === 'bed' ? besideBed(game, ...bed) : undefined;
-    if (spot) player.pos = spot;
+    if (spot) { player.pos = spot; hint(game, player, "You're back at your bed."); }
     else hint(game, player, bed ? "There's no room beside your bed, so you're back at the start." : "Your bed is gone, so you're back at the start.");
   },
   playerJoined(game, player) {

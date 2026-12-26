@@ -53,6 +53,7 @@ Each takes under a minute on a computer with a graphics card.
 | `map` | Asking after a camp, walking there, the map, and a boat on the lake. |
 | `menu` | A new world, Esc and the menu, the parents' switches, deleting a world and bringing it back. |
 | `villagers` | Flying to a village, speaking with a villager, and finding them at their doors at night. |
+| `water` | Falling into a pool and climbing out onto the bank, walking and holding only Space. |
 | `together` | Two players: one builds by hand, the other sees it, leaves and comes back with the same bag. Quiet only. |
 | `upgrades` | Upgraded tools in the bag and in hand, seen by a second player, and the Developer drop button. Quiet only. |
 | `edges` | Looking around with the window in five places on the screen. Real only. |
