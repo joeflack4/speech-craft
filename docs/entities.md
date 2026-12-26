@@ -233,7 +233,9 @@ dropItem(game, pos, { item: 'apple', count: 2 });
 ## Survival: bags, slots and Pip
 
 - Server (`inventory.ts`): `Slots` is `(Stack | null)[]`. `newSlots(n)`, `addItem(slots, stack, from?, to?)` (returns what didn't fit), `takeItems(slots, item, count)` (all or nothing), `countItems(slots)`, `moveSlot(from, i, to, j, half?)` and `quickMove(from, i, to, start?, end?)`. `bagOf(game, player)` is the player's 36 slots, the first 9 the hotbar; call `sendBag(game, player)` after changing it.
-- Client: `slots.ts` has `new SlotPicker(move, quick, redraw)` with `.grid(area, slots, start?, end?)`, shared by all the grids of one window; `slotContents(stack)`. `item-icons.ts` has `itemIcon(id)` and `registerItemIcon(id, (ctx, item) => ...)` on a 16 by 16 canvas. The bag window only moves within `'bag'`: a chest or furnace window sends its own message and uses `moveSlot` with `bagOf`.
+- Windows of slots are worked as in Minecraft. The stack on the cursor is the player's record's `cursor`, and `server/src/features/cursor.ts` makes every move (message `cursor:act`) over the bag, an open chest or furnace, armor and Pip's gear; `stow` (`dropped-items.ts`) puts it away. A new area of slots is added there.
+- Client: `slots.ts` has `new SlotPicker(send)` with `.grid(area, slots, start?, end?)`, shared by all the grids of one window, and `.easy(button, act)` for a one-click shortcut; `slotContents(stack)`.
+- Labels: `label.ts`. `setLabel(element, () => ({ name, colour?, lines }))` instead of `title`, `itemLabel(stack)` for an item, and `labelExtras.push((label, stack) => ...)` to add a line or colour a name. `item-icons.ts` has `itemIcon(id)` and `registerItemIcon(id, (ctx, item) => ...)` on a 16 by 16 canvas. 
 - To make right click use a block instead of placing against it, add its id to `usableBlocks` in the client's `features/survival.ts`; the server's `useBlock` hook then runs.
 - A hotbar of your own: the client feature hook `hotbar(game)`.
 - Breaking by hand arrives as an ordinary edit to air, allowed after `survival:dig` and long enough. The `edited` hook sees the block that was there.

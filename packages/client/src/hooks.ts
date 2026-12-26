@@ -1,4 +1,5 @@
 /** Where features plug into the client. Call these when a feature's file loads; see docs/entities.md. */
+import type { Label } from './label';
 import type * as THREE from 'three';
 import type { Batch } from './batch';
 import type { CallResult, ClientMessage, Edit, EntityView, Look, RayHit, ServerMessage, SettingValue, SettingsPatch, Vitals, World, WorldSettings } from '@speech-craft/shared';
@@ -95,7 +96,7 @@ export interface ClientFeature {
   mouse?(game: ClientGame, button: number, down: boolean, aim: Aim): boolean | void;
 }
 /** One slot of a feature's own hotbar. `block` is the block it places, or 0. */
-export interface HotbarSlot { name: string; block: number; contents: Node[] }
+export interface HotbarSlot { name: string; block: number; contents: Node[]; label?: Label }
 export interface Aim { entity: EntityView | null; block: RayHit | null }
 
 export type MessageHandler = (game: ClientGame, data: any) => void;

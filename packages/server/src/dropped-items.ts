@@ -6,7 +6,7 @@ import { isWet, DROPPED_ITEM, HEIGHT, bumps, entityKind, itemDef, type Stack, ty
 import { CAPS, FULL } from './caps';
 import type { Entity, Game, GamePlayer } from './game';
 import { registerBehaviour, registerSystem } from './hooks';
-import { addItem, bagOf, sendBag } from './inventory';
+import { addItem, bagOf, recordOf, sendBag } from './inventory';
 import { moveBody } from './physics';
 
 /** More ordinary ones than this, and the oldest goes. Bags don't count. */
@@ -23,6 +23,8 @@ export interface DropOptions {
   owner?: string;
   /** Blocks a second, to scatter them. */
   velocity?: Vec3;
+  /** Seconds before anyone can pick it up, if longer than usual. */
+  wait?: number;
 }
 
 const size = entityKind(DROPPED_ITEM)!;
@@ -79,6 +81,7 @@ export function dropItem(game: Game, pos: Vec3, stack: Stack, options: DropOptio
     if (!alike(game, other, at, state)) continue;
     left = pile(game, other, left);
     other.age = 0;
+    if (options.wait) other.memory.wait = options.wait;
     if (!left) return;
   }
   while (left > 0) {
@@ -90,11 +93,25 @@ export function dropItem(game: Game, pos: Vec3, stack: Stack, options: DropOptio
     }
     const entity = game.spawn(DROPPED_ITEM, at, { state: { ...state, count } });
     if (entity && options.velocity) entity.vel = [...options.velocity];
+    if (entity && options.wait) entity.memory.wait = options.wait;
   }
+}
+
+/** What is held on the cursor goes back into the bag, or to the ground as their own if there is no room. */
+export function stow(game: Game, player: GamePlayer): void {
+  const record = recordOf(game, player);
+  const stack = record.cursor;
+  if (!stack) return;
+  delete record.cursor;
+  const left = addItem(record.bag, stack);
+  if (left) dropItem(game, player.pos, left, { owner: player.name });
+  game.tell('cursor:held', null, player);
+  sendBag(game, player);
 }
 
 /** Everything in a bag falls where its player is. */
 export function dropBag(game: Game, player: GamePlayer): void {
+  stow(game, player);
   const bag = bagOf(game, player);
   const stacks = bag.flatMap((s) => s ?? []);
   if (!stacks.length) return;
@@ -153,7 +170,7 @@ registerBehaviour(DROPPED_ITEM, (item, game, dt) => {
       else other.state.count = left;
     }
   }
-  if (game.settings.mode === 'survival' && item.age > (item.state.owner ? BAG_WAIT : WAIT)) pickUp(item, game);
+  if (game.settings.mode === 'survival' && item.age > (item.memory.wait ?? (item.state.owner ? BAG_WAIT : WAIT))) pickUp(item, game);
 });
 
 // ---------- where your bag is ----------

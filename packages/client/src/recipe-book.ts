@@ -1,6 +1,7 @@
 /** The recipe book: pictures first, so that it works before reading does. Part of the bag and workbench window. */
 import { itemDef, type CraftRecipe } from '@speech-craft/shared';
 import { itemIcon } from './item-icons';
+import { itemLabel, setLabel } from './label';
 
 export interface Book {
   recipes: CraftRecipe[];
@@ -50,8 +51,12 @@ export function recipeBook(book: Book): HTMLElement {
     if (book.fresh.has(recipe.id)) button.className = 'new';
     const needs = Object.entries(recipe.inputs);
     const at = recipe.place && recipe.place !== book.place ? `. Use a ${recipe.place}` : '';
-    button.title = `${recipe.name}: ${needs.map(([item, n]) => `${n} ${name(item).toLowerCase()}`).join(' and ')}${at}`;
-    button.setAttribute('aria-label', button.title);
+    const needed = needs.map(([item, n]) => `${n} ${name(item).toLowerCase()}`).join(' and ');
+    button.setAttribute('aria-label', `${recipe.name}: ${needed}${at}`);
+    setLabel(button, () => {
+      const made = itemLabel({ ...recipe.output });
+      return { ...made, name: recipe.name, lines: [`Needs ${needed}`, ...made.lines.filter((l) => !l.startsWith('Uses left')), ...(at ? [at.slice(2)] : [])] };
+    });
     const row = document.createElement('span');
     row.className = 'how';
     for (const [item, n] of needs) row.append(picture(item, `${Math.min(book.have(item), n)}/${n}`, book.have(item) >= n ? 'got' : 'short'));

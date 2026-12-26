@@ -168,16 +168,32 @@ export const ITEM_ART: Record<string, (ctx: Ctx) => void> = {
   puffgourd_pie: (ctx) => { pie(ctx, '#e8933a'); for (const x of [6, 10]) rect(ctx, '#e4e9ff', x, 2, 1, 3); },
   raw_pie: (ctx) => pie(ctx, '#f6e7c0'),
 };
-for (const c of CROPS) {
-  ITEM_ART[`${c.id}_seeds`] = (ctx) => {
-    // A little paper packet with its crop's colour on it.
-    const colour = `#${c.colour.toString(16).padStart(6, '0')}`;
-    rect(ctx, '#5f4023', 3, 1, 10, 14);
-    rect(ctx, '#f0dfb4', 4, 2, 8, 12);
-    rect(ctx, '#c9a86a', 4, 4, 8, 1);
-    disc(ctx, '#3a3f55', 8, 9, 3.6);
-    disc(ctx, colour, 8, 9, 2.8);
-    rect(ctx, '#3a3f55', 5, 12, 2, 1);
-    rect(ctx, '#3a3f55', 9, 12, 2, 1);
-  };
+/** One seed of each crop: '#' its colour, '+' the light on it, '-' its shaded side. An outline is drawn round it. */
+const SEEDS: Record<string, string[]> = {
+  // Long thin grains.
+  goldtuft: ['...+#', '..+#-', '.##-.', '#--..'],
+  // Small round beads.
+  moonroot: ['.+#.', '+##-', '.#-.'],
+  // Curved beans.
+  twirlbean: ['.++..', '+###.', '##.#-', '...--'],
+  // Flat pointed pips.
+  puffgourd: ['..#..', '.+##.', '++##-', '+###-', '.#--.'],
+};
+/** Where the seeds of a loose little pile lie, back ones first. */
+const PILE = [[6, 1], [2, 5], [9, 4], [1, 10], [6, 8], [10, 9]];
+
+function seeds(ctx: Ctx, shape: string[], colour: number): void {
+  const tone = (by: number) => `rgb(${[16, 8, 0].map((shift) => {
+    const v = (colour >> shift) & 255;
+    return Math.round(by > 0 ? v + (255 - v) * by : v * (1 + by));
+  }).join(',')})`;
+  const paint: Record<string, string> = { '#': tone(0), '+': tone(0.55), '-': tone(-0.3) };
+  const dark = tone(-0.72);
+  for (const [left, top] of PILE) {
+    const cells = shape.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [[left + x, top + y, c] as const])));
+    for (const [x, y] of cells) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) rect(ctx, dark, x + dx, y + dy);
+    for (const [x, y, c] of cells) rect(ctx, paint[c], x, y);
+  }
 }
+
+for (const c of CROPS) ITEM_ART[`${c.id}_seeds`] = (ctx) => seeds(ctx, SEEDS[c.id], c.colour);

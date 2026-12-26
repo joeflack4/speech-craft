@@ -39,7 +39,7 @@ export async function run() {
   await game.walkTo([tree[0] + 0.5, tree[2] + 0.5], { near: 2 });
   await game.say('Digging three logs');
   for (let up = 0; up < 3; up++) await dig(game, [tree[0], tree[1] + up, tree[2]]);
-  await game.need('Three logs are in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => /log, 3$/i.test(s.title)));
+  await game.need('Three logs are in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => /log, 3$/i.test(s.ariaLabel)));
   await game.picture('three logs');
 
   await game.say('Making planks, a workbench and sticks in the bag');
@@ -51,7 +51,7 @@ export async function run() {
   await game.picture('bag');
   await game.press('Tab');
   await game.page.waitForSelector('#bag', { state: 'hidden' });
-  await game.need('A workbench is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.title === 'Workbench'));
+  await game.need('A workbench is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.ariaLabel === 'Workbench'));
 
   await game.say('Putting the workbench down and opening it');
   await take(game, 'Workbench');

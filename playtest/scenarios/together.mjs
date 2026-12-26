@@ -9,7 +9,7 @@ export const only = 'quiet';
 export const about = 'A second player joins: building by hand seen by both, then leaving and coming back with the same bag.';
 
 const [X, Y, Z] = SPAWN.map(Math.floor);
-const bag = (game) => game.page.evaluate(() => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.title).join(', '));
+const bag = (game) => game.page.evaluate(() => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.ariaLabel).join(', '));
 
 export async function run() {
   const host = await startGame({
@@ -44,7 +44,7 @@ export async function run() {
 
   await friend.say('The friend digs a block, then leaves');
   await dig(friend, [X + 1, Y - 1, Z - 2], top([X + 1, Y - 1, Z - 2]));
-  await friend.need('What was dug is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.title.startsWith('Dirt')), null, 8000);
+  await friend.need('What was dug is in the bag', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.ariaLabel.startsWith('Dirt')), null, 8000);
   const before = await bag(friend);
   await friend.openMenu();
   await friend.page.click('#home');
@@ -53,7 +53,7 @@ export async function run() {
   await sleep(500);
   await friend.say('Coming back');
   await friend.enter();
-  await friend.need('The same bag', (before) => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.title).join(', ') === before, before, 8000);
+  await friend.need('The same bag', (before) => [...document.querySelectorAll('#hotbar .slot')].map((s) => s.ariaLabel).join(', ') === before, before, 8000);
   await friend.need('The tower is still there', (tower) => tower.every(([x, y, z]) => window.speechcraft.world.getBlock(x, y, z) === 7), tower, 8000);
   await host.need('The builder sees the friend again', () => window.speechcraft.stats().others === 1);
   await friend.aim([X + 0.5, Y + 1, Z - 2.5]);

@@ -6,6 +6,7 @@ import './creatures';
 import './garden';
 import './raid';
 import './survival';
+import './cursor';
 import './dropped-items';
 import './tools';
 import './armor';
