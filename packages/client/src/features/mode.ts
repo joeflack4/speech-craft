@@ -7,6 +7,7 @@ const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Healing', creative: 'By itself, after a moment', survival: 'Not by itself' },
   { what: 'Blocks', creative: 'As many as you like', survival: 'You collect them' },
   { what: 'Pip builds with', creative: 'Anything, for free', survival: 'Blocks you have collected' },
+  { what: 'Other players', creative: 'Can\'t hurt you', survival: 'Can, unless friendly fire is off' },
   { what: 'Food', creative: 'Not needed', survival: 'You get hungry' },
   { what: 'Tools', creative: 'Not needed', survival: 'You craft them' },
   { what: 'Armor and shield', creative: 'Not needed', survival: 'They soften blows' },

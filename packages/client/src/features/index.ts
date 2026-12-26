@@ -18,6 +18,7 @@ import './animals';
 import './villagers';
 import './thinking';
 import './furniture';
+import './friendly-fire';
 import './map';
 import './boats';
 import './fishing';

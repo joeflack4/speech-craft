@@ -97,7 +97,8 @@ export interface ClientFeature {
 }
 /** One slot of a feature's own hotbar. `block` is the block it places, or 0. */
 export interface HotbarSlot { name: string; block: number; contents: Node[]; label?: Label }
-export interface Aim { entity: EntityView | null; block: RayHit | null }
+/** `player` is another player's id, for a left click that would hurt them; `block` and `entity` are then null. */
+export interface Aim { entity: EntityView | null; block: RayHit | null; player?: string }
 
 export type MessageHandler = (game: ClientGame, data: any) => void;
 export interface EventHandler {

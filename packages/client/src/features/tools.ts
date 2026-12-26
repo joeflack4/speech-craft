@@ -370,11 +370,11 @@ registerClientFeature({
   mouse(game, button, down, aim) {
     const now = seconds();
     if (button === 0) {
-      leftHeld = down && survival(game) && !aim.entity;
+      leftHeld = down && survival(game) && !aim.entity && !aim.player;
       if (!down) return;
       swungAt = now;
       // The server ignores hits closer together than this.
-      if (aim.entity && now - hitAt >= 0.35) hitAt = now;
+      if ((aim.entity || aim.player) && now - hitAt >= 0.35) hitAt = now;
       return;
     }
     if (button !== 2 || !survival(game)) return;

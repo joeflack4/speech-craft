@@ -20,6 +20,7 @@ In [creative](Creative-And-Survival.md) you heal by yourself.
 | No air | 1 heart every 1.5 seconds, after 12 seconds under water |
 | No food | Half a heart every 4 seconds, down to 1 heart |
 | Creatures | See [Hostile creatures](Hostile-Creatures.md) |
+| Other players | Their blows and arrows, unless [friendly fire](Playing-With-Friends.md#friendly-fire) is off |
 
 [Breezestone armour](Armour.md) makes falls softer.
 

@@ -7,6 +7,7 @@ import { isFlow, isWet,
   type ServerMessage, type Stack, type Vec3, unturned,
 } from '@speech-craft/shared';
 import { registerClientFeature, type ClientGame } from '../hooks';
+import { people } from '../remote';
 import { materialOf } from '../sound-recipes';
 import { asked, play, renderSound, setEars, soundNames } from '../sounds';
 
@@ -150,7 +151,12 @@ function news(game: ClientGame, msg: ServerMessage): void {
         dangers.delete(id);
       }
       break;
-    case 'player_damage': if (msg.id === game.me.id) play('hurt'); break;
+    case 'player_damage': {
+      const at = people.get(msg.id)?.group.position;
+      if (msg.id === game.me.id) play('hurt');
+      else if (at) play('hurt', { at: at.toArray() });
+      break;
+    }
     case 'player_death': if (msg.id === game.me.id) play('fainted'); break;
     case 'player_respawn': if (msg.id === game.me.id) play('revive'); break;
     case 'vitals': {
@@ -320,7 +326,7 @@ registerClientFeature({
     if (!down) return;
     const survival = game.settings.mode === 'survival';
     if (button === 0) {
-      digging = survival && !aim.entity;
+      digging = survival && !aim.entity && !aim.player;
       lastSwing = now();
       if (aim.entity || !aim.block) play('swing');
     } else if (button === 2 && survival && bag?.[game.selectedSlot]?.item === 'bow' && bag.some((s) => s?.item === 'arrow')) play('bow_draw');

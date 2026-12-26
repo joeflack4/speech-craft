@@ -12,6 +12,7 @@ import type { Game, GamePlayer } from '../game';
 import { registerClientMessage, registerSystem } from '../hooks';
 import { bagOf, sendBag, takeItems } from '../inventory';
 import { launch, registerProjectile } from '../projectiles';
+import { hittable } from './friendly-fire';
 import { heldSlot, wear } from './survival';
 
 export type Act = '' | 'dig' | 'draw';
@@ -89,7 +90,9 @@ registerClientMessage('tools:shoot', (game, player, data) => {
   const up = Math.max(-1.55, Math.min(1.55, pitch));
   const dir: Vec3 = [-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)];
   const eye = game.eyes(player);
-  const shot = launch(game, ARROW, [eye[0], eye[1] - 0.12, eye[2]], dir.map((v) => v * speed) as Vec3, { damage, by: { player }, gravity: ARROW_GRAVITY, pickup: 'arrow' });
+  const shot = launch(game, ARROW, [eye[0], eye[1] - 0.12, eye[2]], dir.map((v) => v * speed) as Vec3, {
+    damage, by: { player, cause: `${player.name}'s arrow` }, gravity: ARROW_GRAVITY, pickup: 'arrow', playerBody: (g, other) => hittable(g, player, other),
+  });
   if (shot) wear(game, player);
   sendBag(game, player);
 });
@@ -103,7 +106,7 @@ registerSystem({
     const hand = handOf(player);
     const since = game.clock - hand.swung;
     hand.swung = game.clock;
-    const night = entity.faction === 'hostile' && timeName(game.state.time) === 'night';
+    const night = entity?.faction === 'hostile' && timeName(game.state.time) === 'night';
     const tool = itemDef(inHand(game, player))?.tool;
     const extra = night ? tool?.nightDamage ?? 0 : 0;
     // Ticks are coarse, so allow one.

@@ -13,6 +13,7 @@ import './raid';
 import './animals';
 import './villagers';
 import './furniture';
+import './friendly-fire';
 import './map';
 import './boats';
 import './fishing';

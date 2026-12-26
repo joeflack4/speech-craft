@@ -239,7 +239,8 @@ Every one comes from the table in `packages/shared/src/features/tools.ts`. **Woo
 - **Without the right tool** a block takes one and a half times its own time, and never less than 3 seconds, which is 10 swings (`WRONG_TOOL` in `packages/shared/src/items.ts`). What no tool is meant for, such as glass, torches and beds, comes away as before.
 - **Monsters** feel all of a sword's blow or an arrow, half of any other tool's, and a third of a hand's or anything else's (`NOT_A_WEAPON`). Animals feel all of it.
 - **Swinging:** a hand does 2. A hit does full damage 0.7 seconds after the last one, and less if you are quicker, so fast clicking never pays. The little bar under the crosshair fills as you recover.
-- **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, pass through friends, and can be picked up again if they miss.
+- **Bow** (3 sticks, 3 leaves) and **arrows** (1 stick and 1 cobblestone make 4): hold the right button to draw, let go to shoot. A full draw takes a second and does 8. Arrows fly in an arc, stop at blocks, and can be picked up again if they miss.
+- **Friendly fire:** in survival, blows and arrows hurt other players too, with the same recharge, tools, armor and shield as against creatures, and half a second of safety after each hit (3 seconds after coming back, or joining). The menu's **Friendly fire: players can hurt each other** switch, on unless unticked, turns it off for the whole world. Nobody is hurt in creative or asleep in bed, and Pip never attacks players.
 - **Wear:** a tool shows a bar as it wears, turns red and warns you before it breaks. **Tools wear out** in the menu turns this off for the whole world.
 
 ### Armor and shield
