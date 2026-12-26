@@ -15,9 +15,14 @@ async function changed(game) {
     return now.filter((b, i) => b !== window.__first[i]).length;
   }, [X, Y, Z]);
   // A big build appears part by part after Pip has answered: wait until no more of it has come for a while.
-  await sleep(600);
-  await game.waitFor(() => performance.now() - window.__play.edited > 1500);
-  return tally();
+  // Two counts alike, as a page that is busy may not have heard of the next part yet.
+  for (let before = -1; ;) {
+    await sleep(900);
+    await game.waitFor(() => performance.now() - window.__play.edited > 1500);
+    const now = await tally();
+    if (now === before) return now;
+    before = now;
+  }
 }
 const said = (answer) => `"${answer.reply}"`;
 
@@ -43,9 +48,11 @@ export async function run() {
   await game.picture('bigger');
 
   await game.ask('undo');
-  await game.expect('Undo put the smaller house back', await changed(game) === first);
+  const back = await changed(game);
+  await game.expect('Undo put the smaller house back', back === first, `${back} blocks, ${first} before`);
   await game.ask('undo');
-  await game.expect('Undo again took the house away', await changed(game) === 0);
+  const none = await changed(game);
+  await game.expect('Undo again took the house away', none === 0, `${none} blocks`);
 
   await game.say('Menu: ask before big builds');
   await game.openMenu();

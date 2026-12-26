@@ -325,6 +325,11 @@ export class Game {
   async finish() {
     if (!open.delete(this)) return this.result;
     await sleep(600);
+    if (process.env.PLAYTEST_COVERAGE && !run.real) {
+      const ran = await this.page.coverage.stopJSCoverage();
+      fs.mkdirSync(process.env.PLAYTEST_COVERAGE, { recursive: true });
+      fs.writeFileSync(path.join(process.env.PLAYTEST_COVERAGE, `${path.relative(path.join(root, 'playtest', 'out'), this.out).replace(/[\\/]/g, '-')}.json`), JSON.stringify(ran.map(({ url, functions }) => ({ url, functions }))));
+    }
     const video = this.page.video();
     await this.input.close();
     if (this.app) await Promise.race([this.app.close(), sleep(6000)]);

@@ -1,0 +1,78 @@
+# What takes too long for each push: the same tests with other luck, and random players in new worlds. Each night, and by hand
+# (gh workflow run nightly.yml). A failure prints the seed that shows it again.
+name: Nightly
+on:
+  schedule:
+    - cron: '20 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  AGENT: stub
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+jobs:
+  play:
+    name: Play tests five times
+    uses: ./.github/workflows/playtests.yml
+    with: { repeat: '5' }
+  steady:
+    name: Every test ten times
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Other seeds each night: the run's number, a hundred apart.
+      - run: npm run steady -- --times 10 --seed $((GITHUB_RUN_NUMBER * 100))
+  browsers:
+    name: Browser tests five times
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run steady -- --e2e --times 5
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: e2e/artifacts
+          if-no-files-found: ignore
+  random:
+    name: Random players
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run random-player -- --seed $((GITHUB_RUN_NUMBER * 1000)) --seeds 600 --minutes 3
+      - name: The planted bugs are still caught
+        if: always()
+        run: npm run planted
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: random-player
+          path: playtest/out/random-player
+          if-no-files-found: ignore

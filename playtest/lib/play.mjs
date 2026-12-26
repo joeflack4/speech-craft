@@ -92,12 +92,12 @@ const HEIGHTS = { mossling: 1.1, dustnip: 0.6, grumblestone: 1.6, glumcap: 1.3 }
 
 /**
  * Goes at the nearest creature and hits it until it is gone. Returns how many blows it took. `round`, if given, is
- * told where the creature is, to go round what is in the way first.
+ * told where the creature is and its id, to go round what is in the way first. That way is not counted in `timeout`.
  */
 export async function fight(game, { timeout = 30000, round } = {}) {
   const first = await creatureNear(game, CREATURES);
   if (!first) return 0;
-  const until = Date.now() + timeout;
+  let until = Date.now() + timeout;
   let blows = 0;
   while (Date.now() < until) {
     const found = await game.page.evaluate((id) => {
@@ -107,7 +107,9 @@ export async function fight(game, { timeout = 30000, round } = {}) {
     }, first.id);
     if (!found) return blows;
     const at = [found.pos[0], found.pos[1] + HEIGHTS[found.kind] / 2, found.pos[2]];
-    await round?.(found.pos);
+    const walking = Date.now();
+    await round?.(found.pos, first.id);
+    until += Date.now() - walking;
     if (found.far > 2.8) await game.walkTo([at[0], at[2]], { near: 2.5, timeout: 700 });
     await game.aim(at);
     if (found.far <= 3.5) {

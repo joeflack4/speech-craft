@@ -1,0 +1,100 @@
+# The play tests (docs/playtest.md) in jobs side by side, and one page with all their pictures.
+# ci.yml calls this for a push or a pull request. By hand: gh workflow run playtests.yml -f repeat=5 -f scenarios="bag pip"
+name: Play tests
+on:
+  workflow_call:
+    inputs:
+      scenarios: { type: string, default: '' }
+      repeat: { type: string, default: '1' }
+  workflow_dispatch:
+    inputs:
+      scenarios: { description: 'Names, or empty for all', default: '' }
+      repeat: { description: 'How many times over', default: '1' }
+permissions:
+  contents: read
+jobs:
+  play:
+    name: Play (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright-core install --with-deps chromium
+      - name: Play
+        env:
+          NAMES: ${{ inputs.scenarios }}
+          REPEAT: ${{ inputs.repeat || '1' }}
+        # Unquoted on purpose: a list of names.
+        run: npm run playtest -- $NAMES --part ${{ matrix.part }} --repeat "$REPEAT" --software
+      - id: name
+        if: always()
+        run: echo "part=${PART%%/*}" >> "$GITHUB_OUTPUT"
+        env:
+          PART: ${{ matrix.part }}
+      - name: Keep the pictures and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-${{ steps.name.outputs.part }}
+          path: |
+            playtest/out
+            !playtest/out/**/*.webm
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Keep the videos of a run that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-videos-${{ steps.name.outputs.part }}
+          path: playtest/out/**/*.webm
+          if-no-files-found: ignore
+          retention-days: 7
+
+  pictures:
+    name: One page of pictures
+    needs: play
+    if: always() && needs.play.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: play-[0-9]*
+          path: playtest/out
+          merge-multiple: true
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run pictures
+      - name: Keep the page
+        id: page
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: playtest/out/pictures.html
+          retention-days: 30
+      - run: 'echo "[Look over the pictures of this run]($URL) (a zip with one page)" >> "$GITHUB_STEP_SUMMARY"'
+        env:
+          URL: ${{ steps.page.outputs.artifact-url }}

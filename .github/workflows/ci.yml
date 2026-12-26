@@ -61,6 +61,25 @@ jobs:
       - name: Container log
         if: failure()
         run: docker logs speech-craft || true
+
+  # Beside the others, as it takes as long as they do.
+  browsers:
+    needs: switch
+    if: needs.switch.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AGENT: stub
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Get the browser
         run: npx playwright-core install --with-deps chromium
       - name: Real browsers playing together
@@ -72,3 +91,8 @@ jobs:
           name: e2e-failures
           path: e2e/artifacts
           if-no-files-found: ignore
+
+  play:
+    needs: switch
+    if: needs.switch.outputs.run == 'true'
+    uses: ./.github/workflows/playtests.yml

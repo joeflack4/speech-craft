@@ -17,14 +17,22 @@ const lastNews = (name) => window.__play.got.filter((m) => m.type === 'feature' 
 /** Which side of the wall: 1 is where the player starts. */
 const side = (z) => (z > Z - 3.5 ? 1 : -1);
 
-/** Goes round the nearer end of the wall, if it is between the player and there. */
-async function round(game, [x, , z]) {
+/**
+ * Goes round the nearer end of the wall, if it is between the player and there. Raiders come through the hole they made:
+ * with `id`, it ends as soon as that creature is on the player's side.
+ */
+async function round(game, [x, , z], id) {
   const { pos } = await game.state();
   if (side(pos[2]) === side(z)) return;
   const end = x < X + 0.5 ? X - 5.5 : X + 6.5;
+  const done = id && `(() => {
+    const { game, player } = window.speechcraft;
+    const e = game.entities.get(${JSON.stringify(id)});
+    return !e || (e.pos[2] > ${Z - 3.5}) === (player.pos[2] > ${Z - 3.5});
+  })()`;
   // Straight back from the wall first, so as not to walk along it.
   for (const spot of [[pos[0], Z - 3.5 + 2 * side(pos[2])], [end, Z - 3.5 + 2 * side(pos[2])], [end, Z - 3.5 + 2 * side(z)]]) {
-    await game.walkTo(spot, { near: 0.6, timeout: 6000 });
+    await game.walkTo(spot, { near: 0.6, timeout: 6000, done });
   }
 }
 
@@ -33,7 +41,7 @@ export async function run() {
     name: 'raid',
     world: {
       time: 0.4, blocks: WALL,
-      settings: { mode: 'survival', peaceful: true, features: { raid: { raiders: 3, waves: 1, seconds: 90, toughness: 4, hunt: false } } },
+      settings: { mode: 'survival', peaceful: true, features: { raid: { raiders: 3, waves: 1, seconds: 300, toughness: 4, hunt: false } } },
       players: { Builder: { bag: [['diamond_sword', 1]] } },
     },
   });
@@ -59,7 +67,7 @@ export async function run() {
 
   await game.say('Defending: chasing them off');
   for (let i = 0; i < 6 && !(await game.page.evaluate(lastNews, 'raid:result')); i++) {
-    if (await raiders(game)) await fight(game, { timeout: 30000, round: (at) => round(game, at) });
+    if (await raiders(game)) await fight(game, { timeout: 30000, round: (at, id) => round(game, at, id) });
     else await sleep(1000);
   }
   await game.need('The raid was won', () => window.__play.got.some((m) => m.name === 'raid:result' && m.data.outcome === 'won'), null, 10000);

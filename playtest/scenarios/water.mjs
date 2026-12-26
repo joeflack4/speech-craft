@@ -49,8 +49,10 @@ export async function run() {
   await game.walkTo([X + 0.5, Z - 5.7], { near: 0.25, timeout: 3000 });
   await sleep(600);
   await game.picture('against the bank');
-  await game.hold('Space', 1200);
+  // Held until they are out: a page that draws slowly moves slowly too.
+  await game.page.keyboard.down('Space');
   await dry(game, 'Holding only Space got them out');
+  await game.page.keyboard.up('Space');
   await game.picture('out with space');
   return [{ name: 'Getting out of water', ...(await game.finish()) }];
 }

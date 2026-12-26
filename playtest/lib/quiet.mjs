@@ -78,6 +78,8 @@ export async function openPage(browser, url, out, { software }) {
   await context.addInitScript({ path: path.join(here, 'no-capture.js') });
   await context.addInitScript({ path: path.join(here, 'page-hooks.js') });
   const page = await context.newPage();
+  // For testing/browser-coverage.mjs: which of the game's code runs.
+  if (process.env.PLAYTEST_COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   await page.goto(url);
   return { context, page };
 }

@@ -32,7 +32,9 @@ export async function run() {
     await page.mouse.up({ button });
     await sleep(350);
   };
-  const carrying = () => page.evaluate(() => document.querySelector('#carried:not([hidden])')?.getAttribute('aria-label') ?? '');
+  /** Waits until the pointer carries something and a slot shows what is left there. */
+  const carries = (what, label, index, left) => game.need(what, ([l, i, s]) => document.querySelector('#carried:not([hidden])')?.getAttribute('aria-label') === l
+    && document.querySelector(`#panel [data-area="bag"] [data-index="${i}"]`)?.getAttribute('aria-label') === s, [label, index, left], 8000);
 
   await game.say('The bag');
   await game.enter();
@@ -56,18 +58,18 @@ export async function run() {
 
   await game.say('Take, share, gather');
   await click('bag', 4);
-  await game.expect('The whole stack follows the pointer', (await carrying()) === 'Carrying Dirt' && (await has('bag', 4)) === 'Empty');
+  await carries('The whole stack follows the pointer', 'Carrying Dirt', 4, 'Empty');
   await drag([18, 19, 20, 21]);
   await until('A left drag shares it evenly', 'bag', 21, 'Dirt, 10');
   await click('bag', 18, 'right');
-  await game.expect('A right click takes half', (await carrying()) === 'Carrying Dirt' && (await has('bag', 18)) === 'Dirt, 5');
+  await carries('A right click takes half', 'Carrying Dirt', 18, 'Dirt, 5');
   await drag([27, 28, 29], 'right');
   await until('A right drag puts one in each', 'bag', 29, 'Dirt');
   await game.picture('carrying');
   await click('bag', 22);
   await hover('bag', 19);
-  await page.mouse.down(); await page.mouse.up();
-  await page.mouse.down(); await page.mouse.up();
+  // Sent together: waiting for each answer on a busy computer makes it two slow clicks, which is not a double one.
+  await Promise.all([page.mouse.down(), page.mouse.up(), page.mouse.down(), page.mouse.up()]);
   await until('A double click gathers them all', 'bag', 21, 'Empty');
   await click('bag', 4);
 
