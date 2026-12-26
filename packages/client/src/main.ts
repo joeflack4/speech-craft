@@ -12,6 +12,7 @@ import { DETAIL_CHOICES, SlowWatch, levelOf, pixelRatio, viewDistance } from './
 import { Entities } from './entities';
 import './features';
 import { weatherDetail } from './features/weather';
+import { countFrame, showFps } from './fps-meter';
 import { bindFullscreen } from './fullscreen';
 import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
@@ -530,7 +531,12 @@ function bindMenu(): void {
   ]), toggleControl('Less movement', settings.calm, (on) => {
     settings.calm = scenery.calm = on;
     saveSettings(settings);
-  }), note('Stops leaves and flowers swaying, and clouds and water drifting.'));
+  }), note('Stops leaves and flowers swaying, and clouds and water drifting.'), toggleControl('Show frames per second (FPS)', settings.showFps, (on) => {
+    settings.showFps = on;
+    showFps(on);
+    saveSettings(settings);
+  }));
+  showFps(settings.showFps);
   sensitivity.oninput = () => { settings.sensitivity = Number(sensitivity.value); saveSettings(settings); };
   avatarBox.onchange = () => toggleAvatar();
   const otherPips = $<HTMLInputElement>('otherpips');
@@ -878,6 +884,7 @@ function frame(now: number): void {
   worstFrame = Math.max(worstFrame, elapsed * 1000);
   if (!player) { renderer.render(scene, camera); return; }
   watchSpeed(now);
+  countFrame(now);
 
   // Catch up if frames are slow (for example a background tab), so builds never crawl.
   if (editQueue.length && now >= nextSlice) {

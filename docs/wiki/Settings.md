@@ -29,6 +29,7 @@ The **Enemy [raid](Enemy-Raid.md)** button is in the menu too.
 | **How far you can see** | 3 to 10 |
 | **Detail** | Automatic, High, Normal, Low |
 | **Less movement** | Stops leaves and flowers swaying, and clouds and water drifting |
+| **Show frames per second (FPS)** | A small number in the bottom right corner. Off to begin with |
 | **Brightness in the dark** | A slider |
 | **Mouse speed** | 0.3 to 3 |
 | **Full screen** | Also **F11** |

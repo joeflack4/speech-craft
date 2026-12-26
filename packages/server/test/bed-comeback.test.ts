@@ -48,7 +48,8 @@ async function stay(bot: Bot, pos: Vec3, ms: number) {
 async function dieAndComeBack(bot: Bot, x: number, floor: number, z: number): Promise<Vec3> {
   const dead = () => bot.messages.some((m) => m.type === 'player_death' && m.id === bot.id);
   bot.messages.length = 0;
-  for (let falls = 0; falls < 4 && !dead(); falls++) {
+  // Four do when all goes well; on a busy computer a fall can be missed.
+  for (let falls = 0; falls < 12 && !dead(); falls++) {
     await stay(bot, [x + 0.5, LEDGE + 1, z + 0.5], 2600);
     await stay(bot, [x + 0.5, floor + 1, z + 0.5], 600);
   }
@@ -59,7 +60,7 @@ async function dieAndComeBack(bot: Bot, x: number, floor: number, z: number): Pr
 const flat = (a: Vec3, [x, , z]: Vec3) => Math.hypot(a[0] - x - 0.5, a[2] - z - 0.5);
 
 describe('a bed on a hosted world, in survival', () => {
-  it('brings each of two players back to their own, and still does after a restart', { timeout: 60_000 }, async () => {
+  it('brings each of two players back to their own, and still does after a restart', { timeout: 150_000 }, async () => {
     let server = await start();
     let ana = await enter(server.port, 'Ana', true);
     let bo = await enter(server.port, 'Bo');

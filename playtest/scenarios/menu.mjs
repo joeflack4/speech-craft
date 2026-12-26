@@ -33,6 +33,22 @@ export async function run() {
   await sleep(800);
   await game.expect('The menu stayed closed', await page.isHidden('#menu'));
 
+  await game.say('The FPS meter, off until switched on');
+  const meter = () => page.evaluate(() => { const box = document.getElementById('fps'); return box.hidden ? 'off' : box.textContent; });
+  await game.expect('No FPS meter to begin with', (await meter()) === 'off');
+  await game.openMenu();
+  const fpsBox = page.locator('#menu label', { hasText: 'Show frames per second' }).locator('input');
+  await game.unfold(fpsBox);
+  await fpsBox.check();
+  await game.closeMenu();
+  await game.need('The FPS meter counts', () => /^[1-9]\d* FPS$/.test(document.getElementById('fps').textContent));
+  await game.picture('fps meter');
+  await game.openMenu();
+  await game.unfold(fpsBox);
+  await fpsBox.uncheck();
+  await game.closeMenu();
+  await game.expect('And goes again', (await meter()) === 'off');
+
   await game.say('For parents: switching chat between players off');
   await game.openMenu();
   const open = page.locator('#menu fieldset, #menu details', { hasText: 'For parents' }).locator('button', { hasText: /^Open$/ });
