@@ -8,6 +8,8 @@ export type HurtBy = { player?: GamePlayer; entity?: Entity; cause?: string; pip
 export interface Behaviour {
   /** Called every tick while a player is near. Set where it walks with game.moveToward and friends. */
   tick?(entity: Entity, game: Game, dt: number): void;
+  /** How much of a blow gets through, such as less for a tougher form. */
+  takes?(entity: Entity, game: Game, amount: number): number;
   hurt?(entity: Entity, game: Game, amount: number, by: HurtBy): void;
   died?(entity: Entity, game: Game, by: HurtBy): void;
   /** A player used it (right click). */

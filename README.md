@@ -257,18 +257,21 @@ Hold their food to lead them, into a fenced pen for example. Feed two of a kind 
 
 ## Creatures
 
-In survival, creatures come out at night, and at any time in dark places under ground. They can hurt you, and you can fight back with your hands, a tool, a sword or a bow. Before each attack a yellow **!** appears and the eyes glow orange: step back, or hit a small one to stop it.
+In survival, creatures come by day, and three times as often at night. They can hurt you, and you can fight back with your hands, a tool, a sword or a bow. Before each attack a yellow **!** appears and by day the eyes glow orange: step back, or hit a small one to stop it.
 
 | Creature | What it does | Hearts it takes | Hits from a hand (2 each) | Leaves you | From night |
 | --- | --- | --- | --- | --- | --- |
 | Mossling | A mossy stump that chases you | 1.5 | 6 | Berries | 1 |
-| Dustnip | Little fast dust fluffs, in threes | 0.5 | 2 | Sticks | 2 |
+| Dustnip | Little fast dust fluffs | 0.5 | 2 | Sticks | 1 |
 | Glumcap | A sulky mushroom that lobs glowing spores and backs away | 1.5 | 5 | A glowcap (2 and a stick make a lamp) | 3 |
 | Grumblestone | A slow walking boulder that hits hard | 3 | 15 | Coal | 4 |
 
 - The first nights are gentle: two at most near you to begin with, six from the fourth night. A "night" here is ten minutes of play in that world.
 - They never appear close by, in plain sight, near where you start, where a torch, lamp or other light is shining (a torch keeps them 9 steps away), or in buildings (under a roof or on a floor that was placed, or right beside something Pip built).
-- Those out in the open leave at sunrise. They can't open doors, break blocks or climb.
+- **At night** (by the clock, not by how dark a place is) every one takes its night form: red eyes and teeth, a fifth faster, and a third stronger both ways (its blows do 1.33 times as much, and yours count 1.33 times less). One that lasts through dawn or dusk changes over and keeps its share of hearts.
+- **Packs:** of the times one appears, about 1 in 10 is a pack of 2 or 3 of a kind, and about 1 in 50 a pack of 7 with a leader: half as big again, 3.5 times the hearts and 1.33 times the damage (on top of the night's). The rest come alone.
+- Easier ones come more often: of those that can appear, dustnips most, then mosslings, glumcaps and grumblestones. In a world's first 10 minutes of play they come half as often.
+- They don't leave at sunrise, only when everyone is far away. They can't open doors, break blocks or climb.
 - **Peaceful** in the menu sends them all away.
 - Creative worlds have none unless you switch on **Night creatures in creative** (menu, off by default). Those only wander about: they can't hurt you and break nothing. Peaceful wins over it, and a new creative world is peaceful.
 - **Developer > Creatures** turns them on or off, and sets how often they come, the most at once and how much damage they do.

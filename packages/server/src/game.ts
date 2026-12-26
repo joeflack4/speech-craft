@@ -200,6 +200,8 @@ export class Game {
     if (!this.all.has(entity.id) || entity.def.flies || entity.def.item || entity.def.safe || entity.hp <= 0 || !(amount > 0)) return;
     // Players never hurt what is planted, and nothing does while its mod is off.
     if (entity.def.planted && (by.player || (entity.def.mod && !this.mod(entity.def.mod)))) return;
+    const behaviour = behaviours.get(entity.kind);
+    this.guard(entity.kind, () => { amount = behaviour?.takes?.(entity, this, amount) ?? amount; });
     entity.hp = Math.max(0, entity.hp - amount);
     if (entity.def.saved) this.markDirty();
     if (from && !entity.def.rooted) {
@@ -208,7 +210,6 @@ export class Game {
       if (entity.onGround) entity.vel[1] = 5;
     }
     this.broadcast({ type: 'entity_damage', id: entity.id, amount, hp: entity.hp });
-    const behaviour = behaviours.get(entity.kind);
     this.guard(entity.kind, () => behaviour?.hurt?.(entity, this, amount, by));
     if (entity.hp > 0) return;
     this.guard(entity.kind, () => behaviour?.died?.(entity, this, by));

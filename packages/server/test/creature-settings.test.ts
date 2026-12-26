@@ -19,7 +19,8 @@ function arena({ mode = 'survival' as 'survival' | 'creative', saved = undefined
   for (let x = -24; x <= 24; x++) for (let z = -24; z <= 40; z++) state.set(x, F, z, B.stone);
   state.drainEdits();
   state.setTime(0);
-  state.extra = saved;
+  // Past its first ten minutes, when they come half as often.
+  state.extra = saved ?? { data: { creatures: { seconds: 0, played: 600 } } };
   vi.spyOn(state.world, 'placed').mockImplementation(() => false);
   const players: GamePlayer[] = [];
   const game = new Game(state, [0.5, UP, -100], { players: () => players, send: () => {}, broadcast: () => {}, flushEdits: () => {} });
@@ -66,6 +67,7 @@ describe('creature settings', () => {
   it('scale the damage', () => {
     const blow = (attack: number) => {
       const a = arena();
+      a.state.setTime(0.5);
       a.set('creatures', { attack, on: false });
       spawnCreature(a.game, MOSSLING, [0.5, UP, 1.6]);
       for (let i = 0; i < 45 && a.player.vitals.hp === a.player.vitals.maxHp; i++) a.game.tick();

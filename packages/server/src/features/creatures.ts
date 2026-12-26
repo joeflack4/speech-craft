@@ -3,11 +3,11 @@
  * shared file. A raid or a mod uses `spawnCreature`, and `addTargets` to give them something else to go for.
  */
 import { isWet,
-  calmAt, BLOCKS, CREATIVE_NIGHT, CREATURES, DUSTNIP, NIGHTS, SPORE, WORLD_LIMIT, DAY_SECONDS, creature, forwardFromYaw, isSolid,
-  type Creature, type CreatureOptions, type Stack, type Vec3, isLeaves, isLog,
+  calmAt, BLOCKS, CREATIVE_NIGHT, CREATURES, DAY_EVERY, LEADER, NEW_WORLD, NIGHTS, NIGHT_FORM, PACKS, SPORE, WORLD_LIMIT, DAY_SECONDS,
+  creature, entityKind, forwardFromYaw, isSolid, type Creature, type CreatureOptions, type Stack, type Vec3, isLeaves, isLog,
 } from '@speech-craft/shared';
 import { step, standAt, walkTo } from '../creature-path';
-import { isCovered, isDark, isNight, sunIsUp } from '../darkness';
+import { isCovered, isLit, isNight, sunIsUp } from '../darkness';
 import { dropItem } from '../dropped-items';
 import { sneaking } from './armor';
 import type { Entity, Game, GamePlayer } from '../game';
@@ -72,7 +72,7 @@ export interface SpawnOptions {
   yaw?: number;
   /** Where to go when no player is close. */
   target?: Target | Vec3;
-  /** Stays at sunrise and far from players. */
+  /** Stays when far from players. */
   stays?: boolean;
   noDrops?: boolean;
   /** Never goes for players or hurts them. */
@@ -83,6 +83,10 @@ export interface SpawnOptions {
   attack?: number;
   /** How close a player must be to draw it off what it was sent to. */
   notice?: number;
+  /** A pack's leader: bigger, with more hearts and a harder blow. */
+  leader?: boolean;
+  /** Has the night's look but none of its strength, as raiders do: they have numbers of their own. */
+  ownNumbers?: boolean;
 }
 interface Mind {
   /** Appeared by itself, so it counts toward the limits and goes by itself. */
@@ -92,6 +96,7 @@ interface Mind {
   leavesPlayers?: boolean;
   attack?: number;
   notice?: number;
+  ownNumbers?: boolean;
   goal?: Target;
   target?: Target;
   seenAt: number;
@@ -108,17 +113,33 @@ const mindOf = (e: Entity): Mind => (e.memory.mind ??= { natural: false, stays: 
 export function spawnCreature(game: Game, kind: string, pos: Vec3, options: SpawnOptions = {}): Entity | undefined {
   const c = creature(kind);
   if (!c) return undefined;
-  const e = game.spawn(kind, pos, { yaw: options.yaw, maxHp: Math.max(1, Math.round(c.hp * (options.health ?? 1))) });
+  const hearts = c.hp * (options.health ?? 1) * (options.leader ? LEADER.health : 1);
+  const state = {
+    ...(isNight(game.state.time) && { night: true }),
+    ...(options.leader && { leader: true, size: LEADER.size }),
+  };
+  const e = game.spawn(kind, pos, { yaw: options.yaw, state, maxHp: Math.max(1, Math.round(hearts)) });
   if (!e) return undefined;
+  // Its own size, so that walking, reach and hits all go by the bigger body.
+  if (options.leader) (e as { def: Entity['def'] }).def = { ...e.def, ...bodyOf(c, true) };
   const mind = mindOf(e);
   mind.stays = options.stays === true;
   mind.noDrops = options.noDrops === true;
   mind.leavesPlayers = options.leavesPlayers === true;
   mind.attack = options.attack;
   mind.notice = options.notice;
+  mind.ownNumbers = options.ownNumbers === true;
   setTarget(e, options.target);
   return e;
 }
+const bodyOf = (c: Creature, leader: boolean) => {
+  const size = leader ? LEADER.size : 1;
+  return { width: entityKind(c.kind)!.width * size, height: entityKind(c.kind)!.height * size };
+};
+/** Whether the night makes this one stronger. */
+const nightly = (e: Entity) => e.state.night === true && !mindOf(e).ownNumbers;
+/** Times its usual speed. */
+const quick = (e: Entity) => (nightly(e) ? NIGHT_FORM.speed : 1);
 export function setTarget(e: Entity, target?: Target | Vec3): void {
   const mind = mindOf(e);
   mind.goal = Array.isArray(target) ? placeTarget(target) : target;
@@ -174,7 +195,11 @@ const gap = (e: Entity, t: Target) => flat(e.pos, t.pos) - e.def.width / 2 - 0.3
 const level = (e: Entity, t: Target) => t.pos[1] - e.pos[1] < 1.6 && e.pos[1] - t.pos[1] < 1.6;
 
 /** A blow's harm to players and entities, in half hearts. What is built takes the plain amount. */
-const harm = (game: Game, e: Entity, c: Creature) => Math.max(1, Math.round(c.damage * (mindOf(e).attack ?? settings(game).attack / 100)));
+function harm(game: Game, e: Entity, c: Creature): number {
+  const usual = Math.max(1, Math.round(c.damage * (mindOf(e).attack ?? settings(game).attack / 100)));
+  const more = (nightly(e) ? NIGHT_FORM.strength : 1) * (e.state.leader ? LEADER.damage : 1);
+  return Math.round(usual * more * 64) / 64;
+}
 
 function throwSpore(game: Game, e: Entity, c: Creature, t: Target): void {
   const from: Vec3 = [e.pos[0], e.pos[1] + e.def.height + 0.2, e.pos[2]];
@@ -196,7 +221,7 @@ function wander(game: Game, e: Entity, mind: Mind): void {
     const angle = dice.roll() * Math.PI * 2;
     mind.wander = dice.roll() < 0.4 ? undefined : [e.pos[0] + Math.cos(angle) * 6, e.pos[1], e.pos[2] + Math.sin(angle) * 6];
   }
-  if (mind.wander) step(game, e, mind.wander, e.def.speed / 2);
+  if (mind.wander) step(game, e, mind.wander, (e.def.speed / 2) * quick(e));
 }
 
 function think(e: Entity, game: Game): void {
@@ -232,13 +257,13 @@ function think(e: Entity, game: Game): void {
     e.state.act = 'wind';
   };
   if (c.throws) {
-    if (d < c.throws.near) step(game, e, [2 * e.pos[0] - t.pos[0], e.pos[1], 2 * e.pos[2] - t.pos[2]], c.speed);
+    if (d < c.throws.near) step(game, e, [2 * e.pos[0] - t.pos[0], e.pos[1], 2 * e.pos[2] - t.pos[2]], c.speed * quick(e));
     // Backed into a corner, it throws anyway.
     if ((e.walk[0] || e.walk[1]) && !e.blocked) return;
     if (d <= c.throws.far && sees(game, e, t)) windUp();
-    else walkTo(game, e, t.pos, e.def.speed, mind.stays);
+    else walkTo(game, e, t.pos, e.def.speed * quick(e), mind.stays);
   } else if (d <= c.reach && level(e, t) && sees(game, e, t)) windUp();
-  else walkTo(game, e, t.pos, e.def.speed, mind.stays);
+  else walkTo(game, e, t.pos, e.def.speed * quick(e), mind.stays);
 }
 
 /** What a beaten creature leaves on the ground, if a player or something planted beat it. */
@@ -249,6 +274,7 @@ export function loot(game: Game, pos: Vec3, stack: Stack, won: boolean): void {
 for (const c of CREATURES) {
   registerBehaviour(c.kind, {
     tick: think,
+    takes: (e, _game, amount) => (nightly(e) ? amount / NIGHT_FORM.strength : amount),
     hurt(e, game, _amount, by) {
       // Pip's hits don't put it off. When Pip can get hurt, they draw it (features/pip-hearts.ts).
       if (by.pip) return;
@@ -274,8 +300,11 @@ registerProjectile(SPORE);
 
 // ---------- appearing and going ----------
 
-interface Days { seconds: number }
-const daysOf = (game: Game) => game.data<Days>('creatures', () => ({ seconds: 0 }));
+/** `seconds` is time played with creatures about in survival; `played` is all time played, kept while the world is new. */
+interface Days { seconds: number; played?: number }
+const daysOf = (game: Game) => game.data<Days>('creatures', () => ({ seconds: 0, played: 0 }));
+/** A world saved before this was counted has at least had its time with creatures. */
+const playedOf = (game: Game): number => daysOf(game).played ?? daysOf(game).seconds;
 /** Which night of this world it is, from 0, counting only time played with creatures about. */
 export const nightNumber = (game: Game): number => Math.floor(daysOf(game).seconds / DAY_SECONDS);
 /** Tonight's numbers, as the settings have them. */
@@ -289,8 +318,13 @@ function rules(game: Game) {
   };
 }
 
-interface Scratch { check: number; played: number; next: Map<GamePlayer, number> }
-const scratch = (game: Game) => game.scratch<Scratch>('creatures', () => ({ check: 0, played: 0, next: new Map() }));
+/** `left` is how long until the next arrival, in seconds of a settled night; `after` is when to try again. */
+interface Wait { left: number; after: number }
+interface Scratch { check: number; nights: number; played: number; next: Map<GamePlayer, Wait> }
+const scratch = (game: Game) => game.scratch<Scratch>('creatures', () => ({ check: 0, nights: 0, played: 0, next: new Map() }));
+
+/** How fast that time goes by: slower by day, and in a new world. */
+const pace = (game: Game) => (isNight(game.state.time) ? 1 : 1 / DAY_EVERY) * (playedOf(game) < NEW_WORLD.seconds ? NEW_WORLD.often : 1);
 
 /** Whether they come by themselves. Peaceful wins over everything. */
 const about = (game: Game) => !game.settings.peaceful && settings(game).on
@@ -320,7 +354,7 @@ function hidden(game: Game, player: GamePlayer, pos: Vec3, height: number): bool
 }
 
 /** Whether a creature of this kind may appear by itself with its feet here. */
-export function mayAppear(game: Game, kind: string, pos: Vec3): boolean {
+export function mayAppear(game: Game, kind: string, pos: Vec3, leader = false): boolean {
   const c = creature(kind);
   if (!c || !about(game)) return false;
   const [x, y, z] = pos;
@@ -328,8 +362,11 @@ export function mayAppear(game: Game, kind: string, pos: Vec3): boolean {
   if (game.players.some((p) => Math.hypot(p.pos[0] - x, p.pos[1] - y, p.pos[2] - z) < NEAR)) return false;
   const floor = game.getBlock(Math.floor(x), Math.floor(y - 0.5), Math.floor(z));
   if (!isSolid(floor) || isLeaves(floor) || isLog(floor)) return false;
-  if (standAt(game, x, z, y, c) !== y || isWet(game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)))) return false;
-  return !calmAt(game.state.seed, game.state.gen, x, y, z) && !inBuilding(game, pos) && isDark(game, pos) && game.players.every((p) => hidden(game, p, pos, c.height));
+  const body = bodyOf(c, leader);
+  if (standAt(game, x, z, y, body) !== y || isWet(game.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)))) return false;
+  // Night creatures in creative keep to the night and the dark places.
+  if (game.settings.mode === 'creative' && !isNight(game.state.time) && !isCovered(game, pos)) return false;
+  return !calmAt(game.state.seed, game.state.gen, x, y, z) && !inBuilding(game, pos) && !isLit(game, pos) && game.players.every((p) => hidden(game, p, pos, body.height));
 }
 
 /** A spot to try near a player: on the land above ground, or at about their height below it. */
@@ -353,38 +390,68 @@ function pick(game: Game): Creature {
   return list.find((c) => (roll -= c.chance) < 0) ?? list[0];
 }
 
-/** Tries to bring one (or a little group) near a player. Returns what appeared. */
+/** What comes this time: how many of one kind, and whether the first leads them. */
+function pack(): { size: number; led: boolean } {
+  const { led, small } = PACKS;
+  const roll = dice.roll();
+  if (roll < led.chance) return { size: led.size, led: true };
+  if (roll < led.chance + small.chance) return { size: small.sizes[Math.floor(dice.roll() * small.sizes.length)], led: false };
+  return { size: 1, led: false };
+}
+
+/** Spots round the first of a pack, nearest first. */
+const BESIDE: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0, 2], [0, -2]];
+
+/** Brings out a pack with its first at `at`, the others where they may be beside it. Returns those made. */
+function gather(game: Game, c: Creature, at: Vec3, size: number, led: boolean, options: SpawnOptions, may: (pos: Vec3) => boolean): Entity[] {
+  const spots = BESIDE.map(([dx, dz]): Vec3 => [at[0] + dx * (led ? 1.3 : 1), at[1], at[2] + dz * (led ? 1.3 : 1)]).filter(may);
+  const made: Entity[] = [];
+  for (let i = 0; i < size; i++) {
+    // With no room beside, they start in one another and are nudged apart.
+    const pos = i === 0 ? at : spots[i - 1] ?? [at[0] + (i % 2) * 0.2, at[1], at[2] + (i >> 1) * 0.1];
+    const e = spawnCreature(game, c.kind, pos, { ...options, leader: led && i === 0 });
+    if (!e) break;
+    made.push(e);
+  }
+  return made;
+}
+
+/** Tries to bring one, or a pack, near a player. Returns what appeared. */
 function arrive(game: Game, player: GamePlayer): Entity[] {
   const here = natural(game);
   const { world, perPlayer } = rules(game);
-  const room = Math.min(world - here.length, perPlayer - here.filter((e) => flat(e.pos, player.pos) <= GONE).length);
-  if (room <= 0) return [];
+  // A pack may go over what one player may have, never over the world's limit.
+  if (here.length >= world || here.filter((e) => flat(e.pos, player.pos) <= GONE).length >= perPlayer) return [];
   const c = pick(game);
+  const { size, led } = pack();
   for (let tries = 0; tries < 8; tries++) {
     const at = somewhere(game, player);
-    if (!at || !mayAppear(game, c.kind, at)) continue;
-    const made: Entity[] = [];
-    // The very first nights bring smaller groups.
-    const count = Math.min(room, c.kind === DUSTNIP && nightNumber(game) < 2 ? 2 : c.group);
-    for (let i = 0; i < count; i++) {
-      const e = spawnCreature(game, c.kind, [at[0] + (i % 2) * 0.2, at[1], at[2] + (i >> 1) * 0.2]);
-      if (!e) break;
-      mindOf(e).natural = true;
-      made.push(e);
-    }
+    if (!at || !mayAppear(game, c.kind, at, led)) continue;
+    const made = gather(game, c, at, Math.min(size, world - here.length), led, {}, (pos) => mayAppear(game, c.kind, pos));
+    for (const e of made) mindOf(e).natural = true;
     return made;
   }
   return [];
 }
 
-/** Those that have had their time: far from everyone, or out under the sun. */
+/** Those that have had their time: far from everyone, or in creative out under the sun. */
 function leave(game: Game): void {
-  const day = sunIsUp(game.state.time);
+  const day = game.settings.mode === 'creative' && sunIsUp(game.state.time);
   for (const e of game.entities) {
     if (!isCreature(e) || mindOf(e).stays) continue;
     if (game.players.every((p) => flat(p.pos, e.pos) > GONE)) game.despawn(e);
     // The ones called from the Developer menu are left to be looked at.
     else if (day && mindOf(e).natural && !isCovered(game, e.pos)) game.despawn(e, true);
+  }
+}
+
+/** Dawn and dusk change them over. Each keeps its hearts, so its share of them too. */
+function changeForms(game: Game): void {
+  const night = isNight(game.state.time);
+  for (const e of game.entities) {
+    if (!isCreature(e) || (e.state.night === true) === night) continue;
+    if (night) e.state.night = true;
+    else delete e.state.night;
   }
 }
 
@@ -415,21 +482,32 @@ registerSystem({
     if ((s.check += dt) < 0.5) return;
     const passed = s.check;
     s.check = 0;
+    changeForms(game);
     leave(game);
-    if (!about(game)) return;
-    // Creative nights don't make the survival ones harder.
-    if (game.settings.mode === 'survival' && (s.played += passed) >= 10) {
-      daysOf(game).seconds += s.played;
+    // Time played in this world counts whatever is switched on.
+    if (playedOf(game) < NEW_WORLD.seconds && (s.played += passed) >= 10) {
+      daysOf(game).played = playedOf(game) + s.played;
       s.played = 0;
       game.markDirty();
     }
+    if (!about(game)) return;
+    // Creative nights don't make the survival ones harder.
+    if (game.settings.mode === 'survival' && (s.nights += passed) >= 10) {
+      // Said first, so that the count of nights doesn't move the count of time played.
+      daysOf(game).played = playedOf(game);
+      daysOf(game).seconds += s.nights;
+      s.nights = 0;
+      game.markDirty();
+    }
+    const gone = passed * pace(game);
     for (const player of game.alive) {
-      const next = s.next.get(player) ?? game.clock + 10;
-      s.next.set(player, next);
-      // Above ground there is nothing to try by day.
-      if (game.clock < next || (!isNight(game.state.time) && !isCovered(game, player.pos))) continue;
+      const wait = s.next.get(player) ?? { left: 10, after: 0 };
+      s.next.set(player, wait);
+      wait.left -= gone;
+      if (wait.left > 0 || game.clock < wait.after) continue;
+      if (arrive(game, player).length) wait.left = rules(game).every * (0.75 + dice.roll() / 2);
       // Sooner again if nowhere would do.
-      s.next.set(player, game.clock + (arrive(game, player).length ? rules(game).every * (0.75 + dice.roll() / 2) : 2));
+      else wait.after = game.clock + 2;
     }
   },
   playerLeft(game, player) { scratch(game).next.delete(player); },
@@ -445,12 +523,14 @@ registerSystem({
 });
 
 registerClientMessage('creatures:spawn', (game, player, data) => {
-  const c = creature(String((data as { kind?: unknown } | null)?.kind));
+  const { kind, led } = (data ?? {}) as { kind?: unknown; led?: unknown };
+  const c = creature(String(kind));
   if (!c) return;
   const far = c.throws ? 9 : 6;
   const [fx, fz] = forwardFromYaw(player.yaw);
   const [x, z] = [player.pos[0] + fx * far, player.pos[2] + fz * far];
   const y = standAt(game, x, z, player.pos[1] + 1, c) ?? player.pos[1] + 1;
-  for (let i = 0; i < c.group; i++) spawnCreature(game, c.kind, [x + i * 0.3, y, z], { yaw: player.yaw + Math.PI });
+  const size = led === true ? PACKS.led.size : 1;
+  gather(game, c, [x, y, z], size, led === true, { yaw: player.yaw + Math.PI }, (pos) => standAt(game, pos[0], pos[2], pos[1], c) === pos[1]);
 }, { host: true });
 registerClientMessage('creatures:clear', (game) => clear(game), { host: true });

@@ -1,6 +1,6 @@
 /**
  * The hostile creatures: every number about them is here. Our own designs: a mossy stump that chases, little dust
- * fluffs that come in threes, a slow walking boulder, and a sulky mushroom that lobs glowing spores.
+ * fluffs, a slow walking boulder, and a sulky mushroom that lobs glowing spores.
  */
 import { registerRecipe } from '../crafting';
 import { registerEntityKind } from '../entities';
@@ -26,8 +26,6 @@ export interface Creature {
   flinches: boolean;
   /** Throws from a distance: it backs off inside `near` and throws from up to `far`. */
   throws?: { near: number; far: number; speed: number; gravity: number };
-  /** How many appear together. */
-  group: number;
   /** The first night (from 0) it appears by itself, and how often it is picked compared with the others. */
   fromNight: number;
   chance: number;
@@ -44,17 +42,31 @@ export const SPORE = 'glumcap_spore';
 
 export const CREATURES: readonly Creature[] = [
   { kind: MOSSLING, name: 'Mossling', width: 0.7, height: 1.1, hp: 12, speed: 2.6, damage: 3, reach: 0.8, windup: 0.7, rest: 1.6, flinches: true,
-    group: 1, fromNight: 0, chance: 4, strength: 2, drop: { item: 'berries', min: 1, max: 2 } },
+    fromNight: 0, chance: 4, strength: 2, drop: { item: 'berries', min: 1, max: 2 } },
   { kind: DUSTNIP, name: 'Dustnip', width: 0.5, height: 0.6, hp: 4, speed: 3.8, damage: 1, reach: 0.6, windup: 0.5, rest: 2, flinches: true,
-    group: 3, fromNight: 1, chance: 2, strength: 1, drop: { item: 'stick', min: 1, max: 2 } },
+    fromNight: 0, chance: 8, strength: 1, drop: { item: 'stick', min: 1, max: 2 } },
   { kind: GLUMCAP, name: 'Glumcap', width: 0.7, height: 1.3, hp: 10, speed: 2, damage: 3, reach: 0, windup: 1, rest: 3, flinches: true,
-    throws: { near: 4, far: 11, speed: 11, gravity: 12 }, group: 1, fromNight: 2, chance: 2, strength: 3, drop: { item: 'glowcap', min: 1, max: 1 } },
+    throws: { near: 4, far: 11, speed: 11, gravity: 12 }, fromNight: 2, chance: 2, strength: 3, drop: { item: 'glowcap', min: 1, max: 1 } },
   { kind: GRUMBLESTONE, name: 'Grumblestone', width: 0.9, height: 1.6, hp: 30, speed: 1.5, damage: 6, reach: 0.9, windup: 1.1, rest: 2.5, flinches: false,
-    group: 1, fromNight: 3, chance: 1, strength: 5, drop: { item: 'coal', min: 1, max: 3 } },
+    fromNight: 3, chance: 1, strength: 5, drop: { item: 'coal', min: 1, max: 3 } },
 ];
 export const creature = (kind: string): Creature | undefined => CREATURES.find((c) => c.kind === kind);
 
-/** How many may be near one player and in one world, and the seconds between arrivals, night by night. The last one stays. */
+/** By night (by the clock) they all take another form: red eyes, quicker, and stronger both ways. */
+export const NIGHT_FORM = { speed: 1.2, strength: 1.33 };
+/** What comes each time: a pack of seven with a leader, a small pack of one kind, or one alone. */
+export const PACKS = { led: { chance: 0.02, size: 7 }, small: { chance: 0.1, sizes: [2, 3] } };
+/** A pack's leader, against the others of its kind. Its damage multiplies with the night's. */
+export const LEADER = { size: 1.5, health: 3.5, damage: 1.33 };
+/** Arrivals by day are this many times further apart than by night. */
+export const DAY_EVERY = 3;
+/** While a world has been played less than this, they come this often. */
+export const NEW_WORLD = { seconds: 600, often: 0.5 };
+
+/**
+ * How many may be near one player and in one world, and the seconds between arrivals after dark, night by night of the
+ * world. The last one stays. A pack may go over what one player may have, never over the world's limit.
+ */
 export const NIGHTS = [
   { perPlayer: 2, every: 30 },
   { perPlayer: 3, every: 20 },
