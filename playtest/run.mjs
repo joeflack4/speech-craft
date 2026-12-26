@@ -3,6 +3,7 @@
 //   node playtest/run.mjs survival pip       just these
 //   --real                                   the desktop app in view, with the real mouse and keyboard (Windows)
 //   --repeat 10                              that many times over, to see that they are steady
+//   --part 2/3                               the second of three shares, for jobs side by side
 //   --software                               draw without a graphics card, as CI does
 //   --only bottom,right                      real runs: these window places (inside, bottom, right, left, full)
 //   --old                                    real runs: the old mouse capture, to see the camera bug
@@ -17,7 +18,7 @@ const SCENARIOS = ['session', 'survival', 'jump', 'bag', 'creatures', 'hunting',
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const names = args.filter((a, i) => !a.startsWith('--') && !['--only', '--world', '--repeat'].includes(args[i - 1]));
+const names = args.filter((a, i) => !a.startsWith('--') && !['--only', '--world', '--repeat', '--part'].includes(args[i - 1]));
 const fail = (why) => { console.error(why); process.exit(2); };
 
 run.real = flag('--real');
@@ -29,7 +30,22 @@ if (!run.real && (run.oldCapture || flag('--only'))) fail('--old and --only are 
 const repeat = Number(value('--repeat') ?? 1);
 if (!Number.isInteger(repeat) || repeat < 1) fail('--repeat takes a number of times.');
 
-const chosen = names.length && !names.includes('all') ? names : SCENARIOS;
+const chosen = names.length && !names.includes('all') ? names : [...SCENARIOS];
+/** Seconds each takes on the build server, to share them out evenly. One that isn't here counts as 40. */
+const SECONDS = { map: 215, villagers: 95, friendly: 80, together: 69, session: 56, upgrades: 55, creatures: 44, raid: 44, survival: 43, hunting: 42, pip: 36, garden: 28, bag: 19, water: 17, jump: 15, menu: 12, edges: 0 };
+const part = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value('--part') ?? '1/1')?.slice(1).map(Number);
+if (!part || part[0] > part[1]) fail('--part takes a share, such as 2/3.');
+if (part[1] > 1) {
+  const shares = Array.from({ length: part[1] }, () => ({ sum: 0, names: [] }));
+  const long = (n) => SECONDS[n] ?? 40;
+  // The long ones first, each to the share with the least so far.
+  for (const name of chosen.toSorted((a, b) => long(b) - long(a))) {
+    const share = shares.reduce((a, b) => (b.sum < a.sum ? b : a));
+    share.sum += long(name);
+    share.names.push(name);
+  }
+  chosen.splice(0, chosen.length, ...shares[part[0] - 1].names);
+}
 const unknown = chosen.filter((n) => !SCENARIOS.includes(n));
 if (unknown.length) fail(`No scenario called ${unknown.join(', ')}. There are: ${SCENARIOS.join(', ')}.`);
 const scenarios = [];

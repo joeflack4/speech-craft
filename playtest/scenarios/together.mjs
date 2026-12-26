@@ -29,7 +29,8 @@ export async function run() {
   await friend.need('The friend sees the builder', () => window.speechcraft.stats().others === 1);
 
   // Out of each other's way.
-  await friend.hold('KeyD', 700);
+  // By distance, not by time: on a slow page a timed step is a short one.
+  await friend.expect('Stepped aside', await friend.walkTo([X + 3.5, Z + 0.5]));
   await friend.aim([X + 0.5, Y, Z - 2.5]);
   await host.say('Building a little tower');
   await take(host, 'Planks');

@@ -6,6 +6,16 @@ import { SPAWN, lawn } from '../lib/world.mjs';
 export const about = 'Hunts a butterbun, cooks its steak in a furnace and eats it.';
 
 const [X, Y, Z] = SPAWN.map(Math.floor);
+/**
+ * The grass, with a fence of planks two high. The land beyond is lower: an animal that ran off the edge left its steak at
+ * the foot of it, out of reach.
+ */
+const [SIDE, AHEAD, BEHIND] = [12, 18, 8];
+const PLANKS = 7;
+const field = lawn(SIDE, AHEAD, BEHIND).map(([x, y, z, id]) => {
+  const edge = Math.abs(x - X) === SIDE || z === Z - AHEAD || z === Z + BEHIND;
+  return [x, y, z, edge && (y === Y || y === Y + 1) ? PLANKS : id];
+});
 const meats = () => [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'dropped_item' && e.state.item === 'butter_steak');
 
 export async function run() {
@@ -13,7 +23,7 @@ export async function run() {
   const others = ['puff_chop', 'tumblet_drumstick', 'nuzzlet_cutlet'];
   const bag = [['stone_sword', 1], ['furnace', 1], ['coal', 2], null, null, null, null, null, null,
     ...others.map((id) => [id, 2]), null, null, null, null, null, null, ...others.map((id) => [`cooked_${id}`, 2])];
-  const world = { time: 0.4, blocks: lawn(12, 18, 8), settings: { mode: 'survival', peaceful: true }, players: { Builder: { bag: bag.map((s) => s ?? [null, 0]), hunger: 6 } } };
+  const world = { time: 0.4, blocks: field, settings: { mode: 'survival', peaceful: true }, players: { Builder: { bag: bag.map((s) => s ?? [null, 0]), hunger: 6 } } };
   const game = await startGame({ name: 'hunting', world });
   await game.say('Hunting');
   await game.enter();
@@ -48,7 +58,7 @@ export async function run() {
     await game.button('left');
     blows++;
     if (blows === 1) {
-      await game.need('It winces', (id) => window.speechcraft.game.entities.get(id)?.state.hurt === true, id, 4000);
+      await game.need('It winces', (id) => window.__play.got.some((m) => m.type === 'wince' && m.id === id), id, 4000);
       await game.picture('flinch');
       await sleep(900);
       const then = await look();

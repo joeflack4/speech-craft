@@ -1,5 +1,5 @@
 // The map and what is out there: asks Pip for a camp, walks to it, finds it on the map, then rows a boat.
-import { sleep, startGame } from '../lib/game.mjs';
+import { run as options, sleep, startGame } from '../lib/game.mjs';
 import { creatureNear } from '../lib/play.mjs';
 import { SPAWN } from '../lib/world.mjs';
 
@@ -65,10 +65,10 @@ async function outAndAbout() {
   await game.need('Sitting in the boat', () => !!window.speechcraft.player.rest, null, 8000);
   const from = (await game.state()).pos;
   await game.aim([from[0] + 8, from[1] + 0.5, from[2]]);
-  await game.hold('KeyW', 1500);
-  const to = (await game.state()).pos;
-  const rowed = Math.hypot(to[0] - from[0], to[2] - from[2]);
-  await game.expect('The boat moved', rowed > 3, `${rowed.toFixed(1)} blocks`);
+  // By distance: below 20 frames a second a boat is slower than its 6 blocks a second (issue 115).
+  await game.page.keyboard.down('KeyW');
+  await game.need('The boat moved more than 3 blocks', ([x, , z]) => { const { pos } = window.speechcraft.player; return Math.hypot(pos[0] - x, pos[2] - z) > 3; }, from, 8000);
+  await game.page.keyboard.up('KeyW');
   await game.picture('rowing');
   await game.hold('ShiftLeft', 100);
   await game.need('Out of the boat', () => !window.speechcraft.player.rest, null, 8000);
@@ -140,6 +140,8 @@ async function ownMap() {
   const { width, height } = game.page.viewportSize();
   await game.page.mouse.click(width / 2 + 90, height / 2 - 60);
   await game.page.waitForSelector('.mapform');
+  // The label takes the keys a moment after the form comes. Before that an M closes the map.
+  await game.waitFor(() => document.activeElement?.closest('.mapform'));
   await game.page.keyboard.type('My mine');
   await game.page.click('.mappicks button[aria-label="pick"]');
   await game.picture('new marker');
@@ -155,7 +157,8 @@ async function ownMap() {
   const first = (Date.now() - began) / 1000;
   await game.picture('everything explored');
   const far = await measure(game);
-  await game.expect('Stays smooth zoomed out', far.slowDraw < 16 && far.slowGap < 100, `first painting ${first.toFixed(1)} s; drawing ${far.draw} ms (95th ${far.slowDraw}), frames ${far.gap} ms (95th ${far.slowGap}), ${far.frames} frames`);
+  // Without a graphics card the frames are slow whatever the map does: then only its own drawing is judged.
+  await game.expect('Stays smooth zoomed out', far.slowDraw < 16 && (options.software || far.slowGap < 100), `first painting ${first.toFixed(1)} s; drawing ${far.draw} ms (95th ${far.slowDraw}), frames ${far.gap} ms (95th ${far.slowGap}), ${far.frames} frames`);
   await painted(game);
   const before = await stats(game);
   await closeMap(game);

@@ -13,6 +13,8 @@
         try {
           const msg = JSON.parse(e.data);
           if (msg.type === 'edits') play.edited = performance.now();
+          // A wince is over in a blink, which a slow page may never draw.
+          if (msg.type === 'entity_update') for (const c of msg.changes) if (c.state?.hurt) play.got.push({ type: 'wince', id: c.id });
           if (['agent_event', 'chat', 'feature', 'entity_damage', 'entity_remove', 'world_event', 'player_death'].includes(msg.type)) play.got.push(msg);
         } catch { /* not ours */ }
       });

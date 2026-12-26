@@ -6,7 +6,7 @@ import { CREATURES, creatureNear, fight } from '../lib/play.mjs';
 export const about = 'Calls a mossling, lets it hit, fights it off, then at night sees one come by itself, the night form and a pack with its leader.';
 
 export async function run() {
-  // Late in the day: night falls about half a minute from now, and the first to come by itself soon after.
+  // Late in the day: night falls 27 seconds from now, and the first to come by itself soon after.
   const game = await startGame({
     name: 'creatures',
     world: { time: 0.755, settings: { mode: 'survival', peaceful: false }, players: { Builder: { bag: [['stone_sword', 1]] } } },
@@ -38,7 +38,7 @@ export async function run() {
   await game.picture('won');
 
   await game.say('The day ends, and a creature comes by itself');
-  await game.need('Night fell', () => window.speechcraft.game.dayTime > 0.8, null, 45000);
+  await game.need('Night fell', () => window.speechcraft.game.dayTime > 0.8, null, 60000);
   await game.need('A creature came by itself', (kinds) => [...window.speechcraft.game.entities.values()].some((e) => kinds.includes(e.kind)), CREATURES, 45000);
   const visitor = await creatureNear(game, CREATURES);
   await game.aim([visitor.pos[0], visitor.pos[1] + 0.6, visitor.pos[2]]);

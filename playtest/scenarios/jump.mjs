@@ -11,8 +11,16 @@ async function tap(game, times, gap) {
     window.__top = 0;
     window.__watch = setInterval(() => { window.__top = Math.max(window.__top, window.speechcraft.player.pos[1] - from); }, 5);
   });
-  for (let i = 0; i < times; i++) { await game.page.keyboard.down('Space'); await sleep(gap / 2); await game.page.keyboard.up('Space'); await sleep(gap / 2); }
+  for (let i = 0; i < times; i++) {
+    await game.page.keyboard.down('Space');
+    // A single one is held until it counts: a tap between two slow frames is not seen (issue 115).
+    if (times === 1) await game.waitFor(() => !window.speechcraft.player.onGround, null, 5000);
+    await sleep(gap / 2);
+    await game.page.keyboard.up('Space');
+    await sleep(gap / 2);
+  }
   await sleep(300);
+  if (times === 1) await game.waitFor(() => window.speechcraft.player.onGround, null, 5000);
   return game.page.evaluate(() => { clearInterval(window.__watch); return window.__top; });
 }
 
