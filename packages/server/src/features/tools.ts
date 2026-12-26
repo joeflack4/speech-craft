@@ -112,7 +112,7 @@ registerSystem({
     // Ticks are coarse, so allow one.
     const full = swingDamage(amount + extra, since + 1 / 15, tool);
     // Monsters shrug off what isn't a weapon.
-    return entity.faction === 'hostile' ? Math.max(0.1, Math.round(full * weaponShare(tool) * 100) / 100) : full;
+    return entity?.faction === 'hostile' ? Math.max(0.1, Math.round(full * weaponShare(tool) * 100) / 100) : full;
   },
   edited(game, player) {
     // Creative breaks and places at a click.

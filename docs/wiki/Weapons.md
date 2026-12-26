@@ -14,7 +14,7 @@ Hold the right button to draw and let go to shoot. A full draw takes 1 second an
 
 ## Other players
 
-In survival, weapons work on other players too, unless [friendly fire](Playing-With-Friends.md#friendly-fire) is switched off.
+In survival, weapons work on other players too, unless [friendly fire](Playing-With-Friends.md#friendly-fire) is switched off. Players feel all of any blow, whatever it is struck with, as animals do: a bare hand takes 1 heart.
 
 ## See also
 
