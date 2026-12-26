@@ -60,13 +60,18 @@ export function registerEntityKind(kind: EntityKind): EntityKind {
 export const entityKind = (kind: string): EntityKind | undefined => kinds.get(kind);
 export const entityKinds = (): EntityKind[] => [...kinds.values()];
 
+type Boxed = Pick<EntityView, 'kind' | 'pos'> & { state?: EntityState };
+/** Times its kind's size, for a bigger one such as a pack's leader. */
+export const entitySize = (entity: { state?: EntityState }): number => Number(entity.state?.size) || 1;
+
 /** Distance along `dir` (a unit vector) to an entity's box, or null if the ray misses it. */
-export function rayToEntity(entity: Pick<EntityView, 'kind' | 'pos'>, origin: Vec3, dir: Vec3): number | null {
+export function rayToEntity(entity: Boxed, origin: Vec3, dir: Vec3): number | null {
   const kind = kinds.get(entity.kind);
   if (!kind) return null;
-  const half = kind.width / 2;
+  const size = entitySize(entity);
+  const half = (kind.width * size) / 2;
   const min = [entity.pos[0] - half, entity.pos[1], entity.pos[2] - half];
-  const max = [entity.pos[0] + half, entity.pos[1] + kind.height, entity.pos[2] + half];
+  const max = [entity.pos[0] + half, entity.pos[1] + kind.height * size, entity.pos[2] + half];
   let near = 0;
   let far = Infinity;
   for (let i = 0; i < 3; i++) {
@@ -83,12 +88,13 @@ export function rayToEntity(entity: Pick<EntityView, 'kind' | 'pos'>, origin: Ve
 }
 
 /** Shortest distance from a point to an entity's box. */
-export function distanceToEntity(entity: Pick<EntityView, 'kind' | 'pos'>, p: Vec3): number {
+export function distanceToEntity(entity: Boxed, p: Vec3): number {
   const kind = kinds.get(entity.kind);
-  const half = (kind?.width ?? 1) / 2;
+  const size = entitySize(entity);
+  const half = ((kind?.width ?? 1) * size) / 2;
   const [x, y, z] = entity.pos;
   const past = (v: number, lo: number, hi: number) => Math.max(lo - v, 0, v - hi);
-  return Math.hypot(past(p[0], x - half, x + half), past(p[1], y, y + (kind?.height ?? 1)), past(p[2], z - half, z + half));
+  return Math.hypot(past(p[0], x - half, x + half), past(p[1], y, y + (kind?.height ?? 1) * size), past(p[2], z - half, z + half));
 }
 
 /** How far a player can hit or use an entity. */

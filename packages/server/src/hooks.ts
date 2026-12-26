@@ -10,6 +10,8 @@ export interface Behaviour {
   tick?(entity: Entity, game: Game, dt: number): void;
   /** True if this blow or shot does it no harm: shots pass, and a player's blow reaches `hurt` with 0. */
   spared?(entity: Entity, by: HurtBy): boolean;
+  /** How much of a blow gets through, such as less for a tougher form. */
+  takes?(entity: Entity, game: Game, amount: number): number;
   hurt?(entity: Entity, game: Game, amount: number, by: HurtBy): void;
   died?(entity: Entity, game: Game, by: HurtBy): void;
   /** A player used it (right click). */

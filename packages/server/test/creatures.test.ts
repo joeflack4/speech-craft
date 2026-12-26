@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  B, CREATURES, DAY_SECONDS, GLUMCAP, GRUMBLESTONE, MOSSLING, SPORE, WORLD_LIMIT, creature, freshVitals, shapeId, type ServerMessage, type Vec3,
+  B, CREATURES, DAY_SECONDS, DUSTNIP, GLUMCAP, GRUMBLESTONE, LEADER, MOSSLING, NEW_WORLD, NIGHT_FORM, SPORE, WORLD_LIMIT, creature,
+  distanceToEntity, freshVitals, rayToEntity, shapeId, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
 import '../src/features';
 import { isDark } from '../src/darkness';
@@ -22,7 +23,8 @@ beforeEach(() => {
 });
 
 /** A wide flat floor in the sky that counts as land, not as something built. `built` marks what a player put there. */
-function arena({ mode = 'survival', time = MIDNIGHT, spawn = [0.5, UP, -100] as Vec3 } = {}) {
+/** By day unless told, so creatures have their usual strength. Past its first ten minutes unless `fresh`. */
+function arena({ mode = 'survival', time = NOON, spawn = [0.5, UP, -100] as Vec3, fresh = false } = {}) {
   const state = new GameState(1337);
   for (let x = -24; x <= 24; x++) for (let z = -24; z <= 40; z++) state.set(x, F, z, B.stone);
   state.drainEdits();
@@ -33,6 +35,7 @@ function arena({ mode = 'survival', time = MIDNIGHT, spawn = [0.5, UP, -100] as 
   const players: GamePlayer[] = [];
   const game = new Game(state, spawn, { players: () => players, send: () => {}, broadcast: (m) => sent.push(m), flushEdits: () => {} });
   game.changeSettings({ mode });
+  if (!fresh) game.data('creatures', () => ({ seconds: 0, played: 0 })).played = NEW_WORLD.seconds;
   const join = (name: string, pos: Vec3 = [0.5, UP, 0.5]) => {
     const player: GamePlayer = { id: `p${players.length + 1}`, name, pos: [...pos], yaw: 0, pitch: 0, guest: false, vitals: freshVitals() };
     players.push(player);
@@ -57,11 +60,8 @@ const gapTo = (e: Entity, p: { pos: Vec3 }) => Math.hypot(e.pos[0] - p.pos[0], e
 const BEHIND: Vec3 = [0.5, UP, 20.5];
 
 describe('where and when creatures appear', () => {
-  it('arrive at night out of sight and never close, and not by day', () => {
-    const day = arena({ time: NOON });
-    day.run(40);
-    expect(day.about()).toEqual([]);
-    const a = arena();
+  it('arrive out of sight and never close', () => {
+    const a = arena({ time: MIDNIGHT });
     expect(until(a, 15, () => a.about().length)).toBeGreaterThan(9);
     const [e] = a.about();
     expect(e.kind).toBe(MOSSLING);
@@ -106,9 +106,9 @@ describe('where and when creatures appear', () => {
     expect(state.world.placed(0, 50, 0)).toBe(false);
   });
 
-  it('come at any time in dark places under ground', () => {
+  it('appear by day too, under the sky and under ground', () => {
     const a = arena({ time: NOON });
-    expect(mayAppear(a.game, MOSSLING, BEHIND)).toBe(false);
+    expect(mayAppear(a.game, MOSSLING, BEHIND)).toBe(true);
     // Wide enough that little of the sky gets to the middle.
     a.roof(0, 20, F + 4, 10);
     expect(mayAppear(a.game, MOSSLING, BEHIND)).toBe(true);
@@ -132,10 +132,10 @@ describe('where and when creatures appear', () => {
   });
 
   it('starts gently and grows over the first nights', () => {
-    const first = arena();
+    const first = arena({ time: MIDNIGHT });
     first.run(180);
     expect(first.about().map((e) => e.kind)).toEqual([MOSSLING, MOSSLING]);
-    const later = arena();
+    const later = arena({ time: MIDNIGHT });
     later.night(5);
     later.run(180);
     expect(later.about()).toHaveLength(6);
@@ -148,7 +148,7 @@ describe('where and when creatures appear', () => {
   });
 
   it('keeps a limit for the whole world', () => {
-    const a = arena();
+    const a = arena({ time: MIDNIGHT });
     a.night(5);
     // Far enough apart that each has their own, all behind their backs.
     for (let i = 1; i < 5; i++) a.join(`Ben${i}`, [i * 100 + 0.5, UP, 0.5]);
@@ -168,19 +168,13 @@ describe('where and when creatures appear', () => {
 });
 
 describe('when they go', () => {
-  it('leaves at sunrise, unless under ground or told to stay', () => {
-    const a = arena();
+  it('stays through sunrise', () => {
+    const a = arena({ time: MIDNIGHT });
     a.run(15);
-    const [surface] = a.about();
-    const deep = a.call(MOSSLING, [-20, UP, 30]);
-    const raider = spawnCreature(a.game, MOSSLING, [20, UP, 30], { stays: true })!;
-    a.roof(-20, 30, F + 4, 10);
-    // As if it had appeared by itself too.
-    deep.memory.mind.natural = true;
+    const [e] = a.about();
     a.state.setTime(0.3);
     a.run(1);
-    expect(a.game.entity(surface.id)).toBeUndefined();
-    expect(a.about().map((e) => e.id).sort()).toEqual([deep.id, raider.id].sort());
+    expect(a.game.entity(e.id)).toBeDefined();
   });
 
   it('goes when far from everyone', () => {
@@ -207,7 +201,10 @@ describe('when they go', () => {
     for (const c of CREATURES) a.game.message(a.player, 'creatures:spawn', { kind: c.kind });
     a.game.message(a.player, 'creatures:spawn', { kind: 'nope' });
     a.game.message(a.player, 'creatures:spawn', null);
-    expect(a.about()).toHaveLength(6);
+    expect(a.about()).toHaveLength(4);
+    a.game.message(a.player, 'creatures:clear', null);
+    a.game.message(a.player, 'creatures:spawn', { kind: DUSTNIP, led: true });
+    expect(a.about().map((e) => !!e.state.leader)).toEqual([true, false, false, false, false, false, false]);
     a.game.message(a.player, 'creatures:clear', null);
     expect(a.about()).toEqual([]);
   });
@@ -407,5 +404,190 @@ describe('getting about', () => {
     for (let x = -24; x <= 24; x++) for (let z = -6; z <= -3; z++) { a.state.set(x, F, z, B.water); a.state.set(x, F - 1, z, B.water); a.state.set(x, F - 2, z, B.stone); }
     const e = a.call(MOSSLING, [0.5, UP, -9]);
     expect(reaches(a, e)).toBeGreaterThan(0);
+  });
+});
+
+/** A small seeded generator, so a long count comes out the same each time. */
+function seeded(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('the night form', () => {
+  const night = () => arena({ time: MIDNIGHT });
+
+  it('is worn by the clock, even in a dark place by day, and changes over keeping its hearts', () => {
+    const a = arena();
+    a.roof(0, -5, F + 6, 6);
+    const e = spawnCreature(a.game, MOSSLING, [0.5, UP, -5], { leavesPlayers: true })!;
+    a.run(1);
+    expect(e.state.night).toBeUndefined();
+    a.game.damageEntity(e, 3, { player: a.player });
+    a.state.setTime(MIDNIGHT);
+    a.run(1);
+    expect([e.state.night, e.hp, e.maxHp]).toEqual([true, 9, 12]);
+    expect(a.game.welcome(a.player).entities[0].state.night).toBe(true);
+    a.state.setTime(NOON);
+    a.run(1);
+    expect([e.state.night, e.hp]).toEqual([undefined, 9]);
+  });
+
+  it('hits 1.33 times as hard and is hurt 1.33 times less', () => {
+    for (const c of CREATURES) {
+      const a = night();
+      const e = a.call(c.kind, [0.5, UP, c.throws ? -8 : -1.4]);
+      until(a, 5, () => a.player.vitals.hp < 20);
+      expect(20 - a.player.vitals.hp).toBeCloseTo(c.damage * NIGHT_FORM.strength, 1);
+      a.game.damageEntity(e, 2, { player: a.player });
+      expect(e.maxHp - e.hp).toBeCloseTo(2 / NIGHT_FORM.strength);
+    }
+  });
+
+  it('goes 1.2 times as fast', () => {
+    const gone = (time: number) => {
+      const a = arena({ time });
+      const e = a.call(MOSSLING, [0.5, UP, -12]);
+      a.run(2);
+      return e.pos[2] + 12;
+    };
+    expect(gone(MIDNIGHT) / gone(NOON)).toBeCloseTo(NIGHT_FORM.speed, 1);
+  });
+
+  it('leaves raiders their own numbers, with the look', () => {
+    const a = night();
+    const e = spawnCreature(a.game, MOSSLING, [0.5, UP, -1.4], { stays: true, ownNumbers: true })!;
+    expect(e.state.night).toBe(true);
+    until(a, 3, () => a.player.vitals.hp < 20);
+    a.game.damageEntity(e, 2, { player: a.player });
+    expect([a.player.vitals.hp, e.hp]).toEqual([17, 10]);
+  });
+});
+
+describe('a pack\'s leader', () => {
+  const lead = (a: ReturnType<typeof arena>, kind: string, pos: Vec3) => spawnCreature(a.game, kind, pos, { leader: true })!;
+
+  it('is half as big again, with 3.5 times the hearts and its bigger hit box', () => {
+    const a = arena();
+    for (const c of CREATURES) {
+      const e = lead(a, c.kind, [0.5, UP, -8]);
+      expect([e.maxHp, e.def.width, e.def.height]).toEqual([Math.round(c.hp * LEADER.health), c.width * LEADER.size, c.height * LEADER.size]);
+      expect(e.state).toEqual({ leader: true, size: LEADER.size });
+      // Above the head of an ordinary one.
+      const high: Vec3 = [0.5, UP + c.height * 1.3, 0.5];
+      expect(rayToEntity(e, high, [0, 0, -1])).not.toBeNull();
+      expect(rayToEntity({ kind: e.kind, pos: e.pos }, high, [0, 0, -1])).toBeNull();
+      expect(distanceToEntity(e, high)).toBeLessThan(distanceToEntity({ kind: e.kind, pos: e.pos }, high));
+      expect(creature(c.kind)!.width).toBe(c.width);
+      a.game.despawn(e);
+    }
+  });
+
+  it('hits 1.33 times as hard, and by night both multiply', () => {
+    for (const [time, times] of [[NOON, LEADER.damage], [MIDNIGHT, LEADER.damage * NIGHT_FORM.strength]]) {
+      const a = arena({ time });
+      lead(a, GRUMBLESTONE, [0.5, UP, -1.6]);
+      until(a, 5, () => a.player.vitals.hp < 20);
+      expect(20 - a.player.vitals.hp).toBeCloseTo(creature(GRUMBLESTONE)!.damage * times, 1);
+    }
+  });
+
+  it('needs room for its size to appear', () => {
+    const a = arena();
+    // A ceiling that an ordinary grumblestone fits under, but not a leader.
+    a.roof(0, 20, UP + 2, 3);
+    expect(mayAppear(a.game, GRUMBLESTONE, BEHIND)).toBe(true);
+    expect(mayAppear(a.game, GRUMBLESTONE, BEHIND, true)).toBe(false);
+  });
+});
+
+describe('what arrives', () => {
+  const rolls = (...first: number[]) => { let i = 0; dice.roll = () => first[i++] ?? 0.25; };
+
+  it('is a led pack of seven, a small pack of one kind, or one alone', () => {
+    for (const [roll, size, led] of [[0.01, 7, 1], [0.05, 2, 0], [0.5, 1, 0]]) {
+      const a = arena({ time: MIDNIGHT });
+      // The wait, the kind, then the pack.
+      dice.roll = () => 0.25;
+      let calls = 0;
+      dice.roll = () => (calls++ === 1 ? roll : roll === 0.05 && calls === 3 ? 0.1 : 0.25);
+      until(a, 15, () => a.about().length);
+      expect([a.about().length, a.about().filter((e) => e.state.leader).length]).toEqual([size, led]);
+      expect(new Set(a.about().map((e) => e.kind)).size).toBe(1);
+    }
+    rolls();
+  });
+
+  it('may go over one player\'s limit, never the world\'s', () => {
+    const a = arena({ time: MIDNIGHT });
+    for (let i = 0; i < WORLD_LIMIT - 3; i++) a.call(MOSSLING, [-20 + i, UP, 39]).memory.mind.natural = true;
+    // Far from them, so that only the world's limit counts.
+    a.player.pos = [0.5, UP, -20];
+    a.night(5);
+    for (let x = -24; x <= 24; x++) for (let z = -60; z <= -20; z++) a.state.set(x, F, z, B.stone);
+    a.player.yaw = 0;
+    dice.roll = () => 0.01;
+    a.player.pos = [0.5, UP, 0.5];
+    a.run(15);
+    expect(a.about().length).toBeLessThanOrEqual(WORLD_LIMIT);
+  });
+
+  /** Arrivals over `hours`, each sent away as soon as it is made, so that only how often they come counts. */
+  function count(time: number, hours: number, { fresh = false, seed = 7 } = {}) {
+    const a = arena({ time, fresh });
+    dice.roll = seeded(seed);
+    // Without this the world would be settled after ten of the hours counted.
+    const data = a.game.data('creatures', () => ({ seconds: 0, played: 0 }));
+    a.night(3);
+    data.played = fresh ? 0 : NEW_WORLD.seconds;
+    const sizes: number[] = [];
+    const kinds: Record<string, number> = {};
+    let led = 0;
+    for (let i = 0; i < hours * 7200; i++) {
+      a.game.tick(0.5);
+      if (fresh) data.played = 0;
+      const made = a.about();
+      if (!made.length) continue;
+      sizes.push(made.length);
+      kinds[made[0].kind] = (kinds[made[0].kind] ?? 0) + 1;
+      if (made[0].state.leader) led++;
+      for (const e of made) a.game.despawn(e);
+    }
+    return { arrivals: sizes.length, sizes, kinds, led };
+  }
+
+  it('comes three times as often by night, half as often in a new world, easier ones more', () => {
+    const night = count(MIDNIGHT, 10);
+    const day = count(NOON, 10);
+    const fresh = count(MIDNIGHT, 3, { fresh: true });
+    const share = (n: number) => Math.round((n / night.arrivals) * 10000) / 100;
+    const alone = night.sizes.filter((n) => n === 1).length;
+    const small = night.sizes.filter((n) => n === 2 || n === 3).length;
+    console.log(JSON.stringify({
+      nightPerHour: night.arrivals / 10, dayPerHour: day.arrivals / 10, nightOverDay: night.arrivals / day.arrivals,
+      newWorldPerHour: fresh.arrivals / 3, newOverSettled: fresh.arrivals / 3 / (night.arrivals / 10),
+      alone: share(alone), small: share(small), led: share(night.led), arrivals: night.arrivals,
+      kinds: Object.fromEntries(Object.entries(night.kinds).map(([k, n]) => [k, share(n)])),
+    }));
+    expect(night.arrivals / day.arrivals).toBeGreaterThan(2.85);
+    expect(night.arrivals / day.arrivals).toBeLessThan(3.15);
+    expect(fresh.arrivals / 3 / (night.arrivals / 10)).toBeCloseTo(NEW_WORLD.often, 1);
+    expect(share(small)).toBeGreaterThan(9);
+    expect(share(small)).toBeLessThan(11);
+    expect(share(night.led)).toBeGreaterThan(1.5);
+    expect(share(night.led)).toBeLessThan(2.5);
+    const byStrength = [...CREATURES].sort((a, b) => a.strength - b.strength).map((c) => night.kinds[c.kind]);
+    expect(byStrength).toEqual([...byStrength].sort((a, b) => b - a));
+    expect(new Set(byStrength).size).toBe(CREATURES.length);
+  }, 180000);
+
+  it('counts a new world\'s time whatever is switched on, and saves it', () => {
+    const a = arena({ mode: 'creative', fresh: true });
+    a.run(31);
+    expect(a.game.data('creatures', () => ({ seconds: 0, played: 0 }))).toMatchObject({ seconds: 0, played: expect.any(Number) });
+    expect(a.game.data('creatures', () => ({ seconds: 0, played: 0 })).played).toBeGreaterThanOrEqual(30);
   });
 });

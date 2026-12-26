@@ -1,6 +1,6 @@
 /** Draws the server's entities with smooth movement, a red flash when hit, and a small bow-out when beaten. */
 import * as THREE from 'three';
-import { entityKind, rayToEntity, type EntityChange, type EntityView, type Vec3 } from '@speech-craft/shared';
+import { entityKind, entitySize, rayToEntity, type EntityChange, type EntityView, type Vec3 } from '@speech-craft/shared';
 import { Batch } from './batch';
 import type { Caster } from './blobs';
 import { entityModels, type EntityModel } from './hooks';
@@ -91,7 +91,7 @@ export class Entities {
     for (const { view, group } of this.drawn.values()) {
       const kind = entityKind(view.kind);
       if (!kind || kind.flies || kind.item || kind.planted) continue;
-      into.push([group.position.x, group.position.y, group.position.z, kind.width * 0.7]);
+      into.push([group.position.x, group.position.y, group.position.z, kind.width * entitySize(view) * 0.7]);
     }
     return into;
   }

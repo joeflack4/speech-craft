@@ -15,6 +15,8 @@ const cellAt = (game: Game, [x, y, z]: Vec3) => lightCell(game.state.wet, x, y, 
 /** Little of the sky's light gets to feet at `pos`. */
 export const isCovered = (game: Game, pos: Vec3): boolean => skyLight(game.state.wet, ...cellAt(game, pos), DARK_SKY + 1) <= DARK_SKY;
 
+/** Whether a lamp or a torch is near enough to keep creatures from appearing at `pos`. */
+export const isLit = (game: Game, pos: Vec3): boolean => blockLight(game.state.wet, ...cellAt(game, pos), DARK_BLOCK + 1) > DARK_BLOCK;
+
 /** For feet at `pos`: night or under cover, with no light nearby. */
-export const isDark = (game: Game, pos: Vec3): boolean =>
-  (isNight(game.state.time) || isCovered(game, pos)) && blockLight(game.state.wet, ...cellAt(game, pos), DARK_BLOCK + 1) <= DARK_BLOCK;
+export const isDark = (game: Game, pos: Vec3): boolean => (isNight(game.state.time) || isCovered(game, pos)) && !isLit(game, pos);

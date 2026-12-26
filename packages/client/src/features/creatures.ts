@@ -1,6 +1,6 @@
 /** How the hostile creatures look and move, their puff when they go, and their place in the menu. All boxes. */
 import * as THREE from 'three';
-import { CREATIVE_NIGHT, CREATURES, DUSTNIP, GLUMCAP, GRUMBLESTONE, MOSSLING, SPORE, type CreatureOptions, type EntityView } from '@speech-craft/shared';
+import { CREATIVE_NIGHT, CREATURES, DUSTNIP, GLUMCAP, GRUMBLESTONE, MOSSLING, SPORE, entitySize, type CreatureOptions, type EntityView } from '@speech-craft/shared';
 import { registerDeveloperSection, registerEntityModel, registerMenuSection, type EntityModel } from '../hooks';
 import { registerItemIcon } from '../item-icons';
 import { buttonControl, note, para, rowOf, settingControls, toggleControl, withInfo } from '../menu';
@@ -25,7 +25,14 @@ function joint(parent: THREE.Object3D, at: At): THREE.Group {
   return group;
 }
 
-/** Big glowing eyes on a face at -z, with brows that show when it is cross. */
+/** The night's eyes, and brighter still when it is about to strike. */
+const RED = 0xff1f1f;
+const HOT = 0xff6a4a;
+
+/**
+ * Big glowing eyes on a face at -z, with brows that show when it is cross. By night they glow red, the brows stay and
+ * come down further, and it shows its teeth.
+ */
 function eyes(parent: THREE.Object3D, at: At, apart: number, size: number, colour: number) {
   const irises: THREE.MeshBasicMaterial[] = [];
   const brows: THREE.Mesh[] = [];
@@ -38,17 +45,28 @@ function eyes(parent: THREE.Object3D, at: At, apart: number, size: number, colou
     brow.rotation.z = side * 0.45;
     brows.push(brow);
   }
-  return (cross: boolean) => {
-    for (const iris of irises) iris.color.setHex(cross ? 0xff8a3c : colour);
-    for (const brow of brows) brow.visible = cross;
+  const snarl = joint(parent, [at[0], at[1] - size * 1.15, at[2] - 0.045]);
+  box(snarl, [apart * 1.8, size * 0.5, 0.02], [0, 0, 0], bright(0x2a0710));
+  for (const side of [-1, 1]) {
+    for (const up of [1, -1]) box(snarl, [size * 0.24, size * 0.24, 0.02], [side * apart * (up > 0 ? 0.6 : 0.25), up * size * 0.13, -0.012], bright(0xfff6e8));
+  }
+  return (cross: boolean, night: boolean) => {
+    for (const iris of irises) iris.color.setHex(night ? (cross ? HOT : RED) : cross ? 0xff8a3c : colour);
+    brows.forEach((brow, i) => {
+      brow.visible = cross || night;
+      brow.rotation.z = (i ? 1 : -1) * (night ? 0.62 : 0.45);
+      brow.position.y = at[1] + size * (night ? 0.56 : 0.72);
+    });
+    snarl.visible = night;
   };
 }
 
 interface Look { speed: number; time: number; wind: number; strike: boolean }
 
 /** Wraps a body with what they all share: the "!" of warning, glaring eyes and the puff. */
-function creature(body: THREE.Group, height: number, glare: (cross: boolean) => void, pose: (look: Look, dt: number) => void): EntityModel {
+function creature(view: EntityView, body: THREE.Group, height: number, glare: ReturnType<typeof eyes>, pose: (look: Look, dt: number) => void): EntityModel {
   const object = new THREE.Group();
+  object.scale.setScalar(entitySize(view));
   object.add(body);
   const mark = joint(object, [0, height + 0.45, 0]);
   box(mark, [0.12, 0.32, 0.12], [0, 0.1, 0], bright(0xffd23c));
@@ -62,6 +80,7 @@ function creature(body: THREE.Group, height: number, glare: (cross: boolean) => 
     box(puff, [0.22, 0.22, 0.22], [0, 0, 0], material);
   }
   let wind = 0;
+  glare(false, view.state.night === true);
   return {
     object,
     update(entity: EntityView, dt, { speed, time }) {
@@ -69,7 +88,7 @@ function creature(body: THREE.Group, height: number, glare: (cross: boolean) => 
       wind = act === 'wind' ? Math.min(1, wind + dt * 4) : 0;
       mark.visible = act === 'wind';
       mark.scale.setScalar(1 + Math.sin(time * 18) * 0.15);
-      glare(act === 'wind' || act === 'strike');
+      glare(act === 'wind' || act === 'strike', entity.state.night === true);
       pose({ speed: Math.min(1, speed / 1.5), time, wind, strike: act === 'strike' }, dt);
     },
     leaving(left) {
@@ -88,7 +107,7 @@ function creature(body: THREE.Group, height: number, glare: (cross: boolean) => 
 }
 
 /** A mossy tree stump with a sprout on its head, which chases and bonks. */
-registerEntityModel(MOSSLING, () => {
+registerEntityModel(MOSSLING, (view) => {
   const body = new THREE.Group();
   const top = joint(body, [0, 0.25, 0]);
   box(top, [0.6, 0.6, 0.5], [0, 0.3, 0], soft(0x8a6a45));
@@ -102,7 +121,7 @@ registerEntityModel(MOSSLING, () => {
     return arm;
   });
   const feet = [-1, 1].map((side) => box(body, [0.22, 0.25, 0.28], [side * 0.17, 0.125, 0], soft(0x6e4f31)));
-  return creature(body, 1.2, glare, ({ speed, time, wind, strike }) => {
+  return creature(view, body, 1.2, glare, ({ speed, time, wind, strike }) => {
     const swing = Math.sin(time * 11) * speed;
     feet[0].position.z = swing * 0.16;
     feet[1].position.z = -swing * 0.16;
@@ -113,8 +132,8 @@ registerEntityModel(MOSSLING, () => {
   });
 });
 
-/** A dust fluff with long ears, which hops about in threes. */
-registerEntityModel(DUSTNIP, () => {
+/** A dust fluff with long ears, which hops about. */
+registerEntityModel(DUSTNIP, (view) => {
   const body = new THREE.Group();
   const top = joint(body, [0, 0.12, 0]);
   box(top, [0.46, 0.4, 0.44], [0, 0.2, 0], soft(0xa596d6));
@@ -127,7 +146,7 @@ registerEntityModel(DUSTNIP, () => {
   });
   const glare = eyes(top, [0, 0.23, -0.23], 0.11, 0.13, 0x9ffcff);
   const feet = [-1, 1].map((side) => box(body, [0.13, 0.13, 0.18], [side * 0.13, 0.065, 0], soft(0x6d5f9e)));
-  return creature(body, 0.9, glare, ({ speed, time, wind, strike }) => {
+  return creature(view, body, 0.9, glare, ({ speed, time, wind, strike }) => {
     const hop = Math.abs(Math.sin(time * 13)) * speed;
     top.position.y = 0.12 + hop * 0.14 + wind * 0.08;
     top.position.z = strike ? -0.2 : 0;
@@ -139,7 +158,7 @@ registerEntityModel(DUSTNIP, () => {
 });
 
 /** A walking boulder with a mossy head and two big fists. */
-registerEntityModel(GRUMBLESTONE, () => {
+registerEntityModel(GRUMBLESTONE, (view) => {
   const body = new THREE.Group();
   const top = joint(body, [0, 0.35, 0]);
   box(top, [0.9, 0.75, 0.7], [0, 0.38, 0], soft(0x8f97ab));
@@ -155,7 +174,7 @@ registerEntityModel(GRUMBLESTONE, () => {
     return arm;
   });
   const legs = [-1, 1].map((side) => box(body, [0.3, 0.36, 0.36], [side * 0.23, 0.18, 0], soft(0x6f768a)));
-  return creature(body, 1.7, glare, ({ speed, time, wind, strike }) => {
+  return creature(view, body, 1.7, glare, ({ speed, time, wind, strike }) => {
     const swing = Math.sin(time * 6) * speed;
     legs[0].position.z = swing * 0.18;
     legs[1].position.z = -swing * 0.18;
@@ -166,7 +185,7 @@ registerEntityModel(GRUMBLESTONE, () => {
 });
 
 /** A sulky mushroom that lobs glowing spores. */
-registerEntityModel(GLUMCAP, () => {
+registerEntityModel(GLUMCAP, (view) => {
   const body = new THREE.Group();
   const top = joint(body, [0, 0.18, 0]);
   box(top, [0.42, 0.62, 0.4], [0, 0.31, 0], soft(0xf0e6d2));
@@ -180,7 +199,7 @@ registerEntityModel(GLUMCAP, () => {
   const ball = box(top, [0.26, 0.26, 0.26], [0, 1.25, 0], bright(0xa8ff6a));
   ball.visible = false;
   const feet = [-1, 1].map((side) => box(body, [0.18, 0.18, 0.26], [side * 0.14, 0.09, 0], soft(0xd9c9a8)));
-  return creature(body, 1.55, glare, ({ speed, time, wind }) => {
+  return creature(view, body, 1.55, glare, ({ speed, time, wind }) => {
     const swing = Math.sin(time * 9) * speed;
     feet[0].position.z = swing * 0.12;
     feet[1].position.z = -swing * 0.12;
@@ -231,7 +250,9 @@ registerMenuSection({
     root.append(
       withInfo(peaceful, 'Peaceful', () => [
         para('**Peaceful on:** no creatures at all. Everything else about survival stays, such as hunger and digging.'),
-        para('**Peaceful off:** creatures come out at night and in dark caves. The first nights are gentle. A yellow **!** over one means it is about to attack, so step back!'),
+        para('**Peaceful off:** creatures come by day, and three times as often at night. A new world is gentle at first. A yellow **!** over one means it is about to attack, so step back!'),
+        para('**At night** their eyes glow red, and they are quicker and stronger.'),
+        para('**Packs:** now and then a few come together. A big one in a pack of seven is its leader, and much tougher.'),
         para('**To stay safe:** torches and lamps keep them from appearing nearby, and they can\'t open doors. Left click hits them, and a sword or bow helps.'),
       ]),
     );
@@ -246,6 +267,7 @@ registerDeveloperSection({
       ...settingControls(game, 'creatures'),
       note('100% is the usual. Damage counts for called creatures too. Raids have their own settings.'),
       rowOf(...CREATURES.map((c) => buttonControl(`Call a ${c.name.toLowerCase()}`, () => game.tell('creatures:spawn', { kind: c.kind })))),
+      rowOf(...CREATURES.map((c) => buttonControl(`Call a ${c.name.toLowerCase()} pack`, () => game.tell('creatures:spawn', { kind: c.kind, led: true })))),
       rowOf(buttonControl('Send them all away', () => game.tell('creatures:clear'))),
     );
   },
