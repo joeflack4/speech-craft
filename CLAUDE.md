@@ -38,6 +38,7 @@ The player wiki is written in `docs/wiki/` and copied to the [GitHub wiki](https
 
 ## Working here
 
+- **Ask Joe before every deploy, and wait for his yes** (Joe, 2026-12-26: "ask me to deploy now instead of autodeploy"). Merging to `main` doesn't deploy. Say what has changed since the last deploy, then on his yes run `gh workflow run deploy.yml` ([docs/hosting.md](docs/hosting.md)). Cutting a release and pushing to `main` still need no question.
 - Run `npm run typecheck` and `AGENT=stub npm test` before you commit.
 - Where GitHub runs the tests is switchable ([docs/testing.md](docs/testing.md)). When Joe asks, flip it with
   `npm run ci -- pr off|on` or `npm run ci -- main off|on`, and check with `npm run ci -- status`. For "only test on
