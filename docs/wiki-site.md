@@ -67,8 +67,7 @@ RUNTIME=speech-craft-wiki-runtime@$P.iam.gserviceaccount.com
 gcloud iam service-accounts create speech-craft-wiki-runtime --project $P
 gcloud iam service-accounts add-iam-policy-binding $RUNTIME --project $P \
   --member="serviceAccount:demo-deployer@$P.iam.gserviceaccount.com" --role=roles/iam.serviceAccountUser
-# The app key is the one the help service is given for this app. Paste it, then Ctrl-D.
-gcloud secrets create speechcraft-agents-app-key --replication-policy=automatic --data-file=- --project $P
+# speechcraft-agents-app-key is there already: it was made with the help service. The site only reads it.
 openssl rand -hex 16 | tr -d '\n' | gcloud secrets create speech-craft-wiki-owner-code --replication-policy=automatic --data-file=- --project $P
 for s in speechcraft-agents-app-key speech-craft-wiki-owner-code; do
   gcloud secrets add-iam-policy-binding $s --project $P --member="serviceAccount:$RUNTIME" --role=roles/secretmanager.secretAccessor
