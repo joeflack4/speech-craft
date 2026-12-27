@@ -1,4 +1,4 @@
-You can install Speech Craft on Windows, or play it in a browser.
+You can install Speech Craft on Windows, or play it in a browser. There is no version for consoles, such as PlayStation, Xbox or Switch.
 
 ## Install it on Windows
 
