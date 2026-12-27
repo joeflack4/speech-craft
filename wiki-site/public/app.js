@@ -135,14 +135,15 @@ async function local(words) {
     .map((entry) => {
       const page = entry.page.toLowerCase();
       const heading = entry.heading.toLowerCase();
-      if (!words.every((w) => page.includes(w) || heading.includes(w))) return null;
-      const score = words.reduce((sum, w) => sum + (page.startsWith(w) ? 3 : 0) + (heading.includes(w) ? 2 : 0), heading ? 0 : 1);
+      const hits = words.filter((w) => w.length > 2 && (page.includes(w) || heading.includes(w))).length;
+      if (!hits) return null;
+      const score = words.reduce((sum, w) => sum + (page.startsWith(w) ? 3 : 0) + (heading.includes(w) ? 2 : 0), hits * 10 + (heading ? 0 : 1));
       return { article: entry.page, heading: entry.heading, url: entry.url, score };
     })
     .filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 8);
 }
 
-function show(results, words) {
+function show(results, words, more = false) {
   list.replaceChildren(...results.map((result, i) => {
     const item = document.createElement('li');
     item.setAttribute('role', 'option');
@@ -162,8 +163,8 @@ function show(results, words) {
     item.append(link);
     return item;
   }));
-  note.textContent = results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Nothing found. Try other words.';
-  note.classList.toggle('quiet', results.length > 0);
+  note.textContent = more ? 'Searching…' : results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Nothing found. Try other words.';
+  note.classList.toggle('quiet', !more && results.length > 0);
   box.hidden = false;
   input.setAttribute('aria-expanded', 'true');
   input.removeAttribute('aria-activedescendant');
@@ -176,15 +177,19 @@ async function search() {
   if (q.length < 2) return close();
   const words = q.toLowerCase().split(/\s+/);
   const mine = (running = new AbortController());
+  const current = () => mine === running && !mine.signal.aborted;
+  // The service sleeps when nobody asks, and takes a few seconds to wake. Until it answers, titles and headings do.
   let results = null;
-  if (served) {
-    try {
-      const response = await fetch(`/api/help/search?q=${encodeURIComponent(q)}&mode=both`, { signal: AbortSignal.any([mine.signal, AbortSignal.timeout(4000)]) });
-      if (response.ok) results = (await response.json()).results;
-    } catch { /* away or slow: the local list below */ }
+  const asked = served && fetch(`/api/help/search?q=${encodeURIComponent(q)}&mode=both`, { signal: AbortSignal.any([mine.signal, AbortSignal.timeout(12_000)]) })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((found) => { results = found?.results ?? null; }, () => {});
+  if (asked && await Promise.race([asked.then(() => false), new Promise((done) => { setTimeout(done, 900, true); })])) {
+    const near = await local(words);
+    if (current() && !results) show(near, words, true);
+    await asked;
   }
   if (!Array.isArray(results) || !results.length) results = await local(words);
-  if (mine === running && !mine.signal.aborted) show(results, words);
+  if (current()) show(results, words);
 }
 
 function choose(to) {
