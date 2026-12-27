@@ -9,6 +9,9 @@ else {
     const desk = document.createElement('multipaas-help-desk');
     desk.setAttribute('base', '/api/help');
     desk.setAttribute('staff', 'Wiki keeper');
+    const root = document.documentElement;
+    desk.setAttribute('theme', root.dataset.theme || 'auto');
+    desk.setAttribute('accent', getComputedStyle(root).getPropertyValue('--robot').trim());
     at.replaceChildren(desk);
   } catch {
     say('The help service does not answer right now. Try again in a little while.');

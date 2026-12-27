@@ -133,7 +133,7 @@ export const deskPage = (site) => document(site, {
   kind: 'page desk',
   menu: false,
   body: `<main id="ui-main" class="wide" tabindex="-1">
-<div class="desk-head"><h1>Help desk</h1><form method="post" action="/help-desk/logout"><button class="button quiet">Sign out</button></form></div>
+<div class="desk-head"><h1>For the wiki's keepers</h1><form method="post" action="/help-desk/logout"><button class="button quiet">Sign out</button></form></div>
 <div id="ui-desk"><p>Loading the help desk…</p></div>
 </main>`,
   scripts: `<script type="module" src="${site.assets['desk.js']}"></script>\n`,
