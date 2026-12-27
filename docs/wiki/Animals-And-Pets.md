@@ -13,7 +13,7 @@ Friendly animals live on grass, snow and other open land.
 - **Gifts:** right click a grown animal. It has something for you again after 4 minutes.
 - **Babies:** feed two of a kind. A baby grows up in 5 minutes, and a minute sooner for each time you feed it.
 - **They stay:** an animal you have fed never leaves the world by itself.
-- **You can't ride them:** they are too little, and there are no horses. To travel faster over water, take a [boat](Water-And-Boats.md): it has room for a friend.
+- **You can't ride them:** they are too little, and there are no horses. You can row a [boat](Water-And-Boats.md), with room for a friend.
 - **They can be hunted:** see [Hunting and meat](Hunting-And-Meat.md). A pet can't be hurt.
 
 ## Fluffkin
