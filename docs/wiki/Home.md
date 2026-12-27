@@ -4,6 +4,8 @@ Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore
 
 **New here?** Read [Install and play](Install-And-Play.md), then [Your first day](First-Day.md).
 
+**Have a question?** This wiki is also at [jf4.dev/speech-craft-wiki](https://jf4.dev/speech-craft-wiki), where the little robot at the bottom right answers from these pages.
+
 ## Sections
 
 - **[Getting started](Getting-Started.md):** [install or open it](Install-And-Play.md), [your first day](First-Day.md), [controls](Controls.md), [the tutorial](Tutorial.md), [settings](Settings.md)
