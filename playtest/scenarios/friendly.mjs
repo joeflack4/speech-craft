@@ -46,6 +46,7 @@ export async function run() {
   await host.picture('after the blow');
 
   await host.openMenu();
+  await host.unfold(host.page.getByLabel(SWITCH));
   await host.page.getByLabel(SWITCH).scrollIntoViewIfNeeded();
   await host.page.getByRole('button', { name: 'About friendly fire' }).click();
   await host.picture('the switch and what it says');

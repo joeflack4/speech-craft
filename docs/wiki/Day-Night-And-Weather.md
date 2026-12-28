@@ -20,7 +20,7 @@ At night, more [hostile creatures](Hostile-Creatures.md) come in survival, and t
 | Rain, or snow where it is cold | 100 to 220 seconds |
 | Storm, with soft thunder | 80 to 140 seconds |
 
-Rain waters your [crops](Farming.md). It never rains in a [desert](Biomes.md#desert). Lightning hurts nobody and breaks nothing. Tell Pip "make it rain" or "stop the rain", or switch the weather off in the [menu](Settings.md#for-the-whole-world).
+Rain waters your [crops](Farming.md). It never rains in a [desert](Biomes.md#desert). Lightning hurts nobody and breaks nothing. Tell Pip "make it rain" or "stop the rain", or switch the weather off in the [menu](Settings.md#this-world).
 
 ## See also
 

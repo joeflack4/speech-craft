@@ -10,7 +10,7 @@ Pip is your helper: a small lantern robot that floats beside you. It builds, cha
 
 ## How Pip looks
 
-In the [menu](Settings.md#only-for-you), **Pip looks like** changes the robot into a friend like you, who walks beside you. **H** shows or hides Pip. A hidden Pip still builds, but does not fight.
+In the [menu](Settings.md#pip), **Pip looks like** changes the robot into a friend like you, who walks beside you. **H** shows or hides Pip. A hidden Pip still builds, but does not fight.
 
 Every player in a world has their own Pip.
 

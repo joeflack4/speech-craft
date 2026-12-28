@@ -60,9 +60,27 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 #musictracks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #musictracks button { text-align: left; }
 #musictracks button.on { background: #ffd76a; color: #2b2440; }
-.menubuttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.menubuttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 .menubuttons .big { padding: 12px 10px; }
-#exit { grid-column: 1 / -1; }
+#resume { grid-column: 1 / -1; }
+#home, #exit { font-size: 17px; padding: 8px 10px; }
+/* A web page has no Exit, so Home takes the row. */
+#home:has(+ #exit[hidden]) { grid-column: 1 / -1; }
+/* The menu's folded groups. One with nothing to show is left out. */
+.group { margin-top: 6px; border-radius: 12px; background: rgba(255,255,255,0.07); }
+.group:not(:has(> .groupbody > :not([data-sections]:empty, [hidden]))) { display: none; }
+.group > summary { cursor: pointer; padding: 9px 14px; font-size: 17px; font-weight: 700; border-radius: 12px; }
+.group > summary:hover { background: rgba(255,255,255,0.08); }
+.group > summary:focus-visible { outline: 2px solid #ffd76a; outline-offset: -2px; }
+.group > summary small { margin-left: 8px; font-size: 13px; font-weight: 400; color: #b9c4e8; }
+.group[open] > summary { color: #ffd76a; }
+.groupbody { padding: 0 12px 6px; }
+.groupbody fieldset { margin: 8px 0; }
+/* Alone in its group, under the same name: no second heading or frame. */
+.card #section-parents, .card #section-developer { border: 0; margin: 0; padding: 0; }
+#section-parents > legend, #section-developer > legend { display: none; }
+#group-keys .controls { margin: 6px 0; }
+#section-pip-voice button { margin: 6px 8px 0 0; }
 .card h3 { margin: 14px 0 6px; font-size: 17px; color: #ffd76a; }
 #worlds { display: grid; gap: 6px; max-height: 216px; overflow: auto; margin-bottom: 8px; }
 #worlds h4 { margin: 4px 0 0; font-size: 13px; font-weight: 600; opacity: 0.8; }

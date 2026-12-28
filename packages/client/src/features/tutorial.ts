@@ -1,6 +1,6 @@
 /** The tutorial: a card in the corner with one task at a time, a progress bar, and controls in the menu to skip, stop or start again. */
 import { registerClientFeature, registerMenuSection, type ClientGame } from '../hooks';
-import { buttonControl, note, rowOf } from '../menu';
+import { buttonControl, note, rowOf, unfoldGroup } from '../menu';
 import { STEPS, TOTAL, freshTutorial, partOf, readTutorial, type Happening, type Look, type Saved } from '../tutorial-steps';
 import { comparison } from './mode';
 import { bagCount, bagIsOpen } from './survival';
@@ -151,12 +151,14 @@ registerClientFeature({
 });
 
 registerMenuSection({
-  id: 'tutorial', title: 'Tutorial', order: -10,
+  id: 'tutorial', title: 'Tutorial', group: 'play',
   render(root, game) {
     const fill = () => {
       root.querySelectorAll(':scope > :not(legend)').forEach((el) => el.remove());
       const press = (label: string, run: () => void) => buttonControl(label, () => { run(); game.closeMenu(); });
       if (here(game)) {
+        // Skip and Exit are wanted while it runs.
+        unfoldGroup(root);
         const step = STEPS[progress.at];
         const meter = document.createElement('progress');
         meter.max = TOTAL;

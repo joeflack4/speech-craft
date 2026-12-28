@@ -1,4 +1,4 @@
-Press **Tutorial** on the title screen, or **Start tutorial** in the [menu](Settings.md). The game makes a world called "Tutorial world" and shows one task at a time. There are 20 short tasks in three parts. You can stop at any time and go on later.
+Press **Tutorial** on the title screen, or **Start tutorial** under **Raid and tutorial** in the [menu](Settings.md). The game makes a world called "Tutorial world" and shows one task at a time. There are 20 short tasks in three parts. You can stop at any time and go on later.
 
 ![The first task of the tutorial in the corner of the screen](images/tutorial.jpg)
 

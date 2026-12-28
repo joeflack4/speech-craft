@@ -88,81 +88,137 @@
   <div id="menu" class="overlay" hidden>
     <div class="card">
       <h2>Paused</h2>
-      <button type="button" id="menucharacter" class="me"></button>
-      <div id="topsections" class="sections"></div>
-      <fieldset id="friends" hidden>
-        <legend>Play with friends</legend>
-        <p id="visiting" hidden>You are visiting a friend's world. It is saved on their computer.</p>
-        <button type="button" id="invite">Invite friends</button>
-        <div id="invited" hidden>
-          <p>On another computer on the same Wi-Fi, open Speech Craft, choose <b>Join a friend</b> and type:</p>
-          <p id="invitecode" aria-live="polite"></p>
-          <details id="othercodes"><summary>That code doesn't work?</summary>
-            <p>If Windows asked about the firewall, choose Allow. If you both use another network, such as a VPN, try its code:</p>
-            <div id="othercodelist"></div>
-          </details>
-          <button type="button" id="uninvite" class="quiet">Stop inviting</button>
-        </div>
-        <div id="browserjoin" hidden>
-          <p>To play in a web browser on the same network, open <b id="browseraddresses"></b> and type:</p>
-          <p id="browsercode" class="bigcode"></p>
-          <button type="button" id="newcode" class="quiet">New code</button>
-        </div>
-        <p id="friendnames"></p>
-        <div id="removals"></div>
-        <p id="friendproblem" role="alert"></p>
-      </fieldset>
-      <label>How far you can see <input type="range" id="distance" min="3" max="10" step="1" /> <output id="distanceout"></output></label>
-      <div id="detailrow"></div>
-      <label>Brightness in the dark <input type="range" id="brightness" min="0" max="100" step="5" /></label>
-      <label>Mouse speed <input type="range" id="sensitivity" min="0.3" max="3" step="0.1" /></label>
-      <label><input type="checkbox" id="fullscreen" /> Full screen (F11)</label>
-      <label><input type="checkbox" id="avatar" /> Show Pip in the world (H)</label>
-      <label><input type="checkbox" id="lantern" /> Pip's lantern flickers near rare finds</label>
-      <label>Pip looks like
-        <select id="piplook">
-          <option value="lantern">A lantern robot</option>
-          <option value="friend">A friend like you</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="pipfights" /> Pip helps in fights</label>
-      <label><input type="checkbox" id="otherpips" /> Show other players' Pips</label>
-      <label><input type="checkbox" id="helpervoice" /> Pip talks out loud</label>
-      <label>Pip's voice volume <input type="range" id="voicevolume" min="0" max="100" step="5" /> <output id="voicevolumeout"></output></label>
-      <label><input type="checkbox" id="showtrace" /> Show how Pip decided (F4)</label>
-      <label id="voicerow">Voice input
-        <select id="voicemode">
-          <option value="auto">Automatic (this computer first)</option>
-          <option value="browser">Browser speech service (online)</option>
-          <option value="local">On this computer (whisper)</option>
-        </select>
-      </label>
-      <fieldset>
-        <legend>Music</legend>
-        <label><input type="checkbox" id="music" /> Play music</label>
-        <label>Volume <input type="range" id="musicvolume" min="0" max="100" step="5" /> <output id="musicvolumeout"></output></label>
-        <label>How often
-          <select id="musicfrequency">
-            <option value="normal">Now and then (10 to 20 quiet minutes between)</option>
-            <option value="often">More often (every 10 minutes)</option>
-            <option value="constant">Nearly all the time</option>
-          </select>
-        </label>
-        <p id="musicnow" aria-live="polite"></p>
-        <div id="musictracks"></div>
-      </fieldset>
-      <fieldset>
-        <legend>Sounds</legend>
-        <label><input type="checkbox" id="sounds" /> Play sounds</label>
-        <label>Volume <input type="range" id="soundvolume" min="0" max="100" step="5" /> <output id="soundvolumeout"></output></label>
-      </fieldset>
-      <div id="menusections" class="sections"></div>
-      <div class="controls"></div>
       <div class="menubuttons">
         <button id="resume" class="big">Back to game</button>
         <button id="home" class="big">Home screen</button>
         <button id="exit" class="big">Exit game</button>
       </div>
+      <button type="button" id="menucharacter" class="me"></button>
+      <div class="sections" data-sections="top"></div>
+      <label>Mouse speed <input type="range" id="sensitivity" min="0.3" max="3" step="0.1" /></label>
+      <label><input type="checkbox" id="fullscreen" /> Full screen (F11)</label>
+      <details class="group" id="group-friends">
+        <summary>Friends <small>Invite, friendly fire</small></summary>
+        <div class="groupbody">
+          <fieldset id="friends" hidden>
+            <legend>Play with friends</legend>
+            <p id="visiting" hidden>You are visiting a friend's world. It is saved on their computer.</p>
+            <button type="button" id="invite">Invite friends</button>
+            <div id="invited" hidden>
+              <p>On another computer on the same Wi-Fi, open Speech Craft, choose <b>Join a friend</b> and type:</p>
+              <p id="invitecode" aria-live="polite"></p>
+              <details id="othercodes"><summary>That code doesn't work?</summary>
+                <p>If Windows asked about the firewall, choose Allow. If you both use another network, such as a VPN, try its code:</p>
+                <div id="othercodelist"></div>
+              </details>
+              <button type="button" id="uninvite" class="quiet">Stop inviting</button>
+            </div>
+            <div id="browserjoin" hidden>
+              <p>To play in a web browser on the same network, open <b id="browseraddresses"></b> and type:</p>
+              <p id="browsercode" class="bigcode"></p>
+              <button type="button" id="newcode" class="quiet">New code</button>
+            </div>
+            <p id="friendnames"></p>
+            <div id="removals"></div>
+            <p id="friendproblem" role="alert"></p>
+          </fieldset>
+          <div class="sections" data-sections="friends"></div>
+        </div>
+      </details>
+      <details class="group" id="group-play">
+        <summary>Raid and tutorial</summary>
+        <div class="groupbody">
+          <div class="sections" data-sections="play"></div>
+        </div>
+      </details>
+      <details class="group" id="group-world">
+        <summary>This world <small>Creatures, weather, water, mods</small></summary>
+        <div class="groupbody">
+          <div class="sections" data-sections="world"></div>
+        </div>
+      </details>
+      <details class="group" id="group-pip">
+        <summary>Pip <small>Looks, fights, gear, building</small></summary>
+        <div class="groupbody">
+          <label><input type="checkbox" id="avatar" /> Show Pip in the world (H)</label>
+          <label><input type="checkbox" id="lantern" /> Pip's lantern flickers near rare finds</label>
+          <label>Pip looks like
+            <select id="piplook">
+              <option value="lantern">A lantern robot</option>
+              <option value="friend">A friend like you</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="pipfights" /> Pip helps in fights</label>
+          <label><input type="checkbox" id="otherpips" /> Show other players' Pips</label>
+          <label><input type="checkbox" id="showtrace" /> Show how Pip decided (F4)</label>
+          <div class="sections" data-sections="pip"></div>
+        </div>
+      </details>
+      <details class="group" id="group-voice">
+        <summary>Voice and microphone</summary>
+        <div class="groupbody">
+          <label><input type="checkbox" id="helpervoice" /> Pip talks out loud</label>
+          <label>Pip's voice volume <input type="range" id="voicevolume" min="0" max="100" step="5" /> <output id="voicevolumeout"></output></label>
+          <label id="voicerow">Voice input
+            <select id="voicemode">
+              <option value="auto">Automatic (this computer first)</option>
+              <option value="browser">Browser speech service (online)</option>
+              <option value="local">On this computer (whisper)</option>
+            </select>
+          </label>
+          <div class="sections" data-sections="voice"></div>
+        </div>
+      </details>
+      <details class="group" id="group-picture">
+        <summary>Picture <small>Distance, detail, brightness</small></summary>
+        <div class="groupbody">
+          <label>How far you can see <input type="range" id="distance" min="3" max="10" step="1" /> <output id="distanceout"></output></label>
+          <div id="detailrow"></div>
+          <label>Brightness in the dark <input type="range" id="brightness" min="0" max="100" step="5" /></label>
+        </div>
+      </details>
+      <details class="group" id="group-sound">
+        <summary>Music and sounds</summary>
+        <div class="groupbody">
+          <fieldset>
+            <legend>Music</legend>
+            <label><input type="checkbox" id="music" /> Play music</label>
+            <label>Volume <input type="range" id="musicvolume" min="0" max="100" step="5" /> <output id="musicvolumeout"></output></label>
+            <label>How often
+              <select id="musicfrequency">
+                <option value="normal">Now and then (10 to 20 quiet minutes between)</option>
+                <option value="often">More often (every 10 minutes)</option>
+                <option value="constant">Nearly all the time</option>
+              </select>
+            </label>
+            <p id="musicnow" aria-live="polite"></p>
+            <div id="musictracks"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Sounds</legend>
+            <label><input type="checkbox" id="sounds" /> Play sounds</label>
+            <label>Volume <input type="range" id="soundvolume" min="0" max="100" step="5" /> <output id="soundvolumeout"></output></label>
+          </fieldset>
+        </div>
+      </details>
+      <details class="group" id="group-parents">
+        <summary>For parents</summary>
+        <div class="groupbody">
+          <div class="sections" data-sections="parents"></div>
+        </div>
+      </details>
+      <details class="group" id="group-keys">
+        <summary>Keys <small>What each key does</small></summary>
+        <div class="groupbody">
+          <div class="controls"></div>
+        </div>
+      </details>
+      <details class="group" id="group-developer">
+        <summary>Developer</summary>
+        <div class="groupbody">
+          <div class="sections" data-sections="developer"></div>
+        </div>
+      </details>
     </div>
   </div>
 

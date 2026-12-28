@@ -7,7 +7,7 @@ A world is in one of two modes, and mods add something extra on top. Both can be
 
 ## Switching a mod on
 
-Press **Esc**, go down to **Mods** and tick it. A mod counts for the whole world, and any player in it can switch it. The game has one mod now: Defense plants.
+Press **Esc**, open **This world**, go down to **Mods** and tick it. A mod counts for the whole world, and any player in it can switch it. The game has one mod now: Defense plants.
 
 ![The Mods section of the menu with the box Defense plants ticked](images/mods-menu.jpg)
 

@@ -19,7 +19,7 @@ Hold **V** and speak, then let go. In the Windows app your speech is turned into
 
 The first time, the game shows a notice and asks for a yes, and then the browser asks to use the microphone: choose **Allow**. The green bar beside **Listening…** moves when Pip can hear you.
 
-To set it up without the game in the way, open the [menu](Settings.md#only-for-you) and find **Talking to Pip**. Pick your microphone, press **Test my microphone** and say something. It shows what it heard.
+To set it up without the game in the way, open the [menu](Settings.md#voice-and-microphone) open **Voice and microphone** and find **Talking to Pip**. Pick your microphone, press **Test my microphone** and say something. It shows what it heard.
 
 ## Big builds
 
@@ -29,7 +29,7 @@ With **Ask before big builds** on, Pip first shows where a big build would go. *
 
 ## Pip's voice
 
-**Pip talks out loud** switches the voice on and off. Under **Pip's voice** you choose the voice, its speed (0.7 to 1.4) and how high it is (0.7 to 1.6). **Try it** lets you hear it.
+In the menu, under **Voice and microphone**, **Pip talks out loud** switches the voice on and off. Under **Pip's voice** you choose the voice, its speed (0.7 to 1.4) and how high it is (0.7 to 1.6). **Try it** lets you hear it.
 
 ## Talking to other players
 

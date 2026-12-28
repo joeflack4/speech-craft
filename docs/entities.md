@@ -190,7 +190,7 @@ A plan is one `WorldObject` with a recipe of type `plan`. Its parts and ground a
 - `registerEntityModel(kind, (entity) => ({ object, update?, dispose? }))`: feet at the origin, facing -z. Make new materials for each one, because they flash red when hit (`MeshLambertMaterial` only). Kinds without a model are drawn as a purple box. Plain boxes, and shapes marked `userData.shared`, are drawn together (`batch.ts`): move, hide and recolour them as you like, but make the whole model at the start, and keep within 2 blocks or so of its middle.
 - `registerClientFeature({ id, entered, frame, settingsChanged, vitalsChanged, died, respawned, message, editing, edited, pipDid, key, mouse })`: `message` sees each server message and `editing` your own edit before the world changes. `key` and `mouse` can return true to replace the usual action, such as breaking a block.
 - `registerServerMessage(name, handler)` and `registerWorldEvent(name, { start(game, payload, elapsed), stop })`.
-- `registerMenuSection({ id, title, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. An `order` below 0 puts a section at the top of the menu. They are drawn again when settings change.
+- `registerMenuSection({ id, title, group, order, render(root, game) })` and `registerDeveloperSection(...)`, a sub-section of Developer. `group` is the folded part of the menu it goes in: `friends`, `play` (raid and tutorial), `world` (the default), `pip`, `voice`, `parents`, `developer`, or `top`, which is always in view (keep that one short). `order` sorts within the group. `unfoldGroup(root)` opens the group for something going on right now. The groups are in `index.html`; one with nothing to show is hidden. They are drawn again when settings change.
 - Controls from `menu.ts`: `numberControl`, `toggleControl`, `choiceControl`, `buttonControl`, `rowOf`, `note`, and `settingControls(game, feature)`, which makes controls for everything in `registerFeatureSettings`.
 
 The client's `game` object has `worldId`, `menuOpen`, `closeMenu`, `me`, `player`, `world`, `scene`, `settings`, `entities`, `heldBlock`, `dayTime`, `mod`, `options`, `changeSettings`, `send`, `tell`, `edit`, `hint` and `log`, and:
@@ -277,5 +277,5 @@ The tutorial's tasks are in `packages/client/src/tutorial-steps.ts`. Each one wa
 - Health and hunger are only saved in survival.
 - Any player, guests too, can change settings and use Developer (#37).
 - Players' positions come from their own game, so falls are measured from what that game says.
-- The Music and Play with friends parts of the menu are still plain HTML, above the registered sections.
+- The Music, Sounds and Play with friends parts of the menu, and the Picture group, are still plain HTML.
 - When messages or blocks change, raise `PROTOCOL` in `packages/shared/src/protocol.ts`.

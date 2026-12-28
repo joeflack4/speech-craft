@@ -60,6 +60,12 @@ export function rowOf(...items: HTMLElement[]): HTMLElement {
 
 export const note = (text: string): HTMLElement => make('p', text, 'note');
 
+/** Unfolds the group of the menu that `el` is in, for something that is going on right now. */
+export function unfoldGroup(el: Element): void {
+  const group = el.closest<HTMLDetailsElement>('details.group');
+  if (group) group.open = true;
+}
+
 /** A paragraph for an info box. Words between ** are bold. */
 export function para(text: string): HTMLElement {
   const p = make('p');
@@ -156,7 +162,7 @@ registerMenuSection({
 
 const openDetails = new Set<string>();
 registerMenuSection({
-  id: 'developer', title: 'Developer', order: 100, host: true,
+  id: 'developer', title: 'Developer', group: 'developer', host: true,
   render(root, game) {
     for (const section of sorted(developerSections)) {
       const box = make('details');
@@ -176,15 +182,18 @@ registerDeveloperSection({
   },
 });
 
-export function drawMenuSections(top: HTMLElement, rest: HTMLElement, game: ClientGame): void {
-  const draw = (section: MenuSection) => {
-    const box = make('fieldset');
-    box.id = `section-${section.id}`;
-    box.append(make('legend', section.title));
-    try { section.render(box, game); } catch (err) { console.error(`menu section ${section.id} failed:`, err); }
-    return box;
-  };
+/** Fills each place in the menu's groups with the sections that belong there. */
+export function drawMenuSections(menu: HTMLElement, game: ClientGame): void {
   const all = sorted(menuSections).filter((s) => !s.host || game.host);
-  top.replaceChildren(...all.filter((s) => (s.order ?? 10) < 0).map(draw));
-  rest.replaceChildren(...all.filter((s) => (s.order ?? 10) >= 0).map(draw));
+  for (const place of menu.querySelectorAll<HTMLElement>('[data-sections]')) {
+    place.replaceChildren();
+    for (const section of all.filter((s) => (s.group ?? 'world') === place.dataset.sections)) {
+      const box = make('fieldset');
+      box.id = `section-${section.id}`;
+      box.append(make('legend', section.title));
+      // In place first, so that it can unfold its group.
+      place.append(box);
+      try { section.render(box, game); } catch (err) { console.error(`menu section ${section.id} failed:`, err); }
+    }
+  }
 }
