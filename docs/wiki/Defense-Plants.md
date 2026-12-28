@@ -20,7 +20,7 @@ Every plant is made by hand, in your [bag](Bag-And-Stations.md#bag). No [workben
 ## Switch the mod on
 
 1. Press **Esc**.
-2. Go down to **Mods**.
+2. Open **This world** and go down to **Mods**.
 3. Tick **Defense plants**. The round **i** beside it opens a short guide with the recipes.
 
 ![The Mods section of the menu with the box Defense plants ticked](images/mods-menu.jpg)
@@ -285,7 +285,7 @@ The person who runs the game finds these under **Developer > Defense plants** in
 
 ## Switching the mod off
 
-Untick it under **Mods**. The plants go to sleep where they stand: they turn grey, stop growing and fighting, and nothing can hurt them. The recipes and the items are hidden. Nothing is lost: tick the box again and they wake up.
+Untick it under **This world > Mods**. The plants go to sleep where they stand: they turn grey, stop growing and fighting, and nothing can hurt them. The recipes and the items are hidden. Nothing is lost: tick the box again and they wake up.
 
 ## When something seems wrong
 

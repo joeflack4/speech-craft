@@ -23,9 +23,12 @@ Speech Craft is a sandbox game made of blocks. You dig, build, craft and explore
 
 These pages describe the newest version of the game. The web version at [jf4.dev/speech-craft](https://jf4.dev/speech-craft) gets it first, and the Windows app follows with the [next release](https://github.com/joeflack4/speech-craft/releases/latest).
 
-New since version 0.12.0:
+New in version 0.13.0:
 
 - The Windows app and the web version play together in the same [online worlds](Playing-With-Friends.md#online-worlds)
+- The list of all blocks in creative is in groups and has a [search](Blocks.md#the-list-in-creative)
+- [Friendly fire](Playing-With-Friends.md#friendly-fire): players can hurt each other in survival, with a switch to turn it off
+- The [menu](Settings.md) is in groups, with Back to game at the top
 
 New in version 0.12.0:
 
