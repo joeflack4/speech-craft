@@ -117,9 +117,14 @@ async function openKeys({ file, safeStorage, environment, env }) {
   return { env: started, status, set, remove };
 }
 
-/** The same encryption for what the game server keeps for the online worlds. None where this computer can't encrypt. */
-async function secretBox(safeStorage) {
-  try { if (!await safeStorage.isAsyncEncryptionAvailable()) return undefined; } catch { return undefined; }
+/**
+ * The same encryption for what the game server keeps for the online worlds. Where this computer can't encrypt, the
+ * installed app keeps it in memory only; run from source, it is written down as it is.
+ */
+async function secretBox(safeStorage, packaged) {
+  let available = false;
+  try { available = await safeStorage.isAsyncEncryptionAvailable(); } catch { /* then it can't */ }
+  if (!available) return packaged ? 'memory' : undefined;
   return {
     seal: async (text) => (await safeStorage.encryptStringAsync(text)).toString('base64'),
     open: async (sealed) => (await safeStorage.decryptStringAsync(Buffer.from(sealed, 'base64'))).result,

@@ -230,12 +230,15 @@ describe('desktop wiring', () => {
 });
 
 describe('what is kept for the online worlds', () => {
-  it('is encrypted the same way, or not by the app where the computer cannot', async () => {
-    const box = await secretBox(safe());
+  it('is encrypted the same way; where the computer cannot, only a game run from source writes it down', async () => {
+    const box = await secretBox(safe(), true);
     const sealed = await box!.seal('{"code":"MADEUPCODE"}');
     expect(sealed).not.toContain('MADEUPCODE');
     expect(await box!.open(sealed)).toBe('{"code":"MADEUPCODE"}');
-    expect(await secretBox(safe(false))).toBeUndefined();
-    expect(await secretBox({ isAsyncEncryptionAvailable: () => { throw new Error('not here'); } } as never)).toBeUndefined();
+    const broken = { isAsyncEncryptionAvailable: () => { throw new Error('not here'); } } as never;
+    for (const none of [safe(false), broken]) {
+      expect(await secretBox(none, true)).toBe('memory');
+      expect(await secretBox(none, false)).toBeUndefined();
+    }
   });
 });

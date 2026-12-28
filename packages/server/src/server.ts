@@ -44,8 +44,8 @@ export interface ServerOptions {
   resumeMs?: number;
   /** What a hosted version wants to hear about: players, saves, those turned away. Each is cheap and never throws. */
   hosting?: HostingHooks;
-  /** Encrypts what is kept for the online worlds. */
-  secretBox?: SecretBox;
+  /** Encrypts what is kept for the online worlds. 'memory': it is not kept at all. Neither: it is kept as it is. */
+  secretBox?: SecretBox | 'memory';
 }
 
 export async function startServer(options: ServerOptions = {}) {

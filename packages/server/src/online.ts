@@ -3,9 +3,9 @@
  * It goes to one fixed address and asks a few fixed things. The invite code and the mark that says whose worlds are whose
  * stay here: they are never in an answer to the page, in a log or in an error.
  */
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
-import { dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import express, { type Express, type Request } from 'express';
 import WebSocket from 'ws';
 import { PROTOCOL, type DeletedWorld, type OnlineList, type OnlineState, type WorldInfo } from '@speech-craft/shared';
@@ -20,6 +20,8 @@ const ADDRESS = 'https://speech-craft-358109219573.us-central1.run.app';
 const WAKE_MS = 45_000;
 /** Less than the page waits for one try at coming back (`TRY_MS` in net.ts), so that tries never overlap. */
 const JOIN_MS = 8000;
+/** The deleted worlds are asked for once it is awake, and the others don't wait for them. */
+const DELETED_MS = 3000;
 const MOST_BYTES = 128 * 1024;
 const MOST_WORLDS = 300;
 const BEAT_MS = 4000;
@@ -33,6 +35,7 @@ export const SAY = {
   old: 'The online game has a newer version. Get the update.',
   updating: 'The online game is being updated. Try again in a little while.',
   gone: 'That world is not here any more.',
+  kept: "The code couldn't be removed from this computer. Try again.",
 };
 
 /** Where the web version is. Another address has to be a plain https one, or this computer, for tests. */
@@ -45,7 +48,7 @@ export function onlineAddress(env: NodeJS.ProcessEnv = process.env): string {
   return url.origin;
 }
 
-/** Encrypts for this user of the computer. The app has one; without it the file is only closed to other users. */
+/** Encrypts for this user of the computer. */
 export interface SecretBox { seal(text: string): Promise<string>; open(sealed: string): Promise<string> }
 
 interface Kept { code?: string; me?: string }
@@ -80,10 +83,17 @@ const readDeleted = (from: unknown): DeletedWorld => {
   return { id, name, deletedAt: count(field(from, 'deletedAt')) };
 };
 
-export interface OnlineOptions { address: string; file: string; parents: Parents; box?: SecretBox }
+/** `box`: 'memory' writes nothing down. Without any, as when run from source, the file is only closed to other users. */
+export interface OnlineOptions { address: string; file: string; parents: Parents; box?: SecretBox | 'memory' }
+/** What a file that can't be opened is called once another takes its place. */
+const ASIDE = '.unreadable-';
 
 export class Online {
   private kept: Kept = {};
+  /** The file is encrypted and couldn't be opened this time: it may still hold the mark that somebody's worlds are known by. */
+  private shut = false;
+  /** One write at a time, in the order they were asked for. */
+  private writing: Promise<void> = Promise.resolve();
   /** How long the online game takes to answer, while somebody plays there. */
   private delay: number | null = null;
 
@@ -93,7 +103,12 @@ export class Online {
     const online = new Online(options);
     try {
       const saved = JSON.parse(readFileSync(options.file, 'utf8'));
-      const kept = typeof saved?.sealed === 'string' ? JSON.parse(await options.box!.open(saved.sealed)) : saved;
+      let kept = saved;
+      if (typeof saved?.sealed === 'string') {
+        online.shut = true;
+        kept = JSON.parse(await (options.box as SecretBox).open(saved.sealed));
+        online.shut = false;
+      }
       online.kept = { ...(CODE.test(kept?.code) ? { code: kept.code } : {}), ...(MARK.test(kept?.me) ? { me: kept.me } : {}) };
     } catch { /* None yet, or one that can't be read: the code is asked for again. */ }
     return online;
@@ -102,24 +117,62 @@ export class Online {
   /** What the page may know. Contacts nothing. */
   state(): OnlineState { return { joined: !!this.kept.code, allowed: this.options.parents.switches.friends, delay: this.delay }; }
 
-  /** The mark stays when the code goes, so that somebody who comes back finds their own worlds. */
-  forget(): Promise<void> { return this.keep({ me: this.kept.me }); }
+  /**
+   * The mark stays when the code goes, so that somebody who comes back finds their own worlds. If it can't be written
+   * down without the code, the file goes. False: the code is still in it, and still known.
+   */
+  async forget(): Promise<boolean> {
+    // One that is on its way would bring the file back.
+    await this.writing;
+    const before = this.kept;
+    this.kept = { me: before.me };
+    const { file, box } = this.options;
+    try {
+      let written = false;
+      if (box !== 'memory' && !this.shut) written = await this.write().then(() => true, () => false);
+      if (!written) rmSync(file, { force: true });
+      this.shut = false;
+      // Those put aside hold a code too.
+      for (const name of this.aside()) rmSync(join(dirname(file), name), { force: true });
+      return true;
+    } catch {
+      this.kept = before;
+      return false;
+    }
+  }
+
+  private aside(): string[] {
+    const { file } = this.options;
+    try { return readdirSync(dirname(file)).filter((name) => name.startsWith(basename(file) + ASIDE)); } catch { return []; }
+  }
 
   private async keep(next: Kept): Promise<void> {
     this.kept = next;
+    if (this.options.box === 'memory') return;
+    try { await this.write(); } catch { console.error('The invite code of the online game could not be saved.'); }
+  }
+
+  /** Writes down what is known by the time it is this write's turn. */
+  private write(): Promise<void> {
     const { file, box } = this.options;
-    try {
-      const words = JSON.stringify(next);
-      const saved = box ? JSON.stringify({ sealed: await box.seal(words) }) : words;
-      // Another change came while this one was encrypted.
-      if (this.kept !== next) return;
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(`${file}.tmp`, saved, { mode: 0o600 });
-      chmodSync(`${file}.tmp`, 0o600);
-      renameSync(`${file}.tmp`, file);
-    } catch {
-      console.error('The invite code of the online game could not be saved.');
-    }
+    const work = this.writing.then(async () => {
+      const temporary = `${file}.tmp`;
+      try {
+        const words = JSON.stringify(this.kept);
+        const saved = box && box !== 'memory' ? JSON.stringify({ sealed: await box.seal(words) }) : words;
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(temporary, saved, { mode: 0o600 });
+        chmodSync(temporary, 0o600);
+        if (this.shut) renameSync(file, `${file}${ASIDE}${Date.now()}`);
+        this.shut = false;
+        renameSync(temporary, file);
+      } catch (err) {
+        rmSync(temporary, { force: true });
+        throw err;
+      }
+    });
+    this.writing = work.catch(() => {});
+    return work;
   }
 
   private cookies(): string {
@@ -128,12 +181,12 @@ export class Online {
   }
 
   /** The only way out over HTTP. `path` is one of those written in this file. */
-  private async ask(method: string, path: string, body?: object): Promise<Answer & { code?: string }> {
+  private async ask(method: string, path: string, body?: object, wait = WAKE_MS): Promise<Answer & { code?: string }> {
     let res: Response;
     let words = '';
     try {
       res = await fetch(this.options.address + path, {
-        method, redirect: 'manual', signal: AbortSignal.timeout(WAKE_MS),
+        method, redirect: 'manual', signal: AbortSignal.timeout(wait),
         headers: { Cookie: this.cookies(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
@@ -181,8 +234,12 @@ export class Online {
     if (needsCode) return { status: 401, body: { message: SAY.changed } };
     const worlds = await this.ask('GET', '/api/worlds');
     if (!Online.ok(worlds)) return Online.said(worlds);
-    const deleted = await this.ask('GET', '/api/deleted-worlds');
-    return { status: 200, body: { worlds: readList(worlds.body, readWorld), deleted: Online.ok(deleted) ? readList(deleted.body, readDeleted) : [] } satisfies OnlineList };
+    const list: OnlineList = { worlds: readList(worlds.body, readWorld), deleted: [] };
+    try {
+      const deleted = await this.ask('GET', '/api/deleted-worlds', undefined, DELETED_MS);
+      if (Online.ok(deleted)) list.deleted = readList(deleted.body, readDeleted);
+    } catch { /* The worlds are worth showing without them. */ }
+    return { status: 200, body: list };
   }
 
   /** `world`: the answer is one. */
@@ -253,7 +310,7 @@ export function onlineRoutes(app: Express, online: Online, isOwner: (req: Incomi
 
   app.get('/api/online', (_req, res) => { res.json(online.state()); });
   app.post('/api/online/code', ask((req) => online.enter(text(req.body?.code, 60)), true));
-  app.delete('/api/online/code', (_req, res) => { void online.forget().then(() => res.json({ ok: true })); });
+  app.delete('/api/online/code', (_req, res) => { void online.forget().then((gone) => { if (gone) res.json({ ok: true }); else res.status(500).json({ message: SAY.kept }); }); });
   app.get('/api/online/worlds', ask(() => online.list()));
   app.post('/api/online/worlds', ask(({ body }) => online.change('POST', '/api/worlds', {
     name: text(body?.name, 100), by: text(body?.by, 100), mode: body?.mode === 'survival' ? 'survival' : 'creative', keepBag: body?.keepBag !== false,

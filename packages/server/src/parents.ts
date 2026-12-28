@@ -17,6 +17,8 @@ export class Parents {
   readonly #file: string;
   switches: Switches;
   agreed: HelperAnswer | undefined;
+  /** Ends each visit to a game elsewhere that is going on. For when "Playing with friends" is switched off. */
+  readonly visits = new Set<() => void>();
 
   constructor(dataDir: string) {
     this.#file = join(dataDir, 'parents.json');
@@ -103,9 +105,11 @@ export class VisitFilter {
   /** Null: not for our page. */
   in(raw: string): string | null {
     const { helper, chat } = this.parents.switches;
-    if (this.me.id && helper && chat) return raw;
     let msg;
     try { msg = JSON.parse(raw) as ServerMessage; } catch { return null; }
+    // It comes from another computer, so it can be anything.
+    if (typeof msg?.type !== 'string') return null;
+    if (this.me.id && helper && chat) return raw;
     if (msg.type === 'welcome') this.me = { id: msg.id, name: msg.name };
     if (msg.type === 'welcome' || msg.type === 'safety') return JSON.stringify({ ...msg, safety: this.held(msg.safety) });
     if (chat) return raw;
@@ -115,8 +119,9 @@ export class VisitFilter {
     return raw;
   }
 
-  private held(safety: Safety): Safety {
+  private held(safety: Partial<Safety> | null | undefined): Safety {
     const { helper, chat } = this.parents.switches;
-    return { online: helper ? safety.online : [], chat: chat && safety.chat };
+    const online = helper && Array.isArray(safety?.online) ? safety.online.filter((name) => typeof name === 'string') : [];
+    return { online, chat: chat && safety?.chat === true };
   }
 }

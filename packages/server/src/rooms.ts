@@ -59,7 +59,7 @@ export interface Room {
 /** How long one whose connection is ended has to go. */
 export const TURNED_AWAY_MS = 1000;
 /** Somebody this far behind on what was sent to them is let go. */
-const MAX_WAITING = 128 * 1024 * 1024;
+export const MAX_WAITING = 128 * 1024 * 1024;
 const NOT_SAVED = "I can't save your world just now. Keep the game open, and ask a grown-up to check that the computer has room.";
 const SAVED_AGAIN = 'Your world is saved again.';
 

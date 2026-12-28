@@ -31,6 +31,7 @@ import { Player } from './player';
 import { Remotes, people } from './remote';
 import { askAgain, me, newServer, whoAmI } from './me';
 import { ForParents } from './parents';
+import { tabSession } from './session';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
 import { initSounds, setListening } from './sounds';
@@ -774,15 +775,6 @@ const handlers: Handlers = {
   },
 };
 
-/** A random id for this tab, so Pip still knows what "it" is after a reconnect. */
-function tabSession(): string {
-  const key = 'speech-craft-session';
-  let id = sessionStorage.getItem(key);
-  // getRandomValues, unlike randomUUID, also works over plain http on a home network.
-  if (!id) sessionStorage.setItem(key, (id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')));
-  return id;
-}
-
 /** The code we joined a friend with, or '' in our own world. */
 let friendCode = '';
 /** In a world of the web version, through the app's own server. */
@@ -812,7 +804,7 @@ const net = new Net({
     });
   },
   closed({ wasIn, refusal }) {
-    if (friendCode && joined) {
+    if (friendCode && joined && !refusal) {
       sessionStorage.setItem(GOODBYE, "Your friend's game has closed.");
       location.reload();
       return;
@@ -847,7 +839,7 @@ const myself = () => ({ name: characters.current.name, look: writeLook(character
 
 function connect(): void {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${friendCode ? `/join?code=${encodeURIComponent(friendCode)}` : online ? '/online' : '/ws'}`;
-  net.connect(url, () => ({ type: 'hello', ...myself(), session: tabSession(), world: wantedWorld || title.world, v: PROTOCOL }));
+  net.connect(url, () => ({ type: 'hello', ...myself(), session: tabSession(friendCode ? 'friend' : online ? 'online' : 'here'), world: wantedWorld || title.world, v: PROTOCOL }));
 }
 
 /** Leaves the title screen for the picked world, or for a friend's, or for an online one. */

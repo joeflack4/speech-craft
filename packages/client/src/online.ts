@@ -136,7 +136,10 @@ export class OnlineWorlds {
       return;
     }
     this.leave.textContent = 'Forget the code';
-    try { if (!(await fetch(`${ONLINE_API}/code`, { method: 'DELETE' })).ok) return; } catch { return; }
+    try {
+      const res = await fetch(`${ONLINE_API}/code`, { method: 'DELETE' });
+      if (!res.ok) { this.problem = (await res.json()).message; this.draw(); return; }
+    } catch { return; }
     this.joined = false;
     this.worlds = [];
     this.deleted = [];

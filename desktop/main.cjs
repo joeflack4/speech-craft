@@ -34,7 +34,7 @@ async function main() {
     clientDir: path.join(__dirname, 'build', 'client'),
     dataDir: path.join(app.getPath('userData'), 'world'),
     env: keys.env,
-    secretBox: await secretBox(safeStorage),
+    secretBox: await secretBox(safeStorage, app.isPackaged),
   });
   const origin = `http://127.0.0.1:${server.port}`;
   const ours = (url) => typeof url === 'string' && (url === origin || url.startsWith(origin + '/'));

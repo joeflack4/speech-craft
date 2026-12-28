@@ -1,13 +1,17 @@
 /** The app's way to the web version's worlds: what it asks, what it keeps to itself, and playing there together. */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
 import { createServer, request, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect, createServer as createWire, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 import { B, FRIENDLY_FIRE, PROTOCOL, digSeconds, type OnlineList } from '@speech-craft/shared';
 import { Bot, enterCode, type BotOptions } from '../../bot/src/bot';
+import { pass } from '../src/friends';
+import { Parents } from '../src/parents';
+import { MAX_WAITING } from '../src/rooms';
 import { SAY, onlineAddress } from '../src/online';
 import { startServer, type ServerOptions } from '../src/server';
 import { FULL_WORDS } from '../src/settings';
@@ -144,6 +148,86 @@ describe('the invite code', () => {
     expect((await call(odd.port, 'GET', '/api/online')).body.joined).toBe(false);
   });
 
+  const box = { seal: async (text: string) => Buffer.from(text).reverse().toString('base64'), open: async (sealed: string) => Buffer.from(sealed, 'base64').reverse().toString() };
+  const joinedAt = async (port: number) => (await call(port, 'GET', '/api/online')).body.joined;
+
+  it('forgotten is forgotten, also when the file cannot be written; and it is said when even that fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const far = await fake();
+    let full = false;
+    const failing = { ...box, seal: async (text: string) => { if (full) throw new Error('no room'); return box.seal(text); } };
+    const first = await startLocal(far.url, { secretBox: failing });
+    const file = join(first.dataDir, 'online.json');
+    await enter(first.port);
+    full = true;
+    expect((await call(first.port, 'DELETE', '/api/online/code')).status).toBe(200);
+    expect(existsSync(file)).toBe(false);
+    await first.close();
+    full = false;
+    const second = await startLocal(far.url, { secretBox: failing, dataDir: first.dataDir });
+    expect(await joinedAt(second.port)).toBe(false);
+
+    await enter(second.port);
+    // Something in the file's place that can be neither replaced nor removed.
+    rmSync(file);
+    mkdirSync(join(file, 'in the way'), { recursive: true });
+    expect(await call(second.port, 'DELETE', '/api/online/code')).toMatchObject({ status: 500, body: { message: SAY.kept } });
+    // Still known, so that it can be tried again.
+    expect(await joinedAt(second.port)).toBe(true);
+    rmSync(file, { recursive: true });
+    expect((await call(second.port, 'DELETE', '/api/online/code')).status).toBe(200);
+    expect(await joinedAt(second.port)).toBe(false);
+  });
+
+  it('a start without encryption leaves the encrypted file and its mark: in the app all is in memory, from source it is put aside', async () => {
+    const far = await fake();
+    const first = await startLocal(far.url, { secretBox: box });
+    await enter(first.port);
+    await call(first.port, 'GET', '/api/online/worlds');
+    await first.close();
+    const { dataDir } = first;
+    const file = join(dataDir, 'online.json');
+    const sealed = readFileSync(file, 'utf8');
+    const ours = () => readdirSync(dataDir).filter((name) => name.startsWith('online.json'));
+
+    const app = await startLocal(far.url, { secretBox: 'memory', dataDir });
+    expect(await joinedAt(app.port)).toBe(false);
+    await enter(app.port);
+    expect((await call(app.port, 'GET', '/api/online/worlds')).status).toBe(200);
+    await app.close();
+    expect(ours()).toEqual(['online.json']);
+    expect(readFileSync(file, 'utf8')).toBe(sealed);
+    // Encryption is back, and so are the code and the mark.
+    const later = await startLocal(far.url, { secretBox: box, dataDir });
+    far.asked.length = 0;
+    await call(later.port, 'GET', '/api/online/worlds');
+    expect(far.asked[0].cookie).toBe(`speech-craft-code=${KEPT}; speech-craft-me=${MARK}`);
+    await later.close();
+
+    const source = await startLocal(far.url, { dataDir });
+    await enter(source.port);
+    expect(ours()).toHaveLength(2);
+    expect(readFileSync(join(dataDir, ours().find((name) => name !== 'online.json')!), 'utf8')).toBe(sealed);
+    expect(JSON.parse(readFileSync(file, 'utf8')).code).toBe(KEPT);
+    // No copy of the code outlives "Forget the code".
+    await call(source.port, 'DELETE', '/api/online/code');
+    expect(ours()).toEqual(['online.json']);
+    expect(readFileSync(file, 'utf8')).not.toContain(KEPT);
+  });
+
+  it('in memory only, it is not written down at all, and forgetting removes what an earlier start wrote', async () => {
+    const far = await fake();
+    const first = await startLocal(far.url, { secretBox: box });
+    await enter(first.port);
+    await first.close();
+    const app = await startLocal(far.url, { secretBox: 'memory', dataDir: first.dataDir });
+    await enter(app.port);
+    await call(app.port, 'DELETE', '/api/online/code');
+    expect(existsSync(join(first.dataDir, 'online.json'))).toBe(false);
+    await enter(app.port);
+    expect(existsSync(join(first.dataDir, 'online.json'))).toBe(false);
+  });
+
   it('a wrong one is said to be wrong, too many mean waiting, and neither is kept', async () => {
     const far = await startHosted();
     const { port, dataDir } = await startLocal(far.url);
@@ -268,6 +352,19 @@ describe('what it asks and what it believes', () => {
     expect((await call(port, 'GET', '/api/worlds')).status).toBe(200);
   });
 
+  it('a bad or slow list of deleted worlds does not cost the others', async () => {
+    let answer: (res: ServerResponse) => void = () => {};
+    const far = await fake({ 'GET /api/deleted-worlds': (_req, res) => answer(res) });
+    const { port } = await startLocal(far.url);
+    await enter(port);
+    for (const how of [(res: ServerResponse) => far.json(res, [{ id: 'x' }]), (res: ServerResponse) => { res.writeHead(500).end('oh'); }, () => { /* never */ }]) {
+      answer = how;
+      const from = Date.now();
+      expect(await call(port, 'GET', '/api/online/worlds')).toMatchObject({ status: 200, body: { worlds: [{ id: 'main' }], deleted: [] } });
+      expect(Date.now() - from).toBeLessThan(10_000);
+    }
+  });
+
   it('secrets are never in an answer to the page, or in the log', async () => {
     const logged: string[] = [];
     for (const kind of ['log', 'error', 'warn', 'info'] as const) vi.spyOn(console, kind).mockImplementation((...words) => { logged.push(words.map(String).join(' ')); });
@@ -289,6 +386,101 @@ describe('what it asks and what it believes', () => {
       expect(heard.join('\n')).not.toContain(secret);
       expect(logged.join('\n')).not.toContain(secret);
     }
+  });
+});
+
+describe('a far game that misbehaves', () => {
+  /** The far side of a WebSocket, as the test wants it. */
+  async function farGame(onHello: (ws: WebSocket) => void) {
+    const far = await fake();
+    const wss = new WebSocketServer({ server: far.http });
+    ends.push(() => { for (const ws of wss.clients) ws.terminate(); wss.close(); });
+    const heard: string[] = [];
+    wss.on('connection', (ws) => ws.on('message', (data) => { heard.push(data.toString()); if (heard.length === 1) onHello(ws); }));
+    const { port } = await startLocal(far.url);
+    await enter(port);
+    return { port, heard };
+  }
+  /** Those whose visit is still held to a switch, which is when their messages are looked into. */
+  const odd = ['null', '7', '"x"', '[]', '{}', '{"type":5}', 'not JSON', '{"type":"safety"}', '{"type":"safety","safety":null}', '{"type":"safety","safety":{"online":"x","chat":1}}', '{"type":"welcome"}', '{"type":"welcome","safety":7}', '{"type":"chat"}', '{"type":"agent_event","stage":"result"}'];
+
+  it.each([true, false])('odd messages do not stop this server, and only objects with a type reach the page (chat %s)', async (chat) => {
+    const { port, heard } = await farGame((ws) => { for (const raw of [...odd, ...odd]) ws.send(raw); ws.send('{"type":"time","time":0.5}'); });
+    await call(port, 'PUT', '/api/parents', { chat });
+    const page = await Bot.connect(port, { path: '/online' }).catch(() => null);
+    // The bot reads a welcome as a page does, so listen underneath.
+    page!.ws.removeAllListeners('message');
+    const got: any[] = [];
+    page!.ws.on('message', (data) => got.push(JSON.parse(data.toString())));
+    await vi.waitFor(() => expect(got.some((m) => m?.type === 'time')).toBe(true), { timeout: 5000 });
+    expect(heard).toHaveLength(1);
+    for (const msg of got) expect(typeof msg?.type).toBe('string');
+    for (const msg of got.filter((m) => m.type === 'safety')) expect(msg.safety).toEqual({ online: [], chat: false });
+    expect((await call(port, 'GET', '/api/worlds')).status).toBe(200);
+  });
+
+  it('"Playing with friends" off ends the visit at once, though the far game never says a word', async () => {
+    const { port, heard } = await farGame(() => {});
+    const page = await Bot.connect(port, { path: '/online' });
+    await vi.waitFor(() => expect(heard).toHaveLength(1));
+    const from = Date.now();
+    const closed = new Promise<string>((done) => page.ws.once('close', (_code, why) => done(why.toString())));
+    await call(port, 'PUT', '/api/parents', { friends: false });
+    page.chat('is anybody there');
+    expect((await page.next('error')).message).toMatch(/switched off/);
+    // Final: the page must not come back by itself.
+    expect(await closed).toBe('gone');
+    expect(Date.now() - from).toBeLessThan(2000);
+    await sleep(100);
+    expect(heard).toHaveLength(1);
+  });
+
+  /** Both ends made up, to see what `pass` does between them. */
+  function between() {
+    const end = () => Object.assign(new EventEmitter(), {
+      OPEN: 1, readyState: 1, bufferedAmount: 0, sent: [] as string[], closed: [] as unknown[],
+      send(this: { sent: string[] }, text: string) { this.sent.push(text); },
+      close(this: { closed: unknown[]; readyState: number }, ...how: unknown[]) { this.closed.push(how); this.readyState = 2; },
+      terminate: vi.fn(),
+    });
+    const [page, there] = [end(), end()];
+    const parents = new Parents(folder());
+    pass(page as unknown as WebSocket, there as unknown as WebSocket, parents, { unreachable: () => undefined });
+    there.emit('open');
+    return { page, there, parents };
+  }
+
+  it('the page itself is held to the switch, in a visit to a friend too, and nothing it says goes out', () => {
+    const { page, there, parents } = between();
+    page.emit('message', '{"type":"chat","text":"a"}');
+    expect(there.sent).toHaveLength(1);
+    parents.switches = { ...parents.switches, friends: false };
+    page.emit('message', '{"type":"chat","text":"b"}');
+    expect(there.sent).toHaveLength(1);
+    expect(page.closed).toEqual([[1008, 'gone']]);
+    expect(there.closed).toHaveLength(1);
+    page.emit('close', 1008);
+    expect(parents.visits.size).toBe(0);
+  });
+
+  it('a message that cannot be handled ends the visit, and no more', () => {
+    const { page, there } = between();
+    there.emit('message', { toString() { throw new Error('too long'); } });
+    expect(page.sent.map((text) => JSON.parse(text).type)).toEqual(['error']);
+    expect(page.closed).toEqual([[1008, 'gone']]);
+    there.emit('message', '{"type":"time","time":0.5}');
+    expect(page.sent).toHaveLength(1);
+  });
+
+  it('a page that does not keep up is let go before too much waits for it', () => {
+    const { page, there } = between();
+    page.bufferedAmount = MAX_WAITING;
+    there.emit('message', '{"type":"time","time":0.5}');
+    expect(page.sent).toHaveLength(1);
+    page.bufferedAmount = MAX_WAITING + 1;
+    there.emit('message', '{"type":"time","time":0.5}');
+    expect(page.sent).toHaveLength(1);
+    expect(page.terminate).toHaveBeenCalled();
   });
 });
 

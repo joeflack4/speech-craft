@@ -151,7 +151,10 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
       rooms.broadcast(room, { type: 'safety', safety: pip.safety() });
       if (!parents.switches.friends) for (const p of room.players.values()) if (p.away) turnAway(p.ws, OFF.friendsHere);
     }
-    if (!parents.switches.friends) party.uninvite();
+    if (!parents.switches.friends) {
+      party.uninvite();
+      for (const end of [...parents.visits]) end();
+    }
     pip.tell();
   });
   app.post('/api/friends', express.json({ limit: '2kb' }), async (req, res) => {

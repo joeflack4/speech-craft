@@ -9,6 +9,7 @@ import WebSocket from 'ws';
 import type { InviteCode, ServerMessage } from '@speech-craft/shared';
 import { PROTOCOL } from '@speech-craft/shared';
 import { OFF, VisitFilter, type Parents } from './parents';
+import { MAX_WAITING, TURNED_AWAY_MS } from './rooms';
 
 /** The code has room for four ports. The first free one is used. */
 export const FRIEND_PORTS = [38420, 38421, 38422, 38423];
@@ -74,14 +75,15 @@ const SAY = {
   code: "That code isn't right. Check it with your friend.",
   old: 'That code is not right any more. Ask your friend for a new one.',
   version: 'You and your friend need the same version of Speech Craft.',
+  odd: "The other game sent something this one can't read, so your visit has ended.",
   unreachable: "Couldn't reach your friend's game. Check that you are both on the same Wi-Fi, and that your friend's game is open and allowed through the firewall.",
 };
 
-/** Tells our page why not, and ends it. */
-export function refuse(page: WebSocket, message: string): void {
+/** Tells our page why not, and ends it. `gone`: it was in, and must not come back by itself. */
+export function refuse(page: WebSocket, message: string, reason: 'refused' | 'gone' = 'refused'): void {
   if (page.readyState !== page.OPEN) return;
   page.send(JSON.stringify({ type: 'error', message } satisfies ServerMessage));
-  page.close(1008, 'refused');
+  page.close(1008, reason);
 }
 
 /** How the two kinds of visit differ. */
@@ -102,11 +104,24 @@ export function pass(page: WebSocket, there: WebSocket, parents: Parents, { unre
   const filter = new VisitFilter(parents);
   const waiting: string[] = [];
   let open = false;
-  let ending = false;
+  /** Nothing is passed on any more, either way. */
+  let over = false;
   const cut = (reason: string) => page.close(1000, reason);
   const fail = (status?: number) => { const why = unreachable(status); if (why) refuse(page, why); else cut('away'); };
+  /** Ends it from here. Neither side is waited for longer than a moment. */
+  const end = (why: string) => {
+    if (over) return;
+    over = true;
+    refuse(page, why, 'gone');
+    if (open) there.close(); else there.terminate();
+    setTimeout(() => { page.terminate(); there.terminate(); }, TURNED_AWAY_MS).unref();
+  };
+  const off = () => end(OFF.friends);
+  parents.visits.add(off);
   page.on('error', () => page.terminate());
   page.on('message', (data) => {
+    if (over) return;
+    if (!parents.switches.friends) { off(); return; }
     const { send, answer } = filter.out(data.toString());
     if (answer) page.send(JSON.stringify(answer));
     if (send === undefined) return;
@@ -114,22 +129,25 @@ export function pass(page: WebSocket, there: WebSocket, parents: Parents, { unre
     else if (waiting.length < 20) waiting.push(send);
   });
   // 1006: the page never said goodbye.
-  page.on('close', (code) => { if (open && !(resumes && code === 1006)) there.close(); else there.terminate(); });
+  page.on('close', (code) => { parents.visits.delete(off); if (open && !(resumes && code === 1006)) there.close(); else there.terminate(); });
   there.on('open', () => { open = true; for (const m of waiting.splice(0)) there.send(m); });
   there.on('message', (data) => {
-    if (page.readyState !== page.OPEN || ending) return;
-    // Switched off during the visit.
-    if (!parents.switches.friends) { refuse(page, OFF.friends); return; }
-    const raw = data.toString();
-    const end = ends?.(raw);
-    if (end) { ending = true; void end.then((why) => refuse(page, why)); return; }
-    const kept = filter.in(raw);
-    if (kept !== null) page.send(kept);
+    if (page.readyState !== page.OPEN || over) return;
+    if (!parents.switches.friends) { off(); return; }
+    // Too far behind on what was sent to it, as in `Rooms.send`.
+    if (page.bufferedAmount > MAX_WAITING) { page.terminate(); return; }
+    try {
+      const raw = data.toString();
+      const last = ends?.(raw);
+      if (last) { over = true; void last.then((why) => refuse(page, why)); return; }
+      const kept = filter.in(raw);
+      if (kept !== null) page.send(kept);
+    } catch { end(SAY.odd); }
   });
   there.on('unexpected-response', (req, res) => { req.destroy(); fail(res.statusCode); });
   there.on('error', () => { if (!open) fail(); });
   // 'gone': put out on purpose, so the page must not come back by itself.
-  there.on('close', (_code, reason) => { if (open && !ending) cut(reason.toString() === 'gone' ? 'gone' : 'left'); });
+  there.on('close', (_code, reason) => { if (open && !over) cut(reason.toString() === 'gone' ? 'gone' : 'left'); });
 }
 
 /** Joins a friend's world with their code. */
