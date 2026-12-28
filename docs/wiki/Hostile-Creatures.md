@@ -81,6 +81,17 @@ They appear 16 to 32 blocks from you, out of your sight. The easier ones come mo
 
 A yellow **!** over a creature means it is about to strike. Step back, or hit it: that stops the blow of all but the Grumblestone. See [Weapons](Weapons.md) and [Armour and shield](Armour.md). [Pip](Pips-Gear-And-Health.md) helps too.
 
+**Carry a sword.** Only swords and arrows do their full damage. Another tool does half, a bare hand a third. This is how many full blows each one takes, by day and at night:
+
+| Creature | Wooden sword | Stone sword | Wooden axe | Bare hand |
+| --- | --- | --- | --- | --- |
+| Mossling | 3, at night 4 | 2, at night 3 | 6, at night 8 | 18, at night 24 |
+| Dustnip | 1, at night 2 | 1 | 2, at night 3 | 6, at night 8 |
+| Glumcap | 2, at night 3 | 2, at night 3 | 5, at night 7 | 15, at night 20 |
+| Grumblestone | 6, at night 8 | 5, at night 7 | 15, at night 20 | 45, at night 60 |
+
+A blow is full again 0.7 seconds after the last one. A Wooden sword is 2 Planks and 1 Stick, made in the bag, so make one on your first morning.
+
 ## Staying safe
 
 - **Light:** they don't appear where a lamp or a [torch](Shaped-Blocks.md) shines, about 9 steps round a torch.

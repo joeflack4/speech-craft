@@ -24,7 +24,7 @@ At [jf4.dev/speech-craft](https://jf4.dev/speech-craft) everyone types the same 
 
 ## Friendly fire
 
-In [survival](Survival.md), players can hurt each other: a blow with your hand, a tool or a sword, or an arrow, does the same [harm](Weapons.md) as it would to a creature, knocks the other back, and can take their last [heart](Health-And-Hunger.md). The message then says who did it. Their [armour and shield](Armour.md) help them.
+In [survival](Survival.md), players can hurt each other: a blow with your hand, a tool or a sword, or an arrow, does the same [harm](Weapons.md) as it would to an animal, knocks the other back, and can take their last [heart](Health-And-Hunger.md). The message then says who did it. Their [armour and shield](Armour.md) help them.
 
 - After a hit nobody can be hurt again for half a second. After coming back from [running out of hearts](Beds-And-Dying.md#out-of-hearts), nobody can for 3 seconds. Players can't hurt somebody who has just joined for 3 seconds either, or somebody asleep in bed.
 - Your own arrows never hurt you, and [Pip](Pip.md) never hurts players.

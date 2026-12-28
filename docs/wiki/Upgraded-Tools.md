@@ -39,6 +39,8 @@ Two Glowcaps and a Stick make a Glow Lamp.
 
 ## Damage of every upgraded tool
 
+This is what an animal or another player feels. [Hostile creatures](Hostile-Creatures.md#fighting) feel all of it from a sword, and half of it from the other tools.
+
 | Tool | Plain | +1 | +2 | +3 | +4 |
 | --- | --- | --- | --- | --- | --- |
 | Wooden pickaxe | 1.5 hearts | 1.65 hearts | 1.8 hearts | 1.95 hearts | 2.1 hearts |

@@ -49,6 +49,14 @@ In survival you have to make the map first, from 2 Planks and 1 Stick, and keep 
 
 The game knows your worlds by the browser or app you made them in. Look under **Other players' worlds**, or in **Deleted worlds**.
 
+## Digging takes very long
+
+You need [the right tool](Blocks.md#digging-in-survival) in your hand: an axe for wood, a shovel for dirt and sand, a pickaxe for stone, shears for leaves. Without it a block takes 3 seconds or more.
+
+## My blows hardly hurt a creature
+
+Use a [sword](Weapons.md#swords) or a bow. [Hostile creatures](Hostile-Creatures.md#fighting) feel only half of another tool's blow and a third of a hand's. Wait a moment between two blows.
+
 ## Defense plants do nothing
 
 See [When something seems wrong](Defense-Plants.md#when-something-seems-wrong).

@@ -34,7 +34,7 @@ Raw meat comes from [hunting](Hunting-And-Meat.md).
 
 ## Food from leaves
 
-Digging leaves gives Berries now and then (about 1 in 10), and near a trunk an Apple (about 1 in 17). One in ten leaves gives a [sapling](Farming.md#trees) as well. With [shears](Tools.md) you always get the leaves themselves.
+Digging leaves gives Berries now and then (about 1 in 10), and near a trunk an Apple (about 1 in 17). One in ten leaves gives a [sapling](Farming.md#trees) as well. By hand each block of leaves takes about 3 seconds. [Shears](Tools.md) are much quicker, but give only the leaves themselves.
 
 ## See also
 

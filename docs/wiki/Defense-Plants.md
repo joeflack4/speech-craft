@@ -2,7 +2,7 @@
 
 ![A row of Rootknots and Pinchferns behind a strip of Syrupmoss, with four Breezebells and two Dewcups by a house](images/plant-layout.jpg)
 
-In a hurry? You need **37 Leaves, 5 Wood Logs, 2 Dirt and 2 Cobblestone** for one of every kind, and about five minutes: see [the path](#from-nothing-to-all-six-plants).
+In a hurry? You need **21 Leaves, 8 Wood Logs, 2 Dirt and 2 Cobblestone** for one of every kind, tools included, and 7 to 10 minutes: see [the path](#from-nothing-to-all-six-plants).
 
 ## The six plants
 
@@ -29,20 +29,41 @@ Any player in the world can do this, and it counts for everybody in it. It works
 
 ## From nothing to all six plants
 
-This path was played in a new Survival world, starting with an empty bag. All six kinds stood in the ground at once, 5 minutes and 18 seconds after the world began. Nothing came near until night fell; then one Mossling did, and the wooden pickaxe was enough to beat it.
+This path was played in a new Survival world, starting with an empty bag. All six kinds stood in the ground at once 6 minutes and 46 seconds after the world began. That was without a pause or a wrong turn, so reckon on 8 to 10 minutes the first time.
 
-### Step 1: gather
+Night falls after about four and a half minutes, so the last plants go in after dark. That is no trouble if you have a sword and stay by your garden: see [the first night](#the-first-night).
 
-| Gather | How many | Where |
-| --- | --- | --- |
-| **Leaves** | 37 | The leaves of an **oak**, the round dark green tree in a meadow or a forest. One oak has more than 50 |
-| **Wood Log** | 5 | The trunk of an oak, a pine or a willow |
-| **Dirt** | 2 | Under the grass |
-| **Cobblestone** | 2 | Dig stone with a pickaxe, about 4 blocks down |
+| When, in that game | What was done |
+| --- | --- |
+| 0:31 | 3 Wood Logs by hand, then an axe and a sword |
+| 0:50 | 5 more Wood Logs with the axe |
+| 1:57 | 16 Leaves by hand |
+| 2:09 | First Dewcup planted |
+| 2:41 | Dirt and Cobblestone |
+| 3:45 | Second Dewcup planted |
+| 4:03 | 5 more Leaves |
+| 4:26 | Rootknot planted, and night fell about now |
+| 4:54 | Breezebell |
+| 5:41 | Pinchfern |
+| 6:06 | Syrupmoss |
+| 6:46 | Bangleberry |
 
-Hold the left mouse button on leaves until they break: about 3 seconds each by hand, and a moment with [shears](Tools.md). About 9 in 10 give Leaves. The others give [Berries](Food.md) or an Apple, so reckon on digging 40 to 45. Now and then you get a sapling as well.
+### Step 1: tools first
 
-You need a [pickaxe](Tools.md) for the Cobblestone. Press **Tab** and make 12 Planks from 3 Wood Logs, 4 Sticks from 2 Planks, and a Wooden pickaxe from 3 Planks and 2 Sticks. Keep 2 Wood Logs, 2 Sticks and 6 Planks for the plants.
+Without [the right tool](Blocks.md#digging-in-survival) every block takes 3 seconds or more, so half a minute spent on tools comes back soon.
+
+1. Dig 3 **Wood Logs** by hand, 4.5 seconds each. Any oak, pine or willow will do.
+2. Press **Tab**. Make 12 Planks, 4 Sticks, a **Wooden axe** and a **Wooden sword**.
+3. Dig 5 more Wood Logs with the axe, 1.5 seconds each. Keep 2 of them for the Rootknot.
+4. Turn the other 3 into Planks. Make 8 Sticks, a **Wooden pickaxe** and a **Wooden shovel**. That leaves 9 Planks and 5 Sticks, which is enough for the plants.
+
+What the tools cost is under [All tools](Tools.md#all-tools). None of them needs a workbench.
+
+### Step 2: gather 16 Leaves
+
+Hold the left mouse button on the leaves of an **oak**, the round dark green tree in a meadow or a forest. Each block takes about 3 seconds by hand, so 16 take about a minute. Use an empty hand: a tool is no quicker here, and wears out.
+
+About 9 in 10 give Leaves. The others give [Berries](Food.md) or an Apple. Now and then you get a sapling as well.
 
 ### Leaves: the right kind
 
@@ -52,19 +73,20 @@ Is there no oak where you live? Any kind of leaves can drop a [sapling](Farming.
 
 Leaves that [Pip](Pip.md) put there give nothing.
 
-### Step 2: press the first Glimmerdew
+### Step 3: plant the first Dewcup
 
-Press **Tab** and click **Glimmerdew**. Each click turns 8 Leaves into 1. Do it 4 times: 32 Leaves make 4 Glimmerdew.
+1. Press **Tab** and click **Glimmerdew** twice. Each click turns 8 Leaves into 1.
+2. Make a **Dewcup** (2 Glimmerdew, 3 Planks). If it lands in the upper part of your bag, point at it and press a number from **1** to **9** to put it in the bar.
+3. Go back near the place where the world began. Hold the Dewcup and right click the ground in the open, where you will be working.
 
-### Step 3: plant two Dewcups
+A Dewcup takes 10 seconds to grow. Then it gathers 1 Glimmerdew every 20 seconds. Walk up to it, within a block or so, and the Glimmerdew goes into your bag. A right click does the same. It holds 5, so come by at least every 100 seconds.
 
-Make 2 **Dewcups** (2 Glimmerdew and 3 Planks each). If a plant lands in the upper part of your bag, point at it and press a number from **1** to **9** to put it in the bar. Hold one and right click the ground in the open. Put them where you will be working, and not in front.
+### Step 4: dig while it works
 
-A Dewcup takes 10 seconds to grow. Then it gathers 1 Glimmerdew every 20 seconds, so two of them make 6 a minute.
+- **2 Dirt:** under the grass, with the shovel.
+- **2 Cobblestone:** stone, about 4 blocks down, with the pickaxe. Dig a stair, so that you can walk out again.
 
-### Step 4: collect
-
-Walk up to a Dewcup, within a block or so, and its Glimmerdew goes into your bag. A right click does the same. A Dewcup holds 5, so come by at least every 100 seconds. Get your Dirt and Cobblestone while you wait.
+With your first 2 Glimmerdew make the **second Dewcup**. Now you get 6 a minute. Then dig **5 more Leaves** for the Breezebell and the Bangleberry.
 
 ### Step 5: the other five
 
@@ -76,17 +98,27 @@ They need 14 Glimmerdew together, which two Dewcups make in about two and a half
 4. **Syrupmoss:** 2 Glimmerdew, 2 Dirt
 5. **Bangleberry:** 3 Glimmerdew, 3 Leaves
 
-### Creatures on the way
+### The first night
 
-[Creatures](Hostile-Creatures.md) come by day too, but in a new world there are few. The first can come about a minute after you begin. After that, one comes every two to four minutes, and by day no more than one, or one small pack, is near you at a time. Night falls about four and a half minutes after a new world begins. Then they come three times as often, and they are quicker and stronger.
+[Creatures](Hostile-Creatures.md) come by day too, but in a new world there are few. The first can come about a minute after you begin, and after that one every two to four minutes. After dark they come three times as often, and they are quicker and stronger.
 
-- They don't appear within 24 blocks of where the world began, so a garden near the start is the safest first garden.
-- Hit back with the pickaxe, or make a Wooden sword (2 Planks and 1 Stick).
-- If you are slow, make the Rootknot and the Breezebell first, and stay behind them.
+- **Fight with the sword.** Creatures feel only half of a blow from a pickaxe or an axe, and a third of one from a hand. At night a Mossling takes 4 blows with a Wooden sword, and 24 with a bare hand.
+- **Look round while you dig.** A creature that comes from behind while you dig leaves can cost you several hearts.
+- **Stay near the start.** Creatures don't appear within 24 blocks of where the world began, though they can walk there.
+- **Stand behind the Rootknot and the Breezebell.** That is why they come first.
+- **Or sleep.** With a [bed](Beds-And-Dying.md#sleeping) you can skip the night from sunset on. By hand, 12 Leaves for its wool are another 40 seconds of digging. Two [Fluffkins](Animals-And-Pets.md#fluffkin) give enough wool too.
 
-### With leaves only
+Not done when it gets dark? Nothing is lost. A Dewcup goes on gathering, and you can go on in the morning.
 
-You don't have to wait for Dewcups. One of each costs 16 Glimmerdew, which is 128 Leaves, and 5 more Leaves go into the Breezebell and the Bangleberry: **133 Leaves** in all, from three oaks. Two Dewcups pay for themselves within a minute, so they are the better way.
+### Fewer leaves or more
+
+| Way | Leaves for one of each | How it goes |
+| --- | --- | --- |
+| One Dewcup, which pays for the second | 21 | The best way with bare hands |
+| Two Dewcups at once | 37 | About as long in all: you dig for over a minute more and wait less |
+| No waiting for Dewcups | 133 | More than 7 minutes of digging leaves by hand, from three oaks |
+
+[Shears](Tools.md) dig leaves almost at once and always give the leaves themselves. They cost 2 [Iron](Caves-And-Ores.md#iron), so they are too far away for your first plants. Make them when you want a bigger garden: 8 Leaves then take a few seconds.
 
 ## Glimmerdew
 

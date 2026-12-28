@@ -1,4 +1,4 @@
-A tool digs its own kind of block faster than a hand, and some ores need a good enough pickaxe.
+A tool digs its own kind of block much faster than a hand, and some ores need a good enough pickaxe.
 
 | Tool | For |
 | --- | --- |
@@ -52,6 +52,10 @@ A tool breaks after its number of uses. The bar under it shows what is left, and
 | Lanternstone sword | 2 Lanternstone, 1 Stick | Workbench | 3 hearts | 180 |
 | Shears | 2 Iron | Workbench | 1 heart | 200 |
 | [Bow](Weapons.md#bow) | 3 Stick, 3 Leaves | By hand | 1 heart | 200 |
+
+**Damage** is what an animal or [another player](Playing-With-Friends.md) feels. [Hostile creatures](Hostile-Creatures.md) feel all of a sword's blow, half of a pickaxe's, an axe's, a shovel's or a hoe's, and a third of anything else's. So fight them with a sword.
+
+Every block you dig counts as one use, even with the wrong tool. Only flowers and other small things don't. Dig leaves with an empty hand to spare your tools.
 
 Wooden, stone and iron tools also come as +1 to +4, which creatures drop. See [Upgraded tools and drops](Upgraded-Tools.md).
 
