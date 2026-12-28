@@ -107,7 +107,7 @@ registerClientFeature({
 });
 
 registerMenuSection({
-  id: 'building', title: 'Building', order: -10,
+  id: 'building', title: 'Building', group: 'pip', order: 46,
   render(root, g) {
     root.append(withInfo(toggleControl('Ask before big builds', asksFirst(g.settings), (ask) => g.changeSettings({ features: { preview: { ask } } })), 'asking before big builds', () => [
       para('Before a **big build**, such as a castle, Pip shows where it would go and asks **Build it here?** Nothing is built or taken from your bag before you say yes.'),

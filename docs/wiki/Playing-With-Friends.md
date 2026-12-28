@@ -4,7 +4,7 @@
 
 For computers on the same Wi-Fi or network:
 
-1. The host opens a world, presses **Esc** and clicks **Invite friends**. If Windows asks about the firewall, the host chooses **Allow**.
+1. The host opens a world, presses **Esc**, opens **Friends** and clicks **Invite friends**. If Windows asks about the firewall, the host chooses **Allow**.
 2. The host reads out the code.
 3. Each friend clicks **Join a friend** on the title screen and types it.
 
@@ -18,9 +18,9 @@ At [jf4.dev/speech-craft](https://jf4.dev/speech-craft) everyone types the same 
 
 - `/say hello` talks to the others.
 - Everyone has their own [Pip](Pip.md).
-- Anybody can build, break and change the [settings for the whole world](Settings.md#for-the-whole-world). Only the host has the **Developer** section.
+- Anybody can build, break and change the [settings for the whole world](Settings.md). Only the host has the **Developer** section.
 - To sleep through the night, everyone has to go to [bed](Beds-And-Dying.md#sleeping).
-- The host can remove a player: **Esc**, then **Remove** beside the name. What they built stays, and a new code is made.
+- The host can remove a player: **Esc**, open **Friends**, then **Remove** beside the name. What they built stays, and a new code is made.
 
 ## Friendly fire
 

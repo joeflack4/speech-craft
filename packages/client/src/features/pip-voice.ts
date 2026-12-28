@@ -47,7 +47,7 @@ function choices() {
 }
 
 registerMenuSection({
-  id: 'pip-voice', title: "Pip's voice", order: 6,
+  id: 'pip-voice', title: "Pip's voice", group: 'voice', order: 6,
   render(root) {
     if (!('speechSynthesis' in window)) { root.append(note("This browser can't speak.")); return; }
     const box = document.createElement('div');

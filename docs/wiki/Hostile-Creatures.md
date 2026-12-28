@@ -1,4 +1,4 @@
-In survival, hostile creatures walk the land. A few come by day, and three times as many at night, when they are also quicker and stronger. **Peaceful** in the [menu](Settings.md#for-the-whole-world) keeps them all away.
+In survival, hostile creatures walk the land. A few come by day, and three times as many at night, when they are also quicker and stronger. **Peaceful** in the [menu](Settings.md#this-world) keeps them all away.
 
 ![A pack of Mosslings at night with their big leader behind them, red eyes glowing](images/pack.jpg)
 

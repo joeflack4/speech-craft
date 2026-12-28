@@ -73,7 +73,7 @@ export function noMicrophone(error: string, app = false): string {
 
 /** Why no words came, when nothing else went wrong. */
 export function noWords(peak: number, name: string, edge = false): string {
-  if (peak < SILENT) return `I heard nothing from "${name}". Is it muted? You can pick another microphone in the menu (Esc), under "Talking to Pip".`;
+  if (peak < SILENT) return `I heard nothing from "${name}". Is it muted? You can pick another microphone in the menu (Esc), under "Voice and microphone".`;
   if (edge) return "I heard you, but Edge's speech service sent back no words. Chrome does this better. You can type to me instead!";
   return "I heard you, but didn't catch the words. Hold the key until you have finished, and try again.";
 }

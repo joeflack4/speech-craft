@@ -105,10 +105,17 @@ export interface EventHandler {
   start?(game: ClientGame, payload: Record<string, any>, elapsed: number): void;
   stop?(game: ClientGame, payload: Record<string, any>): void;
 }
+/**
+ * The menu's groups (index.html). `top` is always in view; the others are folded until the player opens them, and one
+ * with nothing to show is not there at all.
+ */
+export type MenuGroup = 'top' | 'friends' | 'play' | 'world' | 'pip' | 'voice' | 'parents' | 'developer';
 export interface MenuSection {
   id: string;
   title: string;
-  /** Lower comes first. Below 0 goes at the top of the menu. Mods is 50 and Developer is 100. */
+  /** Which group of the menu it is in; `world` ("This world") without one. Not used for sections of Developer. */
+  group?: MenuGroup;
+  /** Lower comes first within its group. Mods is 50. */
   order?: number;
   /** Only for the player on the computer that hosts. */
   host?: boolean;

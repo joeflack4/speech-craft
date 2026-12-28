@@ -10,7 +10,7 @@ Swim against a bank and hold **Space**: you climb out onto it. The bank may be u
 
 ## Flowing water
 
-In a new world water flows. It runs when a block beside it is dug or changed: down, and up to 5 blocks sideways. It dries up when the water it came from is gone. It never washes anything away, and any block holds it back, even a [torch](Shaped-Blocks.md) or a door. The switch **Water flows** is in the [menu](Settings.md#for-the-whole-world).
+In a new world water flows. It runs when a block beside it is dug or changed: down, and up to 5 blocks sideways. It dries up when the water it came from is gone. It never washes anything away, and any block holds it back, even a [torch](Shaped-Blocks.md) or a door. The switch **Water flows** is in the [menu](Settings.md#this-world).
 
 ## Bucket
 

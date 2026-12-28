@@ -33,6 +33,6 @@ New in version 0.12.0:
 - New ways to [move things in the bag and chests](Bag-And-Stations.md#moving-things), and labels that say what a thing does
 - [Climbing out of water](Water-And-Boats.md#climbing-out) with Space
 - [Create and play](Making-Worlds.md) in one press, and deleting and bringing back your own worlds
-- A [frames-per-second meter](Settings.md#only-for-you) that you can switch on
+- A [frames-per-second meter](Settings.md#picture) that you can switch on
 - A [body type](Characters.md) for your character
 - Choosing your [microphone](Talking-To-Pip.md) and testing it in the menu

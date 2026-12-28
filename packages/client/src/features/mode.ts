@@ -43,7 +43,7 @@ export function comparison(close: () => void): HTMLElement {
 }
 
 registerMenuSection({
-  id: 'mode', title: 'How to play', order: -20,
+  id: 'mode', title: 'How to play', group: 'top',
   render(root, game) {
     const creative = game.settings.mode === 'creative';
     root.append(

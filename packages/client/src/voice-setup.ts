@@ -12,7 +12,7 @@ export const barWidth = (level: number): string => `${Math.round(Math.min(1, Mat
 /** `pick` is asked how to listen; it may show the notice first, and then calls `ready` after a yes. */
 export function voiceSetup(settings: Settings, pick: (tell: (message: string) => void, ready: () => void) => 'local' | 'browser' | null): void {
   registerMenuSection({
-    id: 'voice-input', title: 'Talking to Pip', order: 5,
+    id: 'voice-input', title: 'Talking to Pip', group: 'voice', order: 5,
     render(root) {
       const result = note('Hold V, or the Talk button, while you speak. Try it here first.');
       result.id = 'voicetried';

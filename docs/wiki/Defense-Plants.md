@@ -232,7 +232,7 @@ Planting costs only Glimmerdew, and nothing has to be gathered.
 
 You start with 20 Glimmerdew and get 1 every 5 seconds, up to 99. Dewcups give more. Mending is free: right click with anything.
 
-Creative worlds are usually [Peaceful](Settings.md#for-the-whole-world), so there is nothing to fight. Start an enemy raid from the [menu](Settings.md) to see the plants at work.
+Creative worlds are usually [Peaceful](Settings.md#this-world), so there is nothing to fight. Start an enemy raid from the [menu](Settings.md) to see the plants at work.
 
 ## Tuning, for the host
 

@@ -13,7 +13,7 @@
 
 ## Changing over
 
-Press **Esc** and use **Creative mode**. It changes the world for everyone in it. Your survival [bag](Bag-And-Stations.md#bag) waits for you while you are in creative. Going to creative switches **[Peaceful](Settings.md#for-the-whole-world)** on, and going to survival switches it off.
+Press **Esc** and use **Creative mode**. It changes the world for everyone in it. Your survival [bag](Bag-And-Stations.md#bag) waits for you while you are in creative. Going to creative switches **[Peaceful](Settings.md#this-world)** on, and going to survival switches it off.
 
 ## See also
 

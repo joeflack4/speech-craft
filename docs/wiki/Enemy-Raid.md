@@ -1,4 +1,4 @@
-A raid is a battle that you start yourself, from **Enemy raid** in the [menu](Settings.md). After 5 seconds the raiders come in waves. They break what has been built, and in survival they go for you too.
+A raid is a battle that you start yourself, from **Raid and tutorial** in the [menu](Settings.md). After 5 seconds the raiders come in waves. They break what has been built, and in survival they go for you too.
 
 ![Raiders breaking the wall of a wooden house, with the time and the raiders left on top](images/raid.jpg)
 

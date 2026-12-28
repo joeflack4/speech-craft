@@ -50,7 +50,7 @@ export class ForParents {
       e.stopImmediatePropagation();
       if (e.key === 'Escape') { e.preventDefault(); this.close(); }
     }, true);
-    registerMenuSection({ id: 'parents', title: 'For parents', order: 90, render: (root) => { root.append(note('Switches, and what is sent to whom.'), buttonControl('Open', () => this.open())); } });
+    registerMenuSection({ id: 'parents', title: 'For parents', group: 'parents', render: (root) => { root.append(note('Switches, and what is sent to whom.'), buttonControl('Open', () => this.open())); } });
     this.loading = this.load();
   }
 

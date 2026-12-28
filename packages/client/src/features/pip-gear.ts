@@ -125,7 +125,7 @@ function dresser(game: ClientGame, label: string, slots: number[], options: { id
 }
 
 registerMenuSection({
-  id: 'pip', title: 'Pip', order: 45,
+  id: 'pip', title: 'Health and gear', group: 'pip', order: 45,
   render(root, game) {
     dressers.length = 0;
     root.append(...settingControls(game, PIP_HURT).map((control) => withInfo(control, 'Pip getting hurt', () => [

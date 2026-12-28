@@ -50,7 +50,7 @@ Friends can build and talk to Pip in that world, using the host's Pip keys and d
 
 **Remove a player:** the host presses **Esc** and clicks **Remove** beside their name. They go back to the title screen with a kind message, what they built stays, and a new code is made, so the old one no longer lets them in. Those still playing stay.
 
-The **Developer** section of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
+The **Developer** group of the menu is only for the player on the computer that runs the game. Friends can still change what the other sections change for everyone, such as creative mode, Peaceful and mods.
 
 ### Optional extras
 
@@ -358,7 +358,7 @@ Ask for a whole place: "make a castle", "build a village here", "I want a farm",
 
 ## Mods
 
-The **Mods** section of the menu (**Esc**) lists optional add-ons. They are off until someone switches one on, for everyone in that world.
+**Mods**, under **This world** in the menu (**Esc**), lists optional add-ons. They are off until someone switches one on, for everyone in that world.
 
 ### Defense plants
 
@@ -446,7 +446,7 @@ The game listens only while you hold **V** or the Talk button, with a red sign o
 - It takes a second or a few from letting go of **V** to the words, longer on an old or busy computer. A recording stops by itself after 20 seconds.
 - **The browser's speech recognition** is used only where whisper isn't set up (or if you pick it in the menu), and only after a grown-up has read the notice and said yes. In Chrome and Edge it **sends the sound to the browser maker's online service**. Chrome's works; Edge's sent back no words when we tried it. The game opens the microphone itself, so the one picked in the menu (**Talking to Pip**, with a test) is the one used. The desktop app doesn't have it.
 - With neither, Pip says so, and you can type.
-- Spoken replies use the best English voice on the computer. The menu (**Esc**, "Pip's voice") lists others, with speed, pitch and **Try it**. Some browsers list **(online)** voices, which send Pip's words to their maker: those are only used if you pick one. [What an even better voice would take](docs/voices.md).
+- Spoken replies use the best English voice on the computer. The menu (**Esc**, **Voice and microphone**, "Pip's voice") lists others, with speed, pitch and **Try it**. Some browsers list **(online)** voices, which send Pip's words to their maker: those are only used if you pick one. [What an even better voice would take](docs/voices.md).
 - Pip stops talking when you hold **V** or ask something new. If an answer takes long, Pip says something like "Let me think" first.
 
 ## How large a world can grow

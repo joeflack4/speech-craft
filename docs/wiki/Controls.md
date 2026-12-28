@@ -1,4 +1,4 @@
-The same list is at the bottom of the menu (**Esc**).
+The same list is in the menu (**Esc**), under **Keys**.
 
 ## Moving and looking
 

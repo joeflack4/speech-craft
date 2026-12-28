@@ -4,7 +4,7 @@ import { registerClientFeature, registerMenuSection, type ClientGame } from '../
 import { para, settingControls, withInfo } from '../menu';
 
 registerMenuSection({
-  id: 'friendly-fire', title: 'Playing together', order: -15,
+  id: 'friendly-fire', title: 'Playing together', group: 'friends',
   render(root, game) {
     root.append(withInfo(settingControls(game, FRIENDLY_FIRE)[0], 'friendly fire', () => [
       para('**On:** in survival, your blows and arrows hurt other players, as they would a creature. Armour and shields soften them.'),

@@ -661,7 +661,7 @@ const handlers: Handlers = {
     msg.entities.forEach((entity) => entities.add(entity));
     vitals.set(msg.vitals, true);
     if (before && !msg.vitals.dead) vitals.showDeath(null);
-    drawMenuSections($('topsections'), $('menusections'), clientGame);
+    drawMenuSections($('menu'), clientGame);
     // A resumed player's features keep what they know.
     if (before && msg.resumed) each((f) => f.settingsChanged?.(clientGame));
     else each((f) => f.entered?.(clientGame));
@@ -720,7 +720,7 @@ const handlers: Handlers = {
     // Nothing of a mod that is now off stays in the creative hotbar.
     hotbar.forEach((b, i) => { const mod = BLOCKS[b].mod; if (mod && !modOn(worldSettings, mod)) hotbar[i] = B.grass; });
     drawHotbar();
-    drawMenuSections($('topsections'), $('menusections'), clientGame);
+    drawMenuSections($('menu'), clientGame);
     each((f) => f.settingsChanged?.(clientGame));
   },
   world_event(msg) { worldEvent(msg.name, msg.active, msg.payload, msg.elapsed); },

@@ -19,7 +19,7 @@ A tool digs its own kind of block faster than a hand, and some ores need a good 
 | [Breezestone](Caves-And-Ores.md#breezestone) | 6 times wood | 45 | +1 heart | Breezestone |
 | [Lanternstone](Caves-And-Ores.md#lanternstone) | 2 times wood | 180 | +1 heart | Lanternstone |
 
-A tool breaks after its number of uses. The bar under it shows what is left, and you are warned before it breaks. **Tools wear out** in the [menu](Settings.md#for-the-whole-world) switches that off.
+A tool breaks after its number of uses. The bar under it shows what is left, and you are warned before it breaks. **Tools wear out** in the [menu](Settings.md#this-world) switches that off.
 
 ## All tools
 

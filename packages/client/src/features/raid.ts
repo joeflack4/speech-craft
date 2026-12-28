@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BLOCKS, RAID_BADGE, RAID_WARNING, blockBoxes, settingFields, type RaidOptions, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerDeveloperSection, registerMenuSection, registerServerMessage, registerWorldEvent, type ClientGame } from '../hooks';
 import { registerItemIcon } from '../item-icons';
-import { buttonControl, note, para, rowOf, settingControls, toggleControl, withInfo } from '../menu';
+import { buttonControl, note, para, rowOf, settingControls, toggleControl, unfoldGroup, withInfo } from '../menu';
 
 /** Darker at the edges and clear enough in the middle. It never flashes or moves. */
 const TINT = 'radial-gradient(ellipse at center, rgba(190, 20, 30, 0.16) 35%, rgba(150, 10, 25, 0.5) 100%)';
@@ -57,6 +57,8 @@ function drawMenu(): void {
   const { root, game } = menu;
   const items: HTMLElement[] = [];
   if (running) {
+    // Stop raid is wanted while one is on.
+    unfoldGroup(root);
     items.push(note('A raid is on! Chase the raiders off.'), rowOf(buttonControl('Stop raid', () => game.tell('raid:stop'))));
   } else {
     if (game.settings.peaceful) {
@@ -77,7 +79,7 @@ function drawMenu(): void {
 }
 
 registerMenuSection({
-  id: 'raid', title: 'Enemy raid', order: -5,
+  id: 'raid', title: 'Enemy raid', group: 'play', order: -5,
   render(root, game) {
     const box = make('div');
     root.append(box);
