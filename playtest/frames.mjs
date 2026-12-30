@@ -168,21 +168,29 @@ function print(result, title) {
   }
 }
 
-/** Is the difference more than the rounds differ among themselves? Never finer than 3% or 0.2 ms, and 10% with one round. */
+/**
+ * The least a difference must be, in milliseconds and as a share, whatever the rounds say. The same code measured twice
+ * differs this much, the slowest frames most of all.
+ */
+const LEAST = { median: [0.2, 0.05], p95: [0.5, 0.15], p99: [3, 0.3] };
+
+/** A difference counts if it is over the least, over the rounds' own spread, and no round of one side reaches the other's. */
 function compare(before, after) {
   const one = before.rounds.length < 2 || after.rounds.length < 2;
   console.log(`\nBefore (${before.commit}, ${before.when}) and after (${after.commit}), milliseconds a frame:`);
   const differs = ['card', 'detail', 'distance', 'size', 'seconds'].filter((k) => (k === 'card' ? before.card !== after.card : before.settings[k] !== after.settings[k]));
   if (differs.length) console.log(`NOT COMPARABLE: the two differ in ${differs.join(', ')}.`);
-  if (one) console.log('With one round there is no spread to judge by: differences under 10% are taken as noise. Use --rounds 3.');
+  if (one) console.log('With one round there is no spread to judge by, so these verdicts are weak. Use --rounds 3.');
   console.log(`${'place'.padEnd(9)}${'what'.padEnd(8)}${'before'.padStart(8)}${'after'.padStart(8)}${'change'.padStart(8)}  noise  verdict`);
   for (const { id } of PLACES) {
     for (const [key, name] of COLUMNS.slice(0, 3)) {
       const [a, b] = [of(before, id, key), of(after, id, key)];
       const [was, now] = [middle(a), middle(b)];
-      const noise = Math.max(spread(a), spread(b), was * (one ? 0.1 : 0.03), 0.2);
+      const [ms, share] = LEAST[key];
+      const noise = Math.max(spread(a), spread(b), ms, was * share);
       const change = now - was;
-      const verdict = Math.abs(change) <= noise ? 'inside the noise' : `${change > 0 ? 'SLOWER' : 'faster'} by ${Math.round((Math.abs(change) / was) * 100)}%`;
+      const apart = change > 0 ? Math.min(...b) > Math.max(...a) : Math.max(...b) < Math.min(...a);
+      const verdict = Math.abs(change) <= noise || !apart ? 'inside the noise' : `${change > 0 ? 'SLOWER' : 'faster'} by ${Math.round((Math.abs(change) / was) * 100)}%`;
       console.log(`${id.padEnd(9)}${name.padEnd(8)}${was.toFixed(2).padStart(8)}${now.toFixed(2).padStart(8)}${`${change > 0 ? '+' : ''}${change.toFixed(2)}`.padStart(8)}  ${noise.toFixed(2).padStart(5)}  ${verdict}`);
     }
     console.log(`${id.padEnd(9)}draw calls ${before.rounds[0][id].draws} to ${after.rounds[0][id].draws}, triangles ${before.rounds[0][id].triangles} to ${after.rounds[0][id].triangles} (from the last frame)`);
