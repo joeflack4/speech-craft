@@ -175,7 +175,8 @@ export async function drawn(page, distance, { still = 15, timeout = 120_000 } = 
     const step = () => {
       const s = window.speechcraft.stats();
       const counts = { chunks: s.chunks, draws: s.draws, triangles: s.triangles, geometries: s.geometries, textures: s.textures };
-      const all = s.pending === 0 && s.chunks === chunks;
+      // A few from the place before may still be held at a far view distance.
+      const all = s.pending === 0 && s.chunks >= chunks;
       same = all && JSON.stringify(counts) === last ? same + 1 : 0;
       last = JSON.stringify(counts);
       if (same >= still) done(counts);

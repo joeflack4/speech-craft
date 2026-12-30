@@ -31,6 +31,7 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Smoke, local | `bots-smoke.test.ts` | the smoke test against a server of its own |
 | Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |
 | Pictures | `e2e/pictures.test.ts` | every item, every creature and the first characters against approved pictures; on the build server the bag and chest windows too |
+| Cost of drawing | `e2e/draw-cost.test.ts` | draw calls, triangles and memory at three fixed places, with limits |
 | Playtest | `playtest/` | see [playtest.md](playtest.md) |
 
 Coming back within and after the wait is covered there and in `coming-back.test.ts`.
@@ -86,6 +87,38 @@ leaves `e2e/artifacts/<name>-difference.png`, with what changed in pink. If the 
 `UPDATE_PICTURES=1 npm run e2e -- pictures`, look at `e2e/approved`, and commit it. The two windows hold letters, which
 every system draws its own way, so they are approved from the build server: take `window-*-now.png` from the
 `e2e-failures` artifact of the run.
+
+## How much drawing costs, and how long frames take
+
+The build server has no graphics card, so it can't say how smooth the game is. It counts what doesn't depend on one.
+Both use the same three places (`playtest/lib/scene.mjs`): a meadow with trees, a village with villagers and animals,
+and a square of small houses with creatures and another player. The seed, noon, clear weather and everybody's place are
+fixed.
+
+**In CI**, as part of `npm run e2e`, `e2e/draw-cost.test.ts` counts draw calls, triangles, geometries, textures and the
+page's memory at each place (Normal detail, 4 chunks, 640x400). Each may be 10% over the approved number, memory 20%.
+
+```
+npm run draw-cost                  count and compare
+npm run draw-cost -- --approve     a meant change: write the new numbers to e2e/approved/draw-cost.json, then commit it
+npm run draw-cost -- --runs 10     ten times over, to see that they are steady
+```
+
+**On a computer with a card**, `frames` plays the places in a hidden browser (never a window), at 1920x1080, Normal
+detail and 8 chunks. After warming up it turns the view once round at each place and prints the frame times: median,
+95th, 99th, worst, and the share over 16.7 and 33 ms, with the card's name. The frame rate isn't held to a screen's.
+Results are saved in `playtest/out/frames/` (ignored by git).
+
+```
+npm run frames                           measure this folder
+npm run frames -- --compare last         and compare with the result saved before (or a file's)
+npm run frames -- --against origin/main  measure that commit and this folder in turns, and compare: before and after
+```
+
+It takes 3 rounds (`--rounds`), and a difference no bigger than the rounds differ among themselves (at least 3% or
+0.2 ms) is called inside the noise. `--against` builds the other commit in `playtest/out/against/` with the libraries
+installed now. It says when it drew in software, when the page was held back as hidden, and how busy an Nvidia card was
+before the start. Don't trust times taken while somebody plays or does other heavy work on the computer.
 
 ## How much of the code runs
 
