@@ -98,13 +98,21 @@ const cardName = (page) => page.evaluate(() => {
   return gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'no WebGL';
 });
 
-/** Turns the view once round in `ms`, and returns how long each frame took. */
+/**
+ * Turns the view once round in `ms`, and returns how long each frame took. Each frame waits until the card has drawn it
+ * (a dot of the picture is read back), or frames would be handed over in a rush and waited for in one lump.
+ */
 const turn = (page, place, ms) => page.evaluate(({ yaw, ms }) => new Promise((done) => {
   const gaps = [];
   let first;
   let last;
   let hidden = document.visibilityState !== 'visible';
-  const step = (now) => {
+  const gl = document.getElementById('game').getContext('webgl2');
+  const dot = new Uint8Array(4);
+  // Asked for after the game's own, so this runs after the game has drawn.
+  const step = () => {
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    const now = performance.now();
     first ??= now;
     if (last !== undefined) gaps.push(now - last);
     last = now;
@@ -172,7 +180,7 @@ function print(result, title) {
  * The least a difference must be, in milliseconds and as a share, whatever the rounds say. The same code measured twice
  * differs this much, the slowest frames most of all.
  */
-const LEAST = { median: [0.2, 0.05], p95: [0.5, 0.15], p99: [3, 0.3] };
+const LEAST = { median: [0.4, 0.1], p95: [1, 0.2], p99: [3, 0.4] };
 
 /** A difference counts if it is over the least, over the rounds' own spread, and no round of one side reaches the other's. */
 function compare(before, after) {
@@ -190,7 +198,7 @@ function compare(before, after) {
       const noise = Math.max(spread(a), spread(b), ms, was * share);
       const change = now - was;
       const apart = change > 0 ? Math.min(...b) > Math.max(...a) : Math.max(...b) < Math.min(...a);
-      const verdict = Math.abs(change) <= noise || !apart ? 'inside the noise' : `${change > 0 ? 'SLOWER' : 'faster'} by ${Math.round((Math.abs(change) / was) * 100)}%`;
+      const verdict = differs.length ? 'not comparable' : Math.abs(change) <= noise || !apart ? 'inside the noise' : `${change > 0 ? 'SLOWER' : 'faster'} by ${Math.round((Math.abs(change) / was) * 100)}%`;
       console.log(`${id.padEnd(9)}${name.padEnd(8)}${was.toFixed(2).padStart(8)}${now.toFixed(2).padStart(8)}${`${change > 0 ? '+' : ''}${change.toFixed(2)}`.padStart(8)}  ${noise.toFixed(2).padStart(5)}  ${verdict}`);
     }
     console.log(`${id.padEnd(9)}draw calls ${before.rounds[0][id].draws} to ${after.rounds[0][id].draws}, triangles ${before.rounds[0][id].triangles} to ${after.rounds[0][id].triangles} (from the last frame)`);

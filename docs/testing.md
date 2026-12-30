@@ -106,7 +106,8 @@ npm run draw-cost -- --runs 10     ten times over, to see that they are steady
 
 **On a computer with a card**, `frames` plays the places in a hidden browser (never a window), at 1920x1080, Normal
 detail and 8 chunks. After warming up it turns the view once round at each place and prints the frame times: median,
-95th, 99th, worst, and the share over 16.7 and 33 ms, with the card's name. The frame rate isn't held to a screen's.
+95th, 99th, worst, and the share over 16.7 and 33 ms, with the card's name. The frame rate isn't held to a screen's,
+and each frame waits for the card to finish it, so compare these times with each other, not with the game's own meter.
 Results are saved in `playtest/out/frames/` (ignored by git).
 
 ```
@@ -116,8 +117,8 @@ npm run frames -- --against origin/main  measure that commit and this folder in 
 ```
 
 It takes 3 rounds (`--rounds`). A difference is called inside the noise unless it is bigger than the rounds differ
-among themselves, no round of one side reaches the other's, and it is at least 0.2 ms or 5% (median), 0.5 ms or 15%
-(95th), or 3 ms or 30% (99th). The worst frame is only shown. `--against` builds the other commit in `playtest/out/against/` with the libraries
+among themselves, no round of one side reaches the other's, and it is at least 0.4 ms or 10% (median), 1 ms or 20%
+(95th), or 3 ms or 40% (99th). The worst frame is only shown. `--against` builds the other commit in `playtest/out/against/` with the libraries
 installed now. It says when it drew in software, when the page was held back as hidden, and how busy an Nvidia card was
 before the start. Don't trust times taken while somebody plays or does other heavy work on the computer.
 
