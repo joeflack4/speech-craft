@@ -9,12 +9,12 @@
  * The real server runs in this process with pretend time and pretend wires (pretend.ts), so a minute of play takes about
  * a second, and the same seed plays the same game. The players walk with the browser game's own movement.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  ANIMALS, B, BLOCKS, CREATURES, HOTBAR_SLOTS, MARKER_COLOURS, MARKER_ICONS, allItems, allMods, blockItem, bookRecipes, canCraft, digSeconds, facingFromYaw, isSolid, isWet, itemDef,
+  ANIMALS, B, BLOCKS, CREATURES, DEW, HOTBAR_SLOTS, MARKER_COLOURS, MARKER_ICONS, allItems, allMods, blockItem, bookRecipes, canCraft, digSeconds, facingFromYaw, isSolid, isWet, itemDef,
   placement, raycast, settingFields, smeltRecipe, fuelSeconds, type Stack, type Vec3, type ServerMessage,
 } from '@speech-craft/shared';
 import { Player as Body } from '../../client/src/player';
@@ -28,7 +28,7 @@ import { PretendClock, pretendWire, type Wire } from './pretend';
 import { random } from './random';
 import { Broken, change, count, disagreements, inside, soundNumbers, soundStacks, words, type Count, type Seen } from './random-rules';
 
-export interface RandomOptions { seed: number; minutes?: number; players?: number; /** Every step a player takes. */ onAct?: (line: string) => void; /** Each beat of the world, for a film of it. */ onBeat?: (room: Room) => void }
+export interface RandomOptions { seed: number; minutes?: number; players?: number; /** A folder whose saved world (world.json) they play in, in place of a new one. It is only read. */ from?: string; /** What the first players are called, such as one whose things that world keeps. */ names?: string[]; /** Every step a player takes. */ onAct?: (line: string) => void; /** Each beat of the world, for a film of it. */ onBeat?: (room: Room) => void }
 export interface RandomReport { seed: number; ticks: number; acts: Record<string, number>; deaths: number; blocks: number; checks: number }
 export class RandomFailure extends Error {
   constructor(readonly seed: number, readonly tick: number, readonly cause: Error, readonly acts: readonly string[]) {
@@ -61,8 +61,9 @@ const FOUND = new Set(['berries', 'apple', 'sapling']);
 
 type Act = Generator<void, void, void>;
 
-export async function randomPlay({ seed, minutes = 1, players: many = 3, onAct, onBeat }: RandomOptions): Promise<RandomReport> {
+export async function randomPlay({ seed, minutes = 1, players: many = 3, from, names = [], onAct, onBeat }: RandomOptions): Promise<RandomReport> {
   const dataDir = mkdtempSync(join(tmpdir(), 'speechcraft-random-'));
+  if (from) copyFileSync(join(from, 'world.json'), join(dataDir, 'world.json'));
   const realRandom = Math.random;
   const realError = console.error;
   const next = random(seed);
@@ -88,6 +89,8 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, onAct, 
   /** A turn of Node's own loop, for the promises of Pip's turn. */
   const settlePromises = () => new Promise<void>((r) => { setImmediate(r); });
 
+  const dewInPlants = () => room.game.entities.reduce((n, e) => n + (typeof e.state.dew === 'number' ? e.state.dew : 0), 0);
+
   /** Watches the server's own beat: a thing may only come or go for a reason. */
   function watchBeat(): void {
     const { rooms } = server;
@@ -99,6 +102,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, onAct, 
       const old = new Set(room.game.entities.filter((e) => e.state.item && !e.state.owner && e.age > 299).map((e) => String(e.state.item)));
       const loose = room.game.entities.filter((e) => e.state.item && !e.state.owner).length;
       const died: string[] = [];
+      const dew = dewInPlants();
       let hurt = false;
       const { broadcast } = room.game;
       room.game.broadcast = function (msg) {
@@ -131,6 +135,9 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, onAct, 
         const burnt = (slots[1]?.count ?? 0) - (now[1]?.count ?? 0);
         if (used < 0 || used > 1 || baked !== used * (recipe?.output.count ?? 0) || burnt < 0 || burnt > 1) fail(new Broken('A furnace gives what it is given', `${key} went from ${JSON.stringify(slots)} to ${JSON.stringify(now)}`));
       }
+      // Walking up to a Dewcup collects what it has gathered.
+      const collected = dew - dewInPlants();
+      if (collected > 0) add(DEW, -collected);
       for (const [item, n] of [...delta]) {
         const def = itemDef(item);
         // Lay too long, or made way for something newer.
@@ -635,7 +642,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, onAct, 
     }
   }
 
-  const cast = Array.from({ length: many }, (_, i) => new Actor(NAMES[i], i));
+  const cast = Array.from({ length: many }, (_, i) => new Actor(names[i] ?? NAMES[i], i));
 
   /** Everything on its way arrives, with the world standing still, and every page must then show the same world. */
   async function compare(): Promise<void> {
@@ -708,14 +715,18 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, onAct, 
   try {
     await open();
     const { game } = room;
-    game.changeSettings({ mode: 'survival', peaceful: chance(0.3), features: { survival: { keepBag: chance(0.4) } } });
-    room.state.setTime(next());
+    // A saved world is played as it was saved.
+    if (!from) {
+      game.changeSettings({ mode: 'survival', peaceful: chance(0.3), features: { survival: { keepBag: chance(0.4) } } });
+      room.state.setTime(next());
+    }
     const { players } = game.data<{ players: Record<string, SurvivalRecord> }>('survival', () => ({ players: {} }));
     for (const a of cast) {
       const bag: (Stack | null)[] = Array.from({ length: 36 }, () => null);
       // A different part of the kit for each, in any order.
       for (const [item, n] of KIT) if (chance(0.6) && itemDef(item)) { const free = bag.flatMap((s, i) => (s ? [] : [i])); bag[pick(free)] = { item, count: Math.min(n, itemDef(item)!.stack) }; }
-      players[`@${a.name.toLowerCase()}`] = { bag };
+      // Whoever the world knows already keeps what they had.
+      players[`@${a.name.toLowerCase()}`] ??= { bag };
       a.join();
     }
     for (const ticks = Math.round((minutes * 60) / TICK); tick < ticks && !failed; tick++) {

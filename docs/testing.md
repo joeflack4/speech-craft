@@ -26,6 +26,7 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Same world | `bots-same-world.test.ts` | five players and Pip change one spot at once; all copies, a late joiner's and the save agree |
 | Bad network | `bots-network.test.ts` | delay and jitter, a cut while building, a slow reader, two windows with one session. `packages/bot/src/proxy.ts` makes the trouble |
 | Load, short | `bots-soak.test.ts` | the load test for 6 s with loose limits, after the other tests |
+| Old saves | `old-worlds.test.ts` | a world saved by each past release opens with everything in it, is played in and saved ([how they are made](../packages/server/test/old-worlds/README.md)). For each new release: `npm run old-world -- v0.14.0` |
 | Random players | `random-player.test.ts` | three players doing anything at random in eight worlds, held to the rules below |
 | Smoke, local | `bots-smoke.test.ts` | the smoke test against a server of its own |
 | Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |

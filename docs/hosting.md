@@ -146,6 +146,11 @@ Cloud Run bills only while the server is awake: about 9 cents an hour of play fo
 
 The player wiki's own site is a second, separate service on Cloud Run, deployed after the game when the wiki has changed: see [wiki-site.md](wiki-site.md).
 
+## Cutting a release
+
+Before tagging `vX.Y.Z`, commit everything, run `npm run old-world -- vX.Y.Z` and commit the folder it makes
+([old worlds](../packages/server/test/old-worlds/README.md)).
+
 ## Still to do before strangers
 
 - One code for everyone is not enough for strangers: accounts, or a code for each player, and bags tied to them rather than to names.

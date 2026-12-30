@@ -18,6 +18,7 @@
     "test": "npm run build -w @speech-craft/effects && vitest run && npm test -w @speech-craft/effects",
     "coverage": "npm run build -w @speech-craft/effects && vitest run --coverage",
     "planted": "npm run build -w @speech-craft/effects && node testing/planted.mjs",
+    "old-world": "node testing/old-worlds/make.mjs",
     "steady": "node testing/steady.mjs",
     "eval": "npm run build -w @speech-craft/effects && tsx packages/server/eval/run.ts",
     "typecheck": "npm run build -w @speech-craft/effects && npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
