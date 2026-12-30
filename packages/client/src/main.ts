@@ -958,6 +958,6 @@ requestAnimationFrame(frame);
   get me() { return myId; },
   get others() { return [...people].map(([id, { name, group }]) => ({ id, name, pos: group.position.toArray() })); },
   lightAt: (x: number, y: number, z: number) => chunks?.lightAt(x, y, z),
-  stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
+  stats: () => ({ fps: Math.round(fps), worstFrameMs: Math.round(worstFrame), chunks: chunks?.loaded, pending: chunks?.pending, others: remotes.count, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }),
   resetWorst: () => { worstFrame = 0; },
 };

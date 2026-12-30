@@ -27,6 +27,8 @@
     "dist:win": "npm run build && npm run dist:win -w speech-craft-desktop",
     "playtest": "node playtest/run.mjs",
     "pictures": "node playtest/pictures.mjs",
+    "draw-cost": "node playtest/draw-cost.mjs",
+    "frames": "node playtest/frames.mjs",
     "e2e": "npm run build && vitest run --config e2e/vitest.config.mts",
     "random-player": "npm run build -w @speech-craft/effects && tsx packages/bot/src/random-player.ts",
     "soak": "npm run build -w @speech-craft/effects && tsx packages/bot/src/soak.ts",

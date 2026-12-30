@@ -1,0 +1,23 @@
+{
+  "meadow": {
+    "draws": 129,
+    "triangles": 100326,
+    "geometries": 121,
+    "textures": 4,
+    "heapMB": 10
+  },
+  "village": {
+    "draws": 145,
+    "triangles": 156502,
+    "geometries": 139,
+    "textures": 9,
+    "heapMB": 11.7
+  },
+  "town": {
+    "draws": 136,
+    "triangles": 124838,
+    "geometries": 128,
+    "textures": 7,
+    "heapMB": 12.6
+  }
+}
