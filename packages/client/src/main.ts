@@ -254,7 +254,8 @@ let releasing = false;
 
 function release(): void {
   releasing = true;
-  document.exitPointerLock();
+  // An iPhone's browser has no capture to let go of.
+  document.exitPointerLock?.();
 }
 
 function openChat(): void {

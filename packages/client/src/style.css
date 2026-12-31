@@ -45,6 +45,9 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 .card h1 { margin: 0; font-size: 44px; color: #ffd76a; }
 .card h2 { margin: 0 0 8px; font-size: 30px; }
 .lead { font-size: 19px; margin: 6px 0 14px; }
+/* Only where the main way of pointing is a finger. */
+#needsmouse { display: none; margin: 0 0 14px; font-weight: 600; color: #ffd76a; }
+@media (pointer: coarse) { #needsmouse { display: block; } }
 .card label { display: flex; gap: 10px; align-items: center; margin: 9px 0; font-size: 17px; flex-wrap: wrap; }
 .card input:not([type=checkbox]):not([type=range]), .card select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 0; }
 .card input[type=checkbox] { width: 20px; height: 20px; }

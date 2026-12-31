@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { B } from '@speech-craft/shared';
 // @ts-expect-error: plain JavaScript, shared with the play tests
 import { lawn, writeWorld } from '../playtest/lib/world.mjs';
-import { REMOTE, Table, launch, startGame } from './harness';
+import { CHROMIUM, REMOTE, Table, launch, startGame } from './harness';
 
 /** The share of a square that may differ. Round shapes in the small icons come out a little otherwise on another system: 5% at most. */
 const ICONS = 0.08;
@@ -26,7 +26,7 @@ let page: Page;
 const said: string[] = [];
 
 beforeAll(async () => {
-  if (REMOTE) return;
+  if (REMOTE || !CHROMIUM) return;
   const { outputFiles } = await build({
     entryPoints: [join(HERE, 'pictures', 'sheets.ts')], bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: resolve(HERE, '..', 'tsconfig.base.json'),
     loader: { '.css': 'empty' }, define: { 'import.meta.url': '"http://localhost/"', 'import.meta.env': '{}' }, logLevel: 'silent',
@@ -41,7 +41,8 @@ beforeAll(async () => {
 });
 afterAll(async () => { await browser?.close(); });
 
-describe.skipIf(!!REMOTE)('the pictures look as approved', () => {
+const WHY = CHROMIUM ? '' : ' (skipped: the approved pictures are drawn by Chromium, and another engine draws edges and letters its own way)';
+describe.skipIf(!!REMOTE || !CHROMIUM)(`the pictures look as approved${WHY}`, () => {
   for (const name of ['items', 'creatures', 'people']) {
     it(name, async () => {
       const sheet = await page.evaluate((n) => (window as any).sheets[n](), name).catch((err) => { throw new Error(`${err.message}\n${said.join('\n')}`); }) as { names: string[]; size: number; data: string };

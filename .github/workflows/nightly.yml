@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: '20 8 * * *'
   workflow_dispatch:
+    inputs:
+      only:
+        description: What to run
+        type: choice
+        options: [all, engines]
+        default: all
 permissions:
   contents: read
 env:
@@ -13,10 +19,12 @@ env:
 jobs:
   play:
     name: Play tests five times
+    if: inputs.only != 'engines'
     uses: ./.github/workflows/playtests.yml
     with: { repeat: '5' }
   steady:
     name: Every test ten times
+    if: inputs.only != 'engines'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -33,6 +41,7 @@ jobs:
       - run: npm run steady -- --times 10 --seed $((GITHUB_RUN_NUMBER * 100))
   browsers:
     name: Browser tests five times
+    if: inputs.only != 'engines'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -53,8 +62,37 @@ jobs:
           name: e2e-failures
           path: e2e/artifacts
           if-no-files-found: ignore
+  # The hosted game may be opened in anything: Firefox, and WebKit, which is Safari's engine. Once each.
+  engines:
+    name: Browser tests in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      E2E_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures-${{ matrix.browser }}
+          path: e2e/artifacts
+          if-no-files-found: ignore
   random:
     name: Random players
+    if: inputs.only != 'engines'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

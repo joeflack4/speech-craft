@@ -10,7 +10,7 @@ import type { Browser } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error: plain JavaScript, shared with playtest/frames.mjs
 import { PLACES, drawn, goTo, openScene, writeScene } from '../playtest/lib/scene.mjs';
-import { REMOTE, launch, startGame, type GameServer } from './harness';
+import { CHROMIUM, REMOTE, launch, startGame, type GameServer } from './harness';
 
 const VIEW = { viewport: { width: 640, height: 400 }, detail: 'normal', distance: 4 };
 /**
@@ -31,7 +31,7 @@ const RUNS = Number(process.env.DRAW_COST_RUNS ?? 1);
 let browser: Browser;
 let game: GameServer;
 beforeAll(async () => {
-  if (REMOTE) return;
+  if (REMOTE || !CHROMIUM) return;
   game = await startGame({}, writeScene);
   browser = await launch();
 });
@@ -56,7 +56,8 @@ async function visit(): Promise<Record<string, Counts>> {
   } finally { await context.close(); }
 }
 
-describe.skipIf(!!REMOTE)('drawing three fixed places costs no more than approved', () => {
+const WHY = CHROMIUM ? '' : ' (skipped: Chromium only, memory is counted over CDP and the approved numbers are Chromium\'s)';
+describe.skipIf(!!REMOTE || !CHROMIUM)(`drawing three fixed places costs no more than approved${WHY}`, () => {
   it('draw calls, triangles and memory', async () => {
     const runs: Record<string, Counts>[] = [];
     for (let i = 0; i < RUNS; i++) runs.push(await visit());

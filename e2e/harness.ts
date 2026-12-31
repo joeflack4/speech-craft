@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { connect, createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright-core';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const ARTIFACTS = join(ROOT, 'e2e', 'artifacts');
@@ -15,6 +15,13 @@ const ARTIFACTS = join(ROOT, 'e2e', 'artifacts');
 /** Another game to test, such as the hosted one, and its invite code. Unset: each run starts its own server. */
 export const REMOTE = process.env.E2E_URL?.replace(/\/+$/, '') ?? '';
 const CODE = process.env.E2E_CODE ?? '';
+
+const engine = process.env.E2E_BROWSER || 'chromium';
+if (engine !== 'chromium' && engine !== 'firefox' && engine !== 'webkit') throw new Error(`E2E_BROWSER is chromium, firefox or webkit, not ${engine}`);
+/** Which browser engine plays: E2E_BROWSER. */
+export const ENGINE: 'chromium' | 'firefox' | 'webkit' = engine;
+/** For what needs something only Chromium has (docs/testing.md). */
+export const CHROMIUM = ENGINE === 'chromium';
 
 /** Run in the page before any of its scripts. The first is shared with the play tests. */
 const STUBS = [readFileSync(join(ROOT, 'playtest', 'lib', 'no-capture.js'), 'utf8'), `(() => {
@@ -104,6 +111,9 @@ export async function startWire(to: number): Promise<{ url: string; cut(): void;
 }
 
 export function launch(): Promise<Browser> {
+  // Silent, and WebGL even without a graphics card.
+  if (ENGINE === 'firefox') return firefox.launch({ headless: true, firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true } });
+  if (ENGINE === 'webkit') return webkit.launch({ headless: true });
   // This PC has Edge already; elsewhere it is the Chromium that `playwright-core install` fetched.
   const channel = process.env.E2E_BROWSER_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined);
   return chromium.launch({ headless: true, channel, args: ['--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -117,10 +127,10 @@ export class Table {
   /** `scripts` run in each page after the stubs, such as a pretend microphone. */
   constructor(private readonly browser: Browser, private readonly scripts: string[] = []) {}
 
-  /** Opens the title screen. `door` gets past what a hosted game asks first. */
-  async open(name: string, url: string, door?: (page: Page) => Promise<void>): Promise<Seat> {
-    const context = await this.browser.newContext({ viewport: { width: 640, height: 400 }, ...(process.env.E2E_VIDEO ? { recordVideo: { dir: join(process.env.E2E_VIDEO, name), size: { width: 640, height: 400 } } } : {}) });
-    for (const content of [...STUBS, ...this.scripts]) await context.addInitScript({ content });
+  /** Opens the title screen. `door` gets past what a hosted game asks first; `device` is another kind of computer. */
+  async open(name: string, url: string, door?: (page: Page) => Promise<void>, device: { options?: BrowserContextOptions; script?: string; unnamed?: boolean } = {}): Promise<Seat> {
+    const context = await this.browser.newContext({ viewport: { width: 640, height: 400 }, ...(process.env.E2E_VIDEO ? { recordVideo: { dir: join(process.env.E2E_VIDEO, name), size: { width: 640, height: 400 } } } : {}), ...device.options });
+    for (const content of [...STUBS, ...this.scripts, ...(device.script ? [device.script] : [])]) await context.addInitScript({ content });
     const page = await context.newPage();
     const seat: Seat = { name, page, context, log: [] };
     this.seats.push(seat);
@@ -137,6 +147,7 @@ export class Table {
     }
     await door?.(page);
     await page.locator('#worlds button').first().waitFor();
+    if (device.unnamed) return seat;
     // The name of the character is the player's name.
     await page.click('#character');
     await page.click('#charedit');
