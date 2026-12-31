@@ -30,7 +30,7 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Saving | `saving.test.ts` | a save is one moment of the world, a program stopped at any time leaves a whole one, the newest is last |
 | Random players | `random-player.test.ts` | three players doing anything at random in eight worlds, held to the rules below |
 | Smoke, local | `bots-smoke.test.ts` | the smoke test against a server of its own |
-| Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |
+| Browser | `e2e/` | the real page in headless browsers: `npm run e2e`. At night in [Firefox and WebKit](#firefox-and-webkit) too |
 | Pictures | `e2e/pictures.test.ts` | every item, every creature and the first characters against approved pictures; on the build server the bag and chest windows too |
 | Cost of drawing | `e2e/draw-cost.test.ts` | draw calls, triangles and memory at three fixed places, with limits |
 | Playtest | `playtest/` | see [playtest.md](playtest.md) |
@@ -164,7 +164,8 @@ It also goes through the tutorial (`tutorial.test.ts`), each switch of "For pare
 (`parents.test.ts`), and talking to Pip with a pretend microphone and speech service (`voice.test.ts`,
 `pretend-voice.js`).
 On Windows it uses the installed Edge; elsewhere run `npx playwright-core install chromium` first
-(`E2E_BROWSER_CHANNEL` picks another). A failed test leaves a screenshot and each page's messages in `e2e/artifacts/`.
+(`E2E_BROWSER_CHANNEL` picks another). A failed test leaves a screenshot and each page's messages in `e2e/artifacts/`,
+and the page's errors are in the report too.
 
 Against a running game, with the invite code in the environment:
 
@@ -175,12 +176,45 @@ E2E_URL=https://the-address E2E_CODE=the-code npm run e2e
 It plays in that game's main world, so point it at one where a few test blocks don't matter. The full server,
 cut-connection and restart tests are left out there.
 
+### Firefox and WebKit
+
+The hosted game may be opened in any browser, so the nightly run plays these tests once in Firefox and once in WebKit,
+Safari's engine, about 3 minutes each. `E2E_BROWSER=firefox` or `webkit` picks one, after
+`npx playwright-core install --with-deps firefox` (or `webkit`). To run only these two on GitHub:
+
+```
+gh workflow run nightly.yml --ref the-branch -f only=engines
+```
+
+On 2026-12-30 everything that runs passed in both (23 tests, 5 skipped). What differs from Chromium:
+
+| What | In Firefox and WebKit |
+|---|---|
+| `e2e/draw-cost.test.ts` | skipped: memory is counted over CDP, which only Chromium has, and the approved numbers are Chromium's |
+| `e2e/pictures.test.ts`, all 4 | skipped: the approved pictures are drawn by Chromium |
+| WebGL in Firefox on Linux | none without an X display, even headless: run it under `xvfb-run -a` on a server with no screen |
+| A hosted game in WebKit | its cookies are Secure, and WebKit keeps none from plain http, not even from this computer. There the tests serve it over https with a certificate made up for the run (needs `openssl`) |
+
+Not covered in any browser: real mouse capture, speech and the microphone are replaced before the page starts. Nor is
+Safari itself, on a Mac, iPhone or iPad: WebKit on Linux is only its engine.
+
+### A touch screen
+
+`e2e/touch.test.ts` opens the game as a phone (a touch screen, no mouse capture). The game has no touch controls. Today:
+
+- the title screen says that a mouse and a keyboard are needed (wherever the main way of pointing is a finger)
+- **Play** works, and Pip and other players can be typed to, but tapping the world neither moves, turns, digs nor builds
+- there is no button for the menu, so the way out is to reload
+- on a screen as narrow as a phone's, the character editor's **Done** button is covered by the choices below it (any
+  narrow window, in Chromium too), so the test leaves the character as it is
+
 `.github/workflows/ci.yml` runs all of this in jobs side by side: typecheck, `npm test` (with the short load test and the
 random players), the container and its `/api/health`; the browser tests; and the play tests in four shares
 (`playtests.yml`), which end with an artifact called `pictures`: one page with every picture of the run, to look over.
 
 `.github/workflows/nightly.yml` runs what takes too long for a push: the suite ten times and the browser tests five times
-with other luck, the play tests five times, 600 new worlds of random players, and the planted bugs.
+with other luck, the browser tests once each in Firefox and WebKit, the play tests five times, 600 new worlds of random
+players, and the planted bugs.
 
 ## Where GitHub runs them
 
