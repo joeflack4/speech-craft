@@ -9,6 +9,7 @@ import { markerPin, PAPER, INK, pin, you } from './map-icons';
 import { markerForm, type Draft } from './map-markers';
 import { minimapTurns, setMinimapTurns } from './map-mini';
 import { data, stored } from './map-state';
+import { paintTime } from './map-pace';
 import { drawGround, work, type View } from './map-tiles';
 
 const CLOSEST = 8;
@@ -28,6 +29,8 @@ interface Open {
   draft?: Draft;
   /** How many milliseconds the last drawing took. */
   cost: number;
+  /** When painting was last done, while some is left to do; else 0. */
+  painted: number;
 }
 let open: Open | null = null;
 export const mapIsOpen = (): boolean => !!open;
@@ -238,7 +241,8 @@ function draw(game: ClientGame): void {
   ctx.fillText('N', w / 2, 22);
   open!.cost = performance.now() - started;
   waiting = tiles.reduce((n, t) => n + t.todo.length, 0);
-  if (waiting) work(tiles, game.world, 8);
+  if (waiting) work(tiles, game.world, paintTime(open!.painted ? started - open!.painted : 0));
+  open!.painted = waiting ? started : 0;
   // What was painted just now is shown on the next frame.
   open!.dirty = waiting > 0;
 }
@@ -289,7 +293,7 @@ export function openMap(game: ClientGame): void {
   const view = stored.get<Kept>(key);
   const sound = view && [view.x, view.z, view.scale].every(Number.isFinite) && view.scale > 0;
   game.openPanel(panel, () => { keep(); open = null; });
-  open = { canvas, list, side, key, view: sound ? { ...view } : { x: 0, z: 0, scale: 1.5, follow: true }, drawn: '', dirty: true, cost: 0 };
+  open = { canvas, list, side, key, view: sound ? { ...view } : { x: 0, z: 0, scale: 1.5, follow: true }, drawn: '', dirty: true, cost: 0, painted: 0 };
   pointer(game, canvas);
   frameMap(game);
 }

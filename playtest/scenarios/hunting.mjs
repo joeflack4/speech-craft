@@ -110,7 +110,17 @@ export async function run() {
   await game.aim([eye[0] + 3, eye[1] + 3, eye[2]]);
   const before = await game.page.evaluate(() => window.speechcraft.game.me.vitals.hunger);
   await game.button('right');
-  await game.need('Cooked meat filled the tummy', (before) => window.speechcraft.game.me.vitals.hunger >= before + 10, before);
+  // By whole points, which is when the server tells: between them the tummy empties a little unseen, so the number
+  // from before can be up to a point too high for a sum with the fraction.
+  await game.need('Cooked meat filled the tummy', (before) => Math.ceil(window.speechcraft.game.me.vitals.hunger) >= Math.ceil(before) + 10, before)
+    .catch(async (err) => {
+      // What there was to see, for a run on the build server.
+      console.log('  ', JSON.stringify(await game.page.evaluate((before) => {
+        const g = window.speechcraft.game;
+        return { before, now: g.me.vitals.hunger, inHand: document.querySelectorAll('#hotbar .slot')[g.selectedSlot]?.ariaLabel, mouse: !!document.pointerLockElement, panel: g.panelOpen, menu: g.menuOpen, hint: document.getElementById('hint').textContent };
+      }, before)));
+      throw err;
+    });
   await game.picture('eaten');
   return [{ name: 'Hunting: a butterbun, cooked and eaten', ...(await game.finish()) }];
 }
