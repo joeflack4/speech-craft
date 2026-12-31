@@ -46,7 +46,7 @@ function drawBanner(): void {
 // ---------- the menu ----------
 
 const guide = (game: ClientGame) => [
-  para('A raid is a battle that you start yourself. Creatures come in waves, for up to 3 minutes, and break what you have built. Hit them to chase them off!'),
+  para('A raid is a battle that you start yourself. Creatures come in waves, usually for up to 3 minutes, and break what you have built. Hit them to chase them off!'),
   para(game.settings.mode === 'creative' ? '**In creative** they only go for buildings. They can\'t hurt you.' : '**In survival** they go for your buildings, and for you too. If you chase them all off, you win a badge.'),
   para('**Nothing is lost:** afterwards, **Repair everything** puts back what they broke, for free. You can also stop the raid at any time in this menu.'),
   para('**Try this:** ask Pip to build a house, then start a raid and defend it. Defense plants, under Mods, can help you.'),

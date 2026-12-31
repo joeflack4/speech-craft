@@ -335,7 +335,7 @@ registerModGuide(GARDEN, () => [
   para('**Defense plants guard your home.** Plant them around your house, and they fight creatures and raiders by themselves.'),
   picture('plants.webp', 'From left to right: Dewcup, Breezebell, Rootknot, Syrupmoss, Pinchfern and Bangleberry.'),
   para('**In creative:** tick the box, close the menu and press **R**. Click a plant in the tray, then right click on grass, dirt, sand or snow. Planting costs glimmerdew, and each plant makes you wait a few seconds for the next one. You get more drops as time goes by, and from Dewcups. Now start an enemy raid and watch!'),
-  para(`**In survival:** plants cost **glimmerdew**. Dig up leaves, press **Tab** and turn ${LEAVES_PER_DEW} leaves into one drop. Make a **Dewcup** first, because it gathers more dew for you. Walk up to it to collect.`),
+  para(`**In survival:** plants cost **glimmerdew**. Dig up the leaves of an oak, press **Tab** and turn ${LEAVES_PER_DEW} **Leaves** into one drop. Other trees' leaves don't work. A Rootknot needs the plain **Wood Log**, from an oak, pine or willow. Make a **Dewcup** first, because it gathers more dew for you. Walk up to it to collect.`),
   picture('plants-recipes.webp', 'The plants in your recipe book.'),
   plantList(),
   para('**A good start:** put Rootknots and Syrupmoss in front, where creatures come from, a Pinchfern beside them, and Breezebells behind. A Bangleberry bursts once, so save it for a crowd. A new plant needs a few seconds to grow.'),

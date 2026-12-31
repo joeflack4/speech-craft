@@ -67,7 +67,7 @@ About 9 in 10 give Leaves. The others give [Berries](Food.md) or an Apple. Now a
 
 ### Leaves: the right kind
 
-Only the item called **Leaves** makes Glimmerdew, and only oaks have it. Willow Leaves, Jungle Leaves, Amber Leaves, Gold Leaves and Pine Needles do not work. Neither do Jungle [Wood Log](Biomes.md#wood-and-leaves) and Amber Wood Log for a Rootknot. The guide inside the game does not say this.
+Only the item called **Leaves** makes Glimmerdew, and only oaks have it. Willow Leaves, Jungle Leaves, Amber Leaves, Gold Leaves and Pine Needles do not work. Neither do Jungle [Wood Log](Biomes.md#wood-and-leaves) and Amber Wood Log for a Rootknot.
 
 Is there no oak where you live? Any kind of leaves can drop a [sapling](Farming.md#trees), and every sapling grows into an oak. A new world always starts in a [meadow](Biomes.md#meadow), where oaks grow.
 

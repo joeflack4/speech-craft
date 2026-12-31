@@ -3,7 +3,7 @@
 | Blocks | All of them, without end | What you dig and craft |
 | Breaking a block | At once | Takes time; a tool helps |
 | [Flying](Controls.md#moving-and-looking) | Yes, **F** | No |
-| Hearts and hunger | You heal by yourself, no hunger | Yes |
+| Hearts and hunger | You heal by yourself, no hunger | Yes. You heal while your hunger is at 8 marks or more |
 | [Hostile creatures](Hostile-Creatures.md) | None, unless you switch them on | By day, and more at night |
 | [Other players](Playing-With-Friends.md#friendly-fire) | Can't hurt you | Can, unless friendly fire is off |
 | Pip builds with | Anything | What is in your bag |

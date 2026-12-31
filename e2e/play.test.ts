@@ -244,3 +244,14 @@ describe('playing together', () => {
     await sees(ann, at, B.air);
   });
 });
+
+describe('the tutorial', () => {
+  it('has its card clear of the compass', async () => {
+    const ann = await table.open('Ann', server.url);
+    await ann.page.click('#tutorialstart');
+    await joined(ann);
+    const compass = (await ann.page.locator('#compass').boundingBox())!;
+    const card = (await ann.page.locator('#tutorial').boundingBox())!;
+    expect(card.y).toBeGreaterThanOrEqual(compass.y + compass.height);
+  });
+});

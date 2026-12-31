@@ -216,7 +216,7 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 - **Furnace** (8 cobblestone, at a workbench): put something on top and coal, logs, planks or sticks below. Raw iron becomes iron, sand glass, cobblestone stone, dirt brick and logs coal. It carries on while closed, as long as someone is in the world.
 - **Chest** (8 planks, at a workbench): 27 slots, or 54 with two side by side (to place the second, point at the ground beside the first). A little picture above shows what there is most of. Breaking it puts everything in your bag, and it stays if that won't fit. Chests and furnaces work in creative too.
 - **Ask Pip** "how do I make a pickaxe?" and the answer comes from the recipe list, without any model.
-- **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Well fed, you heal; empty, you weaken but keep one heart.
+- **Food:** you slowly get hungry, faster when running. Leaves sometimes give berries, and apples near a trunk. Cooked in a furnace, food fills much more, such as raw meat, fish and moonroot, and bread, soup and pie are baked there too. Well fed, you heal; empty, you weaken but keep one heart.
 - **Danger:** long falls and staying under water hurt, and there is no flying. Landing on breezestone (the ore or the block) does a third of the harm, so a fall of up to 5 blocks onto it doesn't hurt at all. If you run out of hearts you keep your bag, unless you switch that off (when making the world, or in the menu at any time). Then your things fall where you were, an arrow and a beam of light show the way, and they wait until someone walks over them.
 - **Things on the ground:** what you dig with a full bag, and doors, ladders and torches that fall, lie there to be picked up by walking close. They vanish after 5 minutes, except a fallen bag.
 - **Pip** builds only with blocks you have collected, and says what is missing. Cobblestone will do for stone, and dirt for grass. Water, leaves and flowers are free. Taking down or undoing something Pip built gives back the blocks you paid.
@@ -226,15 +226,16 @@ Pick **Survival** when you make a world, or switch **Creative mode** off in the 
 
 Every one comes from the table in `packages/shared/src/features/tools.ts`. **Wood** ones are made by hand (so is the first stone pickaxe); the rest need a workbench.
 
-| Material | Speed (times the block's own) | Uses | Pickaxe can mine | Sword / axe / pickaxe / shovel damage |
+| Material | Speed (times the block's own) | Uses | Pickaxe can mine | Sword / axe / pickaxe / shovel / hoe damage |
 | --- | --- | --- | --- | --- |
-| Wood | 2 | 60 | Stone, coal | 5 / 4 / 3 / 3 |
-| Stone | 4 | 130 | and iron, lanternstone | 6 / 5 / 4 / 4 |
-| Iron | 6 | 250 | and diamond | 7 / 6 / 5 / 5 |
-| Diamond | 8 | 600 | everything | 8 / 7 / 6 / 6 |
-| Breezestone (pickaxe, axe, shovel) | 12 | 45 | as stone | - / 5 / 4 / 4 |
-| Lanternstone (pickaxe, sword) | 4 | 180 | as stone | 6 / - / 4 / - |
+| Wood | 2 | 60 | Stone, coal | 5 / 4 / 3 / 3 / 2 |
+| Stone | 4 | 130 | and iron, lanternstone | 6 / 5 / 4 / 4 / 3 |
+| Iron | 6 | 250 | and diamond | 7 / 6 / 5 / 5 / 4 |
+| Diamond | 8 | 600 | everything | 8 / 7 / 6 / 6 / 5 |
+| Breezestone (pickaxe, axe, shovel) | 12 | 45 | as stone | - / 5 / 4 / 4 / - |
+| Lanternstone (pickaxe, sword) | 4 | 180 | as stone | 6 / - / 4 / - / - |
 
+- A **hoe** (2 of the material and 2 sticks, in wood, stone, iron or diamond) tills the ground for a field.
 - Each step up is better at everything. Breezestone is the fastest there is and wears out soon. A lanternstone pickaxe finds one more in an ore about one time in three; a lanternstone sword does 3 more to hostile creatures at night.
 - **Upgraded tools:** wooden, stone and iron tools also come as **+1** to **+4**. They can't be made, only won from creatures. Each step does 10% more than the plain tool to creatures and blocks and lasts 10% longer (so +4 is 40% more). From +2 they are also quicker to dig with and to swing again: +2 15%, +3 25%, +4 35%. Each has its level's colour (green, blue, purple, gold) and that many marks.
 - **Shears** (2 iron) make quick work of leaves and wool, and leaves always come away whole.
@@ -380,7 +381,7 @@ Plants that guard your home from creatures. Plant them on grass, dirt, sand or s
 - **Developer > Defense plants** (host only) changes the costs, waits, starting dew, trickle, plant damage and health, and has **Send test pests**.
 - A new plant sits on a little mound while it grows. A hurt one droops and turns brown. Right click it with glimmerdew in your hand to mend half its health (free and whole in creative).
 - Plants only fight creatures that are hostile, raiders included. They never hurt players, friends or Pip's things, and don't shoot through walls. Players can't hurt them either.
-- Dig one up to get it back (hurt and growing are forgotten). If the ground under it goes, it drops as an item.
+- Dig one up to get it back. It keeps the harm it has taken, and grows from the start when planted again. If the ground under it goes, it drops as an item.
 - A world holds 48 plants. Plants work while a player is within 48 blocks.
 - Switching the mod off puts the plants to sleep. They stay, do nothing and can't be hurt, and wake when it is on again.
 

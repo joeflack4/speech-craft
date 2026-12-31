@@ -4,7 +4,7 @@ import { buttonControl, note, para, settingControls, toggleControl, withInfo } f
 
 const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Hearts', creative: 'Hidden until you get hurt', survival: 'Always shown' },
-  { what: 'Healing', creative: 'By itself, after a moment', survival: 'Not by itself' },
+  { what: 'Healing', creative: 'By itself, after a moment', survival: 'By itself, while hunger is 8 of 10 or more' },
   { what: 'Blocks', creative: 'As many as you like', survival: 'You collect them' },
   { what: 'Pip builds with', creative: 'Anything, for free', survival: 'Blocks you have collected' },
   { what: 'Other players', creative: 'Can\'t hurt you', survival: 'Can, unless friendly fire is off' },
@@ -16,7 +16,7 @@ const ROWS: { what: string; creative: string; survival: string }[] = [
   { what: 'Map', creative: 'You always have it', survival: 'You make one first' },
   { what: 'Flying', creative: 'Press F', survival: 'No flying' },
   { what: 'Falls and deep water', creative: 'Harmless', survival: 'They can hurt you' },
-  { what: 'Creatures at night', creative: 'None, unless you turn them on. They can\'t hurt you', survival: 'Yes, unless the world is peaceful' },
+  { what: 'Creatures', creative: 'None, unless you turn on night creatures. They can\'t hurt you', survival: 'By day, and more at night, unless the world is peaceful' },
 ];
 
 const cell = (tag: 'th' | 'td', text: string) => { const el = document.createElement(tag); el.textContent = text; return el; };
