@@ -118,9 +118,10 @@ npm run frames -- --against origin/main  measure that commit and this folder in 
 
 It takes 3 rounds (`--rounds`). A difference is called inside the noise unless it is bigger than the rounds differ
 among themselves, no round of one side reaches the other's, and it is at least 0.4 ms or 10% (median), 1 ms or 20%
-(95th), or 3 ms or 40% (99th). The worst frame is only shown. `--against` builds the other commit in `playtest/out/against/` with the libraries
-installed now. It says when it drew in software, when the page was held back as hidden, and how busy an Nvidia card was
-before the start. Don't trust times taken while somebody plays or does other heavy work on the computer.
+(95th), or 3 ms or 40% (99th). The worst frame is only shown. `--against` builds the other commit in
+`playtest/out/against/` with the libraries installed now. It says when it drew in software, when the page was held
+back as hidden, and how busy an Nvidia card was before the start. Don't trust times taken while somebody plays or does
+other heavy work on the computer.
 
 ## How much of the code runs
 
