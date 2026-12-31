@@ -17,6 +17,10 @@ export async function run() {
 
   await game.say('Calling a mossling: menu, Developer, Call a mossling');
   await game.openMenu();
+  // Pip would help to fight it off, and by itself can leave a single swing to finish it on a slow computer.
+  const helps = game.page.locator('#pipfights');
+  await game.unfold(helps);
+  await helps.uncheck();
   await game.menuButton('Call a mossling');
   await game.picture('menu');
   await game.closeMenu();

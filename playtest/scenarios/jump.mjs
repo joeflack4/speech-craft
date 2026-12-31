@@ -3,7 +3,9 @@ import { sleep, startGame } from '../lib/game.mjs';
 
 export const about = 'Presses Space over and over: in survival that is one jump at a time, in creative twice is flying.';
 
-// Slow frames make a jump up to a third higher, so the limit is two blocks.
+/** One jump rises a block and a bit, however slowly the page draws. */
+const HIGHEST = 1.6;
+
 /** Presses Space `times` times, `gap` ms apart, and returns the highest the feet got above where they were. */
 async function tap(game, times, gap) {
   await game.page.evaluate(() => {
@@ -11,10 +13,13 @@ async function tap(game, times, gap) {
     window.__top = 0;
     window.__watch = setInterval(() => { window.__top = Math.max(window.__top, window.speechcraft.player.pos[1] - from); }, 5);
   });
-  for (let i = 0; i < times; i++) {
+  const jumps = await game.page.evaluate(() => window.speechcraft.player.jumps);
+  if (times === 1) {
+    // A plain tap, down and up at once.
+    await game.page.keyboard.press('Space');
+    await game.waitFor((before) => window.speechcraft.player.jumps > before, jumps, 5000);
+  } else for (let i = 0; i < times; i++) {
     await game.page.keyboard.down('Space');
-    // A single one is held until it counts: a tap between two slow frames is not seen (issue 115).
-    if (times === 1) await game.waitFor(() => !window.speechcraft.player.onGround, null, 5000);
     await sleep(gap / 2);
     await game.page.keyboard.up('Space');
     await sleep(gap / 2);
@@ -35,11 +40,11 @@ async function inMode(mode) {
 export async function run() {
   const game = await inMode('survival');
   const once = await tap(game, 1, 100);
-  await game.expect('One jump is a bit over a block', once > 1 && once < 2, `${once.toFixed(2)} blocks`);
+  await game.expect('One jump is a bit over a block', once > 1 && once < HIGHEST, `${once.toFixed(2)} blocks`);
   for (const gap of [120, 200, 260]) {
     await game.waitFor(() => window.speechcraft.player.onGround);
     const many = await tap(game, 8, gap);
-    await game.expect(`Space every ${gap} ms never gets higher than one jump`, many < 2, `${many.toFixed(2)} blocks`);
+    await game.expect(`Space every ${gap} ms never gets higher than one jump`, many < HIGHEST, `${many.toFixed(2)} blocks`);
   }
   await game.waitFor(() => window.speechcraft.player.onGround);
   await game.press('KeyF');
