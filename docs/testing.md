@@ -206,9 +206,11 @@ Safari itself, on a Mac, iPhone or iPad: WebKit on Linux is only its engine.
 
 - the title screen says that a mouse and a keyboard are needed (wherever the main way of pointing is a finger)
 - **Play** works, and Pip and other players can be typed to, but tapping the world neither moves, turns, digs nor builds
-- there is no button for the menu, so the way out is to reload
-- on a screen as narrow as a phone's, the character editor's **Done** button is covered by the choices below it (any
-  narrow window, in Chromium too), so the test leaves the character as it is
+- in a world a **Menu** button leads to **Home screen**, and no words name a mouse or a key (the tutorial's cards still
+  do)
+
+It also checks that a character can be finished on narrow windows, and that a browser with no WebGL is told so on the
+title screen.
 
 `.github/workflows/ci.yml` runs all of this in jobs side by side: typecheck, `npm test` (with the short load test and the
 random players), the container and its `/api/health`; the browser tests; and the play tests in four shares

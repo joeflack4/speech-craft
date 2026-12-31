@@ -9,6 +9,7 @@ import { Characters } from './characters';
 import { Chunks } from './chunks';
 import { Creator, characterButton } from './creator';
 import { DETAIL_CHOICES, SlowWatch, levelOf, pixelRatio, viewDistance } from './detail';
+import { makeRenderer } from './draws';
 import { Entities } from './entities';
 import './features';
 import { weatherDetail } from './features/weather';
@@ -39,6 +40,7 @@ import { initSounds, setListening } from './sounds';
 import { Title } from './title';
 import { renderTrace } from './trace';
 import { blockIcon, makeAtlas } from './textures';
+import { TOUCH_HINT, TOUCH_PLACEHOLDER, onTouch } from './touch';
 import { VitalsHud } from './vitals';
 import { VoiceInput } from './voice';
 import { barWidth, voiceSetup } from './voice-setup';
@@ -64,7 +66,7 @@ for (const el of document.querySelectorAll('.controls')) {
 
 const canvas = $<HTMLCanvasElement>('game');
 // Edge smoothing can only be chosen at the start.
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.detail !== 'low', powerPreference: 'high-performance' });
+const renderer = makeRenderer({ canvas, antialias: settings.detail !== 'low', powerPreference: 'high-performance' });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, 1, 0.08, 800);
 camera.rotation.order = 'YXZ';
@@ -299,7 +301,7 @@ function setMenu(open: boolean, byEsc = false): void {
 /** What a parent switched off, and who hears what is said to Pip. */
 function hold(safety: Safety): void {
   parents.hold(safety);
-  chatInput.placeholder = `Press T and ask Pip…${safety.chat ? ' (/say to chat with players)' : ''}`;
+  chatInput.placeholder = onTouch() ? TOUCH_PLACEHOLDER : `Press T and ask Pip…${safety.chat ? ' (/say to chat with players)' : ''}`;
 }
 
 // ---------- features ----------
@@ -575,6 +577,8 @@ function bindMenu(): void {
   $('showtrace').onchange = () => toggleTrace();
   bindFullscreen($<HTMLInputElement>('fullscreen'));
   $('resume').onclick = () => setMenu(false);
+  // Only shown on a touch screen, which has no Esc key.
+  $('touchmenu').onclick = () => setMenu(true);
   // The server saves the world when its last player leaves.
   $('home').onclick = () => void net.leave().then(() => location.reload());
   // A web page can't close its own tab, so only the desktop app has this one.
@@ -672,8 +676,8 @@ const handlers: Handlers = {
     for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
     drawHotbar();
     if (before) return addLog('system', '', 'Back in the world.');
-    flashHint('Point somewhere, press T and say "build me a house here"', 8);
-    addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. Point somewhere and ask me to build something.`);
+    flashHint(onTouch() ? TOUCH_HINT : 'Point somewhere, press T and say "build me a house here"', 8);
+    addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. ${onTouch() ? 'Ask' : 'Point somewhere and ask'} me to build something.`);
   },
   player_join(msg) { remotes.add(msg.player); others.set(msg.player.id, msg.player); friends.showPlayers([...others.values()]); },
   player_leave(msg) { remotes.remove(msg.id); others.delete(msg.id); friends.showPlayers([...others.values()]); },
@@ -939,7 +943,7 @@ function frame(now: number): void {
     send({ type: 'state', pos: player.pos as Vec3, yaw: player.yaw, pitch: player.pitch });
   }
 
-  if (now > hintUntil) $('hint').textContent = document.pointerLockElement === canvas ? `Tab: ${worldSettings.mode === 'survival' ? 'bag' : 'blocks'}   T: ask Pip   V: talk   Esc: menu` : 'Click the world to look around';
+  if (now > hintUntil) $('hint').textContent = onTouch() ? TOUCH_HINT : document.pointerLockElement === canvas ? `Tab: ${worldSettings.mode === 'survival' ? 'bag' : 'blocks'}   T: ask Pip   V: talk   Esc: menu` : 'Click the world to look around';
 
   const bubble = $('bubble');
   bubble.hidden = now > bubbleUntil || !settings.avatar;

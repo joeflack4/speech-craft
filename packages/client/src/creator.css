@@ -48,3 +48,9 @@
 .me b { font-size: 21px; overflow-wrap: anywhere; }
 .me i { font-style: normal; font-size: 14px; background: #ffd76a; color: #2b2440; border-radius: 10px; padding: 7px 12px; }
 @media (max-width: 760px) { #characters.maker[open] { grid-template: auto auto auto / 1fr; } .charrow { grid-template-columns: repeat(3, 1fr); } #charpreview { flex-basis: 260px; } }
+/* One column: the side takes the height it needs, so that the choices never lie over Done, and the window scrolls if it must. */
+@media (max-width: 760px) {
+  .charside { min-height: auto; }
+  #charpreview { flex: none; height: clamp(150px, 30vh, 260px); min-height: 0; }
+  .charchoices { min-height: 220px; margin-top: 10px; }
+}

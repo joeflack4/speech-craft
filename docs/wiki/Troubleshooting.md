@@ -8,7 +8,14 @@ In the menu, open **Picture**, lower **How far you can see**, and set **Detail**
 
 ## Nothing moves on a phone or tablet
 
-The game has no touch controls yet. It needs a mouse and a keyboard.
+The game has no touch controls yet. It needs a mouse and a keyboard. **Menu**, at the top left of a world on a touch screen, leads to **Home screen**.
+
+## The game says it can't draw
+
+The game draws with WebGL, and this browser or computer has none to give.
+
+- **In a browser:** try another one, such as Chrome, Edge or Firefox. Or switch on hardware acceleration in the browser's settings, then load the page again.
+- **In the app:** restart the computer or update its graphics driver, then open the game again.
 
 ## The mouse does not look around
 

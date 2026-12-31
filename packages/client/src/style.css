@@ -48,6 +48,20 @@ button { font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
 /* Only where the main way of pointing is a finger. */
 #needsmouse { display: none; margin: 0 0 14px; font-weight: 600; color: #ffd76a; }
 @media (pointer: coarse) { #needsmouse { display: block; } }
+/* The way to the menu, and so to the title screen, where there is no Esc key. Below the compass; the map has the other corner. */
+#touchmenu { display: none; left: 12px; top: 96px; }
+@media (pointer: coarse) {
+  #touchmenu { display: block; }
+  #hud:has(~ #start:not([hidden])) #touchmenu { display: none; }
+  /* A narrow screen: whole, and below the compass, the small map and the button. */
+  #hint { top: 146px; width: max-content; max-width: calc(100vw - 16px); white-space: normal; text-align: center; }
+  #tutorial { top: 200px; }
+}
+/* A browser that can't draw the game (draws.ts): only the name and the words stay. */
+body:has(.cantdraw) #hud { display: none; }
+#cantdraw { display: none; margin: 0; font-size: 19px; font-weight: 600; color: #ffd76a; }
+.cantdraw #cantdraw { display: block; }
+.cantdraw .card > :not(h1, #cantdraw) { display: none; }
 .card label { display: flex; gap: 10px; align-items: center; margin: 9px 0; font-size: 17px; flex-wrap: wrap; }
 .card input:not([type=checkbox]):not([type=range]), .card select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 0; }
 .card input[type=checkbox] { width: 20px; height: 20px; }
