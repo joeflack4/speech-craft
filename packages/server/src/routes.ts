@@ -13,6 +13,7 @@ import { onlineRoutes, type Online } from './online';
 import { OFF, parentRoutes, type Parents } from './parents';
 import type { Party } from './party';
 import type { PipStatus } from './pip-turn';
+import type { Pulse } from './pulse';
 import type { Rooms } from './rooms';
 import type { Settings } from './settings';
 import { turnAway } from './sockets';
@@ -36,6 +37,7 @@ export interface RouteDeps {
   party: Party;
   moderate: Moderate;
   hooks: HostingHooks;
+  pulse: Pulse;
   /** The way to the online worlds. Not at a host. */
   online?: Online;
   /** Where the built page is, if it is. */
@@ -44,7 +46,7 @@ export interface RouteDeps {
   changeCode(): void;
 }
 
-export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, clientDir, changeCode }: RouteDeps): Express {
+export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, pulse, clientDir, changeCode }: RouteDeps): Express {
   const isOwner = (req: IncomingMessage) => access.isOwner(req);
   let sttRunning = 0;
   void sweepRecordings();
@@ -75,7 +77,7 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
     if (req.method !== 'GET' && /^\/api\/(worlds|deleted-worlds|parents)\b/.test(req.path)) res.on('finish', () => hooks.saved?.());
     next();
   });
-  app.get('/api/health', (req, res) => { res.json(settings.hosted && !isOwner(req) ? { ok: true } : { ok: true, players: rooms.count(), stt: sttConfig() !== null, agent: helper.kind, deciders: helper.deciders }); });
+  app.get('/api/health', (req, res) => { res.json(settings.hosted && !isOwner(req) ? { ok: true } : { ok: true, players: rooms.count(), stt: sttConfig() !== null, agent: helper.kind, deciders: helper.deciders, ...pulse.report() }); });
   app.post('/api/code', express.json({ limit: '1kb' }), (req, res) => {
     if (!access.sameOrigin(req)) { res.status(403).json({ message: 'Not allowed.' }); return; }
     const given = typeof req.body?.code === 'string' ? req.body.code.slice(0, 60) : '';

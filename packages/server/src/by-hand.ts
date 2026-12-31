@@ -5,6 +5,7 @@
 import {
   B, BLOCKS, CHUNK_SIZE, FACINGS, FACING_DIR, blockName, chunkIndex, closedForm, generateChunk, holdsUp, isSolid, looseTorches, shapeId, type Edit, type GetBlock, type Vec3,
 } from '@speech-craft/shared';
+import { HeldMap } from './held-map';
 import type { Change, WorldObject } from './state';
 
 /** The block, and when it was put there. */
@@ -13,12 +14,12 @@ export type Mark = [block: number, when: number];
 const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
 
 export class Hands {
-  private marks: Map<string, Mark>;
+  private readonly marks: HeldMap<Mark>;
   /** Counts placements, to tell what came after a change. */
   seq: number;
 
   constructor(saved: readonly [string, number, number][] = [], seq = 0) {
-    this.marks = new Map(saved.map(([at, block, when]) => [at, [block, when]]));
+    this.marks = new HeldMap(new Map(saved.map(([at, block, when]) => [at, [block, when]])));
     this.seq = seq;
   }
 
@@ -54,6 +55,9 @@ export class Hands {
   carried([x, y, z, block]: Edit): void { this.marks.set(key(x, y, z), [block, this.seq]); }
 
   copy(): Hands { return new Hands(this.save(), this.seq); }
+  /** The marks as they are now, for a save. They stay so until `release`. */
+  hold(): ReadonlyMap<string, Mark> { return this.marks.hold(); }
+  release(): void { this.marks.release(); }
   save(): [string, number, number][] { return [...this.marks].map(([at, [block, when]]) => [at, block, when]); }
 }
 

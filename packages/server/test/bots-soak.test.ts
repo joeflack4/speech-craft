@@ -6,7 +6,7 @@ describe('ten players in three worlds, briefly', () => {
   it('keeps the beat, saves quickly and fits in memory', async () => {
     const report = await soak({ seconds: 6, prefill: 2000 });
     // Loose, as other tests run beside this one and take the processor.
-    expect(failures(report, { ...LIMITS, beatLateP99Ms: 500, saveWorstMs: 3000 })).toEqual([]);
+    expect(failures(report, { ...LIMITS, beatLateP99Ms: 500, saveHeldWorstMs: 1500 })).toEqual([]);
     expect(report.messagesPerSecond).toBeGreaterThan(200);
   }, 90_000);
 });

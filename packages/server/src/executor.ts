@@ -509,7 +509,7 @@ export function executeCalls(state: GameState, calls: readonly ActionCall[], ctx
         for (const l of built) {
           const at = shift(l.at);
           obj.cells = [...obj.cells.filter((c) => String(c.slice(0, 3)) !== String(at)), [...at, l.block]];
-          obj.replaced.push([...at, B.air]);
+          obj.replaced = [...obj.replaced, [...at, B.air]];
         }
         after = () => {
           for (const l of built) {

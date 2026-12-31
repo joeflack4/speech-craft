@@ -45,6 +45,7 @@ registerSystem({
       game.tell('weather:thunder', {});
     }
   },
-  playerJoined(game, player) { if (weatherNow(game) !== 'clear') tell(game, player); },
+  // One who comes back after a cut still shows the weather of then.
+  playerJoined(game, player) { if (weatherNow(game) !== 'clear' || player.gone) tell(game, player); },
   settingsChanged(game) { game.state.weatherOn = on(game); },
 });

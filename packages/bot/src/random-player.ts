@@ -9,7 +9,7 @@
  * The real server runs in this process with pretend time and pretend wires (pretend.ts), so a minute of play takes about
  * a second, and the same seed plays the same game. The players walk with the browser game's own movement.
  */
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -21,7 +21,9 @@ import { Player as Body } from '../../client/src/player';
 import { TICK } from '../../server/src/game';
 import type { SurvivalRecord } from '../../server/src/inventory';
 import type { Room } from '../../server/src/rooms';
+import { SLICE } from '../../server/src/save-file';
 import { startServer } from '../../server/src/server';
+import type { GameState } from '../../server/src/state';
 import { Worlds } from '../../server/src/worlds';
 import { Bot } from './bot';
 import { PretendClock, pretendWire, type Wire } from './pretend';
@@ -29,7 +31,7 @@ import { random } from './random';
 import { Broken, change, count, dewWatch, disagreements, inside, soundNumbers, soundStacks, words, type Count, type Seen } from './random-rules';
 
 export interface RandomOptions { seed: number; minutes?: number; players?: number; /** A folder whose saved world (world.json) they play in, in place of a new one. It is only read. */ from?: string; /** What the first players are called, such as one whose things that world keeps. */ names?: string[]; /** Every step a player takes. */ onAct?: (line: string) => void; /** Each beat of the world, for a film of it. */ onBeat?: (room: Room) => void }
-export interface RandomReport { seed: number; ticks: number; acts: Record<string, number>; deaths: number; blocks: number; checks: number }
+export interface RandomReport { seed: number; ticks: number; acts: Record<string, number>; deaths: number; blocks: number; checks: number; /** Made while they played. */ saves: number }
 export class RandomFailure extends Error {
   constructor(readonly seed: number, readonly tick: number, readonly cause: Error, readonly acts: readonly string[]) {
     super(`seed ${seed}, ${(tick * TICK).toFixed(1)} s in: ${cause.message}`);
@@ -61,6 +63,13 @@ const FOUND = new Set(['berries', 'apple', 'sapling']);
 
 type Act = Generator<void, void, void>;
 
+/** A save as one piece of text, made without a pause. */
+export const wholeSave = (s: GameState): string => JSON.stringify({
+  version: 1, seed: s.seed, generator: s.gen, time: s.time, weather: s.weather, nextObject: s.nextObject, lastObjectId: s.lastObjectId,
+  lastBy: [...s.lastBy], edits: s.world.serializeEdits(), flow: [...s.world.flowCells()], stirred: [...s.stirred.keys()], hands: s.hands.save(), handSeq: s.hands.seq,
+  containers: s.containers, broken: [...s.broken], objects: [...s.objects.values()], undo: s.undoStack, redo: s.redoStack, game: s.collectExtra(),
+});
+
 export async function randomPlay({ seed, minutes = 1, players: many = 3, from, names = [], onAct, onBeat }: RandomOptions): Promise<RandomReport> {
   const dataDir = mkdtempSync(join(tmpdir(), 'speechcraft-random-'));
   if (from) copyFileSync(join(from, 'world.json'), join(dataDir, 'world.json'));
@@ -70,13 +79,16 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
   // The server's own chance, apart from the players', so that one more roll there doesn't change what they do.
   Math.random = random(seed ^ 0x5eed);
   const clock = new PretendClock();
+  // The world goes on after every piece of a save, so that a save lasts for many beats.
+  const slice = SLICE.ms;
+  SLICE.ms = 0;
   const whole = (n: number) => Math.floor(next() * n);
   const pick = <T>(list: readonly T[]): T => list[whole(list.length)];
   const chance = (p: number) => next() < p;
 
   const acts: string[] = [];
   const done: Record<string, number> = {};
-  const report: RandomReport = { seed, ticks: 0, acts: done, deaths: 0, blocks: 0, checks: 0 };
+  const report: RandomReport = { seed, ticks: 0, acts: done, deaths: 0, blocks: 0, checks: 0, saves: 0 };
   let tick = 0;
   let failed: Error | undefined;
   const fail = (err: Error) => { failed ??= err; };
@@ -88,6 +100,22 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
   let room!: Room;
   /** A turn of Node's own loop, for the promises of Pip's turn. */
   const settlePromises = () => new Promise<void>((r) => { setImmediate(r); });
+
+  /** Every save made while they play must hold the world as it was at the moment it began, to the letter. */
+  function watchSaves(): void {
+    const { state } = room;
+    const { saveAside } = state;
+    state.saveAside = async function (dir) {
+      const want = wholeSave(state);
+      const times = await saveAside.call(state, dir);
+      report.saves++;
+      const got = readFileSync(join(dir, 'world.json'), 'utf8');
+      if (got === want) return times;
+      const at = Math.max(0, [...want].findIndex((c, i) => c !== got[i]) - 100);
+      fail(new Broken('A save is one moment of the world', `it should say ${want.slice(at, at + 200)} and says ${got.slice(at, at + 200)}`));
+      return times;
+    };
+  }
 
   /** Watches the server's own beat: a thing may only come or go for a reason. */
   function watchBeat(): void {
@@ -666,10 +694,11 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
   }
 
   /** What is saved comes back the same. */
-  function reload(): void {
+  async function reload(): Promise<void> {
+    // One that is still being written has older things in it.
+    await server.rooms.save(room);
     room.state.dirty = true;
-    const { rooms } = server;
-    rooms.save(room);
+    await server.rooms.save(room);
     const worlds = new Worlds(dataDir, 1);
     const again = worlds.open(room.id);
     const tidy = (state: typeof room.state) => {
@@ -708,6 +737,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
     server = await start();
     room = server.rooms.open('main')!;
     watchBeat();
+    watchSaves();
   }
 
   try {
@@ -736,7 +766,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
       soundStacks(room.game);
       if (tick % 5 === 0) soundNumbers(room);
       if (tick % COMPARE === COMPARE - 1 && !failed) await compare();
-      if (tick % SAVE === SAVE - 1 && !failed) reload();
+      if (tick % SAVE === SAVE - 1 && !failed) await reload();
       if (tick % (15 * 60) === 15 * 40 && chance(0.5) && !failed) await restart();
       report.ticks = tick + 1;
     }
@@ -753,6 +783,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
     clock.forward(400);
     await closing?.catch(() => {});
     clock.end();
+    SLICE.ms = slice;
     Math.random = realRandom;
     console.error = realError;
     rmSync(dataDir, { recursive: true, force: true });
@@ -782,7 +813,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     try {
       const r = await randomPlay({ seed, minutes, players, onAct: args.includes('--show') ? console.log : undefined });
       for (const [k, n] of Object.entries(r.acts)) totals[k] = (totals[k] ?? 0) + n;
-      console.log(`seed ${seed}: held. ${Object.values(r.acts).reduce((a, b) => a + b, 0)} acts, ${r.deaths} deaths, ${r.blocks} blocks changed, ${r.checks} checks`);
+      console.log(`seed ${seed}: held. ${Object.values(r.acts).reduce((a, b) => a + b, 0)} acts, ${r.deaths} deaths, ${r.blocks} blocks changed, ${r.checks} checks, ${r.saves} saves in play`);
     } catch (err) {
       if (!(err instanceof RandomFailure)) throw err;
       bad++;

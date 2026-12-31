@@ -17,6 +17,7 @@ import { Parents } from './parents';
 import { Party } from './party';
 import type { PipHealth } from './pip-health';
 import { makePipTurn, pipStatus } from './pip-turn';
+import { Pulse } from './pulse';
 import { Rooms } from './rooms';
 import { makeRoutes } from './routes';
 import { readSettings } from './settings';
@@ -62,7 +63,8 @@ export async function startServer(options: ServerOptions = {}) {
   useNameCheck(moderate);
   useMarkerCheck(moderate);
 
-  const rooms = new Rooms(worlds, hooks);
+  const pulse = new Pulse(TICK * 1000);
+  const rooms = new Rooms(worlds, hooks, pulse);
   const pip = pipStatus(parents, helper, rooms);
   /** What a browser on another computer has to type. The host can change it, and removing a player does. */
   const browserCode = new BrowserCode(dataDir, settings.inviteCode);
@@ -79,12 +81,12 @@ export async function startServer(options: ServerOptions = {}) {
     friendsHost: (options.friendsHost ?? process.env.FRIENDS_HOST) || '0.0.0.0',
     connect: (ws, world, from) => connections.connect(ws, { from, owner: false, invitedTo: world }),
   });
-  const http = createServer(makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, clientDir: options.clientDir, changeCode: connections.changeCode }));
+  const http = createServer(makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, pulse, clientDir: options.clientDir, changeCode: connections.changeCode }));
   connections.attach(http);
 
   // A limit ends with its day, with nobody asking anything.
-  const autosave = setInterval(() => { rooms.saveAll(); pip.tell(); }, 10_000);
-  const ticker = setInterval(() => rooms.tick(), TICK * 1000);
+  const autosave = setInterval(() => { void rooms.saveAll(); pip.tell(); }, 10_000);
+  const ticker = setInterval(() => pulse.beat(() => rooms.tick(), !rooms.count()), TICK * 1000);
 
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject);
@@ -98,6 +100,8 @@ export async function startServer(options: ServerOptions = {}) {
     get code() { return browserCode.code; },
     /** Writes out what has changed, as the timer does. */
     saveAll: () => rooms.saveAll(),
+    /** How the server keeps up. */
+    pulse,
     /** For the random player (packages/bot): the open worlds, and a way in for a connection with no network under it. */
     rooms, connect: connections.connect,
     addresses: onlyHere(host) ? [] : browserAddresses(host, (http.address() as AddressInfo).port),
@@ -109,7 +113,8 @@ export async function startServer(options: ServerOptions = {}) {
       sockets.close();
       http.closeAllConnections();
       await new Promise<void>((resolve) => http.close(() => resolve()));
-      rooms.saveAll();
+      // After one that is still being written, so that the newest is the last.
+      await rooms.saveAll();
     },
   };
 }

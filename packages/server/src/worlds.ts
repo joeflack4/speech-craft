@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NEW_WORLD_WATER, cleanText, defaultSettings, patchSettings, type DeletedWorld, type GameMode, type WorldInfo } from '@speech-craft/shared';
+import type { SaveTimes } from './save-file';
 import { GameState } from './state';
 
 export const MAIN_WORLD = 'main';
@@ -16,7 +17,7 @@ export const WORLD_ID = /^(main|w-[0-9a-f]{8})$/;
 /** A deleted world's folder waits here until it is brought back or removed for good. */
 const DELETED = 'deleted-worlds';
 /** What makes up the first world, among the other things in the data folder. */
-const MAIN_FILES = ['world.json', 'world.json.bak', 'world.json.tmp'];
+const MAIN_FILES = ['world.json', 'world.json.bak', 'world.json.tmp', 'world.json.bak.tmp'];
 
 /** `deleted` marks where the first world was; `deletedAt` is for one that is waiting. */
 interface Saved { name: string; created: number; lastPlayed: number; deleted?: boolean; deletedAt?: number; maker?: string; by?: string }
@@ -165,8 +166,14 @@ export class Worlds {
     return GameState.load(this.dir(id), this.mainSeed);
   }
 
-  save(id: string, state: GameState): void {
-    state.save(this.dir(id));
+  /** Writes it now, while everything else waits. */
+  save(id: string, state: GameState): SaveTimes {
+    return state.save(this.dir(id));
+  }
+
+  /** Writes it as it is now, while the game goes on. */
+  saveAside(id: string, state: GameState): Promise<SaveTimes> {
+    return state.saveAside(this.dir(id));
   }
 
   played(id: string): void {

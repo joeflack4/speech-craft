@@ -9,12 +9,20 @@ const mod = (n: number, m: number) => ((n % m) + m) % m;
 /** Chunks kept ready. The oldest goes first, and is made again if it is looked at. */
 export const MAX_CHUNKS = 4096;
 
+/** The cells of one chunk's edits or water, where they are in the world. */
+function cellsOf(key: string, cells: ReadonlyMap<number, number>): Edit[] {
+  const [cx, cz] = key.split(',').map(Number);
+  return Array.from(cells, ([i, b]): Edit => [cx * CHUNK_SIZE + (i % CHUNK_SIZE), Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE)), cz * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE), b]);
+}
+
 /** World = seed + edit map. Chunks are generated lazily and cached. */
 export class World {
   private chunks = new Map<string, Uint8Array>();
   private edits = new Map<string, Map<number, number>>();
   /** Flowing water, only ever where there is air. Apart from the edits, so that it is never saved or undone as one. */
   private flows = new Map<string, Map<number, number>>();
+  /** Chunks' edits and water that a save is reading: they are copied before they are changed. */
+  private held?: Set<Map<number, number>>;
   /** How many cells of flowing water there are in all. */
   flowTotal = 0;
   // Most lookups hit the same chunk as the one before; skip building a key for those.
@@ -40,6 +48,25 @@ export class World {
     return data;
   }
 
+  /** The edits or the water of a chunk, to change. */
+  private own(all: Map<string, Map<number, number>>, key: string): Map<number, number> {
+    let cells = all.get(key);
+    if (!cells || this.held?.has(cells)) all.set(key, (cells = new Map(cells)));
+    return cells;
+  }
+
+  /**
+   * The edits and the flowing water as they are now, a chunk at a time. They stay so while the world goes on, until
+   * `release`. It costs no more than the chunks there are: only one that changes meanwhile is copied.
+   */
+  hold(): { edits(): Generator<Edit[]>; flows(): Generator<Edit[]>; release(): void } {
+    if (this.held) throw new Error('held already');
+    const [edits, flows] = [[...this.edits], [...this.flows]];
+    this.held = new Set([...edits, ...flows].map(([, cells]) => cells));
+    const each = function* (all: typeof edits) { for (const [key, cells] of all) yield cellsOf(key, cells); };
+    return { edits: () => each(edits), flows: () => each(flows), release: () => { this.held = undefined; } };
+  }
+
   /** Drop a cached chunk (edits are kept). */
   unload(cx: number, cz: number): void {
     this.last = undefined;
@@ -61,11 +88,10 @@ export class World {
     const cz = Math.floor(z / CHUNK_SIZE);
     const key = chunkKey(cx, cz);
     const i = chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE));
-    let chunkEdits = this.edits.get(key);
-    if (!chunkEdits) this.edits.set(key, (chunkEdits = new Map()));
+    const chunkEdits = this.own(this.edits, key);
     if (!chunkEdits.has(i)) this.editCount++;
     chunkEdits.set(i, b);
-    if (this.flows.get(key)?.delete(i)) this.flowTotal--;
+    if (this.flows.get(key)?.has(i) && this.own(this.flows, key).delete(i)) this.flowTotal--;
     const data = this.chunks.get(key);
     if (data) data[i] = b;
     return true;
@@ -79,8 +105,7 @@ export class World {
     const cz = Math.floor(z / CHUNK_SIZE);
     const key = chunkKey(cx, cz);
     const i = chunkIndex(mod(x, CHUNK_SIZE), y, mod(z, CHUNK_SIZE));
-    let flows = this.flows.get(key);
-    if (!flows) this.flows.set(key, (flows = new Map()));
+    const flows = this.own(this.flows, key);
     this.flowTotal -= flows.size;
     if (b === B.air) flows.delete(i); else flows.set(i, b);
     this.flowTotal += flows.size;
@@ -92,10 +117,7 @@ export class World {
   flowsIn(cx: number, cz: number): number { return this.flows.get(chunkKey(cx, cz))?.size ?? 0; }
 
   *flowCells(): Generator<Edit> {
-    for (const [key, cells] of this.flows) {
-      const [cx, cz] = key.split(',').map(Number);
-      for (const [i, b] of cells) yield [cx * CHUNK_SIZE + (i % CHUNK_SIZE), Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE)), cz * CHUNK_SIZE + (Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE), b];
-    }
+    for (const [key, cells] of this.flows) yield* cellsOf(key, cells);
   }
 
   /** Whether the block here has ever been changed. */
@@ -135,15 +157,7 @@ export class World {
 
   serializeEdits(): Edit[] {
     const out: Edit[] = [];
-    for (const [key, chunkEdits] of this.edits) {
-      const [cx, cz] = key.split(',').map(Number);
-      for (const [i, b] of chunkEdits) {
-        const lx = i % CHUNK_SIZE;
-        const lz = Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE;
-        const y = Math.floor(i / (CHUNK_SIZE * CHUNK_SIZE));
-        out.push([cx * CHUNK_SIZE + lx, y, cz * CHUNK_SIZE + lz, b]);
-      }
-    }
+    for (const [key, chunkEdits] of this.edits) for (const cell of cellsOf(key, chunkEdits)) out.push(cell);
     return out;
   }
 

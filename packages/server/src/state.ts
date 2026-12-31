@@ -1,5 +1,5 @@
 /** Authoritative game state: the world, helper-built objects, undo history and the clock. */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   B, DAY_SECONDS, GENERATOR, HEIGHT, World, closedForm, detectTree, dry, isFlow, isFarm, isShaped, isSolid, turnBlock,
@@ -8,6 +8,7 @@ import {
 import { Hands, guessHands, type Mark } from './by-hand';
 import { CAPS, trimHistory } from './caps';
 import { lift, putDown, type Box } from './containers';
+import { Parts, Text, jsonPieces, runs, writeAside, writeAtOnce, type SaveTimes } from './save-file';
 import { spread, stir } from './water';
 
 export interface Recipe { type: 'structure' | 'feature' | 'area' | 'plan'; kind: string; args: BuildArgs; shape?: string; plan?: Plan }
@@ -19,10 +20,10 @@ export interface WorldObject {
   name: string;
   by: string;
   natural: boolean;
-  /** Every cell the object wants, including air it carved out. */
-  cells: Edit[];
+  /** Every cell the object wants, including air it carved out. Never changed inside: a save may be reading it. */
+  cells: readonly Edit[];
   /** What those cells held before (only the ones that changed). */
-  replaced: Edit[];
+  replaced: readonly Edit[];
   /** Ground level the object stands on. */
   baseY: number;
   center: [number, number];
@@ -393,23 +394,62 @@ export class GameState {
 
   // ---- persistence ----
 
-  save(dir: string): void {
-    mkdirSync(dir, { recursive: true });
-    const file = join(dir, 'world.json');
+  /** Whether a save is being written while the world goes on. */
+  private saving = false;
+
+  /**
+   * Everything a save holds, as it is at this moment, though the world goes on until `release`. What is large is held
+   * still and not copied; what is small and changed in place is turned into text here and now.
+   *
+   * What Pip builds and its undo steps are finished within one turn of the program and never changed inside after that;
+   * only their own fields are (what was paid), so copies of the outsides do.
+   */
+  private moment(): { pieces: Generator<string>; release(): void } {
+    const text = (value: unknown) => { const said = JSON.stringify(value); return said === undefined ? undefined : new Text(said); };
+    const things = (list: Iterable<WorldObject>) => Array.from(list, (o) => ({ ...o }));
+    const steps = (list: readonly Transaction[]) => list.map((tx) => ({ ...tx, added: things(tx.added), removed: things(tx.removed) }));
+    const small = { weather: text(this.weather), containers: text(this.containers), game: text(this.collectExtra()) };
+    const world = this.world.hold();
+    const hands = this.hands.hold();
     const data = {
-      version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: this.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
-      lastBy: [...this.lastBy], edits: this.world.serializeEdits(), flow: [...this.world.flowCells()], stirred: [...this.stirred.keys()], hands: this.hands.save(), handSeq: this.hands.seq, containers: this.containers, broken: [...this.broken], objects: [...this.objects.values()], undo: this.undoStack, redo: this.redoStack, game: this.collectExtra(),
+      version: 1, seed: this.seed, generator: this.gen, time: this.time, weather: small.weather, nextObject: this.nextObject, lastObjectId: this.lastObjectId,
+      lastBy: [...this.lastBy], edits: new Parts(world.edits), flow: new Parts(world.flows), stirred: [...this.stirred.keys()],
+      hands: new Parts(function* () { for (const run of runs(hands)) yield run.map(([at, [block, when]]) => [at, block, when]); }), handSeq: this.hands.seq,
+      containers: small.containers, broken: [...this.broken], objects: things(this.objects.values()), undo: steps(this.undoStack), redo: steps(this.redoStack), game: small.game,
     };
-    writeFileSync(`${file}.tmp`, JSON.stringify(data), { flush: true });
-    // The save before this one is kept, to go back to if a disk or a crash spoils the new one.
-    try {
-      if (existsSync(file)) copyFileSync(file, `${file}.bak`);
-    } catch (err) {
-      // The new save matters more than the older copy.
-      console.error(`could not keep a copy of ${file}:`, (err as Error).message);
-    }
-    renameSync(`${file}.tmp`, file);
+    return { pieces: jsonPieces(data), release: () => { world.release(); this.hands.release(); } };
+  }
+
+  /** Writes the world now, and nothing else happens meanwhile: for when nobody is there to be held up. */
+  save(dir: string): SaveTimes {
+    // That one would end later, and put an older world over this one.
+    if (this.saving) throw new Error('the save before this one is still being written');
+    const from = performance.now();
+    const { pieces, release } = this.moment();
+    try { writeAtOnce(dir, pieces); } finally { release(); }
     this.dirty = false;
+    const took = performance.now() - from;
+    return { heldMs: took, tookMs: took };
+  }
+
+  /** Writes the world as it is now, while the game goes on. One at a time. */
+  async saveAside(dir: string): Promise<SaveTimes> {
+    if (this.saving) throw new Error('the save before this one is still being written');
+    const from = performance.now();
+    const { pieces, release } = this.moment();
+    this.saving = true;
+    // What changes from here on is for the next save.
+    this.dirty = false;
+    const held = performance.now() - from;
+    try {
+      return { heldMs: Math.max(held, await writeAside(dir, pieces)), tookMs: performance.now() - from };
+    } catch (err) {
+      this.dirty = true;
+      throw err;
+    } finally {
+      this.saving = false;
+      release();
+    }
   }
 
   static load(dir: string, defaultSeed: number): GameState {

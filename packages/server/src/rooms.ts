@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws';
 import { findSpawn, type PlayerInfo, type ServerMessage, type Vec3 } from '@speech-craft/shared';
 import { Game, isHost, type GamePlayer } from './game';
 import type { HostingHooks } from './hosting';
+import type { Pulse } from './pulse';
 import type { GameState } from './state';
 import type { Worlds } from './worlds';
 
@@ -54,6 +55,10 @@ export interface Room {
   working: number;
   /** The last save didn't work, and who has been told. */
   unsaved?: Set<Player>;
+  /** It is being written now. */
+  saving?: boolean;
+  /** A save that waits for its turn. It takes the world as it is then. */
+  toSave?: Promise<void>;
 }
 
 /** How long one whose connection is ended has to go. */
@@ -67,7 +72,11 @@ export class Rooms {
   private readonly rooms = new Map<string, Room>();
   private readonly leavers: ((room: Room, player: Player, replaced: boolean) => void)[] = [];
 
-  constructor(private readonly worlds: Worlds, private readonly hooks: HostingHooks = {}) {}
+  /** Saves are written one after another, so that none is overtaken by an older one. */
+  private lastSave = Promise.resolve();
+  private writing = 0;
+
+  constructor(private readonly worlds: Worlds, private readonly hooks: HostingHooks = {}, private readonly pulse?: Pulse) {}
 
   all(): IterableIterator<Room> { return this.rooms.values(); }
   get(id: string): Room | undefined { return this.rooms.get(id); }
@@ -132,7 +141,11 @@ export class Rooms {
     room.game.left(player);
     this.broadcast(room, { type: 'player_leave', id: player.id });
     this.broadcast(room, { type: 'chat', role: 'system', from: 'game', text: `${player.name} left.` });
-    if (!room.players.size) this.save(room);
+    if (!room.players.size) {
+      // Whatever they did, the time of day and the weather have moved on.
+      room.state.dirty = true;
+      void this.save(room);
+    }
     for (const listener of this.leavers) listener(room, player, replaced);
     this.hooks.players?.(this.count());
   }
@@ -158,17 +171,34 @@ export class Rooms {
     }
   }
 
-  save(room: Room): void {
+  /**
+   * Writes the world, if it has changed, as it is when its turn comes: at once, unless another is being written. Done
+   * when it is on the disk, or could not be. Never fails.
+   */
+  save(room: Room): Promise<void> {
+    if (room.toSave) return room.toSave;
+    const now = !this.writing;
+    this.writing++;
+    const run = now ? this.write(room) : this.lastSave.then(() => { room.toSave = undefined; return this.write(room); });
+    if (!now) room.toSave = run;
+    this.lastSave = run.finally(() => { this.writing--; });
+    return this.lastSave;
+  }
+
+  private async write(room: Room): Promise<void> {
     if (!room.state.dirty) return;
+    room.saving = true;
     try {
-      this.worlds.save(room.id, room.state);
+      // With nobody to hold up it is done in one go: a host stops the clock soon after the last player has left.
+      const times = this.count() ? await this.worlds.saveAside(room.id, room.state) : this.worlds.save(room.id, room.state);
+      this.pulse?.saved(times);
     } catch (err) {
       console.error('autosave failed:', err);
       room.unsaved ??= new Set();
       this.tellUnsaved(room);
       this.hooks.saveFailed?.();
       return;
-    }
+    } finally { room.saving = false; }
     this.hooks.saved?.();
     if (!room.unsaved) return;
     room.unsaved = undefined;
@@ -176,23 +206,24 @@ export class Rooms {
   }
 
   /** Writes out what has changed, as the timer does. */
-  saveAll(): void {
-    for (const room of this.rooms.values()) {
-      this.save(room);
-      // Nobody is there, the helper has finished (a leaver's request can still be running) and it is saved: let it go.
-      if (!room.players.size && !room.working && !room.state.dirty) this.rooms.delete(room.id);
-    }
+  async saveAll(): Promise<void> {
+    await Promise.all([...this.rooms.values()].map(async (room) => { await this.save(room); this.letGo(room); }));
+  }
+
+  /** Closes a world if nobody is there, the helper has finished (a leaver's request can still be running) and it is saved. */
+  private letGo(room: Room): boolean {
+    if (room.players.size || room.working || room.saving || room.toSave || room.state.dirty) return false;
+    if (this.rooms.get(room.id) === room) this.rooms.delete(room.id);
+    return true;
   }
 
   /** Lets go of a world that nobody has open, so that its folder can be moved. */
-  shut(id: string): boolean {
+  async shut(id: string): Promise<boolean> {
     const room = this.rooms.get(id);
     if (!room) return true;
     if (room.players.size || room.working) return false;
-    this.save(room);
-    if (room.state.dirty) return false;
-    this.rooms.delete(id);
-    return true;
+    await this.save(room);
+    return this.letGo(room);
   }
 
   tick(): void { for (const room of this.rooms.values()) if (room.players.size) room.game.tick(); }

@@ -40,7 +40,16 @@ export interface BackupOptions {
 
 /** Half-written files (`x.tmp`, then renamed over `x`) are never copied. */
 const skip = (name: string) => name.endsWith('.tmp');
-const md5 = (data: Buffer) => createHash('md5').update(data).digest('base64');
+/** So much is hashed at a time (about 2 ms), and then the game has its turn. */
+const HASH_BYTES = 1024 * 1024;
+async function md5(data: Buffer): Promise<string> {
+  const hash = createHash('md5');
+  for (let at = 0; at < data.length; at += HASH_BYTES) {
+    if (at) await new Promise((resolve) => { setImmediate(resolve); });
+    hash.update(data.subarray(at, at + HASH_BYTES));
+  }
+  return hash.digest('base64');
+}
 
 export class Backup {
   readonly #dir: string;
@@ -86,7 +95,7 @@ export class Backup {
           await mkdir(dirname(file), { recursive: true });
           await writeFile(`${file}.tmp`, data);
           await rename(`${file}.tmp`, file);
-          this.#known.set(item.name, { md5: md5(data), gen });
+          this.#known.set(item.name, { md5: await md5(data), gen });
         }
         this.#restored = true;
         return items.length;
@@ -169,7 +178,7 @@ export class Backup {
         const after = await stat(file);
         // Written while it was read: leave it for the next round.
         if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) { this.#again = true; continue; }
-        const sum = md5(data);
+        const sum = await md5(data);
         const known = this.#known.get(name);
         if (known?.md5 !== sum) this.#known.set(name, { md5: sum, gen: await this.#put(name, data, sum, known?.gen ?? '0') });
         this.#seen.set(name, mark);
@@ -202,7 +211,7 @@ export class Backup {
       if (!(err instanceof StoreConflict)) throw err;
       // An answer that got lost on the way looks the same: if what is there is what was sent, it was this server's own.
       const there = await this.#store.read(name);
-      if (there && md5(there.data) === sum) return there.gen;
+      if (there && await md5(there.data) === sum) return there.gen;
       throw err;
     }
   }

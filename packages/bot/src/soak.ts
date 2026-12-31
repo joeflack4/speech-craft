@@ -11,12 +11,11 @@ import { build } from 'esbuild';
 import { B, type Vec3 } from '@speech-craft/shared';
 import { Bot } from './bot';
 import { random } from './random';
+import type { PulseReport } from '../../server/src/pulse';
 
 export interface SoakOptions { bots?: number; worlds?: number; seconds?: number; prefill?: number }
-export interface Spread { count: number; usual: number; p99: number; worst: number }
-export interface SoakReport {
+export interface SoakReport extends PulseReport {
   bots: number; worlds: number; seconds: number; prefill: number;
-  beatLateMs: Spread; beatWorkMs: Spread; saveMs: Spread;
   peakMemoryMB: number;
   /** What the server sent to all players together. */
   messagesPerSecond: number;
@@ -28,13 +27,13 @@ export interface SoakReport {
  * Set from first runs on a Windows PC (issue 5 has the numbers): p99 lateness about 105 to 130 ms, worst save
  * 90 to 220 ms, 150 MB (310 MB with 100 000 blocks built in each world). The beat is 67 ms.
  */
-export const LIMITS = { beatLateP99Ms: 200, saveWorstMs: 500, peakMemoryMB: 400, dropped: 0 };
+export const LIMITS = { beatLateP99Ms: 200, saveHeldWorstMs: 100, peakMemoryMB: 400, dropped: 0 };
 
 export function failures(r: SoakReport, limits = LIMITS): string[] {
   const over = (name: string, got: number, most: number) => (got > most ? [`${name} is ${got}, over ${most}`] : []);
   return [
     ...over('beat lateness (99th percentile, ms)', r.beatLateMs.p99, limits.beatLateP99Ms),
-    ...over('worst save (ms)', r.saveMs.worst, limits.saveWorstMs),
+    ...over('the longest a save held up the game (ms)', r.saveHeldMs.worst, limits.saveHeldWorstMs),
     ...over('peak memory (MB)', r.peakMemoryMB, limits.peakMemoryMB),
     ...over('dropped connections', r.dropped, limits.dropped),
     ...(r.beatLateMs.count ? [] : ['the beat was not measured']),
@@ -85,8 +84,8 @@ export async function soak({ bots: count = 10, worlds: worldCount = 3, seconds =
     const received = bots.reduce((n, b, i) => n + b.received - before[i], 0);
     const dropped = bots.filter((b) => b.closed).length;
     child.send('report');
-    const { beatLateMs, beatWorkMs, saveMs, peakMemoryMB } = await heard<SoakReport>('report');
-    return { bots: count, worlds: worldCount, seconds, prefill, beatLateMs, beatWorkMs, saveMs, peakMemoryMB, messagesPerSecond: Math.round(received / took), dropped };
+    const { beatLateMs, beatWorkMs, saveHeldMs, saveMs, peakMemoryMB } = await heard<SoakReport>('report');
+    return { bots: count, worlds: worldCount, seconds, prefill, beatLateMs, beatWorkMs, saveHeldMs, saveMs, peakMemoryMB, messagesPerSecond: Math.round(received / took), dropped };
   } finally {
     for (const bot of bots) bot.ws.terminate();
     if (child.exitCode === null) {

@@ -16,7 +16,7 @@ export interface WorldDeps {
   made(req: IncomingMessage, world: Owned): boolean;
   moderate(text: string): string | null;
   /** Lets go of a world. False while somebody has it open. */
-  shut(id: string): boolean;
+  shut(id: string): Promise<boolean>;
   /** May this request name this world? Its maker may. */
   mayRename(req: IncomingMessage, world: KeptWorld): boolean;
   /** A world as a page is told of it. */
@@ -26,13 +26,13 @@ export interface WorldDeps {
 export function worldRoutes(app: Express, worlds: Worlds, { isOwner, mayAsk, made, moderate, shut, mayRename, shown }: WorldDeps): void {
   const say = (res: Response, status: number, message: string) => { res.status(status).json({ message }); };
   /** Runs `work` for a world in `among` that is this browser's own, or any for the owner. Paths are only made from those ids. */
-  const forKeeper = (among: () => Owned[], work: (req: Request, res: Response, id: string) => void) => (req: Request, res: Response) => {
+  const forKeeper = (among: () => Owned[], work: (req: Request, res: Response, id: string) => unknown) => async (req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store');
     if (!mayAsk(req)) return say(res, 403, 'Not allowed.');
     const world = among().find((w) => w.id === req.params.id);
     if (!world) return say(res, 404, 'That world is not here any more.');
     if (!isOwner(req) && !made(req, world)) return say(res, 403, 'Only the one who made this world can do this.');
-    try { work(req, res, world.id); } catch (err) {
+    try { await work(req, res, world.id); } catch (err) {
       console.error('could not change a world:', err);
       say(res, 500, "That didn't work. Try again.");
     }
@@ -57,10 +57,19 @@ export function worldRoutes(app: Express, worlds: Worlds, { isOwner, mayAsk, mad
       say(res, 500, "That didn't work. Try again.");
     }
   });
-  app.delete('/api/worlds/:id', forKeeper(all, (req, res, id) => {
-    if (all().length < 2) return say(res, 409, 'This is your only world. Make another one first.');
-    if (fullOf(req, gone())) return say(res, 409, `You have ${MAX_OWN_WORLDS} deleted worlds already. Remove one of them for good first.`);
-    if (!shut(id)) return say(res, 409, 'Somebody is playing in that world. Try again when they have left.');
+  app.delete('/api/worlds/:id', forKeeper(all, async (req, res, id) => {
+    const mayNot = () => {
+      if (all().length < 2) return 'This is your only world. Make another one first.';
+      return fullOf(req, gone()) ? `You have ${MAX_OWN_WORLDS} deleted worlds already. Remove one of them for good first.` : undefined;
+    };
+    const before = mayNot();
+    if (before) return say(res, 409, before);
+    const isShut = await shut(id);
+    // It may have been written first, and somebody else may have deleted a world meanwhile.
+    if (!worlds.get(id)) return say(res, 404, 'That world is not here any more.');
+    const now = mayNot();
+    if (now) return say(res, 409, now);
+    if (!isShut) return say(res, 409, 'Somebody is playing in that world. Try again when they have left.');
     worlds.remove(id);
     res.json({ ok: true });
   }));
