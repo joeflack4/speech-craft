@@ -199,9 +199,30 @@ export class Table {
     }
   }
 
+  /**
+   * Everybody goes home first: a page that is only closed can go without a goodbye, and the server then keeps its
+   * player's place for half a minute, so that the next test's Ann would be "Ann 2".
+   */
   async clear(): Promise<void> {
-    for (const seat of this.seats.splice(0)) await seat.context.close();
+    await Promise.all(this.seats.splice(0).map(async ({ page, context }) => {
+      const gone = page.waitForEvent('framenavigated', { timeout: 3000 }).catch(() => {});
+      await page.evaluate(() => document.getElementById('home')?.click()).catch(() => {});
+      await gone;
+      await context.close();
+    }));
   }
+}
+
+/**
+ * Does `cut`, which breaks this player's line, and waits until they are back in the world. By what the log says, which
+ * stays: the line may be away for half a second only, which a page that draws slowly can miss.
+ */
+export async function comesBack(seat: Seat, cut: () => unknown): Promise<void> {
+  const times = () => seat.page.evaluate(() => (document.getElementById('log')!.textContent!.match(/Back in the world\./g) ?? []).length);
+  const before = await times();
+  await cut();
+  await seat.page.waitForFunction((n) => (document.getElementById('log')!.textContent!.match(/Back in the world\./g) ?? []).length > n, before, { timeout: 30_000 });
+  await joined(seat);
 }
 
 export const joined = async ({ page }: Seat): Promise<void> => {

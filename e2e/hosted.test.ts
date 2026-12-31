@@ -2,7 +2,7 @@
 import { B } from '@speech-craft/shared';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, TLS, Table, blockAt, grownUp, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+import { REMOTE, TLS, Table, blockAt, comesBack, grownUp, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
 
 const INVITE = 'made-up-invite-code';
 const OWNER = 'made-up-owner-code-for-tests';
@@ -139,14 +139,10 @@ describe.skipIf(!!REMOTE)('a hosted game', () => {
       await page.waitForFunction(() => (window as any).speechcraft.game.settings.peaceful === true);
       const bag = await hotbar(cat);
 
-      wire.cut();
-      await page.waitForFunction(() => (window as any).speechcraft.connection !== 'in');
-      await joined(cat);
+      await comesBack(cat, () => wire.cut());
       expect(await hotbar(cat)).toEqual(bag);
 
-      await server.restart();
-      await page.waitForFunction(() => (window as any).speechcraft?.connection !== 'in');
-      await joined(cat);
+      await comesBack(cat, () => server.restart());
       await expect.poll(() => hotbar(cat), { timeout: 30_000 }).toEqual(bag);
       expect(await blockAt(cat, hole)).toBe(0);
     } finally { wire.close(); }

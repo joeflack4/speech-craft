@@ -2,7 +2,7 @@
 import { B } from '@speech-craft/shared';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+import { REMOTE, Table, blockAt, comesBack, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
 
 const INVITE = 'made-up-invite-code';
 
@@ -92,13 +92,8 @@ describe.skipIf(!!REMOTE)('the app and the web version', () => {
     expect(await page.locator('#friendnames').textContent()).toBe('Here now: you, Ben');
 
     // A cut line, then a restarted server: she comes back by herself, in the same place in the world.
-    wire.cut();
-    await page.waitForFunction(() => (window as any).speechcraft.connection !== 'in');
-    await page.locator('#netsign', { hasText: 'coming back' }).waitFor();
-    await joined(ann);
-    await web.restart();
-    await page.waitForFunction(() => (window as any).speechcraft.connection !== 'in');
-    await joined(ann);
+    await comesBack(ann, () => wire.cut());
+    await comesBack(ann, () => web.restart());
     await joined(ben);
     await others(ann, 1);
     expect(await blockAt(ann, [x + 2, y + 5, z])).toBe(B.planks);

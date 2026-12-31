@@ -2,7 +2,7 @@
 import { B } from '@speech-craft/shared';
 import type { Browser } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+import { REMOTE, Table, blockAt, comesBack, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
 
 let server: GameServer;
 let browser: Browser;
@@ -208,9 +208,7 @@ describe('playing together', () => {
       await walk(ann);
       const before = await position(ann);
       const id = await ann.page.evaluate(() => { (window as any).sameLoad = true; return (window as any).speechcraft.game.me.id; });
-      wire.cut();
-      await expect.poll(() => ann.page.evaluate(() => (window as any).speechcraft.connection), { timeout: 30_000 }).not.toBe('in');
-      await joined(ann);
+      await comesBack(ann, () => wire.cut());
       const at = await airNear(ben);
       await place(ben, at, B.brick);
       await sees(ann, at, B.brick);
@@ -234,6 +232,7 @@ describe('playing together', () => {
     const state = (seat: Seat) => expect.poll(() => seat.page.evaluate(() => (window as any).speechcraft.connection), { timeout: 30_000 });
     await state(ann).not.toBe('in');
     await state(ben).not.toBe('in');
+    await ann.page.locator('#netsign', { hasText: 'coming back' }).waitFor();
     await server.restart();
     await joined(ann);
     await joined(ben);
