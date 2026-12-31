@@ -46,13 +46,19 @@ export async function run() {
   await game.say('Back in, then only Space against the bank');
   await game.walkTo([X + 0.5, Z - 5.2], { near: 0.5 });
   await swimming(game);
-  await game.walkTo([X + 0.5, Z - 5.7], { near: 0.25, timeout: 3000 });
+  // Swims into the bank and is stopped by it: short steps to an exact spot are not to be had on a slow page.
+  await game.aim([X + 0.5, Y - 1, Z - 9]);
+  const where = () => game.page.evaluate(() => `${window.speechcraft.player.pos.map((v) => v.toFixed(2))}, ${window.speechcraft.stats().fps} fps`);
+  await game.hold('KeyW', 1500);
+  await game.need('Against the bank', ([z]) => window.speechcraft.player.pos[2] < z, [Z - 5.6], 6000);
   await sleep(600);
+  console.log('  against the bank at', await where());
   await game.picture('against the bank');
   // Held until they are over the bank, then let go: with Space still down they jump again as soon as they land, and a
   // page that draws slowly may never show them on the ground.
   await game.page.keyboard.down('Space');
-  await game.need('Holding only Space got them out', ([z, y]) => window.speechcraft.player.pos[2] < z && window.speechcraft.player.pos[1] > y - 0.1, [Z - 6, Y], 6000);
+  await game.need('Holding only Space got them out', ([z, y]) => window.speechcraft.player.pos[2] < z && window.speechcraft.player.pos[1] > y - 0.1, [Z - 6, Y], 6000)
+    .catch(async (err) => { console.log('  still at', await where()); throw err; });
   await game.page.keyboard.up('Space');
   await dry(game, 'Standing on the shore again');
   await game.picture('out with space');
