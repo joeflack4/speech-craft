@@ -2,7 +2,7 @@
 import { B } from '@speech-craft/shared';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, Table, blockAt, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+import { REMOTE, Table, blockAt, grownUp, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
 
 const INVITE = 'made-up-invite-code';
 const OWNER = 'made-up-owner-code-for-tests';
@@ -91,9 +91,7 @@ describe.skipIf(!!REMOTE)('a hosted game', () => {
 
     await home();
     await page.locator('#worldtools').getByRole('button', { name: 'Delete', exact: true }).click();
-    const [a, b] = (await page.locator('#worlddialog .sum span').textContent())!.match(/\d+/g)!.map(Number);
-    await page.fill('#worlddialog .sum input', String(a * b));
-    await page.getByRole('button', { name: 'Delete this world' }).click();
+    await grownUp(page, '#worlddialog', 'Delete this world');
     await page.locator('#worlddialog').waitFor({ state: 'hidden' });
     expect(await page.locator('#worlds button', { hasText: 'Eve land' }).count()).toBe(0);
     await page.locator('#worldtools').getByRole('button', { name: 'Deleted worlds' }).waitFor();
@@ -152,6 +150,27 @@ describe.skipIf(!!REMOTE)('a hosted game', () => {
       await expect.poll(() => hotbar(cat), { timeout: 30_000 }).toEqual(bag);
       expect(await blockAt(cat, hole)).toBe(0);
     } finally { wire.close(); }
+  });
+
+  it('fills the code in from a join link, and tells a wrong owner code from the right one', async () => {
+    const lin = await table.open('Lin', `${server.url}/#code=${INVITE}`, async (page) => {
+      await page.locator('#entrycode').waitFor();
+      expect(await page.inputValue('#entrycode')).toBe(INVITE);
+      await page.press('#entrycode', 'Enter');
+    });
+    const { page } = lin;
+    await page.click('#owneropen');
+    await page.fill('#ownercode', 'some-other-code');
+    await page.press('#ownercode', 'Enter');
+    await page.locator('#startproblem', { hasText: /\S/ }).waitFor();
+    expect(await page.locator('#ownerform').isVisible()).toBe(true);
+
+    // The switches of "For parents" belong to the computer that runs the game: a guest can read them and no more.
+    await page.click('#ownercancel');
+    await page.click('#parentsopen');
+    await grownUp(page, '#forparents', 'Show the switches');
+    for (const name of ['helper', 'voice', 'chat', 'friends']) expect(await page.locator(`#switch-${name}`).isDisabled(), name).toBe(true);
+    expect(await page.evaluate(async () => (await fetch('/api/parents', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"chat":false}' })).status)).toBe(403);
   });
 
   it('lets somebody go who does nothing, and says why', async () => {

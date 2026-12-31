@@ -114,12 +114,13 @@ export interface Seat { name: string; page: Page; context: BrowserContext; log: 
 /** One test's players, each with a browser profile of their own. */
 export class Table {
   readonly seats: Seat[] = [];
-  constructor(private readonly browser: Browser) {}
+  /** `scripts` run in each page after the stubs, such as a pretend microphone. */
+  constructor(private readonly browser: Browser, private readonly scripts: string[] = []) {}
 
   /** Opens the title screen. `door` gets past what a hosted game asks first. */
   async open(name: string, url: string, door?: (page: Page) => Promise<void>): Promise<Seat> {
     const context = await this.browser.newContext({ viewport: { width: 640, height: 400 }, ...(process.env.E2E_VIDEO ? { recordVideo: { dir: join(process.env.E2E_VIDEO, name), size: { width: 640, height: 400 } } } : {}) });
-    for (const content of STUBS) await context.addInitScript({ content });
+    for (const content of [...STUBS, ...this.scripts]) await context.addInitScript({ content });
     const page = await context.newPage();
     const seat: Seat = { name, page, context, log: [] };
     this.seats.push(seat);
@@ -179,3 +180,24 @@ export const position = ({ page }: Seat): Promise<[number, number, number]> => p
 export const blockAt = ({ page }: Seat, at: number[]): Promise<number> => page.evaluate(([x, y, z]) => (window as any).speechcraft.world.getBlock(x, y, z), at);
 /** How many other players this page draws. */
 export const othersCount = ({ page }: Seat): Promise<number> => page.evaluate(() => (window as any).speechcraft.stats().others);
+
+/** Answers the sum that keeps small children out, in the form with this button, and presses it. */
+export async function grownUp(page: Page, scope: string, button: string): Promise<void> {
+  const form = page.locator(`${scope} form.sum`, { hasText: button });
+  const [a, b] = (await form.locator('label span').textContent())!.match(/\d+/g)!.map(Number);
+  await form.locator('input').fill(String(a * b));
+  await form.getByRole('button', { name: button, exact: true }).click();
+}
+
+/** Holds V, does what `meanwhile` waits for, and lets go. */
+export async function holdToTalk(page: Page, meanwhile: () => Promise<unknown>): Promise<void> {
+  await page.keyboard.down('KeyV');
+  await page.locator('#listening').waitFor();
+  await meanwhile();
+  await page.keyboard.up('KeyV');
+}
+
+/** Unfolds a group of the menu. One that was left open stays so. */
+export async function unfold(page: Page, group: string): Promise<void> {
+  if (!(await page.locator(`#group-${group}`).evaluate((el) => (el as HTMLDetailsElement).open))) await page.click(`#group-${group} > summary`);
+}

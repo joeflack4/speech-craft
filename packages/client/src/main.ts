@@ -962,6 +962,8 @@ requestAnimationFrame(frame);
   get player() { return player; },
   get world() { return world; },
   get game() { return clientGame; },
+  /** For tests: our own Pip, to see what it has on. */
+  get pip() { return avatar; },
   submit,
   /** For tests: the connection's state, and where the other players are drawn. */
   get connection() { return net.state; },
