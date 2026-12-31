@@ -9,7 +9,7 @@ import { SlotPicker } from '../slots';
 import { putAway } from './cursor';
 import { SLOT_HELP, openBag, usableBlocks } from './survival';
 
-interface View { kind: 'chest' | 'furnace' | 'workbench'; at: Vec3; slots: (Stack | null)[]; bag: (Stack | null)[]; flame?: number; done?: number }
+interface View { kind: 'chest' | 'furnace' | 'workbench'; at: Vec3; slots: (Stack | null)[]; bag: (Stack | null)[]; flame?: number; done?: number; opened?: boolean }
 
 for (const { id, box } of BLOCK_LIST) if (box || id === B.workbench) usableBlocks.add(id);
 
@@ -74,6 +74,8 @@ registerServerMessage('containers:view', (game, view: View | null) => {
     if (open) game.closePanel();
     return;
   }
+  // News of a window that was closed while it was on its way must not bring it back.
+  if (!view.opened && open?.kind !== view.kind) return;
   if (view.kind === 'workbench') {
     openBag(game, 'workbench', () => { open = null; game.tell('containers:close'); });
     open = { kind: 'workbench' };

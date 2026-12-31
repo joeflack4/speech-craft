@@ -112,8 +112,28 @@ export class Game {
 
   /** Waits until `fn` is true in the page. */
   async waitFor(fn, arg, timeout = 20000) {
-    const found = await this.page.waitForFunction(fn, arg, { timeout, polling: 100 });
-    return found.jsonValue();
+    try {
+      const found = await this.page.waitForFunction(fn, arg, { timeout, polling: 100 });
+      return await found.jsonValue();
+    } catch (err) {
+      // What was waited for, to explain a failure on a computer nobody can look at.
+      err.message += `\n  Waited for: ${String(fn).replace(/\s+/g, ' ').slice(0, 300)}${arg === undefined ? '' : ` with ${JSON.stringify(arg)}`.slice(0, 200)}`;
+      throw err;
+    }
+  }
+
+  /** What is on the screen and where the player is, for the report of a failure. */
+  seen() {
+    return this.page.evaluate(() => {
+      const c = window.speechcraft;
+      const shown = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+      return {
+        pos: c?.player?.pos.map((v) => Math.round(v * 100) / 100), fps: c?.stats().fps, mouse: !!document.pointerLockElement,
+        title: shown('start'), menu: shown('menu'), panel: shown('panel') ? document.getElementById('panel').textContent.slice(0, 80) : false,
+        typing: document.activeElement?.tagName === 'INPUT', hint: document.getElementById('hint')?.textContent, map: window.speechcraftMap?.() ?? null,
+        hotbar: [...document.querySelectorAll('#hotbar .slot')].map((s, i) => `${s.classList.contains('selected') ? '*' : ''}${s.ariaLabel}`).join(', '),
+      };
+    }).catch((err) => `not to be seen: ${err.message.split('\n')[0]}`);
   }
 
   /** Records a check. */

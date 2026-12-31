@@ -73,9 +73,11 @@ function sync(game: Game, player: GamePlayer): void {
   }
   const text = JSON.stringify(data);
   if (text === view.sent) return;
+  // Only the first news of it opens the window: later news may arrive after the player has closed it.
+  const opened = view.sent === undefined ? { opened: true } : {};
   view.sent = text;
   // A copy, so that what was sent stays as it was.
-  game.tell('containers:view', JSON.parse(text), player);
+  game.tell('containers:view', { ...JSON.parse(text), ...opened }, player);
 }
 const syncAll = (game: Game) => { for (const player of game.players) sync(game, player); };
 

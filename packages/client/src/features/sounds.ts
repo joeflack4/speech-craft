@@ -179,6 +179,8 @@ function feature(game: ClientGame, name: string, data: any): void {
   if (name === 'survival:bag') bagChanged(game, data);
   else if (name === 'containers:view') {
     const kind: string = data?.kind ?? '';
+    // Late news of a window that is shut again opens nothing.
+    if (!data?.opened && kind !== viewing) return;
     if (kind !== viewing) {
       if (kind === 'chest') play('chest_open');
       else if (kind === 'furnace') play('furnace_open');

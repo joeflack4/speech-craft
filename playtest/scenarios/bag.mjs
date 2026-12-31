@@ -120,6 +120,18 @@ export async function run() {
   await page.waitForSelector('#panel', { state: 'hidden' });
   await game.need('Esc closes, and what was in hand is back', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.ariaLabel?.startsWith('Dirt')));
 
+  await game.say('Closing just as something changes');
+  await game.aim(middle(CHEST));
+  await game.button('right');
+  await page.waitForSelector('#panel .box.chest');
+  await hover('box', 1);
+  // All sent together: the server's news of the click is still on its way when Esc closes the window.
+  await Promise.all([page.mouse.down(), page.mouse.up(), page.keyboard.press('Escape')]);
+  await sleep(1500);
+  const after = await page.evaluate(() => ({ shut: document.getElementById('panel').hidden, captured: !!document.pointerLockElement }));
+  await game.expect('The window stays closed, and the mouse is back', after.shut && after.captured, after.shut ? (after.captured ? '' : 'mouse not captured') : 'the window came back');
+  await game.picture('closed while changing');
+
   await game.say('A small window');
   await page.setViewportSize({ width: 820, height: 560 });
   await game.waitFor(() => !!document.pointerLockElement);

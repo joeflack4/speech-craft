@@ -74,6 +74,9 @@ for (let round = 1; round <= repeat; round++) {
       results = await scenario.run({ world: run.world, oldCapture: run.oldCapture, only: value('--only')?.split(',') });
     } catch (err) {
       console.error(`  ${err.message}`);
+      const line = /scenarios[\\/][\w-]+\.mjs:\d+/.exec(err.stack ?? '')?.[0];
+      if (line) console.error(`  At ${line}`);
+      for (const game of open) console.error(`  Seen${game.name ? ` by ${game.name}` : ''}: ${JSON.stringify(await game.seen())}`);
       // What was still open is kept, with its pictures and video.
       results = [];
       for (const game of [...open].reverse()) {
