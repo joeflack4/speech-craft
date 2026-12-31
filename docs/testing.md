@@ -87,7 +87,7 @@ A new way to play goes into `Actor` as one more thing to choose. A new message t
 leaves `e2e/artifacts/<name>-difference.png`, with what changed in pink. If the change is meant:
 `UPDATE_PICTURES=1 npm run e2e -- pictures`, look at `e2e/approved`, and commit it. The two windows hold letters, which
 every system draws its own way, so they are approved from the build server: take `window-*-now.png` from the
-`e2e-failures` artifact of the run.
+`e2e-failures-1`, `-2` or `-3` artifact of the run (the share that ran the pictures).
 
 ## How much drawing costs, and how long frames take
 
@@ -157,6 +157,10 @@ blocks are taken away again. It needs a creative world and two free places. The 
 npm run e2e
 ```
 
+`npm run e2e` runs every file, one after another. `npm run e2e -- pictures` runs the files named, and
+`E2E_PART=2/3 npm run e2e` the second of three shares ([how they are cut](../e2e/parts.mts): by the seconds each file
+takes; a file not listed there is shared out too).
+
 It builds the game, starts a server with `AGENT=stub` and a temporary data folder, and plays it with two and three
 headless pages: placing and breaking blocks, walking, chat, joining late, a full server, a cut connection and a restart; and the app's page and the web version's in one online world. Before any page
 script runs, pointer lock, speech and the microphone are replaced (`e2e/harness.ts`), and the browser is never shown.
@@ -213,7 +217,7 @@ It also checks that a character can be finished on narrow windows, and that a br
 title screen.
 
 `.github/workflows/ci.yml` runs all of this in jobs side by side: typecheck, `npm test` (with the short load test and the
-random players), the container and its `/api/health`; the browser tests; and the play tests in four shares
+random players), the container and its `/api/health`; the browser tests in three shares (`browsers`); and the play tests in four shares
 (`playtests.yml`), which end with an artifact called `pictures`: one page with every picture of the run, to look over.
 
 `.github/workflows/nightly.yml` runs what takes too long for a push: the suite ten times and the browser tests five times
@@ -235,7 +239,8 @@ Two repository variables switch the runs. Unset means on. Changing one needs no 
 
 - A switched-off run takes a few seconds. It shows a check named "Tests skipped by the switch" and `test` as skipped,
   so the pull request is not left waiting and does not look failed. No branch protection requires a check.
-- A deploy uses a passed run of the same commit. If there is none, it runs the tests itself first.
+- A deploy uses a passed run of the same commit. If there is none, it runs the tests itself first. `deploy.yml` itself
+  only builds and checks the container: with `TESTS_ON_MAIN` off, a push to `main` runs no typecheck or tests.
 - To test a branch whatever the switches say: `npm run ci -- run [branch]` (`gh workflow run ci.yml --ref <branch>`), or
   add the label `run-tests` to its pull request.
 - With pull request tests off, whoever merges first runs typecheck and the offline tests (above) on their own computer.

@@ -1,1 +1,1 @@
-{ "extends": "../tsconfig.base.json", "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": ["node", "vite/client"] }, "include": ["*.ts", "pictures/*.ts"] }
+{ "extends": "../tsconfig.base.json", "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": ["node", "vite/client"], "allowImportingTsExtensions": true }, "include": ["*.ts", "*.mts", "pictures/*.ts"] }
