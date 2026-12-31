@@ -1,6 +1,6 @@
 /** What must hold in a world whatever its players do. The random player (random-player.ts) checks these all the time. */
-import { DROPPED_ITEM, bodyBumps, itemDef, type Stack } from '@speech-craft/shared';
-import type { Game } from '../../server/src/game';
+import { DROPPED_ITEM, bodyBumps, itemDef, plant, type Stack } from '@speech-craft/shared';
+import { TICK, type Game } from '../../server/src/game';
 import type { SurvivalRecord } from '../../server/src/inventory';
 import type { Room } from '../../server/src/rooms';
 import type { Bot } from './bot';
@@ -43,6 +43,22 @@ export function change(before: Count, after: Count): Count {
   return out;
 }
 export const words = (c: Count): string => [...c].map(([item, n]) => `${n > 0 ? '+' : ''}${n} ${item}`).join(', ') || 'nothing';
+
+/**
+ * Call before a beat of the world, and what it returns after: how many drops of glimmerdew went from the plants into
+ * things. A Dewcup may make a drop and have it collected in the same beat. In creative it goes to a purse, not a thing.
+ */
+export function dewWatch(game: Game): () => number {
+  const inPlants = () => game.entities.reduce((n, e) => n + (typeof e.state.dew === 'number' ? e.state.dew : 0), 0);
+  const wait = (memory: Record<string, any>): number => memory.garden?.wait ?? 0;
+  const before = inPlants();
+  // Those that make a drop this beat, unless they are asleep: their wait starts over when they do.
+  const due = game.entities.filter((e) => {
+    const p = plant(e.kind);
+    return p?.role === 'makes' && ((e.state.dew as number) ?? 0) < p.holds! && wait(e.memory) + TICK >= p.rest!;
+  });
+  return () => (game.settings.mode === 'survival' ? before + due.filter((e) => wait(e.memory) === 0).length - inPlants() : 0);
+}
 
 /** No stack is empty, broken, too big or of something unknown. */
 export function soundStacks(game: Game): void {

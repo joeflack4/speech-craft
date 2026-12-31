@@ -7,6 +7,7 @@ import {
   B, DEW, GARDEN, MOSSLING, PLANTS, PLANT_LIMIT, PUFF, bookRecipes, craftRecipes, defaultSettings, freshVitals, handRecipes,
   isPlant, itemDef, shownItems, type ClientMessage, type Plant, type ServerMessage, type Vec3,
 } from '@speech-craft/shared';
+import { change, count, dewWatch } from '../../bot/src/random-rules';
 import '../src/features';
 import { overwritten } from '../src/containers';
 import { drops } from '../src/dropped-items';
@@ -534,5 +535,32 @@ describe('garden tuning', () => {
     const off = garden({ on: false });
     off.game.message(off.player, 'garden:pests', {});
     expect(off.game.entities.filter((e) => e.faction === 'hostile')).toHaveLength(0);
+  });
+});
+
+describe("the random player's count of glimmerdew", () => {
+  /** Beats of the world, each with what the things gained and what the count says left the plants. */
+  function beats(mode: 'survival' | 'creative') {
+    const a = garden();
+    const cup = a.grown(dewcup, 0, 1);
+    a.game.changeSettings({ mode });
+    return Array.from({ length: 30 }, () => {
+      // Always about to make the next drop.
+      cup.memory.garden = { grown: 0, acted: 0, wait: dewcup.rest! };
+      const before = count(a.game);
+      const dew = dewWatch(a.game);
+      a.game.tick();
+      return [change(before, count(a.game)).get(DEW) ?? 0, dew()];
+    });
+  }
+
+  it('agrees when a drop is made and collected in the same beat', () => {
+    const seen = beats('survival');
+    expect(seen.some(([got]) => got > 0)).toBe(true);
+    for (const [got, left] of seen) expect(left).toBe(got);
+  });
+
+  it('expects nothing in the bag in creative, where it goes to the purse', () => {
+    for (const [got, left] of beats('creative')) expect([got, left]).toEqual([0, 0]);
   });
 });

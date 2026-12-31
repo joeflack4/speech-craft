@@ -26,7 +26,7 @@ import { Worlds } from '../../server/src/worlds';
 import { Bot } from './bot';
 import { PretendClock, pretendWire, type Wire } from './pretend';
 import { random } from './random';
-import { Broken, change, count, disagreements, inside, soundNumbers, soundStacks, words, type Count, type Seen } from './random-rules';
+import { Broken, change, count, dewWatch, disagreements, inside, soundNumbers, soundStacks, words, type Count, type Seen } from './random-rules';
 
 export interface RandomOptions { seed: number; minutes?: number; players?: number; /** A folder whose saved world (world.json) they play in, in place of a new one. It is only read. */ from?: string; /** What the first players are called, such as one whose things that world keeps. */ names?: string[]; /** Every step a player takes. */ onAct?: (line: string) => void; /** Each beat of the world, for a film of it. */ onBeat?: (room: Room) => void }
 export interface RandomReport { seed: number; ticks: number; acts: Record<string, number>; deaths: number; blocks: number; checks: number }
@@ -89,8 +89,6 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
   /** A turn of Node's own loop, for the promises of Pip's turn. */
   const settlePromises = () => new Promise<void>((r) => { setImmediate(r); });
 
-  const dewInPlants = () => room.game.entities.reduce((n, e) => n + (typeof e.state.dew === 'number' ? e.state.dew : 0), 0);
-
   /** Watches the server's own beat: a thing may only come or go for a reason. */
   function watchBeat(): void {
     const { rooms } = server;
@@ -102,7 +100,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
       const old = new Set(room.game.entities.filter((e) => e.state.item && !e.state.owner && e.age > 299).map((e) => String(e.state.item)));
       const loose = room.game.entities.filter((e) => e.state.item && !e.state.owner).length;
       const died: string[] = [];
-      const dew = dewInPlants();
+      const dew = dewWatch(room.game);
       let hurt = false;
       const { broadcast } = room.game;
       room.game.broadcast = function (msg) {
@@ -136,7 +134,7 @@ export async function randomPlay({ seed, minutes = 1, players: many = 3, from, n
         if (used < 0 || used > 1 || baked !== used * (recipe?.output.count ?? 0) || burnt < 0 || burnt > 1) fail(new Broken('A furnace gives what it is given', `${key} went from ${JSON.stringify(slots)} to ${JSON.stringify(now)}`));
       }
       // Walking up to a Dewcup collects what it has gathered.
-      const collected = dew - dewInPlants();
+      const collected = dew();
       if (collected > 0) add(DEW, -collected);
       for (const [item, n] of [...delta]) {
         const def = itemDef(item);
