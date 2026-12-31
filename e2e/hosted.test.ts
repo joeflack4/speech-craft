@@ -2,7 +2,7 @@
 import { B } from '@speech-craft/shared';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, Table, blockAt, grownUp, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
+import { REMOTE, TLS, Table, blockAt, grownUp, joined, launch, othersCount, position, startGame, startWire, type GameServer, type Seat } from './harness';
 
 const INVITE = 'made-up-invite-code';
 const OWNER = 'made-up-owner-code-for-tests';
@@ -98,7 +98,7 @@ describe.skipIf(!!REMOTE)('a hosted game', () => {
   });
 
   it('keeps a survival world and a bag over a restart, and a cut wire is mended', async () => {
-    const wire = await startWire(server.port);
+    const wire = await startWire(server.port, TLS);
     try {
       const cat = await table.open('Cat', wire.url, (page) => type(page, INVITE));
       const { page } = cat;

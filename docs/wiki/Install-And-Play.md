@@ -10,6 +10,8 @@ The speech program comes with it, so holding **V** and [talking to Pip](Talking-
 
 ## Play in a browser
 
+You need a **mouse and a keyboard**. There are no touch controls, so a phone or a tablet with only its screen can't move or build. The title screen says so there.
+
 Open [jf4.dev/speech-craft](https://jf4.dev/speech-craft) in Chrome or Edge. There is nothing to install, but you need an **[invite code](Playing-With-Friends.md#online-worlds)** from the person who hosts it. The first visit after a quiet spell takes a few seconds longer, while the server wakes up.
 
 You can also run a server of your own: see [Hosting](Hosting.md).

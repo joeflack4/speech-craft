@@ -2,11 +2,12 @@
  * Real pages of the game in a headless browser, on one server.
  * Nothing here may take the real mouse, keyboard, microphone or voice: see `STUBS`.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createServer as createTlsServer } from 'node:tls';
 import { chromium, firefox, webkit, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright-core';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -22,6 +23,11 @@ if (engine !== 'chromium' && engine !== 'firefox' && engine !== 'webkit') throw 
 export const ENGINE: 'chromium' | 'firefox' | 'webkit' = engine;
 /** For what needs something only Chromium has (docs/testing.md). */
 export const CHROMIUM = ENGINE === 'chromium';
+/**
+ * A hosted game marks its cookies Secure, and WebKit keeps none of those from plain http, not even from this computer.
+ * So there its pages come over https, with a certificate made up for the run, as the real one comes over https.
+ */
+export const TLS = ENGINE === 'webkit';
 
 /** Run in the page before any of its scripts. The first is shared with the play tests. */
 const STUBS = [readFileSync(join(ROOT, 'playtest', 'lib', 'no-capture.js'), 'utf8'), `(() => {
@@ -84,19 +90,32 @@ export async function startGame(env: Record<string, string> = {}, prepare?: (sav
     clearTimeout(late);
   };
   await run();
+  // The front stays over a restart, as the port behind it does.
+  const front = TLS && env.HOSTED ? await startWire(port, true) : undefined;
   return {
-    get url() { return `http://localhost:${port}`; },
+    get url() { return front?.url ?? `http://localhost:${port}`; },
     get port() { return port; },
     stop,
     restart: async () => { await stop(); await run(); },
-    close: async () => { await stop(); rmSync(data, { recursive: true, force: true }); },
+    close: async () => { front?.close(); await stop(); rmSync(data, { recursive: true, force: true }); },
   };
 }
 
-/** A wire between one page and the server, which a test can cut. */
-export async function startWire(to: number): Promise<{ url: string; cut(): void; close(): void }> {
+let made: { key: Buffer; cert: Buffer } | undefined;
+function certificate(): { key: Buffer; cert: Buffer } {
+  if (made) return made;
+  const folder = mkdtempSync(join(tmpdir(), 'speech-craft-cert-'));
+  const [key, cert] = [join(folder, 'key.pem'), join(folder, 'cert.pem')];
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost', '-keyout', key, '-out', cert], { stdio: 'ignore' });
+  made = { key: readFileSync(key), cert: readFileSync(cert) };
+  rmSync(folder, { recursive: true, force: true });
+  return made;
+}
+
+/** A wire between one page and the server, which a test can cut. `secure`: the page's end of it is https. */
+export async function startWire(to: number, secure = false): Promise<{ url: string; cut(): void; close(): void }> {
   const open = new Set<Socket>();
-  const server = createServer((near) => {
+  const carry = (near: Socket) => {
     const far = connect(to, '127.0.0.1');
     for (const socket of [near, far]) {
       open.add(socket);
@@ -104,10 +123,11 @@ export async function startWire(to: number): Promise<{ url: string; cut(): void;
       socket.on('close', () => { open.delete(socket); near.destroy(); far.destroy(); });
     }
     near.pipe(far).pipe(near);
-  });
+  };
+  const server = secure ? createTlsServer(certificate(), carry) : createServer(carry);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const cut = () => { for (const socket of open) socket.destroy(); };
-  return { url: `http://localhost:${(server.address() as { port: number }).port}`, cut, close: () => { cut(); server.close(); } };
+  return { url: `http${secure ? 's' : ''}://localhost:${(server.address() as { port: number }).port}`, cut, close: () => { cut(); server.close(); } };
 }
 
 export function launch(): Promise<Browser> {
@@ -129,7 +149,7 @@ export class Table {
 
   /** Opens the title screen. `door` gets past what a hosted game asks first; `device` is another kind of computer. */
   async open(name: string, url: string, door?: (page: Page) => Promise<void>, device: { options?: BrowserContextOptions; script?: string; unnamed?: boolean } = {}): Promise<Seat> {
-    const context = await this.browser.newContext({ viewport: { width: 640, height: 400 }, ...(process.env.E2E_VIDEO ? { recordVideo: { dir: join(process.env.E2E_VIDEO, name), size: { width: 640, height: 400 } } } : {}), ...device.options });
+    const context = await this.browser.newContext({ viewport: { width: 640, height: 400 }, ...(TLS ? { ignoreHTTPSErrors: true } : {}), ...(process.env.E2E_VIDEO ? { recordVideo: { dir: join(process.env.E2E_VIDEO, name), size: { width: 640, height: 400 } } } : {}), ...device.options });
     for (const content of [...STUBS, ...this.scripts, ...(device.script ? [device.script] : [])]) await context.addInitScript({ content });
     const page = await context.newPage();
     const seat: Seat = { name, page, context, log: [] };
@@ -171,6 +191,9 @@ export class Table {
     const base = test.replace(/[^a-z0-9]+/gi, '-').slice(0, 60);
     for (const { name, page, log } of this.seats) {
       writeFileSync(join(ARTIFACTS, `${base}-${name}.log`), log.join('\n'));
+      // In the report too, so that a run on the build server says why without its files.
+      const wrong = log.filter((line) => /^(pageerror|error):/.test(line));
+      if (wrong.length) console.log(`${ENGINE}, ${test}, ${name}'s page said:\n${wrong.slice(0, 10).join('\n')}`);
       await page.screenshot({ path: join(ARTIFACTS, `${base}-${name}.png`), timeout: 15_000 }).catch(() => {});
     }
   }

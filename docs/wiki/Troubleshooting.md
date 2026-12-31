@@ -6,6 +6,10 @@ The installer is not code-signed. Choose **More info**, then **Run anyway**. Tak
 
 In the menu, open **Picture**, lower **How far you can see**, and set **Detail** to Normal or Low.
 
+## Nothing moves on a phone or tablet
+
+The game has no touch controls yet. It needs a mouse and a keyboard.
+
 ## The mouse does not look around
 
 Click the world first. **Esc** lets the mouse go again and opens the menu.
