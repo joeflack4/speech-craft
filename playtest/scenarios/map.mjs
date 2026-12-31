@@ -94,7 +94,12 @@ function explored(radius) {
 
 const stats = (game) => game.page.evaluate(() => window.speechcraftMap());
 const shown = (game, selector) => game.page.locator(selector).isVisible();
-const painted = (game, timeout = 90000) => game.waitFor(() => window.speechcraftMap()?.waiting === 0, null, timeout);
+/** Waits until the open map has nothing left to paint, and says how long that took: it is the slowest thing here. */
+async function painted(game, what, timeout = 90000) {
+  const began = Date.now();
+  await game.waitFor(() => window.speechcraftMap()?.waiting === 0, null, timeout);
+  console.log(`  Map painted (${what}) in ${((Date.now() - began) / 1000).toFixed(1)} s, ${await game.page.evaluate(() => window.speechcraft.stats().fps)} frames a second`);
+}
 const press = (game, label) => game.page.click(`.mapbar button[aria-label="${label}"]`);
 
 /** Frame times and drawing times while the map is dragged about and zoomed. */
@@ -137,7 +142,7 @@ async function ownMap() {
   await game.picture('minimap');
 
   await openMap(game);
-  await painted(game);
+  await painted(game, 'first open');
   await game.picture('full map');
   const { width, height } = game.page.viewportSize();
   await game.page.mouse.click(width / 2 + 90, height / 2 - 60);
@@ -149,19 +154,19 @@ async function ownMap() {
   await game.picture('new marker');
   await game.page.keyboard.press('Enter');
   await game.need('The marker is saved, and typing m did not close the map', () => [...document.querySelectorAll('.mapbox li')].some((l) => l.textContent.includes('My mine')));
-  await painted(game);
+  await painted(game, 'everything');
   await game.picture('marker on the map');
 
   await game.say('Zooming out over 8000 blocks of explored land each way');
   const began = Date.now();
   await press(game, 'Show everything');
-  await painted(game);
+  await painted(game, 'after measuring');
   const first = (Date.now() - began) / 1000;
   await game.picture('everything explored');
   const far = await measure(game);
   // Without a graphics card the frames are slow whatever the map does: then only its own drawing is judged.
   await game.expect('Stays smooth zoomed out', far.slowDraw < 16 && (options.software || far.slowGap < 100), `first painting ${first.toFixed(1)} s; drawing ${far.draw} ms (95th ${far.slowDraw}), frames ${far.gap} ms (95th ${far.slowGap}), ${far.frames} frames`);
-  await painted(game);
+  await painted(game, 'after reload');
   const before = await stats(game);
   await closeMap(game);
   await openMap(game);
@@ -175,11 +180,11 @@ async function ownMap() {
   const again = await stats(game);
   await game.expect('And after a reload, with the marker', Math.abs(again.scale - before.scale) < 1e-6 && (await list(game)).join().includes('My mine'), `${again.scale.toFixed(4)}`);
   await press(game, 'Back to you');
-  await painted(game);
+  await painted(game, 'small window');
 
   await game.page.setViewportSize({ width: 420, height: 640 });
   await sleep(500);
-  await painted(game);
+  await painted(game, 'large window');
   await game.picture('small window map');
   await closeMap(game);
   await sleep(1500);
@@ -189,10 +194,10 @@ async function ownMap() {
   await game.picture('large window minimap');
   await openMap(game);
   await press(game, 'Show everything');
-  await painted(game);
+  await painted(game, 'large window, everything');
   const large = await measure(game);
   await game.expect('Smooth in a large window too', large.slowDraw < 25, `drawing ${large.draw} ms (95th ${large.slowDraw}), frames ${large.gap} ms (95th ${large.slowGap})`);
-  await painted(game);
+  await painted(game, 'large window, after measuring');
   await game.picture('large window everything');
   await game.page.click('.mapbox aside input[type=checkbox]');
   await closeMap(game);
