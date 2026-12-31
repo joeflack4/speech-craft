@@ -22,14 +22,17 @@ async function goThere(game, back = 14) {
 
 /**
  * The villager with the shortest way there on foot, round the houses, the well and the gardens, and where to walk
- * next: { id, far, to }, or null if there is no way to any. `skip` is the id of one to leave out.
+ * next: { id, far, there, to }, or null if there is no way to any. `skip` is the id of one to leave out.
  */
 const wayToOne = (game, skip) => game.page.evaluate(([skip, middle]) => {
   const { player: { pos }, world, game: g } = window.speechcraft;
   const y = Math.floor(pos[1] + 0.2);
   // Room to stand and ground below. The well in the middle is no way through.
-  const free = (x, z) => !world.getBlock(x, y, z) && !world.getBlock(x, y + 1, z) && !!world.getBlock(x, y - 1, z) && Math.hypot(x - middle[0], z - middle[1]) > 3;
+  const open = (x, y, z) => { const b = world.getBlock(x, y, z); return !b || b === 20 || (b >= 82 && b <= 99) || (b >= 210 && b <= 215); }; // Flowers and crops.
+  const free = (x, z) => open(x, y, z) && open(x, y + 1, z) && !!world.getBlock(x, y - 1, z) && Math.hypot(x - middle[0], z - middle[1]) > 3;
   const folk = [...g.entities.values()].filter((e) => e.kind === 'villager' && e.id !== skip && Math.abs(e.pos[1] - pos[1]) < 1.5);
+  // Among crops the click would hit a plant: they are spoken to from bare ground, with nothing in between.
+  const bare = (x, z, e) => [0, 0.25, 0.5, 0.75, 1].every((t) => [0, 1].every((up) => !world.getBlock(Math.floor(x + (e.pos[0] - x) * t), y + up, Math.floor(z + (e.pos[2] - z) * t))));
   // Ring by ring over the free cells, until one is right beside somebody.
   const start = [Math.floor(pos[0]), Math.floor(pos[2])];
   const from = new Map([[start.join(), null]]);
@@ -37,7 +40,7 @@ const wayToOne = (game, skip) => game.page.evaluate(([skip, middle]) => {
   let end, one;
   for (let i = 0; i < queue.length && i < 6000; i++) {
     const [x, z] = queue[i];
-    one = folk.find((e) => Math.hypot(e.pos[0] - x - 0.5, e.pos[2] - z - 0.5) < 1.6);
+    one = folk.find((e) => Math.hypot(e.pos[0] - x - 0.5, e.pos[2] - z - 0.5) < 2 && bare(x + 0.5, z + 0.5, e));
     if (one) { end = queue[i]; break; }
     for (const next of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
       if (from.has(next.join()) || !free(...next)) continue;
@@ -58,18 +61,19 @@ const wayToOne = (game, skip) => game.page.evaluate(([skip, middle]) => {
   let i = way.length - 1;
   while (i > 1 && !straight(way[i])) i--;
   const to = way[Math.max(i, 0)];
-  return { id: one.id, far: Math.hypot(one.pos[0] - pos[0], one.pos[2] - pos[2]), steps: way.length, to: [to[0] + 0.5, to[1] + 0.5] };
+  return { id: one.id, far: Math.hypot(one.pos[0] - pos[0], one.pos[2] - pos[2]), there: way.length < 3 && bare(pos[0], pos[2], one), to: [to[0] + 0.5, to[1] + 0.5] };
 }, [skip, [VX, VZ]]);
 
 /** Walks up to one, looks at it, and says which it was. They stroll about, so the way is looked for anew at each turn. */
 async function goUpTo(game, skip) {
   const until = Date.now() + 90000;
-  for (let i = 0; Date.now() < until;) {
-    // Down in a tree, on a roof or in the well: off again, to another part of the street.
-    if (Math.abs((await game.state()).pos[1] - VY - 1) > 0.9) await goThere(game, [10, 7, 13][i++ % 3]);
+  for (let i = 0, none = 0; Date.now() < until;) {
     const way = await wayToOne(game, skip);
+    // Down in a tree, on a roof, in the well or behind a fence: off again, to another part of the street.
+    const lost = Math.abs((await game.state()).pos[1] - VY - 1) > 0.9;
+    if (lost || (!way && ++none > 6)) { none = 0; await goThere(game, [10, 7, 13][i++ % 3]); continue; }
     if (!way) { await sleep(500); continue; }
-    if (way.steps > 2 || way.far > 2.6) { await game.walkTo(way.to, { near: 0.5, timeout: 4000 }); continue; }
+    if (!way.there || way.far > 2.6) { await game.walkTo(way.to, { near: 0.5, timeout: 4000 }); continue; }
     const [x, y, z] = await game.page.evaluate((id) => [...window.speechcraft.game.entities.get(id).pos], way.id);
     await game.aim([x, y + 1, z]);
     return way.id;
