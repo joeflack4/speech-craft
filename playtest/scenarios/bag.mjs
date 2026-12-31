@@ -121,6 +121,8 @@ export async function run() {
   await game.need('Esc closes, and what was in hand is back', () => [...document.querySelectorAll('#hotbar .slot')].some((s) => s.ariaLabel?.startsWith('Dirt')));
 
   await game.say('Closing just as something changes');
+  // The mouse comes back a moment after Esc, and a click before then only asks for it.
+  await game.waitFor(() => !!document.pointerLockElement);
   await game.aim(middle(CHEST));
   await game.button('right');
   await page.waitForSelector('#panel .box.chest');
