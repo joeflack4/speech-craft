@@ -25,7 +25,7 @@ At a host:
 - The owner needs no invite code.
 - "Invite friends" opens no second port. `GET /api/friends` tells the owner the link and the invite code.
 - `Join a friend` (the relay to another computer's game) and `Online worlds` (the way to the web version) are not there.
-- `GET /api/health` says only `{ "ok": true }` to anybody but the owner.
+- `GET /api/health` says only `{ "ok": true }` to anybody but the owner. The owner also sees [how the server keeps up](#how-the-server-keeps-up).
 - The invite code is not printed, as a host keeps what is printed.
 
 Whose world is whose: there are no accounts, so each browser gets a cookie (`speech-craft-me`, a random number, a year), and a world keeps a mark made from its maker's cookie. `GET /api/worlds` says of each world whether it is `made` (it came with the game), `mine` or `other`, who made it (the name they played under), and how many are in it now. Only a world's maker can rename it; the ready-made world keeps its name. Its maker can also delete it, bring it back and remove it for good, and so can the owner. Clearing the cookies makes a browser a stranger to its own worlds: it can still play in them, but not rename or delete them. One browser can have five worlds at a host, and five deleted ones.
@@ -90,12 +90,26 @@ One small server on Google Cloud Run, for Joe and his friends. It is invite-only
 
 The server's disk is wiped whenever it sleeps, so `packages/server/src/backup.ts` keeps a copy of `DATA_DIR` in the storage bucket `speech-craft-saves-358109219573`:
 
+- While somebody plays, a world is written every 10 seconds without holding up the game (`packages/server/src/save-file.ts`): the world at that moment is held still, turned into text a few milliseconds at a time and written in the background, to a temporary file that then takes the save's place. Saves are written one after another. When nobody is left in any world, a save is written in one go, as the host stops the clock soon after.
 - When the server wakes, it fetches the folder before any world is read. If it can't, it doesn't start: an empty disk must never replace the kept world.
 - While it runs, changed files are copied up in the background (a moment after a save, and every 30 seconds), never on the game's beat. Half-written files are never copied.
 - When it is told to stop, it saves and copies once more. The host allows ten seconds for that.
 - The bucket keeps older copies of each file for 7 days. To go back to one, see `gcloud storage ls -a gs://speech-craft-saves-358109219573/data/`.
 
 Without `BACKUP_BUCKET` the saves stay on the server's disk only.
+
+### How the server keeps up
+
+The owner's `GET /api/health` (open it in the browser that typed the owner code; at home, on the computer itself) has these, in milliseconds. Each gives the `count`, the `usual`, the one that 99 in 100 stay under (`p99`) and the `worst`.
+
+| Figure | What it is |
+|---|---|
+| `beatLateMs` | how late the world's beat (every 67 ms) came, over the last 5 minutes of play |
+| `beatWorkMs` | how long the worlds' own work in a beat took |
+| `saveHeldMs` | the longest that each of the last 200 saves held up the game |
+| `saveMs` | how long each took in all, most of it in the background |
+
+They are counted from when the server woke. `npm run soak` reads the same figures ([testing.md](testing.md#load)).
 
 ### Two copies at once
 

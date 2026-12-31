@@ -25,6 +25,8 @@ const BUGS = [
     from: "rooms.send(player, { type: 'edits', edits: [[msg.x, msg.y, msg.z, room.state.wet(msg.x, msg.y, msg.z)]], source: 'player' });", to: '' },
   { id: 'save', what: 'A save forgets what is in the chests', file: 'server/src/state.ts',
     from: 'state.containers = data.containers ?? {};', to: '' },
+  { id: 'moment', what: 'What changes while a save is being written gets into it', file: 'shared/src/world.ts',
+    from: 'if (!cells || this.held?.has(cells))', to: 'if (!cells)' },
   { id: 'nan', what: 'Hunger divides by nothing once a few hearts are gone', file: 'server/src/features/survival.ts',
     from: 'const heal = run.heal >= HEAL_SECONDS;', to: 'const heal = run.heal >= HEAL_SECONDS; if (player.vitals.hp < 12) now = now / 0 * 0;' },
   { id: 'throws', what: 'Taking off armor that is not there throws, and the server only writes it down', file: 'server/src/features/armor.ts',

@@ -27,6 +27,7 @@ can be compared. The server tests (`client-kit.ts`), the load test and the smoke
 | Bad network | `bots-network.test.ts` | delay and jitter, a cut while building, a slow reader, two windows with one session. `packages/bot/src/proxy.ts` makes the trouble |
 | Load, short | `bots-soak.test.ts` | the load test for 6 s with loose limits, after the other tests |
 | Old saves | `old-worlds.test.ts` | a world saved by each past release opens with everything in it, is played in and saved ([how they are made](../packages/server/test/old-worlds/README.md)). For each new release: `npm run old-world -- v0.14.0` |
+| Saving | `saving.test.ts` | a save is one moment of the world, a program stopped at any time leaves a whole one, the newest is last |
 | Random players | `random-player.test.ts` | three players doing anything at random in eight worlds, held to the rules below |
 | Smoke, local | `bots-smoke.test.ts` | the smoke test against a server of its own |
 | Browser | `e2e/` | the real page in headless browsers: `npm run e2e` |
@@ -59,7 +60,7 @@ clock on the wall: on a busy computer the world runs slower.
 npm run random-player                                 20 new worlds, a minute of play in each
 npm run random-player -- --seed 7 --show              world 7 again, telling each step
 npm run random-player -- --seeds 300 --minutes 3 --players 4
-npm run planted                                       puts eight known bugs into a scratch copy, one at a time, and expects each to be caught
+npm run planted                                       puts nine known bugs into a scratch copy, one at a time, and expects each to be caught
 ```
 
 `packages/bot/src/random-player.ts` runs the real server in one process, with pretend time and pretend wires
@@ -75,7 +76,7 @@ What must hold, whatever they do (`random-rules.ts`):
 - every number is a number, and hearts and hunger stay in range
 - nobody is stuck: not inside a block, and never unable to step or climb onto free ground right beside them
 - after messages have arrived, every page shows the server's blocks, players, creatures, bag, hand, hearts and settings
-- a save read back is the same world
+- a save read back is the same world, and one made while they play says to the letter what the world was when it began
 - the server writes no error
 
 A new way to play goes into `Actor` as one more thing to choose. A new message that only moves things goes into `MOVES`.
@@ -135,7 +136,7 @@ npm run soak
 ```
 
 Ten bots in three worlds for two minutes, against the server in a process of its own. It reports how late the 67 ms
-beat was, how long a beat's work and a save took, the server's peak memory and messages a second, and fails over the
+beat was, how long a beat's work took, how long each save held up the game and took in all, the server's peak memory and messages a second, and fails over the
 limits in `packages/bot/src/soak.ts`. `SOAK_SECONDS`, `SOAK_BOTS`, `SOAK_WORLDS` and `SOAK_PREFILL` (blocks already
 built in each world, 20 000 by default) change the run. The bots share the computer with the server, and Windows timers
 alone make the usual beat about 12 ms late, so compare runs from the same computer.

@@ -24,10 +24,11 @@ export interface SoakReport extends PulseReport {
 }
 
 /**
- * Set from first runs on a Windows PC (issue 5 has the numbers): p99 lateness about 105 to 130 ms, worst save
- * 90 to 220 ms, 150 MB (310 MB with 100 000 blocks built in each world). The beat is 67 ms.
+ * Set from runs on a Windows PC with other work going on (issue 78 has the numbers): p99 lateness 14 to 18 ms, most of it
+ * Windows' timer, and up to 49 ms beside other tests; saves held the game up for at most 7 ms, however large the
+ * world; 116 to 150 MB (250 MB with 100 000 blocks built in each world). The beat is 67 ms.
  */
-export const LIMITS = { beatLateP99Ms: 200, saveHeldWorstMs: 100, peakMemoryMB: 400, dropped: 0 };
+export const LIMITS = { beatLateP99Ms: 40, saveHeldWorstMs: 40, peakMemoryMB: 300, dropped: 0 };
 
 export function failures(r: SoakReport, limits = LIMITS): string[] {
   const over = (name: string, got: number, most: number) => (got > most ? [`${name} is ${got}, over ${most}`] : []);
