@@ -132,6 +132,7 @@ export async function startWire(to: number, secure = false): Promise<{ url: stri
 
 export function launch(): Promise<Browser> {
   // Silent, and WebGL even without a graphics card.
+  // On Linux it has no WebGL unless there is an X display to ask, though headless still: xvfb gives one (nightly.yml).
   if (ENGINE === 'firefox') return firefox.launch({ headless: true, firefoxUserPrefs: { 'media.volume_scale': '0.0', 'webgl.force-enabled': true } });
   if (ENGINE === 'webkit') return webkit.launch({ headless: true });
   // This PC has Edge already; elsewhere it is the Chromium that `playwright-core install` fetched.

@@ -83,7 +83,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
-      - run: npm run e2e
+      # A screen nobody sees: even headless, Firefox has no WebGL without one.
+      - run: xvfb-run -a npm run e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
