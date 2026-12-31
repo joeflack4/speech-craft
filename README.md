@@ -526,3 +526,7 @@ To add creatures, survival rules, events or mods, see [docs/entities.md](docs/en
 GPL-3.0-or-later. See [LICENSE](LICENSE). All block art, the music, the sound effects, the helper character and the code are original to this project. The music is synthesised from the scores in `packages/client/music`, and the sounds from the table in `packages/client/src/sound-recipes.ts`, both with no samples.
 
 The installed game also brings other people's work for voice: whisper.cpp, OpenAI's Whisper model and Microsoft's Visual C++ runtime. Their licenses are in [THIRD_PARTY](THIRD_PARTY), and next to the program in the installed app.
+
+## Issues
+
+[Issues](https://github.com/joeflack4/speech-craft/issues). For Joe: the [board](https://jf4.dev/speech-craft-board), and the [private board](https://jf4.dev/speech-craft-private-board) with its [private repo](https://github.com/joeflack4/speech-craft-private) for security, accounts and hosting.
