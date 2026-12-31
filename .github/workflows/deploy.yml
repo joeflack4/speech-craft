@@ -18,7 +18,8 @@ env:
   AGENT: stub # tests and the hosted Pip never call a model
 
 jobs:
-  # The same container Cloud Run will run: built, started, and asked a few questions.
+  # The same container Cloud Run will run: built, started, and asked a few questions. Typecheck and the tests are
+  # not run again here: the CI workflow runs them on each push, and a deploy needs it passed (`tested` below).
   container:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -26,15 +27,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
-      - run: npm run typecheck
-      - run: npm test
       - name: Build and start the container
         run: |
           set -euo pipefail
@@ -57,7 +49,7 @@ jobs:
       - if: always()
         run: docker logs speech-craft || true
 
-  # A deploy needs the CI workflow (browser tests) passed for this commit. A passed run of the same commit is
+  # A deploy needs the CI workflow (typecheck, tests, browser tests) passed for this commit. A passed run of the same commit is
   # used; if there is none (it failed, or TESTS_ON_MAIN switched it off), the tests run here. No switch.
   tested:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
