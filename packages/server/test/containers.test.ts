@@ -50,16 +50,16 @@ const AT: Vec3 = [2, FLOOR + 1, 0];
 const dirt = (count: number): Stack => ({ item: 'dirt', count });
 
 describe('one chest, two players', () => {
-  it('marks only the first news of a window as the one that opens it', () => {
+  it('marks the later news of a window, which must not open it again', () => {
     const { chest, open, give, move, view, ana } = world();
     chest(AT);
     give('dirt', 10);
     open(ana, AT);
-    expect(view(ana).opened).toBe(true);
+    expect(view(ana).later).toBeUndefined();
     move(ana, ['bag', 0], ['box', 5]);
-    expect(view(ana).opened).toBeUndefined();
+    expect(view(ana).later).toBe(true);
     open(ana, AT);
-    expect(view(ana).opened).toBe(true);
+    expect(view(ana).later).toBeUndefined();
   });
 
   it('shows both the same, and every change to both', () => {

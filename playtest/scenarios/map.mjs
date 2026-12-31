@@ -154,19 +154,19 @@ async function ownMap() {
   await game.picture('new marker');
   await game.page.keyboard.press('Enter');
   await game.need('The marker is saved, and typing m did not close the map', () => [...document.querySelectorAll('.mapbox li')].some((l) => l.textContent.includes('My mine')));
-  await painted(game, 'everything');
+  await painted(game, 'after a marker');
   await game.picture('marker on the map');
 
   await game.say('Zooming out over 8000 blocks of explored land each way');
   const began = Date.now();
   await press(game, 'Show everything');
-  await painted(game, 'after measuring');
+  await painted(game, 'everything');
   const first = (Date.now() - began) / 1000;
   await game.picture('everything explored');
   const far = await measure(game);
   // Without a graphics card the frames are slow whatever the map does: then only its own drawing is judged.
   await game.expect('Stays smooth zoomed out', far.slowDraw < 16 && (options.software || far.slowGap < 100), `first painting ${first.toFixed(1)} s; drawing ${far.draw} ms (95th ${far.slowDraw}), frames ${far.gap} ms (95th ${far.slowGap}), ${far.frames} frames`);
-  await painted(game, 'after reload');
+  await painted(game, 'after measuring');
   const before = await stats(game);
   await closeMap(game);
   await openMap(game);
@@ -180,11 +180,11 @@ async function ownMap() {
   const again = await stats(game);
   await game.expect('And after a reload, with the marker', Math.abs(again.scale - before.scale) < 1e-6 && (await list(game)).join().includes('My mine'), `${again.scale.toFixed(4)}`);
   await press(game, 'Back to you');
-  await painted(game, 'small window');
+  await painted(game, 'back to you');
 
   await game.page.setViewportSize({ width: 420, height: 640 });
   await sleep(500);
-  await painted(game, 'large window');
+  await painted(game, 'small window');
   await game.picture('small window map');
   await closeMap(game);
   await sleep(1500);
