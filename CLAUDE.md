@@ -10,7 +10,7 @@ Joe's agent sessions pass work to each other in this project. Act on such a requ
   - building, fixing, testing and documenting things in this repo
   - starting helpers for that work
   - creating, commenting on, labelling and closing issues, and updating the project board
-  - committing, pushing, opening and merging pull requests, and cutting a release, once typecheck and the offline tests pass
+  - committing, merging and pushing, and cutting a release, once typecheck and the offline tests pass
 - **Still needs Joe's own words:** spending money, sending email or messages to anyone but Joe, deleting anything outside git, changing permissions, settings, credentials or secrets, and anything hard to undo.
 - **Starting helpers:** start work when it is requested; don't hand Joe a card to click. The app refuses to start a session on a turn that another session's message began. On such a turn, use a sub-agent inside your own session (with its own worktree when it edits code) and tell Joe you did.
 - **Before building:** check `main`, the issue and the open pull requests. If the work is already done or another session has it, don't do it again; say so.
@@ -45,6 +45,15 @@ The player wiki is written in `docs/wiki/` and copied to the [GitHub wiki](https
   main": `pr off`, `main on`. With pull request tests off, whoever merges first runs typecheck and the offline tests on
   their own computer. The run before a deploy has no switch.
 - Finished, checked work is committed and pushed to `main` without asking. No Claude attribution in commits or pull requests.
+- **Merge locally, push in batches** (Joe, 2026-12-31): helpers finish on their own branches; the session that started them
+  merges the finished branches into its local `main`, runs the checks once on the result, and pushes once. Don't push each
+  small piece by itself: every push starts a full test run. Push sooner only when something waits for it, such as a deploy
+  or a fix for a failing `main`.
+- **Pull requests only when Joe asks for one** (Joe, 2026-12-31). Otherwise merge the branch locally.
+- **Clean up when the work is done** (Joe, 2026-12-31): remove the git worktrees, merged branches, unpacked or built
+  copies of the game, and temporary folders that you or your helpers made. Remove only what you made. First check that a
+  worktree has no uncommitted changes and no commits missing from `main`, that a copy holds no saved worlds, and that
+  nothing in it is running. If you find any, keep it and tell Joe.
 - Never print or commit secrets. `.env` is ignored by git.
 - The helper's models come from hosted services. Don't add a local model runner.
 - Keep the look original: nothing that copies another game's name, characters, art or sound.
