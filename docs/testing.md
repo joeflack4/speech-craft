@@ -186,12 +186,14 @@ Safari's engine, about 3 minutes each. `E2E_BROWSER=firefox` or `webkit` picks o
 gh workflow run nightly.yml --ref the-branch -f only=engines
 ```
 
-On 2026-12-30 everything that runs passed in both (23 tests, 5 skipped). What differs from Chromium:
+On 2026-12-30 everything that runs passed in both. What differs from Chromium:
 
 | What | In Firefox and WebKit |
 |---|---|
 | `e2e/draw-cost.test.ts` | skipped: memory is counted over CDP, which only Chromium has, and the approved numbers are Chromium's |
 | `e2e/pictures.test.ts`, all 4 | skipped: the approved pictures are drawn by Chromium |
+| `e2e/voice.test.ts`, speech recognition on the computer | skipped in WebKit: the one the tests have on Linux has no `MediaRecorder`. Real Safari has it, so talking to Pip that way is not checked there |
+| `e2e/parents.test.ts`, Voice input | in WebKit, stops before the last step (a recording once it is on again), for the same reason |
 | WebGL in Firefox on Linux | none without an X display, even headless: run it under `xvfb-run -a` on a server with no screen |
 | A hosted game in WebKit | its cookies are Secure, and WebKit keeps none from plain http, not even from this computer. There the tests serve it over https with a certificate made up for the run (needs `openssl`) |
 

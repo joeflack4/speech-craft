@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, Table, grownUp, holdToTalk, launch, startGame, type GameServer, type Seat } from './harness';
+import { ENGINE, REMOTE, Table, grownUp, holdToTalk, launch, startGame, type GameServer, type Seat } from './harness';
 
 const PRETEND = readFileSync(join(import.meta.dirname, 'pretend-voice.js'), 'utf8');
 
@@ -95,7 +95,9 @@ describe.skipIf(!!REMOTE)('talking to Pip', () => {
     expect((await voice(ann)).started).toBe(0);
   });
 
-  it('through speech recognition on the computer, in the game and from the menu', async () => {
+  // Real Safari can record; the WebKit that the tests have on Linux can't.
+  const CANT_RECORD = ENGINE === 'webkit' ? ' (skipped: this WebKit has no MediaRecorder)' : '';
+  it.skipIf(!!CANT_RECORD)(`through speech recognition on the computer, in the game and from the menu${CANT_RECORD}`, async () => {
     const ann = await table.join('Ann', whisper.url);
     const { page } = ann;
     const sent: number[] = [];

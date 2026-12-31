@@ -7,7 +7,8 @@
   const speech = { speak() {}, cancel() {}, pause() {}, resume() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {}, speaking: false, pending: false, paused: false };
   Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: speech });
   window.SpeechRecognition = window.webkitSpeechRecognition = undefined;
-  if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('no microphone in tests'));
+  // On the prototype: WebKit can forget what is put on navigator.mediaDevices itself, and the real one would be back.
+  if (window.MediaDevices) MediaDevices.prototype.getUserMedia = () => Promise.reject(new Error('no microphone in tests'));
   let locked = null;
   const changed = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')), 0);
   Object.defineProperty(Document.prototype, 'pointerLockElement', { configurable: true, get: () => locked });

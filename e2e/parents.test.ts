@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Browser } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { REMOTE, Table, grownUp, holdToTalk, launch, unfold, type Seat } from './harness';
+import { ENGINE, REMOTE, Table, grownUp, holdToTalk, launch, unfold, type Seat } from './harness';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const PRETEND = readFileSync(join(import.meta.dirname, 'pretend-voice.js'), 'utf8');
@@ -129,7 +129,9 @@ describe.skipIf(!!REMOTE)('the switches of "For parents"', () => {
     expect(heard.online).toEqual(['first words', 'fourth words']);
   });
 
-  it('Voice input: off, the page never listens and the server takes no recording', async () => {
+  // Real Safari can record; the WebKit that the tests have on Linux can't.
+  const RECORDS = ENGINE !== 'webkit';
+  it(`Voice input: off, the page never listens and the server takes no recording${RECORDS ? '' : ' (no recording once it is on again: this WebKit has no MediaRecorder)'}`, async () => {
     const ann = await table.join('Ann', url);
     const { page } = ann;
     let sent = 0;
@@ -149,6 +151,7 @@ describe.skipIf(!!REMOTE)('the switches of "For parents"', () => {
 
     await flip(ann, 'voice', true);
     await page.locator('#mic').waitFor();
+    if (!RECORDS) return;
     await holdToTalk(page, () => page.waitForFunction(() => (window as any).__voice.open === 1));
     await expect.poll(() => sent).toBe(1);
   });

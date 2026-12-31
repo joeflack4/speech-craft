@@ -8,8 +8,9 @@
     /** Set to the name of a browser error to make the next try fail: the microphone's, or the speech service's. */
     micFails: '', serviceFails: '',
   });
+  // On the prototypes, as in no-capture.js: WebKit can forget what is put on navigator.mediaDevices itself.
   // A made-up tone, in a stream that is wired to no device.
-  navigator.mediaDevices.getUserMedia = async () => {
+  MediaDevices.prototype.getUserMedia = async () => {
     voice.asked++;
     if (voice.micFails) throw Object.assign(new Error('pretend'), { name: voice.micFails });
     const context = new AudioContext();
@@ -24,8 +25,8 @@
     }
     return out.stream;
   };
-  navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'pretend', label: 'Pretend microphone' }];
-  navigator.permissions.query = async () => ({ state: 'granted' });
+  MediaDevices.prototype.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'pretend', label: 'Pretend microphone' }];
+  Permissions.prototype.query = async () => ({ state: 'granted' });
 
   window.SpeechRecognition = class {
     start() { voice.started++; }
