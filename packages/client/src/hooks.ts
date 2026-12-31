@@ -28,6 +28,8 @@ export interface ClientGame {
   selectSlot(slot: number): void;
   /** 0 to 1; 0.5 is noon. */
   readonly dayTime: number;
+  /** When the frame being drawn began and ended, in ms: what a feature lets the player steer moves through all of it (steps.ts). */
+  readonly frameSpan: readonly [number, number];
   mod(id: string): boolean;
   options<T extends Record<string, SettingValue>>(feature: string): T;
   send(msg: ClientMessage): void;
@@ -90,8 +92,8 @@ export interface ClientFeature {
   edited?(game: ClientGame, edit: Edit): void;
   /** Pip finished something this player asked for. */
   pipDid?(game: ClientGame, results: CallResult[]): void;
-  /** While playing. Return true to stop the usual action. `down` is false on release. */
-  key?(game: ClientGame, code: string, down: boolean): boolean | void;
+  /** While playing. Return true to stop the usual action. `down` is false on release; `at` is when, in ms. */
+  key?(game: ClientGame, code: string, down: boolean, at: number): boolean | void;
   /** Button 0 is left, 2 is right. `block` and `entity` are what is under the crosshair. Return true to stop the usual action. */
   mouse?(game: ClientGame, button: number, down: boolean, aim: Aim): boolean | void;
 }

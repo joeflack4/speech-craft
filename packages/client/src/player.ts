@@ -21,6 +21,10 @@ export class Player {
   pitch = 0;
   flying = false;
   onGround = false;
+  /** Jumps and hard enough landings so far, and how fast the last of those was: a slow frame may hold a whole one. */
+  jumps = 0;
+  landings = 0;
+  landSpeed = 0;
   /** Where the eyes are while sitting or lying down. The body stays put until they get up. */
   rest?: Vec3;
   /** Times the walking speed, such as with a shield up. */
@@ -133,6 +137,11 @@ export class Player {
     return true;
   }
 
+  private jump(): void {
+    this.vel[1] = 8.8;
+    this.jumps++;
+  }
+
   push([x, y, z]: Vec3): void {
     this.shove = [x, z];
     if (!this.flying) this.vel[1] = Math.max(this.vel[1], y);
@@ -188,7 +197,7 @@ export class Player {
       this.vel[2] *= 0.65;
     } else {
       this.vel[1] = Math.max(this.vel[1] - 28 * dt, -50);
-      if (up && this.onGround) this.vel[1] = 8.8;
+      if (up && this.onGround) this.jump();
     }
 
     this.vel[0] += this.shove[0];
@@ -200,6 +209,7 @@ export class Player {
     const blockedX = this.moveAxis(0, (this.vel[0] + fx) * dt);
     const blockedZ = this.moveAxis(2, (this.vel[2] + fz) * dt);
     const hitY = this.moveAxis(1, this.vel[1] * dt);
+    if (hitY && !this.onGround && this.vel[1] < -7) { this.landings++; this.landSpeed = -this.vel[1]; }
     this.onGround = (hitY && this.vel[1] < 0) || (!!wall && this.vel[1] === 0);
     // Coming down onto something ends flight, or they would hang there when it is broken.
     if (hitY && this.vel[1] < 0) this.flying = false;
@@ -209,7 +219,7 @@ export class Player {
     if ((blockedX || blockedZ) && this.onGround && !this.flying && (forward || strafe)) {
       const ax = this.pos[0] + Math.sign(this.vel[0]) * (blockedX ? 0.2 : 0);
       const az = this.pos[2] + Math.sign(this.vel[2]) * (blockedZ ? 0.2 : 0);
-      if (!this.collides(ax, this.pos[1] + 1.05, az)) this.vel[1] = 8.8;
+      if (!this.collides(ax, this.pos[1] + 1.05, az)) this.jump();
     }
     if (this.pos[1] < -10) this.pos[1] = HEIGHT;
   }

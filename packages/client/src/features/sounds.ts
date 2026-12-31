@@ -206,7 +206,7 @@ function feature(game: ClientGame, name: string, data: any): void {
 
 // ---------- moving, digging and the world around ----------
 
-let last: { pos: Vec3; ground: boolean; water: boolean; vy: number } | null = null;
+let last: { pos: Vec3; water: boolean; vy: number; jumps: number; landings: number } | null = null;
 let walked = 0;
 let climbed = 0;
 let swimAt = 0;
@@ -227,15 +227,15 @@ function move(game: ClientGame): void {
     } else if (ladder) {
       if ((climbed += rise) > 0.7) { climbed = 0; play('ladder'); }
     } else {
-      if (last.ground && !player.onGround && player.vel[1] > 6) play('jump');
-      if (!last.ground && player.onGround && last.vy < -7) play('land', { volume: Math.min(1, -last.vy / 20) });
+      if (player.jumps > last.jumps) play('jump');
+      if (player.landings > last.landings) play('land', { volume: Math.min(1, player.landSpeed / 20) });
       if (player.onGround && (walked += step) > 2) {
         walked = 0;
         block(game, 'step', blockAt(game, pos, -0.1));
       }
     }
   }
-  last = { pos, ground: player.onGround, water, vy: player.vel[1] };
+  last = { pos, water, vy: player.vel[1], jumps: player.jumps, landings: player.landings };
 }
 
 function dig(game: ClientGame): void {

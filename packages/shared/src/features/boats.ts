@@ -41,6 +41,16 @@ export function boatFits(get: GetBlock, x: number, y: number, z: number): boolea
   return true;
 }
 
+/** Whether every point of the way is open water. A boat that has been built round may still get out. */
+export function boatWayClear(get: GetBlock, from: Vec3, to: Vec3): boolean {
+  if (!boatFits(get, ...from)) return boatFits(get, ...to);
+  const steps = Math.ceil(Math.hypot(to[0] - from[0], to[2] - from[2]) / 0.3) || 1;
+  for (let i = 1; i <= steps; i++) {
+    if (!boatFits(get, from[0] + ((to[0] - from[0]) * i) / steps, from[1], from[2] + ((to[2] - from[2]) * i) / steps)) return false;
+  }
+  return true;
+}
+
 /** Where the two sit, the one rowing first. A boat with no turn points toward -z. */
 export function seatOf([x, y, z]: Vec3, yaw: number, guest: boolean): Vec3 {
   const back = guest ? 0.55 : -0.1;

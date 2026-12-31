@@ -1,5 +1,5 @@
 /** Boats on the server: putting them down, getting in and out, checking each move, and picking them up again. */
-import { B, BOAT, boatFits, isWet, seatOf, type Vec3 } from '@speech-craft/shared';
+import { B, BOAT, boatFits, boatWayClear, isWet, seatOf, type Vec3 } from '@speech-craft/shared';
 import type { Entity, Game, GamePlayer } from '../game';
 import { registerBehaviour, registerClientMessage, registerSystem } from '../hooks';
 import { addItem, bagOf, copySlots, sendBag, takeItems } from '../inventory';
@@ -63,16 +63,6 @@ function board(boat: Entity, game: Game, player: GamePlayer): void {
   hint(game, player, seat === 'rider' ? 'W to row, Shift to get out.' : 'Enjoy the ride! Shift to get out.');
 }
 
-/** Whether every point of the way is open water. A boat that has been built round may still get out. */
-function clear(game: Game, from: Vec3, to: Vec3): boolean {
-  if (!boatFits(game.state.wet, ...from)) return boatFits(game.state.wet, ...to);
-  const steps = Math.ceil(flat(from, to) / 0.3) || 1;
-  for (let i = 1; i <= steps; i++) {
-    if (!boatFits(game.state.wet, from[0] + ((to[0] - from[0]) * i) / steps, from[1], from[2] + ((to[2] - from[2]) * i) / steps)) return false;
-  }
-  return true;
-}
-
 registerClientMessage('boats:move', (game, player, data) => {
   const { x, z, yaw } = object(data);
   const boat = boatOf(game, player);
@@ -83,7 +73,7 @@ registerClientMessage('boats:move', (game, player, data) => {
   way.at = game.clock;
   const to: Vec3 = [x as number, boat.pos[1], z as number];
   const far = flat(boat.pos, to);
-  if (far > way.allow || !clear(game, boat.pos, to)) return game.tell('boats:back', { id: boat.id, pos: boat.pos }, player);
+  if (far > way.allow || !boatWayClear(game.state.wet, boat.pos, to)) return game.tell('boats:back', { id: boat.id, pos: boat.pos }, player);
   way.allow -= far;
   boat.vel = far > 0.05 ? [(to[0] - boat.pos[0]) * 8, 0, (to[2] - boat.pos[2]) * 8] : [0, 0, 0];
   boat.pos = to;

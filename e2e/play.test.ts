@@ -146,6 +146,44 @@ describe('playing together', () => {
     expect(Math.abs(day - real), `${day.toFixed(1)} s of the day in ${real.toFixed(1)} s`).toBeLessThan(1);
   });
 
+  it('a page that draws slowly flies as fast, and counts a tap', async () => {
+    const ann = await table.join('Ann', server.url);
+    const { page } = ann;
+    await page.waitForFunction(() => (window as any).speechcraft.player.onGround);
+    // More than a tenth of a second lost in every frame from here on.
+    await page.evaluate(() => {
+      const times: number[] = ((window as any).keyTimes = []);
+      for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if ((e as KeyboardEvent).code === 'KeyW') times.push(e.timeStamp); });
+      const slow = () => {
+        for (const until = performance.now() + 120; performance.now() < until;);
+        requestAnimationFrame(slow);
+      };
+      requestAnimationFrame(slow);
+    });
+
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => (window as any).speechcraft.player.jumps === 1);
+    await page.waitForFunction(() => (window as any).speechcraft.player.onGround);
+
+    // High over hills and trees, so that nothing is in the way.
+    await page.keyboard.press('KeyF');
+    await page.keyboard.down('Space');
+    await page.waitForFunction((y) => (window as any).speechcraft.player.pos[1] > y + 12, (await position(ann))[1]);
+    await page.keyboard.up('Space');
+    await page.waitForTimeout(600);
+    const from = await position(ann);
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('KeyW');
+    await page.waitForTimeout(600);
+    const to = await position(ann);
+    const held = await page.evaluate(() => ((window as any).keyTimes[1] - (window as any).keyTimes[0]) / 1000);
+    const speed = Math.hypot(to[0] - from[0], to[2] - from[2]) / held;
+    // Flying is 12 blocks a second.
+    expect(speed, `${speed.toFixed(1)} blocks a second over ${held.toFixed(2)} s`).toBeGreaterThan(11);
+    expect(speed).toBeLessThan(13);
+  });
+
   // A server of its own, with room for one. A remote one can't be filled on purpose.
   it.skipIf(!!REMOTE)('a full server says so kindly', async () => {
     const small = await startGame({ MAX_PLAYERS: '1' });

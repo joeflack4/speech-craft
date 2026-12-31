@@ -1,10 +1,12 @@
 /** Boats on screen: what they look like, getting about in one, and putting down and picking up. */
 import * as THREE from 'three';
-import { B, BOAT, boatFits, isFlower, isWet, raycast, seatOf, type EntityView, type Vec3 } from '@speech-craft/shared';
+import { B, BOAT, isFlower, isWet, raycast, seatOf, type EntityView, type Vec3 } from '@speech-craft/shared';
 import { registerClientFeature, registerEntityModel, registerServerMessage, type ClientGame } from '../hooks';
 import { registerItemIcon } from '../item-icons';
 import { poses } from '../remote';
+import { rowThrough, type Rowed } from '../rowing';
 import { play, registerSound } from '../sounds';
+import { Keys } from '../steps';
 import { held } from './survival';
 
 const lit = (color: number) => new THREE.MeshLambertMaterial({ color });
@@ -88,7 +90,9 @@ registerSound('boats_splash', { layers: [{ wave: 'noise', freq: 900, to: 300, le
 // ---------- riding ----------
 
 const KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyF']);
-const down = new Set<string>();
+const down = new Keys();
+// A key let go while the window is away is never heard of.
+addEventListener('blur', () => down.releaseAll(performance.now()));
 /** The boat this player is in, and, while rowing, where this game has it. */
 let riding: { id: string; x: number; z: number; yaw: number; sent: number; told: string } | null = null;
 /** Just got out of this one; the server may not know yet. */
@@ -133,33 +137,20 @@ function getUp(game: ClientGame, move: boolean): void {
   riding = null;
 }
 
-/** WASD, the way the player looks, as walking does. Slides along a bank it meets. */
-function row(game: ClientGame, view: EntityView, dt: number): void {
-  const r = riding!;
-  const is = (...codes: string[]) => (codes.some((c) => down.has(c)) ? 1 : 0);
-  game.player.yaw += (is('ArrowLeft') - is('ArrowRight')) * dt * 2.2;
-  const forward = is('KeyW', 'ArrowUp') - is('KeyS', 'ArrowDown');
-  const strafe = is('KeyD') - is('KeyA');
-  if (!forward && !strafe) return;
-  const [sin, cos] = [Math.sin(game.player.yaw), Math.cos(game.player.yaw)];
-  const step = (BOAT.speed * dt) / Math.hypot(forward, strafe);
-  const dx = (-sin * forward + cos * strafe) * step;
-  const dz = (-cos * forward - sin * strafe) * step;
-  const get = (x: number, y: number, z: number) => game.world.getBlock(x, y, z);
-  const fits = (x: number, z: number) => boatFits(get, x, view.pos[1], z);
-  const stuck = !fits(r.x, r.z);
-  const [x, z] = stuck || fits(r.x + dx, r.z + dz) ? [r.x + dx, r.z + dz] : fits(r.x + dx, r.z) ? [r.x + dx, r.z] : fits(r.x, r.z + dz) ? [r.x, r.z + dz] : [r.x, r.z];
-  if (stuck && !fits(x, z)) return;
-  if (Math.hypot(x - r.x, z - r.z) < 1e-4) return;
-  const way = Math.atan2(-(x - r.x), -(z - r.z));
-  // Backing up keeps the front where it was.
-  const turn = Math.atan2(Math.sin(way - r.yaw + (forward < 0 ? Math.PI : 0)), Math.cos(way - r.yaw + (forward < 0 ? Math.PI : 0)));
-  r.yaw += turn * Math.min(1, dt * 6);
-  r.x = x;
-  r.z = z;
+function tell(game: ClientGame, { x, z, yaw }: Rowed): void {
+  game.tell('boats:move', { x, z, yaw });
+  riding!.sent = performance.now();
+  riding!.told = `${x.toFixed(2)},${z.toFixed(2)},${yaw.toFixed(2)}`;
 }
 
-function frame(game: ClientGame, dt: number): void {
+/** Rows through the frame's steps (steps.ts). */
+function steer(game: ClientGame, view: EntityView): void {
+  const [x, z, yaw] = riding!.told.split(',').map(Number);
+  const get = (bx: number, by: number, bz: number) => game.world.getBlock(bx, by, bz);
+  rowThrough(get, riding!, view.pos[1], game.player, down.steps(...game.frameSpan), riding!.told ? { x, z, yaw } : undefined, (at) => tell(game, at));
+}
+
+function frame(game: ClientGame): void {
   // Others in boats are drawn sitting.
   for (const id of seated) poses.delete(id);
   seated.clear();
@@ -186,17 +177,18 @@ function frame(game: ClientGame, dt: number): void {
   const at = drawn.get(view.id)?.parent;
   if (guest) {
     if (at) Object.assign(riding, { x: at.position.x, z: at.position.z, yaw: at.rotation.y });
+    // Keys pressed while riding behind are over and done, not saved up for when the oars are theirs.
+    down.steps(...game.frameSpan);
   } else {
-    row(game, view, dt);
+    steer(game, view);
     at?.position.set(riding.x, view.pos[1], riding.z);
     if (at) at.rotation.y = riding.yaw;
     const now = performance.now();
     const text = `${riding.x.toFixed(2)},${riding.z.toFixed(2)},${riding.yaw.toFixed(2)}`;
     if (now - riding.sent > 110 && text !== riding.told) {
       // The first time only says where it already is.
-      if (riding.told) game.tell('boats:move', { x: riding.x, z: riding.z, yaw: riding.yaw });
-      riding.sent = now;
-      riding.told = text;
+      if (riding.told) tell(game, riding);
+      else Object.assign(riding, { sent: now, told: text });
     }
   }
   const seat = seatOf([riding.x, view.pos[1], riding.z], riding.yaw, guest);
@@ -228,8 +220,8 @@ registerClientFeature({
     game.tell('boats:leave');
     getUp(game, false);
   },
-  key(game, code, pressed) {
-    if (!pressed) { down.delete(code); return false; }
+  key(game, code, pressed, at) {
+    if (!pressed) { down.up(code, at); return false; }
     if (riding) {
       if (!KEYS.has(code)) return false;
       if (code.startsWith('Shift')) {
@@ -237,7 +229,7 @@ registerClientFeature({
         game.tell('boats:leave');
         play('boats_splash', { at: game.player.pos });
         getUp(game, true);
-      } else down.add(code);
+      } else down.down(code, at);
       return true;
     }
     if (code !== 'KeyB') return false;

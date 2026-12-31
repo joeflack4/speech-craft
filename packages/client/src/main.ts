@@ -34,6 +34,7 @@ import { ForParents } from './parents';
 import { tabSession } from './session';
 import { loadSettings, saveSettings } from './settings';
 import { Sky } from './sky';
+import { Keys, walk } from './steps';
 import { initSounds, setListening } from './sounds';
 import { Title } from './title';
 import { renderTrace } from './trace';
@@ -207,7 +208,7 @@ const title = new Title(settings, (code) => enter(code), () => characters.curren
 const friends = new Friends((id) => send({ type: 'remove', id }));
 /** The other players here, by id. */
 const others = new Map<string, PlayerInfo>();
-const parents = new ForParents({ opened: () => { keys.clear(); release(); }, left: () => { if (playing()) lock(); } });
+const parents = new ForParents({ opened: () => { keys.releaseAll(performance.now()); release(); }, left: () => { if (playing()) lock(); } });
 $('parentsopen').onclick = () => parents.open();
 const voice: VoiceInput = new VoiceInput({
   listening(active, how) {
@@ -233,7 +234,7 @@ $('mic').addEventListener('pointerdown', (e) => { e.preventDefault(); voice.star
 for (const type of ['pointerup', 'pointerleave', 'pointercancel']) $('mic').addEventListener(type, () => voice.stop());
 
 // ---------- input state ----------
-const keys = new Set<string>();
+const keys = new Keys();
 let lastSpace = 0;
 const menuOpen = () => !$('menu').hidden;
 const chatOpen = () => document.activeElement === chatInput;
@@ -257,7 +258,7 @@ function release(): void {
 }
 
 function openChat(): void {
-  keys.clear();
+  keys.releaseAll(performance.now());
   release();
   $('chat').classList.add('open');
   chatInput.focus();
@@ -287,7 +288,7 @@ let captureOnEscUp = false;
 let escUpAt = -Infinity;
 
 function setMenu(open: boolean, byEsc = false): void {
-  keys.clear();
+  keys.releaseAll(performance.now());
   $('menu').hidden = !open;
   if (open) release();
   else if (byEsc) captureOnEscUp = true;
@@ -314,6 +315,7 @@ const clientGame: ClientGame = {
   get selectedSlot() { return selected; },
   redrawHotbar: drawHotbar,
   get dayTime() { return dayTime; },
+  get frameSpan() { return frameSpan; },
   blockIcon: (block) => blockIcon(atlas, block),
   holdBlock: (block) => { hotbar[selected] = block; drawHotbar(); flashHint(BLOCKS[block].name); },
   selectSlot: (slot) => select(slot),
@@ -339,7 +341,7 @@ const clientGame: ClientGame = {
   music: (id, track) => music.setOverride(id, track),
   openPanel(content, onClose) {
     if (panelOpen()) clientGame.closePanel();
-    keys.clear();
+    keys.releaseAll(performance.now());
     $('panel').firstElementChild!.replaceChildren(content);
     $('panel').hidden = false;
     panelClosed = onClose;
@@ -412,7 +414,7 @@ const codeOf = (e: KeyboardEvent): string => (e.code === 'Tab' ? 'KeyE' : e.code
 
 addEventListener('keydown', (e) => {
   if (!joined || !$('start').hidden || dead()) return;
-  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(true); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true))) e.preventDefault(); return; }
+  if (panelOpen()) { if (e.key === 'Escape') { e.preventDefault(); clientGame.closePanel(true); } else if (!e.repeat && each((f) => f.key?.(clientGame, codeOf(e), true, e.timeStamp))) e.preventDefault(); return; }
   if (chatOpen()) { if (e.key === 'Escape') { closeChat(false); captureOnEscUp = true; } return; }
   if (menuOpen()) { if (e.key === 'Escape' || e.code === 'KeyP') setMenu(false, e.key === 'Escape'); return; }
   // Ctrl+Q is the game's: it throws down a whole stack.
@@ -422,21 +424,21 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { setMenu(true); return; }
   if (e.code === 'F4' || e.code === 'F3') { e.preventDefault(); toggleTrace(); return; }
   if (e.repeat) return;
-  if (each((f) => f.key?.(clientGame, codeOf(e), true))) { e.preventDefault(); return; }
+  if (each((f) => f.key?.(clientGame, codeOf(e), true, e.timeStamp))) { e.preventDefault(); return; }
   if (e.code === 'KeyV') voice.start();
   if (e.code === 'KeyH') toggleAvatar();
   if (e.code === 'KeyF') toggleFly();
   if (/^Digit[1-9]$/.test(e.code)) select(Number(e.code.slice(5)) - 1);
   if (e.code === 'Space') {
     e.preventDefault();
-    const now = performance.now();
-    if (now - lastSpace < 280) toggleFly();
-    lastSpace = now;
+    // By when the keys went down, not by when a slow page got to them.
+    if (e.timeStamp - lastSpace < 280) toggleFly();
+    lastSpace = e.timeStamp;
   }
-  keys.add(e.code);
+  keys.down(e.code, e.timeStamp);
 });
 addEventListener('keyup', (e) => {
-  keys.delete(e.code);
+  keys.up(e.code, e.timeStamp);
   if (e.key === 'Escape' && captureOnEscUp) {
     captureOnEscUp = false;
     // A moment later: the browser may still be dealing with this same Esc, and would let go of the mouse again.
@@ -444,9 +446,9 @@ addEventListener('keyup', (e) => {
     setTimeout(() => { if (playing() && document.pointerLockElement !== canvas) lock(); }, 90);
   }
   if (e.code === 'KeyV') voice.stop();
-  if (playing()) each((f) => f.key?.(clientGame, codeOf(e), false));
+  if (playing()) each((f) => f.key?.(clientGame, codeOf(e), false, e.timeStamp));
 });
-addEventListener('blur', () => { keys.clear(); voice.stop(); });
+addEventListener('blur', () => { keys.releaseAll(performance.now()); voice.stop(); });
 
 addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas) return;
@@ -880,6 +882,8 @@ let last = performance.now();
 let sinceState = 0;
 let fps = 60;
 let worstFrame = 0;
+/** The stretch of time the frame being drawn covers, for what is steered. */
+let frameSpan: [number, number] = [0, 0];
 
 function shadowCasters(): Caster[] {
   const casters: Caster[] = dead() ? [] : [[...player.pos, 0.42]];
@@ -890,8 +894,13 @@ function shadowCasters(): Caster[] {
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const elapsed = (now - last) / 1000;
+  // For what only moves on screen. What the player steers takes the whole stretch, in short steps (steps.ts).
   const dt = Math.min(0.05, Math.max(0, elapsed));
+  frameSpan = [last, now];
   last = now;
+  // Keys don't steer while something else has them.
+  if (!playing()) keys.releaseAll(frameSpan[0]);
+  const steps = keys.steps(...frameSpan);
   if (elapsed > 0) fps += (1 / elapsed - fps) * 0.05;
   worstFrame = Math.max(worstFrame, elapsed * 1000);
   if (!player) { renderer.render(scene, camera); return; }
@@ -904,7 +913,7 @@ function frame(now: number): void {
     chunks.apply(editQueue.splice(0, nextSlice ? due : 1).flat());
     nextSlice = now + 80;
   }
-  if (!dead()) player.update(dt, playing() ? keys : new Set());
+  if (!dead()) walk(player, steps);
   camera.position.set(...player.eye);
   camera.rotation.set(player.pitch, player.yaw, 0);
   chunks.update(player.pos[0], player.pos[2]);
@@ -922,7 +931,8 @@ function frame(now: number): void {
   const hit = raycast(world, player.eye, player.direction, 6, false);
   highlight.show(world, hit?.block);
 
-  sinceState += dt;
+  // By the clock, so that a slow page tells the server as often as it can.
+  sinceState += Math.max(0, elapsed);
   if (sinceState > 0.1 && joined) {
     sinceState = 0;
     send({ type: 'state', pos: player.pos as Vec3, yaw: player.yaw, pitch: player.pitch });
