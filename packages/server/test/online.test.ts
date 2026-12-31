@@ -556,6 +556,9 @@ describe('the app and the web version in one world', () => {
     const { id: world } = (await call(app.port, 'POST', '/api/online/worlds', { name: 'Arena', mode: 'survival' })).body;
     const ann = await viaApp('Ann', { world });
     const ben = await onWeb('Ben', { world });
+    // A passing creature could beat one of them first.
+    ann.send({ type: 'settings', patch: { peaceful: true } });
+    expect((await ben.next('settings')).settings.peaceful).toBe(true);
     const [x, y, z] = ann.welcome.spawn;
     ann.moveTo([x, y, z]);
     ben.moveTo([x, y, z - 1], Math.PI);
