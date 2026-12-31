@@ -49,10 +49,12 @@ export async function run() {
   await game.walkTo([X + 0.5, Z - 5.7], { near: 0.25, timeout: 3000 });
   await sleep(600);
   await game.picture('against the bank');
-  // Held until they are out: a page that draws slowly moves slowly too.
+  // Held until they are over the bank, then let go: with Space still down they jump again as soon as they land, and a
+  // page that draws slowly may never show them on the ground.
   await game.page.keyboard.down('Space');
-  await dry(game, 'Holding only Space got them out');
+  await game.need('Holding only Space got them out', ([z, y]) => window.speechcraft.player.pos[2] < z && window.speechcraft.player.pos[1] > y - 0.1, [Z - 6, Y], 6000);
   await game.page.keyboard.up('Space');
+  await dry(game, 'Standing on the shore again');
   await game.picture('out with space');
   return [{ name: 'Getting out of water', ...(await game.finish()) }];
 }
