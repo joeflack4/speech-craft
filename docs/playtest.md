@@ -71,6 +71,9 @@ player has a folder of their own inside. The strip at the top of the window says
 measured, so the video explains itself. The command ends with a list of PASS and FAIL lines and exits with 0 if all
 passed, 1 if anything failed and 2 if it was asked for something it can't do.
 
+A scenario that stops also prints the line it was on, what it was waiting for, and what was on the screen then: where
+the player stood, whether the menu or a window was open, who had the mouse, the hotbar and the hint.
+
 ## Calling it from somewhere else
 
 One command after `npm run build`: `npm run playtest -- --software`. It needs Node and a Chromium:
@@ -133,7 +136,9 @@ return [{ name: 'My test', ...(await game.finish()) }];
 
 Wait for a state and not for a time, so that a slow computer passes too: the build server draws a few pictures a second,
 and a page that draws slowly moves slowly. Something that is over in a blink is best noted from what the server says
-(`window.__play.got`). `world.mjs` writes the saved world
+(`window.__play.got`). The same goes for someone standing on the ground while Space is held: they jump again at once.
+Keys move the player for as long as they are down, so don't count on tapping to an exact spot: walk into something that
+stops them. Where creatures are fought or watched, switch off Pip's fighting. `world.mjs` writes the saved world
 (`lawn()` gives level ground), and `play.mjs` has digging, crafting, fighting and the like.
 
 ## Running the real way without taking the owner's mouse

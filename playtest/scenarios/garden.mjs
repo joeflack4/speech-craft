@@ -50,6 +50,10 @@ export async function run() {
   // It turns up where the player is facing.
   await game.aim([X + 0.5, Y + 1.6, Z - 8]);
   await game.openMenu();
+  // Pip would fight it too, and then it would not be the plants that are seen to do it.
+  const helps = game.page.locator('#pipfights');
+  await game.unfold(helps);
+  await helps.uncheck();
   await game.menuButton('Call a mossling');
   await game.closeMenu();
   await game.need('A mossling came', () => [...window.speechcraft.game.entities.values()].some((e) => e.kind === 'mossling'));
