@@ -53,9 +53,9 @@ def skin_look(p, skins, tint=(1, 1, 1), paintings=(), rough=0.025):
         good |= here
     p.uv = uv
     atlas = atlas * np.array(tint)
+    light = paint.grey(atlas)
     for f in paintings:
         atlas = f(p, atlas)
-    light = paint.grey(atlas)
     fine = light - paint.blur(light, 5)
     fine = np.where(good, fine, 0)
     atlas = paint.spread(atlas, good)
@@ -323,7 +323,7 @@ def skirt(person, colour, over, waist, hem, flare, folds=(11, 0.1), kind='wool',
     return p
 
 
-def apron(person, colour, over, top, hem, kind='linen', bib=0.9, wide=1.15, name='apron', lift=0.05, waist=None, tile=2.0, strap=True, cols=41, rows=44):
+def apron(person, colour, over, top, hem, kind='linen', bib=0.9, wide=1.15, name='apron', lift=0.05, waist=None, tile=2.0, strap=True, cols=33, rows=32):
     """An apron: a bib, a skirt that wraps round the front, a band at the waist and a strap round the neck."""
     c0 = (joint(person, 'upperleg01.L') + joint(person, 'upperleg01.R')) / 2
     t0 = joint(person, 'spine03')
@@ -367,6 +367,7 @@ def straps(person, left, right, waist, over, bib, kind, colour, tile=2.0, name='
     """Up from the corners of a bib, over the shoulders, and down the back to the waist."""
     neck = joint(person, 'neck01')
     for side, e in ((1, right), (-1, left)):
+        e = e - [0, 0.14, 0]
         # Up from the corner of the bib, over the shoulder, and across the back to the band.
         far = max(0.72, abs(e[0]) + 0.05)
         front = [(e[0] + (side * far - e[0]) * t, e[1] + (neck[1] - 0.35 - e[1]) * t) for t in np.linspace(0, 1, 9)]
@@ -432,8 +433,8 @@ def strand_cards(dark, lit, size=512, seed=3, wave=0.02, tip=0.45):
     t = np.linspace(0, 1, 24)
     for q in range(4):
         ox, oy = (q % 2) * half, (q // 2) * half
-        for i in range(230):
-            x0 = 0.5 + r.normal(0, 0.16)
+        for i in range(190):
+            x0 = 0.5 + r.normal(0, 0.19)
             x0 = np.clip(x0, 0.1, 0.9)
             x1 = np.clip(0.5 + (x0 - 0.5) * (0.5 + 0.5 * r.random()) + r.normal(0, 0.05), 0.06, 0.94)
             end = (1 - tip * r.random() ** 1.5) * 0.97
@@ -441,7 +442,7 @@ def strand_cards(dark, lit, size=512, seed=3, wave=0.02, tip=0.45):
             pts = [(ox + np.clip(a, 0.03, 0.97) * half, oy + (0.015 + b * end) * half) for a, b in zip(x, t)]
             k = np.clip(0.15 + 0.85 * r.random() ** 1.2 * (0.4 + 0.6 * i / 230), 0, 1)
             c = rgb(dark) * (1 - k) + rgb(lit) * k
-            d.line(pts, fill=(*[int(v) for v in c], 255), width=int(3 + 4 * r.random()), joint='curve')
+            d.line(pts, fill=(*[int(v) for v in c], 255), width=int(2 + 2.5 * r.random()), joint='curve')
     a = np.asarray(im.resize((size, size), Image.LANCZOS)).astype(float)
     return np.dstack([paint.spread(a[..., :3], a[..., 3] > 128, 5), a[..., 3]])
 
@@ -502,7 +503,7 @@ def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28), band=No
     points, uv, faces, ns = [], [], [], []
     for i in range(count):
         if band is not None and ((band.points - at[i]) ** 2).sum(1).min() < 0.27 ** 2:
-            at[i] -= n[i] * 0.3  # pressed down by the band
+            at[i] -= n[i] * 0.16  # pressed down by the band
         # Lying on the head, tipped any way a little.
         z = n[i] + r.normal(0, 0.45, 3)
         z /= np.linalg.norm(z)
@@ -513,10 +514,11 @@ def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28), band=No
         q = r.integers(4)
         o = np.array([q % 2, q // 2]) * 0.5
         k = len(points)
+        tipped = r.normal(0, 0.13, 3)
         for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
             points.append(at[i] + (x * a + y * c) * s / 2 - z * 0.05)
             uv.append(o + [0.25 + a * 0.245, 0.25 + c * 0.245])
-            ns.append(n[i] + r.normal(0, 0.3, 3))
+            ns.append(n[i] + tipped + (x * a + y * c) * 0.3)
         faces.append([(k + j, k + j) for j in range(4)])
     ns = np.array(ns)
     w = np.zeros((len(points), len(person.rig.names)))
@@ -577,7 +579,11 @@ def tube(line, thick, sides=8, ends=True, tile=1.0):
             t = [i * n + s, (i + 1) * n + s, (i + 1) * n + s + 1, i * n + s + 1]
             # The seam has two texture points for one point of the shape.
             faces.append([(k - sides if k % n == sides else k, k) for k in t])
-    return np.array(pts), faces, np.array(uv)
+    pts = np.array(pts)
+    tris = np.array([[c[0] for c in t] for t in triangles(faces)])
+    if (normals(pts, tris) * (pts - np.repeat(line, n, 0))).sum() < 0:  # the outside is out
+        faces = [f[::-1] for f in faces]
+    return pts, faces, np.array(uv)
 
 
 def join(pieces):
@@ -719,12 +725,12 @@ def near_weights(points, parts):
     return np.stack([ws[((cloud - q) ** 2).sum(1).argmin()] for q in points])
 
 
-def shawl(person, colour, over, kind='wool', low=3.0, pale=0xe8d3c4, seed=2):
+def shawl(person, colour, over, kind='wool', low=3.25, pale=0xe8d3c4, seed=2):
     """A shawl over the shoulders and upper arms, longer behind, with pale stripes and a fringe."""
     neck = joint(person, 'neck01')
     sh = joint(person, 'upperarm01.L')
     c = np.array([0, sh[1] - 1.3, neck[2] + 0.1])
-    cols, rows = 97, 30
+    cols, rows = 81, 26
     a = np.linspace(0, 2 * np.pi, cols)
     fine = np.radians(np.linspace(4, 150, 50))
     r0 = np.zeros((len(fine), cols))
@@ -790,7 +796,7 @@ def shawl(person, colour, over, kind='wool', low=3.0, pale=0xe8d3c4, seed=2):
     return p
 
 
-def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, out=0.0, name='beard', vary=0.3, spin=0.3, shading=0.55, long=None):
+def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, out=0.0, name='beard', vary=0.3, spin=0.3, shading=0.8, long=None):
     """Small cards of hair that grow on skin where `region` says (0 to 1 for each of its points), and move with the face.
     `along(at, normal)` is the way the hair runs; `size` is how wide and long a card is."""
     tri = skin.points[skin.tris]
@@ -816,12 +822,13 @@ def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, ou
         o = np.array([q % 2, q // 2]) * 0.5
         m = len(points)
         twist = across * np.cos(0.5 * r.normal()) + n[i] * np.sin(0.35 * r.normal())
+        mood = r.normal(0, 1, 3) * (1 - shading) * 0.5
         for row, (t, bend) in enumerate(((0, 0), (0.5, 0.06), (1, 0))):
             c = at[i] + n[i] * (out + 0.01) + tip * l * t + n[i] * bend * l
             for s in (-1, 1):
                 points.append(c + twist * s * w / 2)
                 uv.append(o + [0.25 + s * 0.24, 0.01 + t * 0.48])
-                ns.append(n[i] * 1.0 + r.normal(0, 1, 3) * (1 - shading) * 0.5 + tip * 0.2)
+                ns.append(n[i] + mood + across * s * 0.35)
                 root.append(skin.tris[pick[i]][b[i].argmax()])
         for j in (0, 2):
             faces.append([(m + j, m + j), (m + j + 2, m + j + 2), (m + j + 3, m + j + 3), (m + j + 1, m + j + 1)])
@@ -859,7 +866,7 @@ def beard_region(person, skin, high=0.0):
     lip = (x / 0.33) ** 2 + ((y + 0.005) / 0.135) ** 2
     on = np.where((x < 0.36) & (y > 0.02) & (y < 0.27), smooth(0.25 - y, 0, 0.06) * smooth(y, 0.07, 0.12), on)
     on *= smooth(lip, 0.9, 1.35)
-    neck = eye[1] - 1.55
+    neck = eye[1] - 1.38
     on *= smooth(skin.points[:, 1], neck, neck + 0.25)
     on *= smooth(z, -1.15, -0.95) * smooth(skin.normal[:, 2] * 0.6 + skin.normal[:, 1] * -0.5 + np.abs(skin.normal[:, 0]) * 0.8, 0.1, 0.35)
     return on
@@ -879,7 +886,7 @@ def locs(person, skin, dark, lit, tie=None, count=42, thick=0.085):
             a = (i + 0.5) / n * 2 - 1
             # The hairline: over the forehead, in front of the ears, and low at the neck.
             az = a * np.pi * (0.9 - 0.15 * back)
-            el = np.interp(abs(az), [0, 0.7, 1.15, 1.5, 2.0, 2.9], [0.58, 0.55, 0.38, 0.1, -0.3, -0.45])
+            el = np.interp(abs(az), [0, 0.7, 1.15, 1.5, 2.0, 2.9], [0.5, 0.47, 0.34, 0.1, -0.3, -0.45])
             el = el + back * (1.2 - el) * (1 if abs(az) < 1.6 else 0.5)
             s = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
             e = (tie - c) / np.linalg.norm(tie - c)

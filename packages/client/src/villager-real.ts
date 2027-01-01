@@ -47,6 +47,7 @@ const LOOKS: Record<string, { surface: Surface; bright?: number; cards?: number;
  */
 class Real extends THREE.MeshLambertMaterial {
   surface: Surface = 'cloth';
+  cards = false;
   constructor() {
     super();
     let more: THREE.Material['onBeforeCompile'] | undefined;
@@ -55,6 +56,8 @@ class Real extends THREE.MeshLambertMaterial {
       get: () => (shader: Parameters<THREE.Material['onBeforeCompile']>[0], renderer: THREE.WebGLRenderer) => {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;')
+          // A card of hair brings the normals of the head it lies on, so its two sides are lit alike.
+          .replace('#include <normal_fragment_begin>', this.cards ? THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0') : '#include <normal_fragment_begin>')
           .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace(/float dotNL[\s\S]*?BRDF_Lambert\( material.diffuseColor \);/, `
             float nl = dot(geometryNormal, directLight.direction);
             float nh = max(dot(geometryNormal, normalize(directLight.direction + geometryViewDir)), 0.0);
@@ -66,7 +69,7 @@ class Real extends THREE.MeshLambertMaterial {
           .replace('#include <aomap_fragment>', `
             vec3 sky = normalize(viewMatrix[1].xyz);
             float shut = vColor.a;
-            ${this.surface === 'skin' ? `reflectedLight.indirectDiffuse *= pow(vec3(shut), vec3(0.75, 1.0, 1.1));
+            ${this.surface === 'skin' ? `reflectedLight.indirectDiffuse *= pow(vec3(shut), vec3(0.88, 1.0, 1.05));
               reflectedLight.indirectDiffuse += shut * 0.035 * pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0) * (0.6 + 0.4 * dot(normal, sky));`
     : this.surface === 'eyes' ? `reflectedLight.indirectDiffuse *= shut;
               vec3 back = reflect(-normalize(vViewPosition), normal);
@@ -76,11 +79,11 @@ class Real extends THREE.MeshLambertMaterial {
       },
       set: (f) => { more = f; },
     });
-    Object.defineProperty(this, 'customProgramCacheKey', { get: () => () => `real-${this.surface}-${key()}`, set: (f) => { key = f; } });
+    Object.defineProperty(this, 'customProgramCacheKey', { get: () => () => `real-${this.surface}-${this.cards}-${key()}`, set: (f) => { key = f; } });
   }
   override copy(from: THREE.MeshLambertMaterial): this {
     super.copy(from);
-    if (from instanceof Real) this.surface = from.surface;
+    if (from instanceof Real) { this.surface = from.surface; this.cards = from.cards; }
     return this;
   }
 }
@@ -96,6 +99,7 @@ function dress(gltf: GLTF): void {
     if (!to) {
       made.set(from.name, (to = new Real()));
       to.surface = surface;
+      to.cards = !!(cards || soft);
       to.name = from.name;
       to.map = from.map;
       to.normalMap = from.normalMap;
@@ -250,9 +254,11 @@ class RealVillager implements VillagerModel {
       bones[`foot${side}`].rotation.set(-thigh * 0.6 + knee * 0.55 + loose * 0.9, 0, shift / this.leg);
 
       const arm = bones[`arm${side}`];
-      arm.rotation.set(-swing * wide * 0.85 + drift(t * 0.5, sign * 3) * 0.03 * lively * still, 0, -tilt * 0.5 + breath * 0.004 * sign);
-      bones[`fore${side}`].rotation.set(Math.max(0, -swing) * wide * 0.6 + go * 0.12 + Math.max(0, drift(t * 0.6, sign * 7)) * 0.1 * lively * (0.4 + this.talking), 0, 0);
+      arm.rotation.set(-swing * wide * 0.62 + drift(t * 0.5, sign * 3) * 0.03 * lively * still, 0, -tilt * 0.5 + breath * 0.004 * sign);
+      bones[`fore${side}`].rotation.set(Math.max(0, -swing) * wide * 0.35 + go * 0.05 + Math.max(0, drift(t * 0.6, sign * 7)) * 0.1 * lively * (0.4 + this.talking), 0, 0);
       bones[`hand${side}`].rotation.set(drift(t * 0.7, sign * 9) * 0.05 * lively, 0, 0);
+      // Whoever leans on a stick keeps it upright.
+      if (this.id === 'old-man' && side === 'R') bones.handR.rotation.x = -arm.rotation.x - bones.foreR.rotation.x;
       bones[`clav${side}`].position.y = rest[`clav${side}`].y + breath * 0.0022;
     }
     waist.rotation.set(-0.03 * go - breath * 0.004, -s * wide * 0.14, -tilt * 1.15 + c * 0.02 * go);
