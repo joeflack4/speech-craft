@@ -14,6 +14,14 @@ These files are fetched when the installer is built (scripts/fetch-voice.mjs); n
    Copyright (c) Microsoft Corporation. Distributable code of Visual Studio, under the Microsoft Software License Terms:
    https://visualstudio.microsoft.com/license-terms/
 
+Only in the source repository, for the villager test room, and not in the installed or hosted game:
+
+- The realistic villagers (packages/client/villagers-dev/*.glb), made by tools/villagers from MakeHuman's base body,
+  targets, skeleton weights and system assets (skins, hair, clothes, eyes, teeth): CC0 1.0 Universal.
+  Copyright 2020 Data Collection AB, Joel Palmius, Jonas Hauquier, who released them as CC0.
+  http://www.makehumancommunity.org  https://creativecommons.org/publicdomain/zero/1.0/
+  None of MakeHuman's program (AGPL) is used, included or run.
+
 ==== whisper.cpp and ggml ====
 
 MIT License

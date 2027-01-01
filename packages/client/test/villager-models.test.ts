@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAST, CAST_STYLES, STARTER, type CastId } from '@speech-craft/shared';
+import { CAST, STARTER, type CastId } from '@speech-craft/shared';
 import { Person, shapesKept } from '../src/person';
 import { ALL_BONES, makeShape } from '../src/person-shape';
 import { chibi } from '../src/villager-chibi';
@@ -45,9 +45,10 @@ describe('the villagers of the cast', () => {
     }
   });
 
-  it('are one mesh each, in every style, and tell how tall they are', async () => {
-    for (const style of CAST_STYLES) for (const { id } of CAST) {
-      const v = await makeVillager(id, style);
+  // The realistic ones load files: villager-real.test.ts.
+  it('are one mesh each, and tell how tall they are', async () => {
+    for (const { id } of CAST) {
+      const v = await makeVillager(id, 'chibi');
       expect(meshes(v.object).length).toBe(1);
       expect(v.height).toBeGreaterThan(1.1);
       expect(v.height).toBeLessThan(2);
