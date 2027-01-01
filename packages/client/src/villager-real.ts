@@ -37,7 +37,7 @@ type Surface = keyof typeof SURFACES;
 
 /** Which surface each look in the files has, and how bright it is drawn: a little over the land, as the game's own people are. */
 const LOOKS: Record<string, { surface: Surface; bright?: number; cards?: number; soft?: boolean }> = {
-  skin: { surface: 'skin' }, eyes: { surface: 'eyes', bright: 0.95 }, lashes: { surface: 'hair', soft: true }, brows: { surface: 'hair', soft: true }, hair: { surface: 'hair', cards: 0.42 }, curls: { surface: 'hair', cards: 0.4 },
+  skin: { surface: 'skin' }, eyes: { surface: 'eyes', bright: 0.95 }, lashes: { surface: 'hair', soft: true }, brows: { surface: 'hair', soft: true }, hair: { surface: 'hair', cards: 0.42 }, curls: { surface: 'hair', cards: 0.4 }, locks: { surface: 'hair', cards: 0.36 }, bun: { surface: 'hair' }, locs: { surface: 'hair' }, fringe: { surface: 'cloth', cards: 0.4 },
   teeth: { surface: 'wet', bright: 0.85 }, tongue: { surface: 'wet', bright: 0.8 }, shoes: { surface: 'leather' }, leather: { surface: 'leather' }, metal: { surface: 'wet' },
 };
 

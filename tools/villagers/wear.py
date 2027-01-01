@@ -97,7 +97,7 @@ def cloth(thing, colours, size=1024, name='clothes'):
         shade = 1 + c.get('fine', keep) * (lum - wide) / mean + keep * (wide - mean) / mean
         base = np.ones((size, size, 3)) * rgb(c['colour'])
         if 'stripes' in c:
-            base = c['stripes'](base, size)
+            base = stripes(thing, [isl[i] for i in which], uv, size, rgb(c['colour']), *c['stripes'])
         if 'weave' in c:
             h, s = paint.weave(c['weave'], 256)
             times = size // 256 * c.get('tight', 1)
@@ -114,6 +114,30 @@ def cloth(thing, colours, size=1024, name='clothes'):
     n = n / np.linalg.norm(n, axis=2, keepdims=True) * 127.5 + 127.5
     n = np.where(good[..., None], n, [127.5, 127.5, 255])
     return {'name': name, 'colour': paint.image(paint.spread(out, good)), 'normal': paint.image(n)}
+
+
+def stripes(thing, pieces, uv, size, one, body, other, wide, side=0.07):
+    """Level stripes, `wide` decimetres each, that go round the body and round the sleeves."""
+    out = np.ones((size, size, 3)) * one
+    ys, xs = np.mgrid[0:size, 0:size] / size
+    at = thing.at(body)
+    for faces in pieces:
+        v, t = np.array([c for f in faces for c in thing.faces[f]]).T
+        q = at[v]
+        middle = np.abs(q[:, 0].mean())
+        if middle > 1.6:  # a sleeve: along the arm
+            way = q[np.abs(q[:, 0]).argmax()] - q[np.abs(q[:, 0]).argmin()]
+            along = q @ (way / np.linalg.norm(way))
+            along = along - along.max()
+        else:
+            along = q[:, 1]
+        a = np.c_[uv[t], uv[t] ** 2, uv[t][:, :1] * uv[t][:, 1:], np.ones(len(t))]
+        k = np.linalg.lstsq(a, along, rcond=None)[0]
+        far = k[0] * xs + k[1] * ys + k[2] * xs ** 2 + k[3] * ys ** 2 + k[4] * xs * ys + k[5]
+        on = np.clip(np.sin(far / wide * np.pi) / side + 0.5, 0, 1)[..., None]
+        m = paint.mask((size, size), [[uv[j] for _, j in thing.faces[f]] for f in faces], 5)
+        out[m] = (out * (1 - on) + rgb(other) * on)[m]
+    return out
 
 
 _weaves = {}
@@ -335,29 +359,34 @@ def apron(person, colour, over, top, hem, kind='linen', bib=0.9, wide=1.15, name
     band = np.stack([np.sin(a)[None] * q, np.repeat(hs[:, None], 97, 1), np.cos(a)[None] * q + np.array([centre(h)[1] for h in hs])[:, None]], 2)
     sheet(person, name + '-band', band, made(kind), colour, tile, near=over, wrap=True, hem=0.03)
     if strap:
-        neck = joint(person, 'neck01')
-        for side, e in ((1, grid[0, -3]), (-1, grid[0, 2])):
-            # Up from the corner of the bib, over the shoulder, and across the back to the band.
-            far = max(0.72, abs(e[0]) + 0.05)
-            front = [(e[0] + (side * far - e[0]) * t, e[1] + (neck[1] - 0.35 - e[1]) * t) for t in np.linspace(0, 1, 9)]
-            behind = [(side * (far - (far + 0.45) * t), neck[1] - 0.35 + (waist + 0.1 - neck[1] + 0.35) * t) for t in np.linspace(0, 1, 16)]
-            f = surface(over + [p], np.array(front), 2, 1)
-            k = surface(over, np.array(behind), 2, -1)
-            over_it = np.stack([np.full(7, side * far), np.linspace(f[-1, 2], k[0, 2], 9)[1:-1]], 1)
-            o = surface(over, over_it, 1, 1)
-            line = np.concatenate([f, o, k])
-            for _ in range(3):
-                line[1:-1] = (line[:-2] + line[1:-1] * 2 + line[2:]) / 4
-            way = np.gradient(line, axis=0)
-            out = line - [0, neck[1] - 1.6, neck[2]]
-            out[:, 0] *= 0.25
-            out -= way * ((out * way).sum(1) / (way * way).sum(1))[:, None]
-            out /= np.linalg.norm(out, axis=1, keepdims=True)
-            across = np.cross(way, out)
-            across /= np.linalg.norm(across, axis=1, keepdims=True)
-            g = np.stack([line - across * 0.17, line + out * 0.03, line + across * 0.17], 1) + out[:, None] * 0.075
-            sheet(person, f'{name}-strap', g, made(kind), colour, tile, near=over, hem=0.04)
+        straps(person, grid[0, 2], grid[0, -3], waist, over, p, kind, colour, tile, name)
     return p
+
+
+def straps(person, left, right, waist, over, bib, kind, colour, tile=2.0, name='apron', half=0.17, cross=0.45):
+    """Up from the corners of a bib, over the shoulders, and down the back to the waist."""
+    neck = joint(person, 'neck01')
+    for side, e in ((1, right), (-1, left)):
+        # Up from the corner of the bib, over the shoulder, and across the back to the band.
+        far = max(0.72, abs(e[0]) + 0.05)
+        front = [(e[0] + (side * far - e[0]) * t, e[1] + (neck[1] - 0.35 - e[1]) * t) for t in np.linspace(0, 1, 9)]
+        behind = [(side * (far - (far + cross) * t), neck[1] - 0.35 + (waist + 0.1 - neck[1] + 0.35) * t) for t in np.linspace(0, 1, 16)]
+        f = surface(over + [bib], np.array(front), 2, 1)
+        k = surface(over, np.array(behind), 2, -1)
+        over_it = np.stack([np.full(7, side * far), np.linspace(f[-1, 2], k[0, 2], 9)[1:-1]], 1)
+        o = surface(over, over_it, 1, 1)
+        line = np.concatenate([f, o, k])
+        for _ in range(3):
+            line[1:-1] = (line[:-2] + line[1:-1] * 2 + line[2:]) / 4
+        way = np.gradient(line, axis=0)
+        out = line - [0, neck[1] - 1.6, neck[2]]
+        out[:, 0] *= 0.25
+        out -= way * ((out * way).sum(1) / (way * way).sum(1))[:, None]
+        out /= np.linalg.norm(out, axis=1, keepdims=True)
+        across = np.cross(way, out)
+        across /= np.linalg.norm(across, axis=1, keepdims=True)
+        g = np.stack([line - across * half, line + out * 0.03, line + across * half], 1) + out[:, None] * 0.075
+        sheet(person, f'{name}-strap', g, made(kind), colour, tile, near=over, hem=0.04)
 
 
 def surface(parts, at, axis, side):
@@ -392,6 +421,42 @@ def surface_from_above(parts, xs, zs):
     return out
 
 
+def strand_cards(dark, lit, size=512, seed=3, wave=0.02, tip=0.45):
+    """Four locks of straight or wavy hair, root at the top, thinning out to their tips."""
+    from PIL import Image, ImageDraw
+    big = size * 2
+    im = Image.new('RGBA', (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    r = np.random.default_rng(seed)
+    half = big // 2
+    t = np.linspace(0, 1, 24)
+    for q in range(4):
+        ox, oy = (q % 2) * half, (q // 2) * half
+        for i in range(230):
+            x0 = 0.5 + r.normal(0, 0.16)
+            x0 = np.clip(x0, 0.1, 0.9)
+            x1 = np.clip(0.5 + (x0 - 0.5) * (0.5 + 0.5 * r.random()) + r.normal(0, 0.05), 0.06, 0.94)
+            end = (1 - tip * r.random() ** 1.5) * 0.97
+            x = x0 + (x1 - x0) * t ** 1.3 + wave * np.sin(t * 9 + r.random() * 6) * (0.3 + t)
+            pts = [(ox + np.clip(a, 0.03, 0.97) * half, oy + (0.015 + b * end) * half) for a, b in zip(x, t)]
+            k = np.clip(0.15 + 0.85 * r.random() ** 1.2 * (0.4 + 0.6 * i / 230), 0, 1)
+            c = rgb(dark) * (1 - k) + rgb(lit) * k
+            d.line(pts, fill=(*[int(v) for v in c], 255), width=int(3 + 4 * r.random()), joint='curve')
+    a = np.asarray(im.resize((size, size), Image.LANCZOS)).astype(float)
+    return np.dstack([paint.spread(a[..., :3], a[..., 3] > 128, 5), a[..., 3]])
+
+
+def strand_cloth(dark, lit, size=512, seed=9):
+    """Combed hair that fills its picture and repeats, strands running down."""
+    r = np.random.default_rng(seed)
+    line = paint.blur(np.tile(r.standard_normal((size, size)), (1, 1)), 0.8)
+    f = np.fft.fftfreq(size) * size
+    k = np.exp(-(f[:, None] ** 2) / (2 * 2.5 ** 2)) * np.exp(-(f[None, :] ** 2) / (2 * 90 ** 2))
+    n = np.fft.ifft2(np.fft.fft2(line) * k).real
+    t = np.clip(0.5 + n / n.std() * 0.24, 0, 1)[..., None]
+    return rgb(dark) * (1 - t) + rgb(lit) * t
+
+
 def curl_cards(dark, lit, size=512, seed=3):
     """Four tufts of curls, each a tangle of rings of hair with see-through gaps."""
     from PIL import Image, ImageDraw
@@ -402,8 +467,8 @@ def curl_cards(dark, lit, size=512, seed=3):
     half = big // 2
     for q in range(4):
         ox, oy = (q % 2) * half, (q // 2) * half
-        for layer in range(210):
-            k = layer / 210
+        for layer in range(330):
+            k = layer / 330
             a, far = r.random() * 6.28, half * 0.36 * r.random() ** 0.6
             cx, cy = ox + half / 2 + np.cos(a) * far, oy + half / 2 + np.sin(a) * far
             size_ = half * (0.035 + 0.05 * r.random())
@@ -411,9 +476,9 @@ def curl_cards(dark, lit, size=512, seed=3):
             ph, sq, tl = r.random() * 6.28, 0.45 + 0.55 * r.random(), r.random() * 3.14
             x, y = np.cos(t + ph) * size_ * (1 + t * 0.06), np.sin(t + ph) * size_ * sq * (1 + t * 0.06)
             pts = [(cx + a_ * np.cos(tl) - b_ * np.sin(tl), cy + a_ * np.sin(tl) + b_ * np.cos(tl)) for a_, b_ in zip(x, y)]
-            shade = np.clip(0.1 + 0.75 * k * r.random() + 0.15 * k, 0, 1)
+            shade = np.clip(r.random() ** 1.7 * (0.25 + 0.75 * k), 0, 1)
             c = rgb(dark) * (1 - shade) + rgb(lit) * shade
-            d.line(pts, fill=(*[int(v) for v in c], 255), width=int(4 + 5 * r.random()), joint='curve')
+            d.line(pts, fill=(*[int(v) for v in c], 255), width=int(3 + 3 * r.random()), joint='curve')
     a = np.asarray(im.resize((size, size), Image.LANCZOS)).astype(float)
     return np.dstack([paint.spread(a[..., :3], a[..., 3] > 128, 5), a[..., 3]])
 
@@ -449,7 +514,7 @@ def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28)):
         for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
             points.append(at[i] + (x * a + y * c) * s / 2 - z * 0.05)
             uv.append(o + [0.25 + a * 0.245, 0.25 + c * 0.245])
-            ns.append(n[i] + z * 0.35)
+            ns.append(n[i] + r.normal(0, 0.3, 3))
         faces.append([(k + j, k + j) for j in range(4)])
     ns = np.array(ns)
     w = np.zeros((len(points), len(person.rig.names)))
@@ -457,3 +522,456 @@ def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28)):
     look = {'name': 'curls', 'colour': paint.image(curl_cards(dark, lit))}
     p = Part('hair', np.array(points), faces, np.array(uv), w, look, normal=ns / np.linalg.norm(ns, axis=1, keepdims=True))
     person.parts.append(p)
+
+
+def rays(origin, dirs, parts):
+    """How far out the outermost surface is, from a point, each way."""
+    t = np.concatenate([p.points[p.tris] for p in parts])
+    a, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    s = origin - a
+    q = np.cross(s, e1)
+    far = (e2 * q).sum(1)
+    out = np.zeros(len(dirs))
+    for i, d in enumerate(dirs):
+        h = np.cross(d, e2)
+        k = (e1 * h).sum(1)
+        k = np.where(np.abs(k) < 1e-9, 1e-9, k)
+        u, v, w = (s * h).sum(1) / k, (q @ d) / k, far / k
+        on = (u >= 0) & (v >= 0) & (u + v <= 1) & (w > 0)
+        if on.any():
+            out[i] = w[on].max()
+    return out
+
+
+def rigid(person, name, points, faces, uv, look, bone, colour=0xffffff, normal=None, morphs=None):
+    """Something stiff that hangs on one bone."""
+    w = np.zeros((len(points), len(person.rig.names)))
+    w[:, person.rig.index[bone]] = 1
+    p = Part(name, points, faces, uv, w, look, morphs, tint=np.ones((len(points), 3)) * rgb(colour) / 255, normal=normal)
+    person.parts.append(p)
+    return p
+
+
+def tube(line, thick, sides=8, ends=True, tile=1.0):
+    """A rod along a line of points: its points, faces and texture points. `thick` may change along the way."""
+    line = np.asarray(line, float)
+    thick = np.broadcast_to(thick, len(line))
+    way = np.gradient(line, axis=0)
+    way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+    up = np.array([0.0, 0, 1]) if abs(way[0][2]) < 0.9 else np.array([1.0, 0, 0])
+    pts, uv, far = [], [], np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    for i in range(len(line)):
+        x = np.cross(way[i], up)
+        x /= np.linalg.norm(x)
+        up = np.cross(x, way[i])
+        for s in range(sides + 1):
+            a = -s / sides * 2 * np.pi
+            pts.append(line[i] + (x * np.cos(a) + up * np.sin(a)) * thick[i])
+            uv.append([s / sides, far[i] / tile])
+    n = sides + 1
+    faces = []
+    for i in range(len(line) - 1):
+        for s in range(sides):
+            t = [i * n + s, (i + 1) * n + s, (i + 1) * n + s + 1, i * n + s + 1]
+            # The seam has two texture points for one point of the shape.
+            faces.append([(k - sides if k % n == sides else k, k) for k in t])
+    return np.array(pts), faces, np.array(uv)
+
+
+def join(pieces):
+    pts, faces, uv, k, u = [], [], [], 0, 0
+    for p, f, t in pieces:
+        faces += [[(a + k, b + u) for a, b in c] for c in f]
+        pts.append(p), uv.append(t)
+        k, u = k + len(p), u + len(t)
+    return np.concatenate(pts), faces, np.concatenate(uv)
+
+
+def ball(at, size, seg=10, tile=(1, 1)):
+    """A ball, or an egg if `size` has three numbers."""
+    size = np.broadcast_to(size, 3)
+    pts, uv, faces = [], [], []
+    for i in range(seg + 1):
+        for j in range(seg * 2 + 1):
+            a, b = np.pi * i / seg, np.pi * j / seg
+            pts.append(np.array([np.sin(a) * np.sin(b), np.cos(a), np.sin(a) * np.cos(b)]) * size + at)
+            uv.append([j / seg / 2 * tile[0], i / seg * tile[1]])
+    n = seg * 2 + 1
+    for i in range(seg):
+        for j in range(seg * 2):
+            t = [i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1]
+            faces.append([(k - 2 * seg if k % n == 2 * seg else k, k) for k in t])
+    return np.array(pts), faces, np.array(uv)
+
+
+PLAIN = paint.image(np.full((8, 8, 3), 255.0))
+
+
+def metal():
+    return {'name': 'metal', 'colour': PLAIN}
+
+
+def spectacles(person, colour=0xb08a3c, round_=0.235):
+    l, r = joint(person, 'eye.L'), joint(person, 'eye.R')
+    skin = next(p for p in person.parts if p.name == 'skin')
+    eyes = next(p for p in person.parts if p.name == 'eyes')
+    front = eyes.points[:, 2].max() + 0.2
+    bits = []
+    for e, s in ((l, 1), (r, -1)):
+        c = np.array([e[0] + s * 0.0, e[1] - 0.04, front])
+        a = np.linspace(0, 2 * np.pi, 33)
+        ring = np.stack([c[0] + np.cos(a) * round_, c[1] + np.sin(a) * round_ * 0.94, c[2] - np.abs(np.cos(a) * s + 1) ** 2 * 0.012], 1)
+        ring[-1] = ring[0]
+        bits.append(tube(ring, 0.016, 6))
+        hinge = np.array([c[0] + s * round_, c[1] + 0.05, c[2] - 0.05])
+        ear = skin.points[(skin.points[:, 0] * s > 0)]
+        side = np.abs(ear[np.abs(ear[:, 1] - c[1]) < 0.3][:, 0]).max()
+        t = np.linspace(0, 1, 12)
+        x = s * (abs(hinge[0]) + (side - 0.1 - abs(hinge[0])) * np.minimum(1, t * 2.6) ** 0.7)
+        z = hinge[2] - 1.15 * t
+        bits.append(tube(np.stack([x, hinge[1] + 0.04 * t - 0.2 * np.maximum(0, t - 0.85) * 5 * 0.3, z], 1), 0.014, 6))
+    t = np.linspace(-1, 1, 9)
+    gap = abs(l[0]) - round_
+    bits.append(tube(np.stack([t * gap, l[1] + 0.02 + 0.05 * (1 - t * t), front + 0.05 * (1 - t * t)], 1), 0.015, 6))
+    p, f, u = join(bits)
+    rigid(person, 'spectacles', p, f, u, metal(), 'head', colour)
+
+
+def earrings(person, colour=0xc99a3a):
+    skin = next(p for p in person.parts if p.name == 'skin')
+    e = joint(person, 'eye.L')
+    bits = []
+    for s in (1, -1):
+        q = skin.points[(skin.points[:, 0] * s > 0) & (skin.points[:, 1] < e[1] + 0.1) & (skin.points[:, 1] > e[1] - 0.9) & (skin.points[:, 2] < e[2] - 0.5)]
+        ear = q[np.abs(q[:, 0]) > np.abs(q[:, 0]).max() - 0.16]
+        low = ear[ear[:, 1].argmin()]
+        bits.append(ball(low + [s * 0.02, -0.03, 0.03], 0.05, 6))
+    p, f, u = join(bits)
+    rigid(person, 'earrings', p, f, u, metal(), 'head', colour)
+
+
+def headband(person, cap, colour, wide=0.16, lift=0.17, tilt=24, up=0.55, kind='linen'):
+    """A band of cloth round the hair, higher in front."""
+    e = joint(person, 'eye.L')
+    middle = np.array([0, e[1] + up, cap.points[:, 2].mean()])
+    a = np.linspace(0, 2 * np.pi, 65)
+    k = np.tan(np.radians(tilt))
+    rows = []
+    for o in np.linspace(wide, -wide, 4):
+        d = np.stack([np.sin(a), np.cos(a) * k * 0.8 + o * 0.75, np.cos(a)], 1)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        r = rays(middle, d, [cap])
+        r = np.where(r > 0, r, np.median(r))
+        rows.append((d, r))
+    r = soften(np.array([r for _, r in rows]), 3)
+    r[:, -1] = r[:, 0]
+    bulge = np.array([0, 0.035, 0.035, 0])[:, None]
+    grid = np.stack([middle + d * (q + lift + b)[:, None] for (d, _), q, b in zip(rows, r, bulge)])
+    w = np.zeros(grid.shape[:2] + (len(person.rig.names),))
+    w[..., person.rig.index['head']] = 1
+    return sheet(person, 'headband', grid, made(kind), colour, 1.2, weights=w, wrap=True, hem=0.04)
+
+
+def scarf(person, colour, over, kind='linen', low=0.0, full=0.17, knot=True):
+    """A kerchief round the neck, over the collar, tied in front."""
+    neck = joint(person, 'neck01')
+    a = np.linspace(0, 2 * np.pi, 49)
+    skin = next(p for p in person.parts if p.name == 'skin')
+    hs = np.linspace(0.34, -0.2, 9)
+    rows = []
+    for i, h in enumerate(hs):
+        # Lower in front than behind.
+        y = neck[1] + low + 0.12 + h - 0.3 * np.cos(a) * 0.9
+        d = np.stack([np.sin(a), np.zeros(49), np.cos(a)], 1)
+        r = np.array([rays(np.array([0, y_, neck[2] + 0.12]), d_[None], over + [skin])[0] for y_, d_ in zip(y, d)])
+        r = np.minimum(np.where(r > 0, r, 0.6), 0.95)
+        rows.append((d, y, r))
+    r = soften(np.array([r for _, _, r in rows]), 4)
+    r[:, -1] = r[:, 0]
+    k = np.linspace(0, 1, 9)
+    fat = full * np.sin(np.pi * np.clip(k * 1.05 + 0.02, 0, 1)) ** 0.6 + 0.02
+    fold = 0.03 * np.sin(k[:, None] * 14 + a[None] * 3) + 0.02 * np.sin(a[None] * 7 + k[:, None] * 5)
+    fold[:, -1] = fold[:, 0]
+    grid = np.stack([np.stack([np.sin(a) * (q + f + o), y, np.cos(a) * (q + f + o) + neck[2] + 0.12], 1) for (d, y, _), q, f, o in zip(rows, r, fat, fold)])
+    sheet(person, 'scarf', grid, made(kind), colour, 1.4, near=over, wrap=True, hem=0.06)
+    if knot:
+        front = grid[6, 0] + [0, 0, 0.05]
+        b = [ball(front, [0.13, 0.11, 0.1], 7)]
+        p, f, u = join(b)
+        w = near_weights(p, over)
+        person.parts.append(Part('scarf', p, f, u, w, made(kind), tint=np.ones((len(p), 3)) * rgb(colour) / 255))
+        for s in (1, -1):
+            t = np.linspace(0, 1, 6)
+            line = np.stack([front[0] + s * (0.05 + 0.24 * t), front[1] - 0.05 - 0.42 * t, np.zeros(6)], 1)
+            g = np.stack([line + [-(0.05 + 0.09 * tt) * 0 - w_, 0, 0] for w_ in (0.1, 0, -0.1) for tt in (0,)], 1)
+            g[..., 0] = line[:, None, 0] + np.array([-1, 0, 1]) * (0.05 + 0.1 * t[:, None] * (1 - 0.6 * (t[:, None] > 0.9)))
+            flat = g.reshape(-1, 3)
+            z = surface(over, flat[:, :2], 2, 1)[:, 2].reshape(6, 3)
+            g[..., 2] = np.maximum(z + 0.07, 0) + (1 - t[:, None]) * 0.06
+            sheet(person, 'scarf', g, made(kind), colour, 1.4, near=over, hem=0.03)
+
+
+def near_weights(points, parts):
+    cloud = np.concatenate([p.points for p in parts])
+    ws = np.concatenate([p.weights for p in parts])
+    return np.stack([ws[((cloud - q) ** 2).sum(1).argmin()] for q in points])
+
+
+def shawl(person, colour, over, kind='wool', low=3.0, pale=0xe8d3c4, seed=2):
+    """A shawl over the shoulders and upper arms, longer behind, with pale stripes and a fringe."""
+    neck = joint(person, 'neck01')
+    sh = joint(person, 'upperarm01.L')
+    c = np.array([0, sh[1] - 1.3, neck[2] + 0.1])
+    cols, rows = 97, 30
+    a = np.linspace(0, 2 * np.pi, cols)
+    fine = np.radians(np.linspace(4, 150, 50))
+    r0 = np.zeros((len(fine), cols))
+    for i, th in enumerate(fine):
+        d = np.stack([np.sin(th) * np.sin(a), np.full(cols, np.cos(th)), np.sin(th) * np.cos(a)], 1)
+        r0[i] = rays(c, d, over)
+    rho, y = r0 * np.sin(fine)[:, None], c[1] + r0 * np.cos(fine)[:, None]
+    grid = np.zeros((rows, cols, 3))
+    wave = np.random.default_rng(seed).random(3) * 6
+    for j in range(cols):
+        ok = r0[:, j] > 0
+        p, h = rho[ok, j], y[ok, j]
+        start = 0.66 + 0.06 * np.cos(a[j])  # the opening round the neck
+        hem = neck[1] - low - 0.5 * max(0, -np.cos(a[j])) - 0.35 * max(0, np.cos(a[j]))
+        keep = p >= start
+        p, h = np.r_[start, p[keep]], np.r_[h[keep].max() if keep.any() else neck[1], h[keep]]
+        o = np.argsort(-h, kind='stable')
+        p, h = np.maximum.accumulate(p[o]), h[o]
+        hs = np.r_[h[h > hem], hem]
+        ps = np.r_[p[h > hem], p[h > hem][-1]]
+        far = np.r_[0, np.cumsum(np.hypot(np.diff(ps), np.diff(hs)))]
+        t = np.linspace(0, far[-1], rows)
+        grid[:, j, 0], grid[:, j, 1] = np.interp(t, far, ps), np.interp(t, far, hs)
+    grid[:, -1] = grid[:, 0]
+    for _ in range(4):  # cloth is smoother than what it lies on
+        g = grid[:, :-1, :2]
+        s = (np.roll(g, 1, 1) + g * 2 + np.roll(g, -1, 1)) / 4
+        s[1:-1] = (s[:-2] + s[1:-1] * 2 + s[2:]) / 4
+        s[..., 0] = np.maximum(s[..., 0], g[..., 0] - 0.02)
+        grid[:, :-1, :2] = s
+        grid[:, -1] = grid[:, 0]
+    k = np.linspace(0, 1, rows)[:, None]
+    folds = (0.05 * np.sin(a * 9 + wave[0]) + 0.05 * np.sin(a * 14 + wave[1])) * k ** 1.5
+    folds -= folds.min()
+    folds[:, -1] = folds[:, 0]
+    q = grid[..., 0] + 0.1 + folds
+    full = np.stack([np.sin(a) * q + c[0], grid[..., 1] + 0.08 * (1 - k), np.cos(a) * q + c[2]], 2)
+    shade = rgb(colour) / 255
+    p = sheet(person, 'shawl', full, made(kind), colour, 1.6, near=over, wrap=True, hem=0.07)
+    row = np.arange(rows * cols) // cols
+    far = row / (rows - 1)
+    lines = ((far > 0.74) & (far < 0.8)) | ((far > 0.85) & (far < 0.93))
+    p.tint[:rows * cols][lines] = rgb(pale) / 255
+    # The fringe: a strip of threads below the hem.
+    im = np.zeros((128, 512, 4))
+    r = np.random.default_rng(1)
+    for i in range(40):
+        x = int((i + 0.5) * 12.8)
+        w = 4
+        end = int(108 + r.random() * 18)
+        im[:end, max(0, x - w):x + w, 3] = 255
+        im[:, max(0, x - w):x + w, :3] = 200 + 40 * np.cos(np.linspace(-1.5, 1.5, im[:, max(0, x - w):x + w].shape[1]))[None, :, None]
+    im[..., :3] = np.maximum(im[..., :3], 180)
+    low_ = full[-1]
+    strip = np.stack([low_ - [0, -0.03, 0], low_ - [0, 0.2, 0], low_ - [0, 0.4, 0]])
+    f = sheet(person, 'fringe', strip, {'name': 'fringe', 'colour': paint.image(im)}, pale, 1, near=[p], wrap=True, hem=0)
+    u = np.tile(np.linspace(0, 6, cols), 3)
+    f.uv = np.stack([u, np.repeat([0.0, 0.5, 0.98], cols)], 1)
+    return p
+
+
+def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, out=0.0, name='beard', vary=0.3, spin=0.3, shading=0.55):
+    """Small cards of hair that grow on skin where `region` says (0 to 1 for each of its points), and move with the face.
+    `along(at, normal)` is the way the hair runs; `size` is how wide and long a card is."""
+    tri = skin.points[skin.tris]
+    share = region[skin.tris].mean(1)
+    area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) * share
+    r = np.random.default_rng(seed)
+    pick = r.choice(len(tri), count, p=area / area.sum())
+    b = r.dirichlet([1, 1, 1], count)
+    at = (tri[pick] * b[..., None]).sum(1)
+    n = (skin.normal[skin.tris[pick]] * b[..., None]).sum(1)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    points, uv, faces, ns, root = [], [], [], [], []
+    for i in range(count):
+        way = along(at[i], n[i]) + r.normal(0, spin, 3)
+        way = way - n[i] * (way @ n[i]) * 1.0
+        way /= np.linalg.norm(way)
+        across = np.cross(way, n[i])
+        tip = way * np.cos(stand) + n[i] * np.sin(stand)
+        k = 1 + vary * r.normal()
+        k = np.clip(k, 0.5, 1.6) * (0.6 + 0.4 * share[pick[i]])
+        w, l = size[0] * k, size[1] * k
+        q = r.integers(4)
+        o = np.array([q % 2, q // 2]) * 0.5
+        m = len(points)
+        twist = across * np.cos(0.5 * r.normal()) + n[i] * np.sin(0.35 * r.normal())
+        for row, (t, bend) in enumerate(((0, 0), (0.5, 0.06), (1, 0))):
+            c = at[i] + n[i] * (out + 0.01) + tip * l * t + n[i] * bend * l
+            for s in (-1, 1):
+                points.append(c + twist * s * w / 2)
+                uv.append(o + [0.25 + s * 0.24, 0.01 + t * 0.48])
+                ns.append(n[i] * 1.0 + r.normal(0, 1, 3) * (1 - shading) * 0.5 + tip * 0.2)
+                root.append(skin.tris[pick[i]][b[i].argmax()])
+        for j in (0, 2):
+            faces.append([(m + j, m + j), (m + j + 2, m + j + 2), (m + j + 3, m + j + 3), (m + j + 1, m + j + 1)])
+    ns = np.array(ns)
+    root = np.array(root)
+    p = Part(name, np.array(points), faces, np.array(uv), skin.weights[root], look, {m: d[root] for m, d in skin.morphs.items()}, normal=ns / np.linalg.norm(ns, axis=1, keepdims=True))
+    person.parts.append(p)
+    return p
+
+
+def face_region(person, skin):
+    """Where things are on a face, for hair that grows there: everything in decimetres from the middle of the mouth."""
+    eye = joint(person, 'eye.L')
+    lips = joint(person, 'oris05'), joint(person, 'oris01')
+    q = skin.points
+    f = q[(np.abs(q[:, 0]) < 0.06) & (q[:, 1] < eye[1] - 0.3) & (q[:, 1] > eye[1] - 1.0)]
+    mouth = (person.rig.head(person.body, 'oris05', 'tail') + person.rig.head(person.body, 'oris01', 'tail')) / 2
+    i = person.rig.index['head']
+    m = (person.pose[i] @ np.append(mouth, 1))[:3]
+    return eye, m
+
+
+def smooth(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def beard_region(person, skin, high=0.0):
+    eye, m = face_region(person, skin)
+    q = skin.points - m
+    x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
+    # The line on the cheek goes from the ear down to the corner of the mouth.
+    line = 0.02 + high + 0.5 * smooth(x, 0.28, 0.75)
+    on = smooth(line - y, 0.0, 0.14)
+    lip = (x / 0.33) ** 2 + ((y + 0.005) / 0.135) ** 2
+    on = np.where((x < 0.36) & (y > 0.02) & (y < 0.27), smooth(0.25 - y, 0, 0.06) * smooth(y, 0.07, 0.12), on)
+    on *= smooth(lip, 0.9, 1.35)
+    neck = eye[1] - 1.55
+    on *= smooth(skin.points[:, 1], neck, neck + 0.25)
+    on *= smooth(z, -1.15, -0.95) * smooth(skin.normal[:, 2] * 0.6 + skin.normal[:, 1] * -0.5 + np.abs(skin.normal[:, 0]) * 0.8, 0.1, 0.35)
+    return on
+
+
+def locs(person, skin, dark, lit, tie=None, count=46, thick=0.085):
+    """Locs that lie back over the head to a tie, and hang from there."""
+    eye = joint(person, 'eye.L')
+    c = np.array([0, eye[1] + 0.45, eye[2] - 0.95])
+    tie = c + [0, 0.15, -1.25] if tie is None else tie
+    r = np.random.default_rng(11)
+    scalp = [skin]
+    bits = []
+    rows = [(0.0, count // 2), (0.35, count // 3), (0.65, count // 6 + 1)]
+    for back, n in rows:
+        for i in range(n):
+            a = (i + 0.5) / n * 2 - 1
+            # The hairline: over the forehead, in front of the ears, and low at the neck.
+            az = a * np.pi * (0.9 - 0.15 * back)
+            el = np.interp(abs(az), [0, 0.7, 1.15, 1.5, 2.0, 2.9], [0.72, 0.68, 0.45, 0.12, -0.3, -0.45])
+            el = el + back * (1.2 - el) * (1 if abs(az) < 1.6 else 0.5)
+            s = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
+            e = (tie - c) / np.linalg.norm(tie - c)
+            t = np.linspace(0, 1, 11)
+            arc = s[None] * (1 - t)[:, None] + e[None] * t[:, None]
+            arc += np.array([0, 1, 0]) * (np.sin(np.pi * t) * 0.35 * max(0, 1 - abs(az) / 2))[:, None]
+            arc /= np.linalg.norm(arc, axis=1, keepdims=True)
+            far = rays(c, arc, scalp)
+            far = np.where(far > 0, far, np.median(far[far > 0]))
+            lie = c + arc * (far + thick * 0.55 + 0.02 * r.random())[:, None]
+            gather = tie + r.normal(0, 0.1, 3) * [1, 1, 0.4]
+            lie[-1] = gather
+            long = 1.5 + 0.7 * r.random()
+            u = np.linspace(0, 1, 9)[1:]
+            hang = gather + np.stack([r.normal(0, 0.16) * u + 0.04 * np.sin(u * 7 + i), -long * u ** 1.15 + 0.06 * np.sin(u * 3), -0.42 * np.sin(u * 1.9) + r.normal(0, 0.06) * u], 1)
+            line = np.concatenate([lie, hang])
+            w = thick * (0.85 + 0.3 * r.random()) * np.r_[0.75, np.ones(len(line) - 2), 0.6]
+            w = w * (1 + 0.07 * np.sin(np.arange(len(line)) * 2.3 + i))
+            bits.append(tube(line, w, 6, tile=0.6))
+    p, f, u = join(bits)
+    h, s = paint.weave('knit', 256)
+    s = (s - s.min()) / (s.max() - s.min())
+    tex = rgb(dark) * (1 - s[..., None]) + rgb(lit) * s[..., None]
+    look = {'name': 'locs', 'colour': paint.image(np.tile(tex, (1, 1, 1))), 'normal': paint.image(paint.normal_from(h, 1.5))}
+    rigid(person, 'hair', p, f, u * [0.5, 0.35], look, 'head')
+    a = np.linspace(0, 2 * np.pi, 17)
+    ring = np.stack([np.cos(a) * 0.24, np.sin(a) * 0.2 - 0.02, np.full(17, -0.06)], 1) + tie
+    ring[-1] = ring[0]
+    p, f, u = tube(ring, 0.07, 7)
+    rigid(person, 'tie', p, f, u, made('linen'), 'head', 0x8a5a33)
+
+
+def belt(person, colour, over, at, kind='leather', half=0.16, lift=0.05, buckle=0xb08a3c):
+    a = np.linspace(0, 2 * np.pi, 97)
+    c0 = joint(person, 'spine04')
+    hs = np.linspace(at + half, at - half, 4)
+    r = soften(around(over, hs, a, lambda h: np.array([0, c0[2]]), rig=person.rig), 3)
+    r = r.max(0)[None] * 0.6 + r * 0.4 + lift
+    r[:, -1] = r[:, 0]
+    g = np.stack([np.sin(a)[None] * r, np.repeat(hs[:, None], 97, 1), np.cos(a)[None] * r + c0[2]], 2)
+    p = sheet(person, 'belt', g, made(kind), colour, 1.5, near=over, wrap=True, hem=0.05)
+    if buckle:
+        m = g[:, 0].mean(0) + [0, 0, 0.05]
+        b = half * 1.05
+        ring = np.array([[-b, -b, 0], [b, -b, 0], [b, b, 0], [-b, b, 0], [-b, -b, 0]]) * [1.1, 1, 1] + m
+        line = np.concatenate([np.linspace(ring[i], ring[i + 1], 5)[:-1] for i in range(4)] + [ring[:1]])
+        q, f, u = tube(line, 0.03, 6)
+        person.parts.append(Part('buckle', q, f, u, np.repeat(near_weights(m[None], [p]), len(q), 0), metal(), tint=np.ones((len(q), 3)) * rgb(buckle) / 255))
+    return p
+
+
+def stick(person, colour=0x5d3d25, side='R'):
+    """A walking stick under one hand, down to the ground."""
+    h, t = joint(person, f'finger3-1.{side}'), joint(person, f'finger3-3.{side}')
+    thumb = joint(person, f'finger1-3.{side}')
+    grip = (h + t) / 2 * 0.55 + thumb * 0.45
+    ground = min(p.points[:, 1].min() for p in person.parts if p.name == 'shoes')
+    grip = grip + [0, 0.02, 0]
+    top = np.linspace(0, np.pi, 11)
+    bend = 0.27
+    crook = np.stack([np.zeros(11), np.sin(top) * bend, np.cos(top) * bend - bend], 1)[::-1] + grip + [0, 0.1, 0]
+    line = np.concatenate([crook, np.linspace(grip + [0, 0.05, 0], [grip[0], ground + 0.02, grip[2] + 0.1], 14)])
+    thick = np.r_[np.full(11, 0.1), np.linspace(0.1, 0.07, 14)]
+    p, f, u = tube(line, thick, 9, tile=3)
+    rigid(person, 'stick', p, f, u, made('leather'), f'wrist.{side}', colour)
+
+
+def bun(person, look, at, size):
+    t = np.linspace(0, 1, 60)
+    bits = [ball(at, np.array(size) * [1, 1, 1], 9, (5, 1))]
+    # A coil of hair laid round it.
+    for k in range(3):
+        a = np.linspace(0, 2 * np.pi, 25) + k * 2.1
+        up = 0.55 - k * 0.5
+        ring = np.stack([np.cos(a) * np.sqrt(1 - up * up) * 0.97, np.full(25, up) + 0.1 * np.sin(a), np.sin(a) * np.sqrt(1 - up * up) * 0.97], 1) * size + at
+        ring[-1] = ring[0]
+        bits.append(tube(ring, np.array(size).mean() * 0.3, 8, tile=1.2))
+    p, f, u = join(bits)
+    rigid(person, 'hair', p, f, u, look, 'head')
+
+
+def freckles(where, seed, count, colour=(0.72, 0.52, 0.42)):
+    """Small spots painted on the skin. `where(points)` says how likely they are at each point."""
+    def put(p, atlas):
+        r = np.random.default_rng(seed)
+        share = where(p.points)[p.tris].mean(1)
+        tri = p.points[p.tris]
+        area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) * share
+        pick = r.choice(len(tri), count, p=area / area.sum())
+        b = r.dirichlet([1, 1, 1], count)
+        corners = np.array([[c[1] for c in t] for t in p.corners])[pick]
+        at = (p.uv[corners] * b[..., None]).sum(1) * [atlas.shape[1], atlas.shape[0]]
+        ys, xs = np.mgrid[0:atlas.shape[0], 0:atlas.shape[1]]
+        out = atlas.copy()
+        for x, y in at:
+            s = 0.9 + 1.0 * r.random() ** 2
+            box = (slice(max(0, int(y) - 6), int(y) + 7), slice(max(0, int(x) - 6), int(x) + 7))
+            k = np.exp(-((xs[box] - x) ** 2 + (ys[box] - y) ** 2) / (2 * s * s))[..., None] * (0.35 + 0.45 * r.random())
+            out[box] *= 1 - k * (1 - np.array(colour))
+        return out
+    return put

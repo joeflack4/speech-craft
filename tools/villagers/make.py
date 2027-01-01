@@ -90,6 +90,10 @@ class Person:
         for t, amount in spec.get('details', {}).items():
             for side in (('l-', 'r-') if '*' in t else ('',)):
                 mh.add(v, t.replace('*', side), amount)
+        for unit, amount in spec.get('mood', {}).items():
+            for race, share in spec['races'].items():
+                for u in ([unit.replace('*', 'left'), unit.replace('*', 'right')] if '*' in unit else [unit]):
+                    mh.add(v, f'expression/units/{race}/{u}', amount * share)
         self.body = v
         self.pose = self.stand()
         self.posed, self.turned = mh.skin(v, self.rig.weights, self.pose)
@@ -112,6 +116,7 @@ class Person:
         bend = {'spine04': stoop * 0.25, 'spine03': stoop * 0.3, 'spine02': stoop * 0.3, 'spine01': stoop * 0.25, 'neck01': stoop * 0.35, 'neck03': -stoop * 0.55, 'head': -stoop * 0.75}
         place = lambda b, end='head': rig.head(body, b, end)
         out, fwd, elbow = s.get('arms', (9, 3, 16))
+        bent = s.get('elbow_right', elbow)
 
         def turns(b, done):
             side = 1 if b.endswith('.L') else -1
@@ -123,7 +128,7 @@ class Person:
                 up = done[rig.parent(b)][:3, :3]
                 end = 'lowerarm01' if b.startswith('upper') else 'wrist'
                 now = up @ (place(f'{end}{b[-2:]}') - place(b))
-                a, f = np.radians(out if b.startswith('upper') else out * 0.35), np.radians(fwd if b.startswith('upper') else fwd + elbow)
+                a, f = np.radians(out if b.startswith('upper') else out * 0.35), np.radians(fwd if b.startswith('upper') else fwd + (elbow if side > 0 else bent))
                 want = np.array([side * np.sin(a), -np.cos(a) * np.cos(f), np.cos(a) * np.sin(f)])
                 t = mh.between(now, want)
                 return up.T @ t @ up
@@ -141,7 +146,7 @@ class Person:
                 if finger == 1:
                     return mh.turn(np.cross(t - h, place(f'finger2-1{b[-2:]}') - h), 10 if joint < 3 else 14)
                 across = place(f'finger5-1{b[-2:]}') - place(f'finger2-1{b[-2:]}')
-                curl = (10 + 4 * finger, 18 + 3 * finger, 12)[joint - 1] * s.get('curl', 1)
+                curl = (10 + 4 * finger, 18 + 3 * finger, 12)[joint - 1] * (s.get('curl', 1) if side > 0 else s.get('curl_right', s.get('curl', 1)))
                 palm = np.cross(t - h, across) * side
                 t2 = mh.turn(across, curl)
                 # The way that closes the hand is towards the thumb's side of the palm.
@@ -231,7 +236,7 @@ class Person:
             np.maximum.at(grid, cellof(cloud), cloud @ d)
             for p, (sum_, all_) in zip(self.parts, got):
                 facing = p.normal @ d
-                if p.name in ('hair', 'lashes', 'brows'):
+                if p.name in ('hair', 'lashes', 'brows', 'beard', 'fringe'):
                     facing = np.abs(facing)
                 share = np.clip(facing, 0, 1) * (0.65 + 0.35 * d[1])
                 q = p.points + p.normal * 0.07
@@ -247,7 +252,7 @@ class Person:
                     np.add.at(c, p.tris[:, a], 1)
                 s = n / c
             # Eyes and teeth lie in a hollow, but wet things catch what light there is.
-            p.shade = np.maximum(s, {'eyes': 0.72, 'lashes': 0.5, 'brows': 0.7, 'teeth': 0.25, 'tongue': 0.25}.get(p.name, 0.08))
+            p.shade = np.maximum(s, {'eyes': 0.72, 'lashes': 0.5, 'brows': 0.7, 'teeth': 0.25, 'tongue': 0.25, 'beard': 0.3, 'hair': 0.2, 'spectacles': 0.6, 'earrings': 0.6, 'buckle': 0.7}.get(p.name, 0.08))
 
     # ---- writing it down
 
