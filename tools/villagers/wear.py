@@ -11,11 +11,11 @@ from paint import rgb
 
 # ---- looks
 
-def skin_look(p, skins, tint=(1, 1, 1), paintings=(), rough=0.025):
+def skin_look(p, skins, tint=(1, 1, 1), paintings=(), rough=0.025, room=(1024, 1344)):
     """One picture with only the skin that shows: each piece is cut out of the pack's picture of a whole person."""
     full = sum(paint.load(f'{mh.ASSETS}/skins/{s}', None, 'RGB') * share for s, share in skins.items())
     size = full.shape[0]
-    wide, tall = 1024, 1344
+    wide, tall = room
     pieces = []
     for isl in islands(p.faces):
         ids = np.unique([t for i in isl for _, t in p.faces[i]])

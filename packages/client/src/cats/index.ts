@@ -10,7 +10,7 @@ const STYLES: Record<CatStyle, (id: CatId) => Promise<VillagerModel>> = {
   ink: standIn,
   paint: standIn,
   semi: standIn,
-  life: standIn,
+  life: async (id) => (await import('./life')).makeLife(id),
 };
 
 export const makeCat = (id: CatId, style: CatStyle): Promise<VillagerModel> => {
