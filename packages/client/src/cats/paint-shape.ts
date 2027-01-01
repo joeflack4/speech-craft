@@ -91,12 +91,15 @@ export class Solid {
   readonly index: number[] = [];
   /** Those with a pencil line round them. */
   readonly lined: number[] = [];
-  constructor(private readonly names: readonly string[]) {}
+  /** `less` below 1 makes everything of fewer corners, for the light ones. */
+  constructor(private readonly names: readonly string[], private readonly less = 1) {}
 
   get corners(): number { return this.pos.length / 3; }
 
   surface(s: Surface): void {
-    const { nu, nv, rect } = s;
+    const { rect } = s;
+    const nu = Math.max(Math.min(s.nu, 5), Math.round(s.nu * this.less));
+    const nv = Math.max(Math.min(s.nv, 3), Math.round(s.nv * this.less));
     const row = nu + 1;
     const first = this.corners;
     const points: V[] = [];

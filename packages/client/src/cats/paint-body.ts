@@ -16,8 +16,10 @@ export const TAIL = 7;
 export const HEMS = 8;
 /** The joints, and what each hangs from. */
 export const PARENTS: Readonly<Record<string, string>> = {
-  hips: '', waist: 'hips', chest: 'waist', neck: 'chest', head: 'neck', hat: 'chest', plait: 'chest', sash: 'hips',
-  ...Object.fromEntries(SIDES.flatMap((s) => [[`ear${s}`, 'head'], [`arm${s}`, 'chest'], [`fore${s}`, `arm${s}`], [`hand${s}`, `fore${s}`], [`grip${s}`, `hand${s}`], [`thigh${s}`, 'hips'], [`shin${s}`, `thigh${s}`], [`foot${s}`, `shin${s}`]])),
+  hips: '', waist: 'hips', chest: 'waist', neck: 'chest', head: 'neck', hat: 'chest', plait: 'chest',
+  // Hair swings a little after the head: in front, behind and at each side; and so do two plaits.
+  hairF: 'head', hairB: 'head', hairL: 'head', hairR: 'head', braidL: 'head', braidR: 'head',
+  ...Object.fromEntries(SIDES.flatMap((s) => [[`ear${s}`, 'head'], [`arm${s}`, 'chest'], [`fore${s}`, `arm${s}`], [`hand${s}`, `fore${s}`], [`grip${s}`, `hand${s}`], [`tip${s}`, `grip${s}`], [`thumb${s}`, `hand${s}`], [`thigh${s}`, 'hips'], [`shin${s}`, `thigh${s}`], [`foot${s}`, `shin${s}`]])),
   ...Object.fromEntries(Array.from({ length: TAIL }, (_, i) => [`tail${i}`, i ? `tail${i - 1}` : 'hips'])),
   ...Object.fromEntries(Array.from({ length: HEMS }, (_, i) => [[`hem${i}`, 'hips'], [`low${i}`, `hem${i}`]]).flat()),
 };
@@ -41,6 +43,10 @@ export interface Build {
   neckThick: number;
   /** How wide the face is at the cheeks and at the chin: 1 is the woman's. */
   cheek?: number; jaw?: number;
+  /** How far down the longest skirt or coat bends, and how much it stands out by itself, as an angle. */
+  drop: number; flare: number;
+  /** How strong the nose and the brow are: 1 is the woman's. */
+  nose?: number;
   /** Where the tail goes, from where it joins. */
   tail: readonly V[];
   tailThick: number;
@@ -51,21 +57,24 @@ export const OUT = 0.42;
 export const signOf = (s: Side): number => (s === 'L' ? -1 : 1);
 
 export class Figure {
-  readonly s = new Solid(JOINTS);
+  s: Solid;
   /** Where each joint is. */
   readonly pivots: Record<string, V>;
   private readonly wide: (y: number) => number;
   private readonly front: (y: number) => number;
   private readonly back: (y: number) => number;
-  constructor(readonly b: Build, readonly page: Page) {
+  constructor(readonly b: Build, readonly page: Page, readonly less = 1) {
+    this.s = new Solid(JOINTS, less);
     const { shoulder, arm, hip } = b;
     this.wide = run(...b.trunk.map(([y, x]) => [y, x] as const));
     this.front = run(...b.trunk.map(([y, , z]) => [y, z] as const));
     this.back = run(...b.trunk.map(([y, , , z]) => [y, z] as const));
     const p: Record<string, V> = {
       hips: [0, hip[1], 0], waist: [0, b.waist, 0], chest: [0, lerp(b.waist, shoulder[1], 0.42), 0], neck: [0, b.neck, 0.012], head: [0, b.chin + b.head * 0.14, 0.02],
-      hat: [0, shoulder[1] + 0.02, 0.1], plait: [-0.09, shoulder[1] - 0.02, -0.08], sash: [-0.09, b.waist - 0.02, -0.06],
+      hat: [0, shoulder[1] + 0.02, 0.1], plait: [-0.09, shoulder[1] - 0.02, -0.08],
     };
+    for (const n of ['hairF', 'hairB', 'hairL', 'hairR']) p[n] = this.onHead([0, 0.72, 0.03]);
+    for (const s of SIDES) p[`braid${s}`] = this.onHead([signOf(s) * 0.42, 0.2, 0.06]);
     for (const s of SIDES) {
       const k = signOf(s);
       p[`ear${s}`] = this.onHead([k * 0.2, 0.9, 0.05]);
@@ -73,7 +82,9 @@ export class Figure {
       p[`arm${s}`] = [k * shoulder[0], shoulder[1], 0];
       p[`fore${s}`] = add(p[`arm${s}`], way, arm[0]);
       p[`hand${s}`] = add(p[`fore${s}`], way, arm[1]);
-      p[`grip${s}`] = add(p[`hand${s}`], way, arm[2] * 0.48);
+      p[`grip${s}`] = add(p[`hand${s}`], way, arm[2] * 0.5);
+      p[`tip${s}`] = add(p[`hand${s}`], way, arm[2] * 0.72);
+      p[`thumb${s}`] = add(add(p[`hand${s}`], way, arm[2] * 0.2), [0, 0, -1], arm[2] * 0.18);
       p[`thigh${s}`] = [k * hip[0], hip[1], 0];
       p[`shin${s}`] = [k * hip[0], b.knee, -0.004];
       p[`foot${s}`] = [k * hip[0], b.ankle, 0.01];
@@ -85,7 +96,7 @@ export class Figure {
       // The front ones turn with the thighs, so that a lap is a lap.
       const at = (y: number, k: number): V => [x * this.wide(hip[1]) * k, y, z * this.front(hip[1]) * k];
       p[`hem${i}`] = at(hip[1] + 0.02, 0.45);
-      p[`low${i}`] = at(b.knee, 0.9);
+      p[`low${i}`] = at(b.drop, 0.9);
     }
     this.pivots = p;
   }
@@ -93,6 +104,7 @@ export class Figure {
   /** A place on the head, from heads to blocks, and back. */
   onHead([x, y, z]: V): V { const { head, chin } = this.b; return [x * head, chin + y * head, z * head]; }
   head1(p: V): V { const { head, chin } = this.b; return [p[0] / head, (p[1] - chin) / head, p[2] / head]; }
+  private forks = 1;
   armWay(s: Side): V { return [signOf(s) * sin(OUT), -cos(OUT), 0]; }
   piece(...a: Parameters<Page['piece']>): Rect { return this.page.piece(...a); }
 
@@ -114,9 +126,9 @@ export class Figure {
   };
   /** Skirts and long hems: between the two nearest of the bones round the hips. */
   hemBones = (p: V): Weights => {
-    const { hip, knee, waist } = this.b;
+    const { hip, drop, waist } = this.b;
     const t = smooth(hip[1] + 0.06, hip[1] - 0.06, p[1]);
-    const low = smooth(knee + 0.07, knee - 0.07, p[1]);
+    const low = smooth(drop + 0.07, drop - 0.07, p[1]);
     const up = smooth(waist - 0.03, waist + 0.03, p[1]);
     const turn = (((Math.atan2(-p[0] / this.wide(hip[1]), -p[2] / this.front(hip[1])) / TAU) * HEMS) % HEMS + HEMS) % HEMS;
     const i = floor(turn) % HEMS;
@@ -139,7 +151,7 @@ export class Figure {
 
   /** The bare head. Its picture is laid round it: the middle is the face. */
   head(rect: Rect): void {
-    const { cheek = 1, jaw = 1 } = this.b;
+    const { cheek = 1, jaw = 1, nose = 1 } = this.b;
     const k = (n: number) => lerp(cheek, 1, smooth(0.4, 0.7, n));
     const w = run([0, 0], [0.012, 0.046 * jaw], [0.04, 0.1 * jaw], [0.1, 0.178 * jaw], [0.17, 0.245], [0.25, 0.292], [0.36, 0.322], [0.5, 0.332], [0.66, 0.342], [0.8, 0.31], [0.9, 0.235], [0.965, 0.14], [1, 0]);
     const f = run([0, 0.292], [0.015, 0.322], [0.05, 0.335], [0.1, 0.333], [0.18, 0.338], [0.28, 0.344], [0.38, 0.342], [0.5, 0.358], [0.64, 0.366], [0.77, 0.345], [0.87, 0.28], [0.95, 0.175], [1, 0]);
@@ -147,7 +159,7 @@ export class Figure {
     const turn = (u: number) => { const n = u * 2 - 1; return PI * sign(n) * lerp(abs(n), abs(n) ** 1.9, 0.75); };
     const high = (v: number) => 0.5 + 0.5 * cos(PI * v);
     this.s.surface({
-      nu: 38, nv: 38, rect, kind: KIND.skin, face: true, uv: (u, v) => [turn(u) / TAU + 0.5, 1 - high(v)],
+      nu: 32, nv: 32, rect, kind: KIND.skin, face: true, uv: (u, v) => [turn(u) / TAU + 0.5, 1 - high(v)],
       at: (u, v) => {
         const a = turn(u);
         const y = high(v);
@@ -156,7 +168,7 @@ export class Figure {
         const x = -w(y) * k(y) * sin(a);
         let z = (zb - zf) / 2 - ((zf + zb) / 2) * sign(c) * abs(c) ** (c > 0 ? 0.82 : 1);
         // A small nose, sharper below than above; a hint of lips; and the hollow of the eyes.
-        if (c > 0) z -= 0.046 * bump(x, 0, 0.032) * (y < 0.205 ? bump(y, 0.205, 0.024) : bump(y, 0.205, 0.08)) + bump(x, 0, 0.08) * (0.012 * bump(y, 0.108, 0.024) - 0.01 * bump(y, 0.158, 0.02) - 0.011 * bump(y, 0.066, 0.016) + 0.008 * bump(y, 0.03, 0.02)) - 0.012 * bump(abs(x), 0.17, 0.07) * bump(y, 0.36, 0.07);
+        if (c > 0) z -= 0.046 * nose * bump(x, 0, 0.032 + 0.008 * (nose - 1)) * (y < 0.205 ? bump(y, 0.205, 0.024) : bump(y, 0.205, 0.08 * nose)) + 0.02 * (nose - 1) * bump(y, 0.475, 0.05) * bump(x, 0, 0.3) + bump(x, 0, 0.08) * (0.012 * bump(y, 0.108, 0.024) - 0.01 * bump(y, 0.158, 0.02) - 0.011 * bump(y, 0.066, 0.016) + 0.008 * bump(y, 0.03, 0.02)) - 0.012 * bump(abs(x), 0.17, 0.07) * bump(y, 0.36, 0.07);
         return this.onHead([x, y, z]);
       },
       bones: this.only('head'),
@@ -187,19 +199,37 @@ export class Figure {
   /** The light sees the whole head of hair as one ball, and a little of each lock. */
   hairSoft = (p: V, _u: number, _v: number, n: V): V => { const h = this.head1(p); return add(unit([h[0], (h[1] - 0.52) * (h[1] < 0.5 ? 0.25 : 1), h[2] - 0.04]), n, 0.42); };
 
+  /** Hair near the skull goes with the head; the lower it hangs, the more it swings by itself. */
+  hairBones = (p: V): Weights => {
+    const [x, y, z] = this.head1(p);
+    const az = Math.atan2(-x, -z);
+    const ahead = smooth(1.15, 0.75, abs(az));
+    const back = smooth(1.9, 2.5, abs(az));
+    const t = lerp(smooth(0.6, 0.02, y), smooth(0.92, 0.5, y) * 0.7, ahead);
+    return [['head', 1 - t], ['hairF', t * ahead], ['hairB', t * back], [az > 0 ? 'hairL' : 'hairR', t * (1 - ahead) * (1 - back)]];
+  };
+
   /** What lies close on the skull, from the brow line to the nape. */
   cap(rect: Rect, o: { out?: number; brow?: number; nape?: number } = {}): void {
     const { out = 0.022, brow = 0.74, nape = 0.12 } = o;
     const low = (az: number) => lerp(brow, nape, smooth(32, 76, abs(az)));
     this.s.surface({
       nu: 36, nv: 16, rect, kind: KIND.hair, bones: this.only('head'), soft: this.hairSoft, line: 0,
-      at: (u, v) => { const az = (u - 0.5) * 360; const top = 0.6 + 0.42 + out - 0.002; return this.hairAt(az, lerp(low(az), top, sin(((1 - v) * PI) / 2)), out); },
+      at: (u, v) => { const az = (u - 0.5) * 360; const top = 0.6 + 0.42 + out - 0.002; if (v > 0.999) { const [a, b] = [this.hairAt(0, top, out), this.hairAt(180, top, out)]; return [0, a[1] + 0.03 * this.b.head, (a[2] + b[2]) / 2]; } return this.hairAt(az, lerp(low(az), top, sin(((1 - v) * PI) / 2)), out); },
     });
   }
 
-  /** One lock of hair: flat and round, as wide as `w` heads, to a point. Its places are `hairAt`s, or `loose` ones anywhere. */
-  lock(o: { at: readonly V[]; w: number; thick?: number; rect: Rect; loose?: boolean; bones?: Surface['bones']; nv?: number; blunt?: number; shade?: number; wave?: number; line?: number; kind?: number }): void {
+  /** One lock of hair: flat and round, as wide as `w` heads, to a point. A wide one ends in two, one longer than the other. Its places are `hairAt`s, or `loose` ones anywhere. */
+  lock(o: { at: readonly V[]; w: number; thick?: number; rect: Rect; loose?: boolean; bones?: Surface['bones']; nv?: number; blunt?: number; shade?: number; wave?: number; line?: number; kind?: number; fork?: boolean }): void {
     const { head } = this.b;
+    if ((o.fork ?? (!o.loose && o.w > 0.17 && !o.shade)) && this.less === 1) {
+      const k = (this.forks = -this.forks);
+      const n = o.at.length;
+      const [[a, y, r], [a0, y0, r0]] = [o.at[n - 1], o.at[n - 2]];
+      const mid: V = [lerp(a0, a, 0.25) + k * 3, lerp(y0, y, 0.25), lerp(r0, r, 0.25) - 0.03];
+      const far = abs(y0 - y);
+      this.lock({ ...o, fork: false, at: [mid, [a + k * 5, lerp(y0, y, 0.72), r + 0.018], [a + k * 13 * clamp(far * 3, 0.5, 1), y + far * 0.05 - 0.02, r + 0.035]], w: o.w * 0.46, nv: 5, line: 0.85 });
+    }
     // Round the skull in an arc, not in straight lines from place to place.
     const arc = (y: number) => (y > 0.6 ? 0.6 + 0.42 * Math.asin(min(1, (y - 0.6) / 0.44)) : y);
     const flat = (n: number) => (n > 0.6 ? 0.6 + 0.44 * sin(min(PI / 2, (n - 0.6) / 0.42)) : n);
@@ -216,11 +246,11 @@ export class Figure {
         const from = unit(sub(p, [middle[0], min(p[1], middle[1]), middle[2]]));
         const side = unit(cross(way, from));
         const up = cross(side, way);
-        const k = lerp(0.62, 1, smooth(0, 0.3, v)) * max(0, 1 - v ** 2.6) ** (o.blunt ?? 0.62);
+        const k = lerp(0.62, 1, smooth(0, 0.3, v)) * max(0, 1 - v ** 2) ** (o.blunt ?? 0.8);
         const a = u * TAU;
         return add(add(p, side, cos(a) * full * k + (o.wave ?? 0) * head * sin(v * 7) * v), up, (sin(a) > 0 ? sin(a) : sin(a) * 0.45) * t * k);
       },
-      bones: o.bones ?? this.only('head'), soft: this.hairSoft, shade: o.shade ?? 0,
+      bones: o.bones ?? this.hairBones, soft: this.hairSoft, shade: o.shade ?? 0,
       line: (_p, _u, v) => (o.line ?? 1) * smooth(0.12, 0.4, v) * (1 - 0.5 * smooth(0.8, 1, v)),
     });
   }
@@ -261,6 +291,14 @@ export class Figure {
       this.s.tube({ path: [at(-0.7, 0.75, -0.1), at(-0.15, 0.78, 0.25), at(0.35, 0.1, 0.42), at(0.8, -0.55, 0.05)], r: (t) => [r * 0.62 * lerp(0.9, 0.7, t), r * 0.56], side, nu: 7, nv: 6, caps: [0.35, 0.4], rect: o.rects[i % o.rects.length], uv: (u, t) => [u, 0.15 + t * 0.6], bones: o.bones, kind: KIND.fur, line: 0.75, soft: (_p, _u, _v, m) => m });
     }
   }
+
+  /** Thin hairs that stand off the rest, each from a place (round, up). */
+  strays(from: readonly (readonly [number, number])[], rect: Rect): void {
+    if (this.less < 1) return;
+    from.forEach(([az, y], i) => { const k = i % 2 ? 1 : -1; this.lock({ at: [[az, y + 0.1, 0.1], [az + k * 5, y - 0.03, 0.155], [az + k * (16 + (i % 3) * 5), y - 0.16 - (i % 3) * 0.03, 0.2 + (i % 3) * 0.03]], w: 0.075 + (i % 3) * 0.02, rect, nv: 5, line: 0.8 }); });
+  }
+  /** A plait of two that hangs from the head. */
+  braidBones = (s: Side) => (p: V): Weights => { const t = smooth(0.01, -0.05, p[1] - this.pivots[`braid${s}`][1]); return [['head', 1 - t], [`braid${s}`, t]]; };
 
   /** A cat's ear: fur behind, a hollow in front, and long hairs in it. */
   ear(side: Side, o: { rect: Rect; tall?: number; wide?: number; tilt?: number; ahead?: number }): void {
@@ -331,9 +369,9 @@ export class Figure {
     this.s.tube({ ...common, path: [at(-0.16, 0, 0), at(0.02, 0, 0), at(0.28, 0.01, 0), at(0.56, 0, 0.03)], nu: 12, nv: 9, caps: [0, 0.14], r: (v) => [long * pw(v), long * pt(v)], bones: this.only(`hand${s}`) });
     for (const [i, [w, l]] of ([[0.158, 0.4], [0.055, 0.45], [-0.05, 0.42], [-0.15, 0.33]] as const).entries()) {
       const curl = 0.16 + i * 0.035;
-      this.s.tube({ ...common, path: [at(0.44, w * 0.92, 0.01), at(0.53 + l * 0.28, w * 1.04, 0.025), at(0.53 + l * 0.66, w, 0.03 + curl * 0.42), at(0.53 + l * 0.93, w * 0.94, 0.03 + curl)], nu: 6, nv: 7, caps: [0.1, 0.22], r: (v) => [long * lerp(0.056, 0.04, v), long * lerp(0.056, 0.038, v)], bones: this.only(`grip${s}`), soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
+      this.s.tube({ ...common, path: [at(0.44, w * 0.92, 0.01), at(0.53 + l * 0.28, w * 1.04, 0.025), at(0.53 + l * 0.66, w, 0.03 + curl * 0.42), at(0.53 + l * 0.93, w * 0.94, 0.03 + curl)], nu: 6, nv: 7, caps: [0.1, 0.22], r: (v) => [long * lerp(0.056, 0.04, v), long * lerp(0.056, 0.038, v)], bones: (_p, _u, v) => { const t = smooth(0.38, 0.62, v); return [[`grip${s}`, 1 - t], [`tip${s}`, t]]; }, soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
     }
-    this.s.tube({ ...common, path: [at(0.06, 0.07, 0.02), at(0.24, 0.235, 0.06), at(0.43, 0.3, 0.1), at(0.6, 0.285, 0.15)], nu: 8, nv: 8, caps: [0.1, 0.2], r: (v) => [long * lerp(0.085, 0.045, v), long * lerp(0.075, 0.042, v)], bones: this.only(`hand${s}`), soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
+    this.s.tube({ ...common, path: [at(0.06, 0.07, 0.02), at(0.24, 0.235, 0.06), at(0.43, 0.3, 0.1), at(0.6, 0.285, 0.15)], nu: 8, nv: 8, caps: [0.1, 0.2], r: (v) => [long * lerp(0.085, 0.045, v), long * lerp(0.075, 0.042, v)], bones: (_p, _u, v) => { const t = smooth(0.15, 0.45, v); return [[`hand${s}`, 1 - t], [`thumb${s}`, t]]; }, soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
   }
 
   // ---------- clothes ----------

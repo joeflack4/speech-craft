@@ -20,7 +20,7 @@ export interface Manner {
   /** How high the tail is held. */
   tail: number;
 }
-export interface Person { build: Build; manner: Manner; features: art.Features; eyes: readonly [number, number, number, number]; sizes: readonly [number, number, number, number]; draw: (f: Figure) => void; page: readonly [number, number] }
+export interface Person { build: Build; manner: Manner; features: art.Features; eyes: readonly [number, number, number, number]; sizes: readonly [number, number, number, number]; /** Half the size of an iris, when it isn't that of the eye. */ iris?: number; draw: (f: Figure) => void; page: readonly [number, number] }
 
 const both = (f: (s: 'L' | 'R', k: number) => void) => { f('L', -1); f('R', 1); };
 
@@ -29,7 +29,7 @@ const both = (f: (s: 'L' | 'R', k: number) => void) => { f('L', -1); f('R', 1); 
 const woman: Person = {
   page: [2048, 2048],
   build: {
-    height: 1.7, head: 0.258, chin: 1.428, neck: 1.378, shoulder: [0.138, 1.318], arm: [0.258, 0.228, 0.158], waist: 1.085, hip: [0.074, 0.9], knee: 0.49, ankle: 0.07, foot: 0.215, neckThick: 0.034,
+    drop: 0.52, flare: 0.1, height: 1.7, head: 0.258, chin: 1.428, neck: 1.378, shoulder: [0.138, 1.318], arm: [0.258, 0.228, 0.158], waist: 1.085, hip: [0.074, 0.9], knee: 0.49, ankle: 0.07, foot: 0.215, neckThick: 0.034,
     trunk: [[0.8, 0.138, 0.095, 0.1], [0.9, 0.15, 0.1, 0.108], [1, 0.13, 0.092, 0.092], [1.085, 0.11, 0.083, 0.076], [1.16, 0.118, 0.096, 0.078], [1.23, 0.135, 0.108, 0.085], [1.285, 0.142, 0.1, 0.086], [1.325, 0.136, 0.082, 0.078], [1.352, 0.108, 0.066, 0.066], [1.372, 0.07, 0.054, 0.056], [1.39, 0.048, 0.046, 0.05]],
     tail: [[0, 0.96, 0.09], [0.02, 0.9, 0.2], [0.05, 0.76, 0.3], [0.1, 0.6, 0.37], [0.17, 0.5, 0.42], [0.25, 0.52, 0.46], [0.29, 0.63, 0.48], [0.25, 0.73, 0.5]], tailThick: 0.039,
   },
@@ -66,9 +66,10 @@ const woman: Person = {
     for (let i = 0; i < 13; i++) {
       const az = 80 + i * 17 + (i % 3) * 3;
       const r = 0.085 + 0.03 * ((i * 7) % 3) * 0.5;
-      f.lock({ at: [[lerp(az, 16, 0.15), 1.03, 0.04], [az, 0.84, r + 0.02], [lerp(az, 172, 0.22), 0.5, r + 0.01], [lerp(az, 172, 0.66), 0.18, 0.06], [lerp(az, 172, 0.93), -0.05 - (i % 3) * 0.03, 0.03]], w: 0.27, thick: 0.3, rect: lock[i % 3], nv: 14, blunt: 0.5 });
+      f.lock({ at: [[lerp(az, 16, 0.15), 1.03, 0.04], [az, 0.84, r + 0.02], [lerp(az, 172, 0.22), 0.5, r + 0.01], [lerp(az, 172, 0.66), 0.18, 0.06], [lerp(az, 172, 0.93), -0.05 - (i % 3) * 0.03, 0.03]], w: 0.27, thick: 0.3, rect: lock[i % 3], nv: 12, blunt: 0.5 });
     }
-    for (const [i, [at, w]] of fringe.entries()) f.lock({ at, w, rect: lock[i % 3], nv: at.length > 4 ? 18 : 12, wave: at.length > 4 ? 0.014 : 0 });
+    for (const [i, [at, w]] of fringe.entries()) f.lock({ at, w, rect: lock[i % 3], nv: at.length > 4 ? 15 : 10, wave: at.length > 4 ? 0.014 : 0 });
+    f.strays([[-112, 0.72], [118, 0.6], [150, 0.34], [-146, 0.3], [-88, 0.44], [84, 0.5]], lock[2]);
     // A few hairs that will not lie down.
     for (const at of [[[20, 1.02, 0.05], [34, 1.0, 0.13], [58, 0.9, 0.17]], [[150, 0.9, 0.1], [140, 0.6, 0.15], [128, 0.36, 0.17]], [[-110, 0.5, 0.1], [-122, 0.2, 0.13], [-126, -0.06, 0.13]], [[100, 0.4, 0.1], [112, 0.12, 0.1], [108, -0.12, 0.1]]] as V[][]) f.lock({ at, w: 0.05, rect: lock[1], nv: 8, line: 0.7 });
     both((s) => f.ear(s, { rect: ear }));
@@ -83,9 +84,9 @@ const woman: Person = {
 
     // The dress: a linen bodice and a long overskirt, with a river-blue skirt under it to the ankle.
     f.trunk({ rect: f.piece('bodice', 420, 200, art.linen(c.linen, { folds: 12 })), top: 1.386, low: 1.07, out: 0.004 });
-    f.cord(Array.from({ length: 13 }, (_, i): V => { const a = (i / 12 - 0.5) * 2 * PI; return f.round(a, 1.379 - 0.012 * cos(a), 0.006); }), [0.007, 0.009], f.piece('neckline', 128, 24, art.plain(c.river)), f.trunkBones, { nv: 30 });
-    f.skirt({ rect: f.piece('under', 760, 200, art.linen(c.river, { folds: 26, low: '#7d9fa9' })), top: 0.62, low: 0.095, out: -0.012, flare: (v) => 0.06 + 0.07 * v, folds: 11, deep: 0.02, nu: 44, nv: 6 });
-    f.skirt({ rect: f.piece('over', 900, 480, art.linen(c.linen, { folds: 30, low: '#efe2c6', hem: art.leaves(c.sage, c.vest, 40), gather: true })), top: 1.085, low: 0.27, out: 0.004, flare: (v) => 0.012 * smooth(0, 0.15, v) + 0.125 * v ** 1.1, folds: 11, deep: 0.027, wave: 0.014, nu: 46, nv: 11 });
+    f.cord(Array.from({ length: 13 }, (_, i): V => { const a = (i / 12 - 0.5) * 2 * PI; return f.round(a, 1.379 - 0.012 * cos(a), 0.006); }), [0.007, 0.009], f.piece('neckline', 128, 24, art.plain(c.river)), f.trunkBones, { nv: 20 });
+    f.skirt({ rect: f.piece('under', 760, 200, art.linen(c.river, { folds: 26, low: '#7d9fa9' })), top: 0.57, low: 0.095, out: -0.03, flare: (v) => 0.052 + 0.078 * v, folds: 11, deep: 0.02, nu: 40, nv: 6 });
+    f.skirt({ rect: f.piece('over', 900, 480, art.linen(c.linen, { folds: 30, low: '#efe2c6', hem: art.leaves(c.sage, c.vest, 40), gather: true })), top: 1.085, low: 0.27, out: 0.004, flare: (v) => 0.012 * smooth(0, 0.15, v) + 0.125 * v ** 1.1, folds: 11, deep: 0.027, wave: 0.014, nu: 42, nv: 10 });
     both((s) => {
       f.sleeve(s, { rect: f.piece('arm', 90, 200, art.bare(c.skin, c.blush)), kind: 0.5, from: 0.2, r: run([0, 0.033], [0.5, 0.031], [1, 0.0215]), folds: 0, nv: 10 });
       f.sleeve(s, { rect: f.piece('sleeve', 240, 320, art.linen(c.linen, { folds: 9, gather: true })), to: 0.84, r: run([0, 0.05], [0.15, 0.053], [0.5, 0.05], [0.8, 0.064], [0.93, 0.054], [1, 0.033]), folds: 0.06 });
@@ -112,7 +113,7 @@ const woman: Person = {
     const knot = f.round(0.62, 1.078, 0.03);
     f.ball(knot, [0.026, 0.024, 0.018], f.piece('knot', 64, 64, art.woven(c.sage, c.cream, c.vest)), 'waist', { turn: 0.3 });
     const end = f.piece('sashend', 72, 420, art.woven(c.sage, c.cream, c.vest, false, 0.13));
-    f.panel({ rect: end, from: 0.5, to: 0.72, top: 1.07, low: 0.66, out: 0.034, flare: 0.075, folds: 1.2, deep: 0.01, nu: 4, nv: 14 });
+    f.panel({ rect: end, from: 0.5, to: 0.72, top: 1.07, low: 0.66, out: 0.034, flare: 0.075, folds: 1.2, deep: 0.01, nu: 4, nv: 11 });
     f.panel({ rect: end, from: 0.7, to: 0.9, top: 1.07, low: 0.74, out: 0.036, flare: 0.075, folds: 1, deep: 0.008, nu: 4, nv: 12 });
 
     // What tells her from anybody else: the night watch's small lantern, at her right hip.
@@ -126,7 +127,7 @@ const woman: Person = {
 
     // And a reed hat on her back, by its cord.
     f.reedHat(f.piece('reed', 420, 180, art.reed(c.straw, c.vest)), { r: 0.17, at: [0.02, 1.235, 0.128], tip: 0.16, deep: 0.075 });
-    f.cord([[0.1, 1.3, 0.13], [0.085, 1.372, 0.045], [0.052, 1.36, -0.05], [0, 1.325, -0.088], [-0.052, 1.36, -0.05], [-0.085, 1.372, 0.045], [-0.1, 1.3, 0.13]], 0.0032, cordy, f.trunkBones, { nv: 24 });
+    f.cord([[0.1, 1.3, 0.13], [0.085, 1.372, 0.045], [0.052, 1.36, -0.05], [0, 1.325, -0.088], [-0.052, 1.36, -0.05], [-0.085, 1.372, 0.045], [-0.1, 1.3, 0.13]], 0.0032, cordy, f.trunkBones, { nv: 16 });
   },
 };
 
@@ -137,40 +138,42 @@ const ring = (at: V, rx: number, ry: number, tip: number, wave = 0): V[] => Arra
 const man: Person = {
   page: [2048, 2048],
   build: {
-    height: 1.82, head: 0.266, chin: 1.535, neck: 1.475, shoulder: [0.166, 1.402], arm: [0.28, 0.25, 0.18], waist: 1.13, hip: [0.084, 0.955], knee: 0.52, ankle: 0.078, foot: 0.25, neckThick: 0.046, cheek: 1.02, jaw: 1.16,
+    drop: 0.62, flare: 0.16, height: 1.82, head: 0.276, chin: 1.522, neck: 1.475, shoulder: [0.166, 1.402], arm: [0.28, 0.25, 0.18], waist: 1.13, hip: [0.084, 0.955], knee: 0.52, ankle: 0.078, foot: 0.25, neckThick: 0.046, cheek: 0.97, jaw: 1.32, nose: 1.5,
     trunk: [[0.85, 0.14, 0.1, 0.1], [0.955, 0.15, 0.105, 0.11], [1.05, 0.142, 0.1, 0.1], [1.13, 0.138, 0.098, 0.092], [1.22, 0.152, 0.11, 0.1], [1.31, 0.172, 0.122, 0.108], [1.37, 0.18, 0.114, 0.106], [1.415, 0.172, 0.094, 0.096], [1.445, 0.13, 0.074, 0.08], [1.468, 0.084, 0.062, 0.066], [1.49, 0.06, 0.054, 0.06]],
     tail: [[0, 1.0, 0.1], [-0.02, 0.93, 0.22], [-0.05, 0.78, 0.31], [-0.1, 0.6, 0.36], [-0.17, 0.44, 0.38], [-0.27, 0.36, 0.4], [-0.38, 0.4, 0.4], [-0.43, 0.51, 0.4]], tailThick: 0.044,
   },
   manner: { pace: 0.85, lively: 0.8, weight: -0.9, arms: [[-0.25, 0.55, 1.1, 1.0], [0.06, 0.2, 0.28, 0.1]], head: [-0.07, 0.04], stride: 1, tail: 0 },
-  eyes: [0.162, 0.372, 0.485, 0.105], sizes: [0.126, 0.097, 0.1, 0.08],
-  features: { iris: ['#35553f', '#6f9a5c', '#c6d77e'], lash: '#33282c', brow: '#3d2f30', lip: '#8a4338', brows: 1.5, up: 0.06 },
+  eyes: [0.148, 0.415, 0.482, 0.122], sizes: [0.106, 0.1, 0.112, 0.085], iris: 0.088,
+  features: { iris: ['#35553f', '#6f9a5c', '#c6d77e'], lash: '#33282c', brow: '#3d2f30', lip: '#8a4338', brows: 3.2, up: 0.02, lid: 0.4, nose: true },
   draw(f) {
     const c = { skin: '#dfa87f', blush: '#c96f55', root: '#3b2f33', mid: '#5f4a45', tip: '#9a7458', linen: '#ece5d2', coat: '#7d9a80', thread: '#435c4c', cream: '#f0e3c0', rust: '#c06a48', hose: '#8b7468', boot: '#7d5c48', gold: '#dba646', rope: '#d8be8a' };
     const bare = f.piece('bare', 128, 160, art.bare(c.skin, c.blush));
     const lock = [0, 1, 2].map((i) => f.piece(`lock${i}`, 96, 320, art.hair(c.root, c.mid, c.tip, { strands: 4 + i })));
-    f.head(f.piece('skin', 620, 300, (b) => { art.face(c.skin, c.blush, { brow: 0.66 })(b); const at = (az: number, y: number): readonly [number, number] => [b.w * (0.5 + az / 360), b.h * (1 - y)];
+    f.head(f.piece('skin', 620, 300, (b) => { art.face(c.skin, c.blush, { brow: 0.78 })(b); const at = (az: number, y: number): readonly [number, number] => [b.w * (0.5 + az / 360), b.h * (1 - y)];
       // A few days without a razor.
-      for (const az of [-26, -13, 0, 13, 26]) b.cloud(...at(az, 0.02 + Math.abs(az) * 0.0022), b.w * 0.05, c.root, 0.2, 0.7);
-      for (let i = 0; i < 34; i++) { const az = -32 + (i / 33) * 64 + (b.any() - 0.5) * 3; const y = 0.012 + abs(az) * 0.0024 + b.any() * 0.045; b.line([at(az, y), at(az * 1.03, y - 0.022)], 1.5, c.root, 0.42); } }));
+      for (let az = -72; az <= 72; az += 9) b.cloud(...at(az, 0.02 + abs(az) * 0.0026), b.w * (0.05 - abs(az) * 0.0001), c.root, 0.2, 0.75);
+      for (const az of [-9, 0, 9]) b.cloud(...at(az, 0.165), b.w * 0.022, c.root, 0.16, 0.6);
+      for (let i = 0; i < 64; i++) { const az = -66 + (i / 63) * 132 + (b.any() - 0.5) * 3; const y = 0.012 + abs(az) * 0.0027 + b.any() * 0.045; b.line([at(az, y), at(az * 1.03, y - 0.022)], 1.5, c.root, 0.42); } }));
     f.neckPart(bare);
     f.cap(f.piece('scalp', 320, 160, art.scalp(c.root, c.mid)), { brow: 0.8, nape: 0.24 });
     // Thick, short and pushed back, but it falls forward again.
     const front: [V[], number][] = [
-      [[[-16, 1.0, 0.05], [-14, 0.96, 0.15], [-20, 0.82, 0.18], [-36, 0.64, 0.12]], 0.2],
+      [[[-16, 1.0, 0.05], [-14, 0.96, 0.15], [-22, 0.84, 0.19], [-42, 0.68, 0.16]], 0.19],
       [[[-16, 1.0, 0.05], [-28, 0.95, 0.15], [-50, 0.8, 0.17], [-70, 0.56, 0.12]], 0.19],
-      [[[-66, 0.62, 0.05], [-74, 0.46, 0.07], [-80, 0.28, 0.06], [-82, 0.16, 0.03]], 0.15],
-      [[[66, 0.62, 0.05], [74, 0.46, 0.07], [80, 0.28, 0.06], [82, 0.16, 0.03]], 0.15],
-      [[[-14, 1.0, 0.05], [-2, 0.97, 0.16], [4, 0.82, 0.17], [-4, 0.62, 0.1]], 0.17],
-      [[[-12, 1.0, 0.05], [14, 0.96, 0.15], [28, 0.82, 0.17], [36, 0.62, 0.12]], 0.2],
+      [[[-66, 0.62, 0.05], [-74, 0.46, 0.07], [-84, 0.34, 0.05], [-88, 0.26, 0.03]], 0.13],
+      [[[66, 0.62, 0.05], [74, 0.46, 0.07], [84, 0.34, 0.05], [88, 0.26, 0.03]], 0.13],
+      [[[-14, 1.0, 0.05], [-2, 0.97, 0.16], [5, 0.85, 0.18], [0, 0.7, 0.13]], 0.15],
+      [[[-12, 1.0, 0.05], [14, 0.96, 0.15], [30, 0.84, 0.18], [44, 0.67, 0.16]], 0.19],
       [[[-12, 1.0, 0.05], [30, 0.95, 0.15], [56, 0.8, 0.17], [72, 0.56, 0.12]], 0.19],
       [[[-14, 1.01, 0.08], [-8, 0.95, 0.18], [-2, 0.8, 0.19], [-16, 0.66, 0.13]], 0.07],
-      [[[-14, 1.02, 0.06], [-44, 0.93, 0.13], [-78, 0.7, 0.13], [-92, 0.44, 0.11], [-96, 0.22, 0.1]], 0.24],
-      [[[-12, 1.02, 0.06], [46, 0.93, 0.13], [78, 0.7, 0.13], [92, 0.44, 0.11], [96, 0.2, 0.1]], 0.24],
+      [[[-14, 1.02, 0.06], [-44, 0.93, 0.13], [-78, 0.7, 0.13], [-98, 0.46, 0.11], [-108, 0.24, 0.12]], 0.22],
+      [[[-12, 1.02, 0.06], [46, 0.93, 0.13], [78, 0.7, 0.13], [98, 0.46, 0.11], [108, 0.22, 0.12]], 0.22],
     ];
-    for (let i = 0; i < 9; i++) { const az = 92 + i * 22; f.lock({ at: [[az * 0.9, 0.62, 0.05], [az, 0.4, 0.08], [az + 4, 0.22, 0.06], [az + (i % 2 ? 14 : -12), 0.08 - (i % 3) * 0.04, 0.1]], w: 0.24, thick: 0.22, rect: lock[i % 3], nv: 9, blunt: 0.5 }); }
+    for (let i = 0; i < 11; i++) { const az = 90 + i * 18; const k = i % 2 ? 1 : -1; f.lock({ at: [[az * 0.95, 0.66, 0.05], [az, 0.42, 0.085], [az + k * 3, 0.22 + (i % 3) * 0.03, 0.05], [az + k * (14 + (i % 3) * 5), 0.1 - (i % 4) * 0.045, 0.1 + (i % 3) * 0.035]], w: i % 3 ? 0.2 : 0.25, thick: 0.24, rect: lock[i % 3], nv: 8 }); }
     // The upper half is tied up behind.
-    for (let i = 0; i < 9; i++) { const az = 84 + i * 24; f.lock({ at: [[lerp(az, 0, 0.1), 1.02, 0.05], [az, 0.88, 0.12], [lerp(az, 180, 0.4), 0.72, 0.11], [180, 0.6, 0.1]], w: 0.27, rect: lock[i % 3], nv: 10, blunt: 0.35 }); }
-    for (const k of [-1, 1]) f.lock({ at: [[k * 78, 0.84, 0.04], [k * 88, 0.6, 0.06], [k * 92, 0.4, 0.05], [k * 90, 0.2, 0.04]], w: 0.34, rect: lock[1], nv: 7 });
+    for (let i = 0; i < 9; i++) { const az = 84 + i * 24; f.lock({ at: [[lerp(az, 0, 0.1), 1.02, 0.05], [az, 0.88, 0.12], [lerp(az, 180, 0.4), 0.72, 0.11], [180, 0.6, 0.1]], w: 0.25, rect: lock[i % 3], nv: 9, blunt: 0.35, fork: false }); }
+    f.strays([[-100, 0.7], [104, 0.62], [132, 0.44], [-128, 0.4], [-60, 0.86], [156, 0.5], [-160, 0.36]], lock[1]);
+    for (const k of [-1, 1]) f.lock({ at: [[k * 78, 0.84, 0.04], [k * 88, 0.6, 0.06], [k * 96, 0.42, 0.05], [k * 102, 0.24, 0.05]], w: 0.3, rect: lock[1], nv: 7 });
     for (const [i, [at, w]] of front.entries()) f.lock({ at, w, rect: lock[i % 3], nv: 12, wave: at.length > 4 ? 0.02 : 0 });
     f.ball(f.onHead([0, 0.62, 0.55]), [0.034, 0.036, 0.034], lock[0], 'head', { kind: 0.85 });
     for (let i = 0; i < 5; i++) { const k = i - 2; f.lock({ loose: true, at: [f.onHead([0, 0.63, 0.54]), f.onHead([k * 0.05, 0.62 + abs(k) * 0.03, 0.68]), f.onHead([k * 0.12, 0.44 + (i % 2) * 0.1, 0.74])], w: 0.12, rect: lock[i % 3], nv: 6, line: 0.8 }); }
@@ -213,15 +216,15 @@ const man: Person = {
       });
       f.cord(over, 0.0085, rope, f.trunkBones, { nv: 40, line: 0.9 });
     }
-    f.cord(ring(f.round(-1.3, 1.02, 0.07), 0.045, 0.075, 1.35), 0.008, rope, f.only('hem6'), { nv: 24, line: 0.9 });
-    f.cord(ring(f.round(-1.32, 1.01, 0.085), 0.048, 0.085, 1.3), 0.008, rope, f.only('hem6'), { nv: 24, line: 0.9 });
+    f.cord(ring(f.round(-1.3, 1.02, 0.07), 0.045, 0.075, 1.35), 0.008, rope, f.only('hips'), { nv: 24, line: 0.9 });
+    f.cord(ring(f.round(-1.32, 1.01, 0.085), 0.048, 0.085, 1.3), 0.008, rope, f.only('hips'), { nv: 24, line: 0.9 });
   },
 };
 
 // ---------- the children ----------
 
 const child = (more: Partial<Build>): Build => ({
-  height: 1.3, head: 0.258, chin: 1.032, neck: 0.99, shoulder: [0.1, 0.942], arm: [0.182, 0.16, 0.12], waist: 0.765, hip: [0.056, 0.625], knee: 0.34, ankle: 0.055, foot: 0.165, neckThick: 0.03, cheek: 1.05, jaw: 1.1,
+  drop: 0.47, flare: 0.13, height: 1.3, head: 0.258, chin: 1.032, neck: 0.99, shoulder: [0.1, 0.942], arm: [0.182, 0.16, 0.12], waist: 0.765, hip: [0.056, 0.625], knee: 0.34, ankle: 0.055, foot: 0.165, neckThick: 0.03, cheek: 1.05, jaw: 1.1,
   trunk: [[0.55, 0.1, 0.078, 0.08], [0.625, 0.105, 0.082, 0.082], [0.7, 0.1, 0.082, 0.074], [0.765, 0.096, 0.08, 0.07], [0.85, 0.102, 0.08, 0.07], [0.915, 0.106, 0.074, 0.068], [0.945, 0.1, 0.064, 0.062], [0.966, 0.078, 0.052, 0.054], [0.982, 0.052, 0.044, 0.046], [0.998, 0.038, 0.038, 0.042]],
   tail: [[0, 0.67, 0.075], [0.01, 0.62, 0.16], [0.03, 0.52, 0.24], [0.07, 0.42, 0.29], [0.13, 0.38, 0.32], [0.2, 0.43, 0.33], [0.22, 0.54, 0.33], [0.17, 0.62, 0.34]], tailThick: 0.033, ...more,
 });
@@ -250,6 +253,7 @@ const girl: Person = {
       [[[0, 1.02, 0.05], [-42, 0.92, 0.13], [-72, 0.68, 0.14], [-82, 0.36, 0.14], [-70, 0.1, 0.12]], 0.2],
       [[[2, 1.02, 0.05], [44, 0.92, 0.13], [74, 0.68, 0.14], [82, 0.36, 0.14], [72, 0.08, 0.12]], 0.2],
     ];
+    f.strays([[-104, 0.66], [108, 0.58], [176, 0.4], [-152, 0.56], [140, 0.5]], lock[2]);
     // Parted down the back into two plaits.
     for (let i = 0; i < 12; i++) { const k = i < 6 ? 1 : -1; const az = k * (86 + (i % 6) * 18); f.lock({ at: [[az * 0.95, 1.02, 0.05], [az, 0.84, 0.12], [lerp(az, k * 104, 0.4), 0.5, 0.11 + (i % 6) * 0.008], [k * 102, 0.19, 0.1 + (i % 6) * 0.008]], w: 0.27, rect: lock[i % 3], nv: 11, blunt: 0.4 }); }
     for (let i = 0; i < 5; i++) f.lock({ at: [[116 + i * 32, 0.72, 0.035], [118 + i * 31, 0.3, 0.06], [122 + i * 29, 0.0 - (i % 2) * 0.04, 0.03]], w: 0.3, rect: lock[i % 3], nv: 7, shade: -0.4 });
@@ -259,12 +263,12 @@ const girl: Person = {
       f.ear(s, { rect: f.piece('ear', 200, 150, art.ear(c.dark, '#4f3836', '#f0b5a6')), tall: 0.5, wide: 0.2, tilt: 0.4 });
       const from = f.hairAt(-k * 102, 0.2, 0.12);
       const path: V[] = [from, [from[0] + k * 0.012, from[1] - 0.04, from[2] - 0.014], [from[0] + k * 0.02, from[1] - 0.085, from[2] - 0.032], [from[0] + k * 0.03, from[1] - 0.122, from[2] - 0.045]];
-      f.plait(path, { r: run([0, 0.027], [0.6, 0.026], [1, 0.016]), turns: 4, rects: [lock[1], lock[2]], bones: f.only('head') });
+      f.plait(path, { r: run([0, 0.027], [0.6, 0.026], [1, 0.016]), turns: 4, rects: [lock[1], lock[2]], bones: f.braidBones(s) });
       const e = path[3];
       const bow = f.piece('bow', 64, 64, art.plain(c.berry));
-      f.ball(e, [0.016, 0.012, 0.016], bow, 'head');
-      for (const d of [-1, 1]) f.ball([e[0] + d * 0.024, e[1] + 0.006, e[2] - 0.01], [0.022, 0.013, 0.008], bow, 'head', { turn: d * 0.45 });
-      for (let i = 0; i < 4; i++) f.lock({ loose: true, at: [[e[0], e[1], e[2]], [e[0] + (i - 1.5) * 0.014, e[1] - 0.022, e[2] - 0.008], [e[0] + (i - 1.5) * 0.024 + k * 0.01, e[1] - 0.05 - (i % 2) * 0.012, e[2] - 0.012]], w: 0.09, rect: lock[i % 3], nv: 5, line: 0.8 });
+      f.ball(e, [0.016, 0.012, 0.016], bow, `braid${s}`);
+      for (const d of [-1, 1]) f.ball([e[0] + d * 0.024, e[1] + 0.006, e[2] - 0.01], [0.022, 0.013, 0.008], bow, `braid${s}`, { turn: d * 0.45 });
+      for (let i = 0; i < 4; i++) f.lock({ loose: true, at: [[e[0], e[1], e[2]], [e[0] + (i - 1.5) * 0.014, e[1] - 0.022, e[2] - 0.008], [e[0] + (i - 1.5) * 0.024 + k * 0.01, e[1] - 0.05 - (i % 2) * 0.012, e[2] - 0.012]], w: 0.09, rect: lock[i % 3], nv: 5, line: 0.8, bones: f.only(`braid${s}`) });
     });
     f.tail(f.piece('fur', 120, 560, art.fur(c.mid, { tip: c.dark, from: 0.66 })), { tip: f.piece('tailtip', 64, 128, art.hair(c.dark, c.dark, '#8a6a5e', { strands: 4 })) });
 
@@ -307,7 +311,7 @@ const girl: Person = {
 
 const boy: Person = {
   page: [2048, 2048],
-  build: child({ height: 1.33, chin: 1.056, neck: 1.014, shoulder: [0.108, 0.962], waist: 0.78, hip: [0.058, 0.64], knee: 0.35, foot: 0.175, arm: [0.188, 0.165, 0.126], jaw: 1.16,
+  build: child({ drop: 0.6, flare: 0.08, height: 1.33, chin: 1.056, neck: 1.014, shoulder: [0.108, 0.962], waist: 0.78, hip: [0.058, 0.64], knee: 0.35, foot: 0.175, arm: [0.188, 0.165, 0.126], jaw: 1.16,
     trunk: [[0.56, 0.1, 0.08, 0.082], [0.64, 0.104, 0.082, 0.082], [0.715, 0.102, 0.082, 0.074], [0.78, 0.1, 0.081, 0.071], [0.87, 0.109, 0.082, 0.073], [0.935, 0.113, 0.076, 0.071], [0.967, 0.106, 0.066, 0.064], [0.989, 0.082, 0.053, 0.056], [1.006, 0.054, 0.045, 0.048], [1.022, 0.039, 0.039, 0.043]],
     tail: [[0, 0.68, 0.075], [-0.01, 0.66, 0.17], [-0.04, 0.68, 0.26], [-0.08, 0.77, 0.31], [-0.12, 0.88, 0.32], [-0.17, 0.97, 0.31], [-0.24, 0.99, 0.3], [-0.28, 0.93, 0.29]] }),
   manner: { pace: 1.3, lively: 1.5, weight: 1, arms: [[0.14, 0.3, 0.4, 0.05], [-0.3, 0.68, 1.2, 1.15]], head: [-0.08, -0.09], stride: 1, tail: 0.3 },
@@ -321,7 +325,8 @@ const boy: Person = {
     f.neckPart(bare);
     f.cap(f.piece('scalp', 320, 160, art.scalp(c.root, c.mid)), { brow: 0.78, nape: 0.22 });
     // Short, thick and every way at once.
-    for (let i = 0; i < 16; i++) { const az = 74 + (i % 8) * 30; const up = i < 8; f.lock({ at: up ? [[az, 0.96, 0.05], [az + 3, 0.84, 0.13], [az + 8, 0.64, 0.16], [az + (i % 2 ? 24 : -8), 0.44 - (i % 3) * 0.05, 0.29]] : [[az + 12, 0.6, 0.04], [az + 14, 0.44, 0.1], [az + 14, 0.28, 0.1], [az + (i % 2 ? 28 : 0), 0.14 - (i % 3) * 0.05, 0.19]], w: 0.3, thick: 0.2, rect: lock[i % 3], nv: 9, blunt: 0.95 }); }
+    for (let i = 0; i < 16; i++) { const az = 74 + (i % 8) * 30; const up = i < 8; f.lock({ at: up ? [[az, 0.96, 0.05], [az + 3, 0.84, 0.13], [az + 8, 0.64, 0.16], [az + (i % 2 ? 24 : -8), 0.44 - (i % 3) * 0.05, 0.29]] : [[az + 12, 0.6, 0.04], [az + 14, 0.44, 0.1], [az + 14, 0.28, 0.1], [az + (i % 2 ? 28 : 0), 0.14 - (i % 3) * 0.05, 0.19]], w: 0.25, thick: 0.22, rect: lock[i % 3], nv: 8 }); }
+    f.strays([[-96, 0.8], [110, 0.74], [140, 0.5], [-134, 0.46], [172, 0.66], [-166, 0.3], [88, 0.4]], lock[2]);
     const front: [V[], number][] = [
       [[[10, 1.0, 0.05], [-4, 0.96, 0.14], [-16, 0.78, 0.15], [-26, 0.5, 0.1]], 0.2],
       [[[10, 1.0, 0.05], [-16, 0.95, 0.14], [-38, 0.76, 0.15], [-54, 0.46, 0.13]], 0.21],
@@ -336,7 +341,7 @@ const boy: Person = {
       [[[30, 1.0, 0.04], [20, 1.02, 0.14], [-4, 1.02, 0.25]], 0.1], [[[170, 1.0, 0.04], [150, 1.0, 0.16], [120, 0.98, 0.28]], 0.1],
     ];
     for (const k of [-1, 1]) f.lock({ at: [[k * 78, 0.84, 0.04], [k * 88, 0.6, 0.06], [k * 92, 0.42, 0.05], [k * 90, 0.24, 0.04]], w: 0.34, rect: lock[0], nv: 7 });
-    for (const [i, [at, w]] of front.entries()) f.lock({ at, w: w * 1.1, thick: 0.22, blunt: 0.85, rect: lock[i % 3], nv: 11 });
+    for (const [i, [at, w]] of front.entries()) f.lock({ at, w: w * 1.05, thick: 0.24, rect: lock[i % 3], nv: 11 });
     both((s) => f.ear(s, { rect: f.piece('ear', 200, 150, art.ear(c.mid, c.root, '#efae94')), tall: 0.48, wide: 0.205, tilt: s === 'L' ? 0.5 : 0.36 }));
     f.tail(f.piece('fur', 120, 560, art.fur(c.mid, { bands: c.root, tip: c.cream, from: 0.86 })), { tip: f.piece('tailtip', 64, 128, art.hair(c.tip, c.cream, '#fffaf0', { strands: 4 })) });
 
@@ -370,10 +375,11 @@ const boy: Person = {
 
 export const FOLK: Record<CatId, Person> = { 'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man };
 
-export function drawn(id: CatId): { figure: Figure; page: Page } {
+/** `less` below 1 draws them of fewer corners. */
+export function drawn(id: CatId, less = 1): { figure: Figure; page: Page } {
   const { build, draw, page: [w, h] } = FOLK[id];
   const page = new Page(w, h);
-  const figure = new Figure(build, page);
+  const figure = new Figure(build, page, less);
   draw(figure);
   return { figure, page };
 }

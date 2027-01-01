@@ -198,7 +198,7 @@ export const plain = (c: string): Paint => (b) => { b.wash(c).pool('bottom', dee
 
 // ---------- a face's features ----------
 
-export interface Features { iris: [string, string, string]; lash: string; brow: string; lip: string; /** Long lashes. */ lashes?: boolean; /** How thick the brows are. */ brows?: number; /** How the outer corner of the eye is set: up is above 0. */ up?: number }
+export interface Features { iris: [string, string, string]; lash: string; brow: string; lip: string; /** Long lashes. */ lashes?: boolean; /** How thick the brows are. */ brows?: number; /** How the outer corner of the eye is set: up is above 0. */ up?: number; /** How far the lids come down of themselves, 0 to 1. */ lid?: number; /** A line down the side of the nose. */ nose?: boolean }
 
 /** Sixteen small drawings on one sheet: eyes, brows, mouths and a nose. Each is from -1 to 1 both ways; out is to the right. */
 export function features(f: Features): THREE.Texture {
@@ -224,7 +224,8 @@ export function features(f: Features): THREE.Texture {
   const many = (l: readonly P[]): P[] => l.map(([x, y]) => at(x, y));
   const up = f.up ?? 0.1;
   /** The opening of the eye, by how far the lid has come down. */
-  const upper = (k: number): P[] => [[-0.66, 0.2], [-0.5, -0.16 + k * 0.28], [-0.16, -0.47 + k * 0.5], [0.24, -0.5 + k * 0.5], [0.56, -0.27 + k * 0.3], [0.74, 0.02 - up * 0.4]];
+  const lid = f.lid ?? 0;
+  const upper = (k0: number): P[] => { const k = lid + k0 * (1 - lid); return [[-0.66, 0.2], [-0.5, -0.16 + k * 0.28], [-0.16, -0.47 + k * 0.5], [0.24, -0.5 + k * 0.5], [0.56, -0.27 + k * 0.3], [0.74, 0.02 - up * 0.4]]; };
   const lower: P[] = [[0.62, 0.3 - up * 0.3], [0.3, 0.5], [-0.1, 0.52], [-0.46, 0.4]];
   for (const [i, k] of [[0, 0], [1, 1]] as const) {
     draw(i, (b) => {
@@ -244,7 +245,8 @@ export function features(f: Features): THREE.Texture {
       const thick = [0.02, 0.07, 0.1, 0.125, 0.14, 0.1];
       b.blot(b.shape(many([...top, wing, ...top.map(([x, y], n): P => [x + (n > 3 ? 0.05 : 0), y - thick[n]]).reverse()])), f.lash, 0.96, 2);
       if (f.lashes) for (const [x, y, dx, dy] of [[0.6, -0.33, 0.2, -0.17], [0.72, -0.15, 0.24, -0.1], [0.42, -0.5, 0.12, -0.17]] as const) b.line(many([[x - 0.05, y + k * 0.3 + 0.07], [x + dx * 0.6, y + k * 0.3 + dy * 0.45], [x + dx, y + k * 0.3 + dy]]), 11, f.lash, 0.95);
-      b.line(many([[-0.4, -0.5 + k * 0.3], [-0.05, -0.71 + k * 0.32], [0.35, -0.72 + k * 0.32], [0.68, -0.48 + k * 0.2]]), 5, '#a8584c', 0.7);
+      const c = lid + k * (1 - lid);
+      b.line(many([[-0.4, -0.5 + c * 0.3], [-0.05, -0.71 + c * 0.32], [0.35, -0.72 + c * 0.32], [0.68, -0.48 + c * 0.2]]), 5, '#a8584c', 0.7);
       b.line(many([[0.66, 0.24 - up * 0.3], [0.36, 0.5], [0.02, 0.555]]), 7, f.lash, 0.62);
       b.line(many([[-0.58, 0.3], [-0.4, 0.45], [-0.2, 0.53]]), 3.5, '#a8584c', 0.5);
     });
@@ -300,7 +302,7 @@ export function features(f: Features): THREE.Texture {
   draw(12, (b) => inside(b, [[-0.2, 0.02], [0, -0.16], [0.2, 0.02], [0.16, 0.24], [0, 0.32], [-0.16, 0.24]], [0, 0.34], 0.1, false));
   draw(13, (b) => inside(b, [[-0.34, 0], [0, -0.3], [0.34, 0], [0.32, 0.5], [0, 0.78], [-0.32, 0.5]], [0, 0.66], 0.24));
   // The nose: a touch of shadow under it, and a dot of light.
-  draw(14, (b) => { b.blot(b.shape(many([[-0.02, 0.1], [0.12, 0.17], [0.02, 0.25], [-0.08, 0.2]])), '#c06a5e', 0.75, 1); b.line(many([[0.02, -0.1], [0.07, 0.08], [0.1, 0.16]]), 4, '#b9685a', 0.5); });
+  draw(14, (b) => { if (f.nose) b.line(many([[0.1, -0.9], [0.13, -0.5], [0.17, -0.1], [0.2, 0.06], [0.13, 0.18]]), 6, '#9c5a45', 0.6); b.blot(b.shape(many([[-0.02, 0.1], [0.12, 0.17], [0.02, 0.25], [-0.08, 0.2]])), '#c06a5e', 0.75, 1); b.line(many([[0.02, -0.1], [0.07, 0.08], [0.1, 0.16]]), 4, '#b9685a', 0.5); });
   const t = new THREE.CanvasTexture(canvas);
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;

@@ -43,7 +43,11 @@ export interface FaceNow {
   paper: { value: THREE.Texture };
   /** Which drawing of the eyes (0 open, 1 half, 2 shut) and of the mouth, and how far the brows are up. */
   drawn: { value: THREE.Vector3 };
-  gaze: { value: THREE.Vector2 };
+  /** Where the eyes look, and how big an eye is beside its iris. */
+  gaze: { value: THREE.Vector4 };
+  /** Cloth that would go under the ground lies flat on it, when this is above 0: how high it then is; below it,
+   * how high the ground is, and how far ahead it ends: a seat does. */
+  ground: { value: THREE.Vector3 };
   /** Where the chin is, and how tall the head is. */
   head: { value: THREE.Vector4 };
   /** Where the features are, in heads: eye out and up, brow up, mouth up. */
@@ -56,7 +60,7 @@ const VARYINGS = `
 varying vec2 vPage; varying vec3 vSoft; varying vec4 vPaint; varying vec3 vRest; varying vec3 vOnPaper;`;
 
 const FACE = `
-uniform sampler2D features; uniform vec3 drawn; uniform vec2 gaze; uniform vec4 head, places, sizes;
+uniform sampler2D features; uniform vec3 drawn; uniform vec4 gaze; uniform vec4 head, places, sizes;
 vec4 cell(vec2 p, float i) {
   if (max(abs(p.x), abs(p.y)) > 0.97) return vec4(0.0);
   return texture2D(features, (vec2(mod(i, 4.0), floor(i / 4.0)) + 0.5 + p * 0.5) / 4.0);
@@ -71,7 +75,7 @@ vec3 featured(vec3 c) {
   vec2 eye = vec2((at.x * side - places.x) / sizes.x, -(at.y - places.y) / sizes.y);
   float shape = drawn.x;
   vec4 white = cell(eye, shape);
-  vec4 iris = cell(vec2(eye.x * side, eye.y) - gaze, 3.0);
+  vec4 iris = cell(vec2(eye.x * side, eye.y) * gaze.zw - gaze.xy, 3.0);
   c = over(c, white);
   c = over(c, iris * white.a * step(shape, 1.5));
   c = over(c, cell(eye, 4.0 + shape));
@@ -144,7 +148,8 @@ type Compile = THREE.Material['onBeforeCompile'];
 export class Paint extends THREE.MeshLambertMaterial {
   private now?: FaceNow;
   private line = false;
-  constructor(now?: FaceNow, line = false) {
+  /** `steady`: the paper's grain lies on the figure itself, for two eyes at once. Else it holds still as they turn. */
+  constructor(now?: FaceNow, line = false, private steady = false) {
     super();
     this.now = now;
     this.line = line;
@@ -158,14 +163,22 @@ export class Paint extends THREE.MeshLambertMaterial {
       },
       set: (f: Compile) => { more = f; },
     });
-    Object.defineProperty(this, 'customProgramCacheKey', { get: () => () => `paint-${this.line}-${key()}`, set: (f) => { key = f; } });
+    Object.defineProperty(this, 'customProgramCacheKey', { get: () => () => `paint-${this.line}-${this.steady}-${key()}`, set: (f) => { key = f; } });
   }
 
   private fill(shader: Parameters<Compile>[0]): void {
     Object.assign(shader.uniforms, this.now);
-    shader.vertexShader = `attribute vec3 soft; attribute vec4 paint; ${VARYINGS}\n${shader.vertexShader
+    shader.vertexShader = `attribute vec3 soft; attribute vec4 paint; uniform vec3 ground; ${VARYINGS}\n${shader.vertexShader
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
-        vSoft = normalMatrix * mat3(skinMatrix) * soft; vPage = uv; vPaint = paint; vRest = position;`)
+        #ifdef USE_SKINNING
+          vSoft = normalMatrix * mat3(skinMatrix) * soft;
+        #else
+          vSoft = normalMatrix * soft;
+        #endif
+        vPage = uv; vPaint = paint; vRest = position;`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        float over = transformed.y - ground.y;
+        if (ground.x > 0.0 && over < ground.x && transformed.z > ground.z) transformed.y = ground.y + ground.x * exp(over / ground.x - 1.0);`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         ${this.line ? `
         // As thick on the screen from near as from a few steps away, then thinner, so that nobody far off is all line.
@@ -177,7 +190,7 @@ export class Paint extends THREE.MeshLambertMaterial {
         gl_Position = projectionMatrix * mvPosition;` : ''}
         vec4 middle = modelViewMatrix * vec4(0.0, 0.9, 0.0, 1.0);
         // The sheet goes with the figure and doesn't turn, so its grain holds still.
-        vOnPaper = vec3(mvPosition.xy / mvPosition.z * middle.z - middle.xy, 1.0 - smoothstep(1.5, 4.0, -middle.z / projectionMatrix[1][1]));`)
+        vOnPaper = vec3(${this.steady ? 'position.xy + position.z * vec2(0.7, 0.4)' : 'mvPosition.xy / mvPosition.z * middle.z - middle.xy'}, 1.0 - smoothstep(1.5, 4.0, -middle.z / projectionMatrix[1][1]));`)
       // The sun's shadows of the land fall on them, but not their own: those are painted. So it looks a step towards the sun.
       .replace('#include <shadowmap_vertex>', `
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -194,7 +207,7 @@ export class Paint extends THREE.MeshLambertMaterial {
 
   override copy(from: THREE.MeshLambertMaterial): this {
     super.copy(from);
-    if (from instanceof Paint) { this.now = from.now; this.line = from.line; }
+    if (from instanceof Paint) { this.now = from.now; this.line = from.line; this.steady = from.steady; }
     return this;
   }
 }

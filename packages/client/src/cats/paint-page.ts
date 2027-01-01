@@ -148,15 +148,17 @@ export class Page {
     return rect;
   }
 
-  finish(): THREE.Texture {
+  /** Paints it all. `scale` below 1 makes the picture smaller. */
+  finish(scale = 1): THREE.Texture {
     if (typeof document === 'undefined') {
       const plain = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
       plain.needsUpdate = true;
       return plain;
     }
     const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = [this.size, this.high];
+    [canvas.width, canvas.height] = [this.size * scale, this.high * scale];
     const ctx = canvas.getContext('2d')!;
+    ctx.scale(scale, scale);
     let seed = 3;
     for (const { x, y, w, h, paint } of this.pieces.values()) {
       ctx.save();

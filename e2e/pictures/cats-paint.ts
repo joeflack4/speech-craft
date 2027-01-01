@@ -1,7 +1,7 @@
 /** Draws the watercolour cat people in the game's own sky and light. `node playtest/cats-paint.mjs` takes the pictures. */
 import * as THREE from 'three';
-import type { CatId } from '@speech-craft/shared';
-import { PaintCat, POSES } from '../../packages/client/src/cats/paint';
+import type { CatHold, CatId, CatPose } from '@speech-craft/shared';
+import { PaintCat } from '../../packages/client/src/cats/paint';
 import { CellLight } from '../../packages/client/src/light';
 import { Sky } from '../../packages/client/src/sky';
 
@@ -23,20 +23,26 @@ const stage = new THREE.Group();
 stage.rotation.y = Math.PI;
 scene.add(stage);
 
-interface Shot { ids: CatId[]; w: number; h: number; y: number; tall: number; round: number; above?: number; speed?: number; mouth?: number; time?: number; seconds?: number; eyes?: number; pose?: string; far?: number; shadows?: boolean; gap?: number }
-const cast = new Map<CatId, PaintCat>();
+interface Shot { ids: CatId[]; w: number; h: number; y: number; tall: number; round: number; above?: number; speed?: number; mouth?: number; time?: number; seconds?: number; eyes?: number; pose?: CatPose; holds?: CatHold; at?: [number, number]; light?: boolean; blank?: boolean; far?: number; shadows?: boolean; gap?: number }
+const cast = new Map<string, PaintCat>();
 const light = new CellLight();
 
 function shoot(s: Shot): string {
   for (const m of cast.values()) m.object.removeFromParent();
-  block.visible = s.pose === 'block';
-  block.position.z = -0.32;
+  block.visible = s.pose === 'sit';
   s.ids.forEach((id, i) => {
-    if (!cast.has(id)) { const made = new PaintCat(id); light.on(made.object); cast.set(id, made); }
-    const m = cast.get(id)!;
-    m.pose = s.pose ? POSES[s.pose] : undefined;
+    const key = `${id}${s.light ? ' light' : ''}`;
+    if (!cast.has(key)) { const made = new PaintCat(id, s.light); light.on(made.object); cast.set(key, made); }
+    const m = cast.get(key)!;
     m.object.position.set((i - (s.ids.length - 1) / 2) * -(s.gap ?? 0.8), 0, 0);
     stage.add(m.object);
+    if (s.pose) {
+      // From standing, or on from the picture before: `at` is from when to when.
+      const [from, to] = s.at ?? [0, s.seconds ?? 1.5];
+      if (!from) for (let k = 0; k < 30; k++) m.live(1 / 60, { speed: 0, mouth: 0, holds: s.holds });
+      for (let since = from; since < to - 1e-6; since += 1 / 60) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0, pose: s.pose, since, holds: s.holds });
+      return;
+    }
     for (let k = 0; k < (s.seconds ?? 1.5) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
     for (let k = 0; k < 900 && m.face.drawn.value.x !== (s.eyes ?? 0); k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
   });
