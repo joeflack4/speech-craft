@@ -1,6 +1,6 @@
 /** The cat village of the villager room: what everybody does all day. No model, no graphics card. */
 import { describe, expect, it } from 'vitest';
-import { B, BASKET_KIND, BLOCKS, BUTTERFLY_KIND, CATS, CAT_POSES, FOLK_KIND, type Vec3 } from '@speech-craft/shared';
+import { B, BASKET_KIND, BLOCKS, BUTTERFLY_KIND, CATS, CAT_POSES, FOLK_KIND, type CatId, type Vec3 } from '@speech-craft/shared';
 import '../src/features';
 import { QUIET, ROUTINES, SHOW, doing, engage, live, makeVillage, toVillage, type Village } from '../src/features/villager-routines';
 import { FIRE_SLOTS, SEATS, STORE_SLOTS, buildVillage, groundOf, pathTo } from '../src/features/villager-village';
@@ -23,9 +23,9 @@ function make() {
   };
   return { game, state, village, run, visit };
 }
-const actor = (v: Village, id: string) => v.actors.find((a) => a.id === id)!;
-const at = (v: Village, id: string) => toVillage(v.ground, actor(v, id).entity.pos);
-const poseOf = (v: Village, id: string) => actor(v, id).entity.state.pose as string;
+const actor = (v: Village, id: CatId) => v.actors.find((a) => a.id === id)!;
+const at = (v: Village, id: CatId) => toVillage(v.ground, actor(v, id).entity.pos);
+const poseOf = (v: Village, id: CatId) => actor(v, id).entity.state.pose as string;
 
 describe('the cat village', () => {
   it('has the four of them, three baskets and a butterfly', () => {
@@ -173,8 +173,8 @@ describe('the cat village', () => {
   it('wakes a sleeper, leaves the seated sitting, and keeps a basket in hand', () => {
     const { village, run, visit } = make();
     village.next = Infinity;
-    const until = (id: string, pose: string) => { for (let i = 0; i < 6000 && poseOf(village, id) !== pose; i++) run(DT); expect(poseOf(village, id)).toBe(pose); };
-    const speak = (id: string) => { const [x, z] = at(village, id); visit(x, z + 2); engage(village, id); };
+    const until = (id: CatId, pose: string) => { for (let i = 0; i < 6000 && poseOf(village, id) !== pose; i++) run(DT); expect(poseOf(village, id)).toBe(pose); };
+    const speak = (id: CatId) => { const [x, z] = at(village, id); visit(x, z + 2); engage(village, id); };
     until('cat-man', 'nap');
     speak('cat-man');
     run(0.5);

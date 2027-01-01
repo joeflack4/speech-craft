@@ -52,8 +52,8 @@ export class ChatClient {
     this.budget = options.budget ?? new DailyBudget();
   }
 
-  /** `within`: milliseconds, if this answer is wanted sooner than others. */
-  async json(system: string, user: string, maxTokens: number, within = Infinity): Promise<ChatResult> {
+  /** `within`: milliseconds, if this answer is wanted sooner than others. `temperature`: higher for talk with some life in it. */
+  async json(system: string, user: string, maxTokens: number, within = Infinity, temperature = 0.2): Promise<ChatResult> {
     const reserved = estimateTokens(system + user) + maxTokens;
     if (!this.budget.reserve(reserved)) throw new DeciderError('daily budget used up');
     const response = await (this.options.fetch ?? fetch)(this.url, {
@@ -63,7 +63,7 @@ export class ChatClient {
         model: this.model,
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         max_tokens: maxTokens,
-        temperature: 0.2,
+        temperature,
         response_format: { type: 'json_object' },
         ...(this.options.extraBody ?? { reasoning_effort: 'none' }),
       }),
