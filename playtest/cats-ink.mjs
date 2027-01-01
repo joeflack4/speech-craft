@@ -54,7 +54,7 @@ try {
     if (set === 'all') {
       const group = { ids: ['cat-girl', 'cat-woman', 'cat-man', 'cat-boy'], w: 1700, h: 1000, y: 0.98, tall: 2.25, gap: 0.95 };
       await save('all', [[{ ...group, turn: 8 }], [{ ...group, turn: -35, h: 900, plain: false, time: 0.4 }]]);
-    } else if (set === 'cost') console.log(await page.evaluate(() => window.cost()).then((l) => l.map((x) => JSON.stringify(x)).join('\n'))));
+    } else if (set === 'cost') console.log(await page.evaluate(() => window.cost()).then((l) => l.map((x) => JSON.stringify(x)).join('\n')));
     else for (const id of ids) await save(`${id}-${set}`, rows(set, id));
   }
 } finally { await browser?.close(); if (lock) fs.rmdirSync(lock); }
