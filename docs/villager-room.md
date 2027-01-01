@@ -32,7 +32,8 @@ The microphone is the game's own: it needs the speech-to-text of [the game](voic
 - **A voice:** put `<number>.wav` and `<number>.txt` (its exact words) in `D:\_Storage\projects\speech-craft-voices\voices\speech-craft`
   (`VILLAGER_CLIPS` for another folder). Which number each person uses is in `packages/shared/src/features/villager-cast.ts`
   (restart the room after changing that). A missing clip gives a babble and "voice not here yet".
-- **A model:** change `packages/client/src/villager-models.ts`. The page is rebuilt as you save; press G, "Reload".
+- **A model:** change `packages/client/src/villager-chibi.ts` (the drawing), `villager-rig.ts` (ages and movement) or
+  `villager-models.ts` (the styles). The page is rebuilt as you save; press G, "Reload".
 - **Server code** (the courtyard, the answers): close the window and start again.
 
 ## The voices

@@ -37,6 +37,15 @@ try {
       const answer = game.page.waitForResponse((r) => r.url().includes('/speak'), { timeout: 60000 }).catch(() => null);
       await game.button('left');
       const words = await answer;
+      // With a voice to play, the mouth moves with it: the first shape of somebody's face opens.
+      if (words?.status() === 200) {
+        await game.need(`${one.who}, ${style}: the mouth follows the voice`, () => {
+          let open = 0;
+          window.speechcraft.game.scene.traverse((o) => { open = Math.max(open, o.morphTargetInfluences?.[0] ?? 0); });
+          return open > 0.15;
+        });
+        await game.picture(`${style} ${one.who} speaking`);
+      }
       await sleep(900);
       await game.expect(`${one.who}, ${style}: clicked and answered`, spoken.length > asked, words ? `speech ${words.status()}` : '');
       await game.picture(`${style} ${one.who}`);
