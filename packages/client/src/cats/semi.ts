@@ -66,7 +66,26 @@ const EYES: OwnSurface = {
   light: 'vec3 lit = vec3(0.8 + 0.1 * nl); shine = 0.0;',
   sky: 'reflectedLight.indirectDiffuse *= 0.5 + 0.5 * shut;',
 };
+/** What the light version is drawn with, but for the fur: where a place is on its one picture tells what it is made of (tools/villagers/semi_light.py). */
+const WHAT = `vec2 spot = vMapUv * 2048.0;
+    bool strands = (spot.y >= 1408.0 && spot.x < 1024.0) || (spot.x >= 1664.0 && spot.y >= 1096.0 && spot.y < 1352.0);
+    bool lash = spot.x >= 1408.0 && spot.x < 1664.0 && spot.y >= 1096.0 && spot.y < 1352.0;
+    bool skin = spot.x >= 1408.0 && spot.y < 840.0;
+    bool eye = spot.x >= 1408.0 && spot.y >= 840.0 && spot.y < 1096.0;`;
+const either = (of: 'light' | 'sky') => `if (skin) { ${SKIN[of]} } else if (eye) { ${EYES[of]} } else if (strands) { ${HAIR[of]} } else { ${CLOTH[of]} }`.replaceAll('vec3 lit =', 'lit =');
+const SHEET: OwnSurface = {
+  name: 'semi-sheet',
+  colour: `${WHAT}
+    if ((skin || eye) && !gl_FrontFacing) discard;
+    if (!strands && !lash) diffuseColor.a = 1.0;`,
+  light: `${WHAT}
+    vec3 lit = vec3(0.0);
+    shine = 0.0;
+    ${either('light')}`,
+  sky: either('sky'),
+};
 const LOOKS: Looks = {
+  face: { surface: SHEET, cards: 0.4, casts: false }, sheet: { surface: SHEET, cards: 0.4 },
   // Skin would throw spots of shadow on itself; the hair and the clothes round it throw enough.
   skin: { surface: SKIN, casts: false }, eyes: { surface: EYES, bright: 1.05, casts: false }, lashes: { surface: 'cloth', soft: true }, locks: { surface: HAIR, cards: 0.4, bright: 1.15 }, tufts: { surface: FUR_TUFT(), cards: 0.35 },
   fur: { surface: FUR, bright: 1.1 }, cloth: { surface: CLOTH }, leather: { surface: 'leather' }, shoes: { surface: 'leather' }, teeth: { surface: EYES, bright: 0.85, casts: false }, tongue: { surface: 'wet', bright: 0.85, casts: false },
@@ -76,8 +95,8 @@ function FUR_TUFT(): OwnSurface { return { ...HAIR, name: 'semi-tuft', light: 'v
 /** What each of them wears that swings. */
 const SKIRTED: ReadonlySet<CatId> = new Set(['cat-woman', 'cat-girl', 'cat-man']);
 
-/** `load` is for tests, which have no server to ask. `light`: the version with half the triangles and two pictures, for a headset. */
-export const makeSemi = (id: CatId, load?: Load, light = false): Promise<SemiCat> => {
+/** `load` is for tests, which have no server to ask. `light`: the version with half the triangles and two pictures, for a headset and for Low detail. */
+export const makeSemi = (id: CatId, load?: Load, light = scenery.level === 'low'): Promise<SemiCat> => {
   const file = `semi-${id}${light ? '-light' : ''}`;
   return fromFile(file, (scene) => new SemiCat(id, scene, file), LOOKS, load);
 };
@@ -315,7 +334,7 @@ export class SemiCat extends RealVillager {
       const flat = Math.hypot(a[1], a[2]);
       const pitch = Math.atan2(-a[2], -a[1]) * ease(0, 0.35, flat);
       // A shin that goes across, as with crossed legs, takes less of the cloth with it.
-      const knee = -Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)) * (1 - 0.6 * Math.abs(b[0]));
+      const knee = -Math.acos(clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1)) * (1 - 0.25 * Math.abs(b[0]));
       return { pitch, out: Math.atan2(a[0], flat), knee };
     });
     const puff = clamp(flare.x, -0.08, 0.45);

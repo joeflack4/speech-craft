@@ -683,8 +683,8 @@ const nap: Move = (r, m, s) => {
   const at = (side: 'L' | 'R') => r.place(`thigh${side}`).p;
   const low = at(inner);
   const top = at(upper);
-  r.leg(inner, [low[0] + way * 0.02 * u, r.ankle * 0.6, low[2] - 0.2 * u], [way * 1, 0.05, -0.6]);
-  r.leg(upper, [top[0] + way * 0.06 * u, r.ankle * 0.6 + 0.1 * u, low[2] - 0.25 * u], [way * 1, -0.12, -0.6]);
+  r.leg(inner, [low[0] - way * 0.08 * u, r.ankle * 0.6, low[2] - 0.3 * u], [way * 0.45, 0.05, -1]);
+  r.leg(upper, [top[0] - way * 0.04 * u, r.ankle * 0.6 + 0.1 * u, low[2] - 0.35 * u], [way * 0.45, -0.12, -1]);
   for (const s_ of SIDES.map(([x]) => x)) r.turn(`foot${s_}`, -0.35);
   // Their hands under the cheek, or a paw over the nose.
   const cheek = r.on('head', [(inner === 'R' ? 1 : -1) * 0.075 * u, r.rest.head[1] + 0.05 * u, -0.1 * u]);

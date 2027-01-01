@@ -341,6 +341,7 @@ class Person:
             q = Part(ps[0].name, *(np.concatenate([getattr(p, k) for p in ps]) if k != 'faces' else faces for k in ('points', 'faces', 'uv', 'weights')), ps[0].look,
                      {m: np.concatenate([p.morphs[m] for p in ps]) for m in ps[0].morphs}, np.concatenate([p.tint for p in ps]), np.concatenate([p.normal for p in ps]))
             q.shade = np.concatenate([p.shade for p in ps])
+            q.still = any(getattr(p, 'still', False) for p in ps)
             if any(p.own is not None for p in ps):
                 q.own = np.concatenate([p.own if p.own is not None else np.zeros((len(p.points), len(self.extra))) for p in ps])
             out.append(q)

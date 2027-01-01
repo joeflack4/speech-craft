@@ -62,7 +62,7 @@ describe('the cat people, semi', () => {
     const names = (o: THREE.Object3D) => { const all: string[] = []; o.traverse((b) => { if ((b as THREE.Bone).isBone) all.push(b.name); }); return all; };
     expect(names(light.object)).toEqual(names(cat.object));
     const all = meshes(light.object);
-    expect(all.length).toBeLessThanOrEqual(6);
+    expect(all.length).toBeLessThanOrEqual(3);
     expect(all.reduce((n, m) => n + m.geometry.index!.count / 3, 0)).toBeLessThan(30000);
     expect(Math.abs(box(all.find((m) => m.name === 'skin')!).max.y - cat.height)).toBeLessThan(0.03);
     light.live(0.016, { speed: 1, mouth: 1 });
