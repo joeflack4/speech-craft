@@ -17,11 +17,13 @@ const VERTEX = `
   varying vec2 vInk;
   varying vec3 vAhead;
   varying vec3 vAside;
+  varying vec3 vAt;
   uniform float redrawn;
   float rough(vec3 p) { return sin(p.x * 61.0 + redrawn * 1.7) * sin(p.y * 47.0 + redrawn * 2.9) + 0.6 * sin(p.z * 53.0 + p.y * 23.0 + redrawn); }
 `;
 const SHADE = `
   vInk = ink;
+  vAt = position;
   vec4 shadeTurned = vec4(shadeN, 0.0);
   #ifdef USE_SKINNING
     shadeTurned = skinMatrix * shadeTurned;
@@ -43,7 +45,12 @@ const SLIDING = `
 const LINE = `
   vec3 away = normalize(normalMatrix * objectNormal);
   float far = -mvPosition.z;
-  float press = ink.x * (1.0 + 0.5 * smoothstep(-0.2, 0.9, dot(away.xy, vec2(0.45, -0.75)))) * (1.0 + 0.28 * rough(position));
+  // On the side of the light the brush now and then hardly touches the paper.
+  float slow = sin(position.y * 19.0 + position.x * 11.0 + redrawn * 0.6) + sin(position.y * 31.0 - position.z * 23.0 + 2.0);
+  float touch = 1.0 - 0.6 * smoothstep(0.5, 1.5, slow) * smoothstep(0.3, -0.5, dot(away.xy, vec2(0.45, -0.75)));
+  // What is not in hand is shrunk to nothing, and has no line.
+  float there = step(0.05, length(objectNormal));
+  float press = there * touch * ink.x * (0.9 + 0.75 * smoothstep(-0.3, 0.9, dot(away.xy, vec2(0.45, -0.75)))) * (1.0 + 0.28 * rough(position));
   // The same on the screen from near and far, but never a thread nor a rope.
   float thick = clamp(far * 0.0038 / projectionMatrix[1][1] * 1.3, 0.0021, 0.0085) * press;
   mvPosition.xy += away.xy / max(length(away.xy), 0.25) * thick;
@@ -55,6 +62,7 @@ const FRAGMENT = `
   varying vec2 vInk;
   varying vec3 vAhead;
   varying vec3 vAside;
+  varying vec3 vAt;
   float chance(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   /** Strokes that lie side by side across \`at\`, each of its own length. */
   float row(float at) {
@@ -74,7 +82,7 @@ const PAPER = `
   #if NUM_DIR_LIGHTS > 0
     day += directionalLights[0].color * 0.8;
   #endif
-  day *= RECIPROCAL_PI * 1.3;
+  day *= RECIPROCAL_PI * 1.55;
   // Half of its tint: paper by a low sun is still paper.
   day = mix(vec3(dot(day, vec3(0.3, 0.55, 0.15))), day, 0.5);
   day = min(day, vec3(1.0));
@@ -118,9 +126,10 @@ export class InkMaterial extends THREE.MeshLambertMaterial {
       float lit = 0.44 * from * dot(n, normalize(vAside)) + 0.58 * dot(n, sky) + 0.64 * sqrt(front * front + 0.01);
       float hair = step(0.5, vInk.y) * step(vInk.y, 1.5);
       float skin = step(1.5, vInk.y) * step(vInk.y, 2.5);
-      float leather = step(2.5, vInk.y);
+      float leather = step(2.5, vInk.y) * step(vInk.y, 3.5);
+      float inner = step(3.5, vInk.y);
       vec2 at = vMapUv * INK_SHEET;
-      float side = mix(at.y * 120.0 + at.x * 30.0, at.x * 130.0, hair);
+      float side = mix(at.y * 120.0 + at.x * 30.0, at.x * 130.0, max(hair, inner));
       float fine = fwidth(side);
       // From far away the strokes run together, so they fade into their middle.
       float stroke = mix(strokes(side), 0.25, smoothstep(0.35, 0.9, fine));
@@ -128,9 +137,14 @@ export class InkMaterial extends THREE.MeshLambertMaterial {
       float w = max(fwidth(lit), 0.004);
       float shadow = 1.0 - smoothstep(-w, w, edge);
       vec3 flatColour = diffuseColor.rgb;
-      vec3 deep = flatColour * mix(mix(vec3(0.50, 0.47, 0.56), vec3(0.72, 0.52, 0.47), skin), vec3(0.48, 0.43, 0.52), hair);
+      vec3 deep = flatColour * mix(mix(vec3(0.56, 0.52, 0.60), vec3(0.72, 0.52, 0.47), skin), vec3(0.52, 0.47, 0.56), hair);
       diffuseColor.rgb = mix(flatColour, deep, shadow);
-      float black = lit + 0.62 * stroke + mix(0.40, 0.3, leather) + 0.15 * hair + 2.0 * skin;
+      // Spotted blacks: in patches where the shadow is deepest, and on all that looks down. They stay where they are.
+      float patch1 = sin(vAt.y * 17.0 + vAt.x * 9.0) * 0.6 + sin(vAt.y * 29.0 - vAt.z * 21.0 + 1.3) * 0.4;
+      float black = min(lit + 0.5 * stroke + 0.30 - 0.06 * leather - 0.10 * patch1, 0.62 + dot(n, sky) + 0.45 * stroke) + 0.1 * hair + 2.0 * skin;
+      // The inside of a skirt or a collar is ink, with the cloth showing between the strokes.
+      black = mix(black, 0.35 - stroke, inner);
+      black = mix(black, -black, inner);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.007, 0.006, 0.006), 1.0 - smoothstep(-0.03, 0.03, black));
     ` : line ? `
       diffuseColor.rgb = vec3(0.006, 0.005, 0.005);

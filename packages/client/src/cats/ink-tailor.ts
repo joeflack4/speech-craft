@@ -23,15 +23,16 @@ export interface Person { body: Body; face: FaceLook; manner: Manner; }
 // ---------- brushwork that many clothes share ----------
 
 /** A fold that runs out of a gathered place. */
-export const fold = (pen: Pen, a: P, b: P, mm = 2.6, bend = 0.03) => pen.brush([a, [(a[0] + b[0]) / 2 + bend, (a[1] + b[1]) / 2], b], mm, INK, { from: 0.9, belly: 0.08 });
+export const fold = (pen: Pen, a: P, b: P, mm = 2.6, bend = 0.03) => pen.brush([a, [(a[0] + b[0]) / 2 + bend, (a[1] + b[1]) / 2], b], mm * 1.35, INK, { from: 1, belly: 0.08 });
 /** Cloth that hangs: long folds from above and from below. */
 export const drape = (pen: Pen, count: number, { top = 0, bottom = 1, mm = 2.6, deep = '' } = {}) => {
   for (let i = 0; i < count; i++) {
     const x = (i + 0.2 + pen.roll() * 0.6) / count;
     const l = 0.35 + 0.45 * pen.roll();
     if (deep && i % 2) pen.shape([[x, bottom], [x + 0.022, bottom], [x + 0.01, bottom - (bottom - top) * l * 1.1]], deep);
-    pen.brush([[x, bottom], [x + 0.006, bottom - (bottom - top) * l * 0.5], [x + 0.014 * (pen.roll() - 0.5), bottom - (bottom - top) * l]], mm, INK, { from: 1, belly: 0.05 });
-    if (i % 3 === 0) pen.brush([[x + 0.03, top], [x + 0.028, top + (bottom - top) * 0.2], [x + 0.035, top + (bottom - top) * 0.34]], mm * 0.8, INK, { from: 1, belly: 0.05 });
+    // Every third fold is deep, and the brush fills it with black.
+    pen.brush([[x, bottom], [x + 0.006, bottom - (bottom - top) * l * 0.5], [x + 0.014 * (pen.roll() - 0.5), bottom - (bottom - top) * l]], mm * (i % 3 === 1 ? 3.4 : 1.25), INK, { from: 1, belly: 0.02 });
+    if (i % 3 === 0) pen.brush([[x + 0.03, top], [x + 0.028, top + (bottom - top) * 0.2], [x + 0.035, top + (bottom - top) * 0.34]], mm * 1.9, INK, { from: 1, belly: 0.05 });
   }
 };
 /** The wrinkles of a sleeve or a trouser leg round a joint. */
@@ -80,10 +81,11 @@ export const shaded = (pen: Pen, t: number, count: number, { colour = 'rgba(38,2
 
 /** A few looks that only have a colour and some strokes. */
 export const flat = (b: Body, colour: string, kind: Kind = 'cloth', line = 1, draw?: Draw, w = 0.05, h = 0.05): Look => ({ kind, line, spot: b.spot(w, h, (pen) => { pen.fill(colour); draw?.(pen); }) });
-export const hair = (b: Body, colour: string, dark?: string): Look => ({
+export const hair = (b: Body, colour: string, dark?: string, shine?: string): Look => ({
   kind: 'hair', spot: b.spot(0.07, 0.24, (pen) => {
     pen.fill(colour);
     if (dark) for (let i = 0; i < 4; i++) { const x = 0.14 + i * 0.24; pen.shape([[x - 0.06, 1.02], [x + 0.06, 1.02], [x + 0.01, 0.45 + 0.2 * pen.roll()]], dark); }
+    if (shine) pen.brush([[0.24, 0.16], [0.27, 0.3], [0.33, 0.46]], 3.4, shine).brush([[0.58, 0.12], [0.57, 0.28], [0.54, 0.4]], 4.4, shine).brush([[0.74, 0.3], [0.7, 0.44], [0.66, 0.54]], 2.4, shine);
     pen.brush([[0.32, 0.02], [0.36, 0.3], [0.45, 0.72]], 1.5).brush([[0.66, 0.1], [0.62, 0.5], [0.54, 0.9]], 2.2).brush([[0.5, 0.35], [0.49, 0.65], [0.5, 0.97]], 1.7).brush([[0.86, 0.0], [0.82, 0.16], [0.76, 0.34]], 1.8).brush([[0.16, 0.5], [0.24, 0.72], [0.4, 0.95]], 2);
   }),
 });

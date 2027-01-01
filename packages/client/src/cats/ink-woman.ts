@@ -2,22 +2,22 @@
 import { Body, end, type Frame, type Side } from './ink-body';
 import { INK } from './ink-paint';
 import { add, lerp, smooth, type Look, type V } from './ink-shape';
-import { border, both, braid, coil, drape, feather, flat, fold, hair, hook, leaves, shaded, waves, wrinkles, type P, type Person } from './ink-tailor';
+import { border, both, coil, drape, flat, fold, hair, hook, leaves, shaded, waves, wrinkles, type P, type Person } from './ink-tailor';
 
 const { sin, cos, PI, abs } = Math;
 
-const DUSK = '#54667a';
+const [RAVEN, RAVEN2, SHEEN, FROST] = ['#35323c', '#17151a', '#77788a', '#ece5d6'];
 export function woman(detail: number): Person {
   const [SKIN, SKIN2] = ['#dca57a', '#a86a52'];
-  const [MOSS, MOSS2, LINEN, RUST, LEATHER, LEATHER2, STRAW, BARK, OCHRE] = ['#76814d', '#4c5636', '#dccfae', '#a4492f', '#6b4a33', '#40291f', '#cba862', '#4a3c38', '#c68f3d'];
+  const [MOSS, MOSS2, LINEN, RUST, LEATHER, LEATHER2, STRAW, BARK, OCHRE] = ['#76814d', '#4c5636', '#dccfae', '#a4492f', '#6b4a33', '#40291f', '#cba862', '#37302f', '#c68f3d'];
   const frame: Frame = {
     head: 0.232, chin: 1.45, neck: { y: 1.4, w: 0.041, z: 0.012 },
     shoulder: [0.138, 1.352], upper: 0.262, fore: 0.232, hip: [0.074, 0.875], knee: 0.475, ankle: 0.085, waist: 1.09,
     torso: [[1.425, 0.05, 0.045, 0.05, 0.012], [1.395, 0.098, 0.056, 0.064, 0.01], [1.365, 0.142, 0.072, 0.078, 0.006], [1.32, 0.15, 0.09, 0.086, 0.003], [1.26, 0.142, 0.106, 0.084, 0], [1.19, 0.126, 0.098, 0.076, 0], [1.09, 0.105, 0.078, 0.066, 0], [1.0, 0.125, 0.084, 0.082, 0], [0.92, 0.147, 0.09, 0.1, 0], [0.86, 0.149, 0.088, 0.1, 0], [0.8, 0.13, 0.07, 0.08, 0]],
-    foot: 0.232,
+    foot: 0.222,
     tail: [[0, 0.96, 0.085], [0.015, 0.9, 0.17], [0.05, 0.76, 0.235], [0.1, 0.58, 0.25], [0.155, 0.41, 0.265], [0.2, 0.29, 0.33], [0.215, 0.245, 0.41]],
     earAt: { az: 42, h: 0.92, long: 0.5, wide: 0.145, lean: 0.34, turn: 0.35 },
-    hair: [[-0.085, 1.47, 0.045], [-0.115, 1.36, -0.045], [-0.118, 1.22, -0.1]],
+    hair: [[0, 1.655, 0.14], [0, 1.545, 0.18], [0, 1.43, 0.175]],
   };
   const b = new Body(frame, detail);
   const { shape: S, torso } = b;
@@ -56,10 +56,10 @@ export function woman(detail: number): Person {
   both((side) => {
     S.tube(b.limb('leg', side, [[-0.06, 0.08, 0.083, 0.09], [0.15, 0.076, 0.08, 0.08], [0.5, 0.06, 0.064, 0.066], [0.9, 0.045, 0.051, 0.046], [1.05, 0.042, 0.049, 0.045], [1.4, 0.045, 0.043, 0.055]]), 16, 16, { spot: legging }, { mirrorPaint: side < 0 });
     S.cloth(b.limb('leg', side, [[0.86, 0.048, 0.054, 0.048], [1, 0.045, 0.053, 0.046], [1.18, 0.044, 0.048, 0.051]]).surface, 16, 3, (s, t) => [s, t], { spot: wrap }, { round: true, inside: false, out: 0.001, thick: 0.006 });
-    const shaft = b.limb('leg', side, [[1.28, 0.054, 0.054, 0.063], [1.45, 0.051, 0.05, 0.063], [1.75, 0.039, 0.041, 0.046], [1.95, 0.035, 0.044, 0.041], [2.1, 0.036, 0.05, 0.044], [2.25, 0.032, 0.046, 0.044]]);
+    const shaft = b.limb('leg', side, [[1.2, 0.048, 0.049, 0.055], [1.42, 0.045, 0.044, 0.058], [1.72, 0.033, 0.035, 0.041], [1.93, 0.029, 0.036, 0.035], [2.1, 0.031, 0.045, 0.04], [2.25, 0.029, 0.042, 0.04]]);
     S.tube(shaft, 16, 14, { spot: boot, kind: 'leather' }, { mirrorPaint: side < 0 });
     S.cloth(shaft.surface, 16, 2, (s, t) => [s, 0.0 + t * (0.19 + 0.035 * cos(s * 2 * PI))], { spot: cuff }, { round: true, inside: false, out: 0.003, thick: 0.006, lift: (_, t) => 0.005 * t });
-    b.foot(side, { spot: foot, kind: 'leather' }, sole, { wide: 0.9 });
+    b.foot(side, { spot: foot, kind: 'leather' }, sole, { wide: 0.8, high: 0.92 });
     for (const y of [0.52, 0.75]) {
       b.strap(shaft, [[0, y], [0.25, y + 0.01], [0.5, y + 0.02], [0.75, y + 0.01], [1, y]], 0.013, { ...strapLook, line: 0.8 }, { out: 0.003, thick: 0.004 });
       b.stud(shaft, side > 0 ? 0.3 : 0.7, y + 0.012, [0.011, 0.01, 0.004], brass, { n: 5, out: 0.008 });
@@ -84,7 +84,7 @@ export function woman(detail: number): Person {
   const neckTube = { surface: (u: number, t: number, out = 0) => { const q = sin(u * 2 * PI); const r = lerp(0.05, 0.064, t) + out; const y = lerp(1.448, 1.385, t) + 0.012 * cos(u * 2 * PI); return { p: [q * r, y, lerp(0.008, 0.01, t) - -cos(u * 2 * PI) * r * 0.98] as V, w: { neck: 0.6 * (1 - t) + 0.1, chest: 0.3 + 0.6 * t }, n: [q, 0, cos(u * 2 * PI)] as V }; } };
   S.cloth(neckTube.surface, 20, 4, (s, t) => [s, t], { spot: collar }, { round: true, out: 0, thick: 0.007, lift: (_, t) => 0.005 * sin(t * PI * 2.2) ** 2 });
 
-  const under = b.skirt([[1.06, 0.108, 0.082, 0.072, 0], [0.98, 0.136, 0.098, 0.098, 0], [0.88, 0.162, 0.118, 0.125, 0], [0.74, 0.182, 0.142, 0.15, 0], [0.6, 0.2, 0.16, 0.168, 0]]);
+  const under = b.skirt([[1.06, 0.108, 0.082, 0.072, 0], [0.98, 0.136, 0.098, 0.098, 0], [0.88, 0.162, 0.118, 0.125, 0], [0.74, 0.182, 0.142, 0.15, 0], [0.57, 0.2, 0.16, 0.168, 0]]);
   const skirt = b.spot(1.16, 0.46, (pen) => {
     pen.fill(LINEN);
     border(pen, 0.72, 0.95, MOSS2, 2);
@@ -176,41 +176,65 @@ export function woman(detail: number): Person {
   });
 
   // ---- ears, tail, hair
-  const dusk = hair(b, DUSK, '#34414f');
-  const night = flat(b, '#1d2027', 'hair', 0.8);
-  const pale = flat(b, '#e9dcc2', 'hair', 0.7);
-  both((side) => b.ear(side, { fur: DUSK, inside: '#d79a86', tuft: night, pale, tip: '#15161b' }));
-  const tail = b.spot(0.16, 0.95, (pen) => { pen.fill(DUSK); pen.fill('#1d2027', 0, 0.9, 1, 1); for (let i = 0; i < 14; i++) { const x = (i + 0.5) / 14; pen.brush([[x, 0.92], [x + 0.02, 0.86], [x - 0.01, 0.8 + 0.06 * pen.roll()]], 7, '#1d2027', { from: 1, belly: 0.1 }); } for (let i = 0; i < 30; i++) { const [x, y] = [pen.roll(), 0.03 + 0.8 * pen.roll()]; pen.brush([[x, y], [x + 0.03, y + 0.02], [x + 0.02, y + 0.05]], 1.8); } });
-  b.tail({ spot: tail, kind: 'hair' }, (t) => lerp(0.021, 0.019, t) + 0.007 * smooth(0.5, 0.95, t), { look: night, long: 0.19, wide: 0.0175, count: 8 });
+  const raven = hair(b, RAVEN, RAVEN2, SHEEN);
+  const frost = hair(b, FROST, '#a79f96');
+  const night = flat(b, RAVEN2, 'hair', 0.8);
+  const pale = flat(b, '#efe6d4', 'hair', 0.7);
+  both((side) => b.ear(side, { fur: RAVEN, inside: '#c98a7c', tuft: side > 0 ? night : flat(b, FROST, 'hair', 0.8), pale, tip: side > 0 ? RAVEN2 : FROST }));
+  // A dark tail that ends in white, as if it had been dipped.
+  const tail = b.spot(0.16, 0.95, (pen) => {
+    pen.fill(RAVEN).shape([[0.36, 0], [0.5, 0], [0.56, 0.4], [0.52, 0.86], [0.4, 0.86], [0.44, 0.4]], RAVEN2);
+    for (let i = 0; i < 26; i++) { const [x, y] = [pen.roll(), 0.03 + 0.74 * pen.roll()]; pen.brush([[x, y], [x + 0.03, y + 0.02], [x + 0.02, y + 0.05]], 1.8, i % 3 ? SHEEN : INK); }
+    pen.fill(FROST, 0, 0.9, 1, 1);
+    for (let i = 0; i < 12; i++) { const x = (i + 0.5) / 12; pen.brush([[x, 0.92], [x + 0.02, 0.86], [x - 0.01, 0.8 + 0.06 * pen.roll()]], 8, FROST, { from: 1, belly: 0.1 }); }
+  });
+  b.tail({ spot: tail, kind: 'hair' }, (t) => lerp(0.021, 0.019, t) + 0.007 * smooth(0.5, 0.95, t), { look: frost, long: 0.19, wide: 0.0175, count: 8 });
 
-  b.scalp((az) => lerp(0.78, 0.16, smooth(34, 100, abs(az))), dusk, 1.07);
-  // Long hair parted on one side: a deep fringe that sweeps over, side locks, and the back gathered in a braid over one shoulder.
-  const lock = (path: V[], wide: number, more = {}) => b.lock(path, wide, dusk, more);
-  lock([[20, 0.985, 1.05], [14, 0.86, 1.14], [2, 0.68, 1.15], [-9, 0.5, 1.12]], 0.1);
-  lock([[20, 0.98, 1.06], [-4, 0.88, 1.15], [-22, 0.68, 1.16], [-31, 0.44, 1.12]], 0.115);
-  lock([[16, 0.98, 1.06], [-28, 0.9, 1.14], [-46, 0.68, 1.15], [-50, 0.36, 1.13], [-46, 0.12, 1.1]], 0.12);
-  lock([[24, 0.985, 1.05], [30, 0.87, 1.14], [29, 0.66, 1.15], [20, 0.47, 1.12]], 0.105);
-  lock([[28, 0.98, 1.05], [48, 0.87, 1.14], [50, 0.64, 1.15], [42, 0.37, 1.12]], 0.11);
-  lock([[34, 0.97, 1.05], [64, 0.84, 1.14], [66, 0.55, 1.15], [60, 0.2, 1.14], [52, -0.08, 1.06]], 0.115);
-  lock([[14, 0.985, 1.07], [-50, 0.9, 1.13], [-72, 0.66, 1.15], [-72, 0.32, 1.14], [-62, 0.02, 1.06]], 0.13);
-  // Round the sides and the back, all drawn towards the braid at their left.
-  for (const [a, h, w] of [[88, 0.0, 0.14], [112, 0.06, 0.15], [136, 0.08, 0.15], [160, 0.06, 0.15], [184, 0.02, 0.15], [208, -0.02, 0.15], [232, -0.05, 0.14], [258, -0.03, 0.14], [276, 0.06, 0.12]] as const) {
-    const to = lerp(a, 232, 0.42);
-    lock([[a, 1, 1.05], [a, 0.86, 1.14], [lerp(a, to, 0.35), 0.5, 1.16], [lerp(a, to, 0.75), 0.22, 1.08], [to, h, 0.86]], w, { belly: 0.5 });
+  // Near-black hair, drawn up from the nape into a high knot. What was too short for it falls round her face, one lock of it white.
+  b.scalp((az) => lerp(0.8, 0.3, smooth(40, 110, abs(az))), raven, 1.02);
+  const lock = (path: V[], wide: number, more = {}, look = raven) => b.lock(path, wide, look, more);
+  for (const [a, w] of [[66, 0.13], [88, 0.13], [112, 0.14], [136, 0.14], [160, 0.14], [184, 0.14], [208, 0.14], [232, 0.14], [256, 0.13], [280, 0.13], [296, 0.12]] as const) {
+    const back = lerp(a, 180, 0.62);
+    lock([[a, a < 80 || a > 280 ? 0.5 : 0.24 - 0.05 * sin((a * PI) / 40), 0.99], [lerp(a, back, 0.25), 0.48, 1.05], [lerp(a, back, 0.6), 0.74, 1.1], [back, 0.93, 1.12], [180, 0.96, 1.24]], w, { belly: 0.5, root: 0.3 });
   }
-  // The braid: plaits that lie over each other, left and right, down over her left shoulder.
-  const plait = [[-0.07, 1.475, 0.06], [-0.092, 1.43, 0.012], [-0.108, 1.38, -0.05], [-0.113, 1.31, -0.098], [-0.11, 1.24, -0.118], [-0.104, 1.17, -0.12], [-0.1, 1.12, -0.112]] as V[];
-  braid(b, dusk, plait, 9, 0.034);
-  const last = plait[plait.length - 1];
-  b.shape.lump({ p: last, w: { hair3: 1 } }, [0.016, 0.014, 0.016], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], flat(b, RUST, 'cloth', 0.9));
-  for (const [x, z, l] of [[0, -0.012, 0.09], [-0.014, 0, 0.075], [0.014, 0.002, 0.07], [0, 0.012, 0.08]] as const) S.lock([add(last, [0, -0.006, 0]), add(last, [x, -l * 0.45, z]), add(last, [x * 0.6, -l, z * 0.5])], (t) => 0.014 * (t < 0.35 ? lerp(0.6, 1, t / 0.35) : cos(((t - 0.35) / 0.65) * PI / 2)), () => [x || 0.1, 0, z || -1], dusk, () => ({ hair3: 1 }), { steps: 6, thick: 0.6 });
-  // A heron's feather and a red cord behind the ear on the other side.
-  feather(b, [[58, 0.78, 1.16], [80, 0.72, 1.24], [104, 0.6, 1.32]], LINEN, INK);
+  for (const a of [-34, -14, 8, 30]) lock([[a, 0.86, 1.03], [a * 1.3, 0.98, 1.08], [a < 0 ? -140 : 150, 0.99, 1.12], [180, 0.96, 1.2]], 0.12, { belly: 0.3, root: 0.8 });
+  const H = frame.head;
+  const top = b.skull(180, 0.93, 1.34);
+  // The knot: hair wound round itself, and round that a red cord.
+  const coilOf = (r: number, tilt: number, thick: number, from: number, long: number) => S.lock((t) => { const a = from + t * long; return add(top, [cos(a) * r, 0.012 + sin(a) * r * 0.86 + tilt * cos(a), 0.01 + tilt * sin(a) * 0.6]); }, (t) => thick * (0.55 + 0.75 * sin(Math.min(1, t * 1.15) * PI)), (p) => [p[0] - top[0], p[1] - top[1], 0.05], { ...raven, shade: b.ball }, () => ({ head: 1 }), { steps: 14, thick: 0.9, bow: 0 });
+  S.lump({ p: add(top, [0, 0.012, 0.012]), w: { head: 1 } }, [0.04, 0.038, 0.036], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], { ...raven, shade: b.ball }, { nu: 12, nv: 8 });
+  coilOf(0.034, 0.012, 0.021, 0.4, 5.2); coilOf(0.03, -0.014, 0.02, 3.4, 5); coilOf(0.016, 0.004, 0.018, 1.7, 4.4);
+  const cord = flat(b, RUST, 'cloth', 0.9);
+  const root = b.skull(180, 0.95, 1.16);
+  S.lump({ p: root, w: { head: 1 } }, [0.036, 0.03, 0.02], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], cord);
+  // Ends that stick out of the knot, and long ones that fall from it down her back.
+  for (const [x, y, z, w] of [[0.07, 0.07, 0.02, 0.012], [-0.055, 0.085, 0.01, 0.013], [0.015, 0.1, 0.03, 0.011], [-0.09, 0.03, 0.03, 0.011], [0.095, 0.015, 0.035, 0.01]] as const) S.lock([top, add(top, [x * 0.55, y * 0.7 + 0.01, z]), add(top, [x, y, z * 1.6])], (t) => w * cos(t * PI / 2) ** 0.7, () => [0, 0.2, 1], raven, () => ({ head: 1 }), { steps: 6, thick: 0.6 });
+  const fall = (t: number): Record<string, number> => (t < 0.18 ? { head: 1 } : t < 0.5 ? { hair1: 1 - (t - 0.18) / 0.32, hair2: (t - 0.18) / 0.32 } : { hair2: Math.max(0, 1 - (t - 0.5) / 0.3), hair3: Math.min(1, (t - 0.5) / 0.3) });
+  for (const [x, l, w, white] of [[0.026, 0.42, 0.021, 0], [-0.024, 0.47, 0.022, 0], [0.002, 0.52, 0.022, 1], [0.046, 0.3, 0.015, 0], [-0.048, 0.33, 0.015, 0]] as const) S.lock([add(root, [x * 0.4, 0, 0.012]), add(root, [x * 1.2, -0.05, 0.05]), add(root, [x * 1.5, -l * 0.45, 0.066]), add(root, [x * 1.9, -l * 0.8, 0.062]), add(root, [x * 1.5, -l, 0.085])], (t) => w * (t < 0.4 ? lerp(0.5, 1, t / 0.4) : cos(((t - 0.4) / 0.6) * PI / 2) ** 0.8), () => [x * 4, 0.1, 1], white ? frost : raven, fall, { steps: 12, thick: 0.5 });
+  for (const [s, drop, out] of [[1, 0.19, 0.03], [-1, 0.16, 0.035]] as const) { const at = add(root, [s * 0.02, -0.006, 0.014]); S.lock([at, add(at, [s * out, -drop * 0.35, 0.03]), add(at, [s * out * 1.7, -drop, 0.045])], (t) => 0.0085 * (t < 0.9 ? 0.7 + 0.4 * t : 1.06), () => [0, 0.1, 1], cord, fall, { steps: 7, thick: 0.3 }); }
+  // The fringe: swept over from her right, the white lock in the middle of it, and two long locks at the sides.
+  lock([[24, 0.9, 1.04], [26, 0.95, 1.16], [10, 0.78, 1.19], [-6, 0.57, 1.14], [-12, 0.47, 1.1]], 0.1, {}, frost);
+  lock([[24, 0.9, 1.04], [18, 0.97, 1.15], [-14, 0.83, 1.19], [-30, 0.6, 1.16], [-36, 0.42, 1.12]], 0.105);
+  lock([[22, 0.91, 1.04], [4, 0.99, 1.14], [-34, 0.88, 1.18], [-50, 0.62, 1.17], [-53, 0.36, 1.12]], 0.1);
+  lock([[27, 0.9, 1.04], [32, 0.94, 1.16], [26, 0.76, 1.2], [18, 0.56, 1.13]], 0.085);
+  lock([[30, 0.9, 1.04], [42, 0.93, 1.16], [46, 0.72, 1.2], [38, 0.48, 1.13]], 0.095);
+  const [left, right] = [b.swing('lockL'), b.swing('lockR')];
+  lock([[36, 0.88, 1.04], [58, 0.86, 1.17], [66, 0.52, 1.19], [60, 0.14, 1.2], [54, -0.3, 1.02]], 0.09, { bones: right, steps: 12 });
+  lock([[40, 0.86, 1.04], [70, 0.8, 1.15], [78, 0.48, 1.16], [74, 0.2, 1.24]], 0.07, { bones: right });
+  lock([[-30, 0.9, 1.04], [-58, 0.86, 1.17], [-67, 0.52, 1.19], [-62, 0.12, 1.22], [-52, -0.36, 1.04]], 0.095, { bones: left, steps: 12 });
+  lock([[-36, 0.86, 1.04], [-70, 0.8, 1.15], [-80, 0.5, 1.16], [-78, 0.24, 1.25]], 0.07, { bones: left });
+  // One thin strand that never stays anywhere, and a few at the nape.
+  lock([[14, 0.9, 1.05], [10, 1.02, 1.26], [-2, 0.84, 1.33], [-8, 0.62, 1.27]], 0.026);
+  for (const a of [150, 196, 222]) lock([[a, 0.24, 1.04], [a, 0.12, 1.12], [a + 4, -0.02, 1.16]], 0.045, { belly: 0.3 });
+  // A heron's feather through the knot.
+  const pinned = add(top, [-0.02, 0.0, 0.0]);
+  const quill = b.spot(0.05, 0.16, (pen) => { pen.fill(LINEN); pen.fill(INK, 0, 0.72, 1, 1).brush([[0.5, 0], [0.5, 1]], 1.6); for (let i = 0; i < 12; i++) { const y = 0.1 + i * 0.07; pen.brush([[0.5, y], [0.1, y + 0.08]], 0.9).brush([[0.5, y], [0.9, y + 0.08]], 0.9); } });
+  S.lock([add(pinned, [0.05, -0.02, 0.01]), add(pinned, [-0.06, 0.035, 0.02]), add(pinned, [-0.16, 0.1, 0.05])], (t) => 0.06 * H * (t < 0.5 ? 0.35 + 1.3 * t : cos(((t - 0.5) / 0.5) * PI / 2)), () => [0, 0.2, 1], { spot: quill, kind: 'cloth', line: 0.8 }, () => ({ head: 1 }), { steps: 8, thick: 0.15 });
 
   return {
     body: b,
     face: {
-      skin: SKIN, deep: SKIN2, iris: '#d6932f', irisDeep: '#8a4a1d', irisLight: '#f4cf6a', brow: '#34414f',
+      skin: SKIN, deep: SKIN2, iris: '#7fa06a', irisDeep: '#3a5a3c', irisLight: '#d3dc98', brow: '#201d24',
       eye: { out: 0.155, at: 0.422, wide: 0.168, tall: 0.104, tilt: 0.026, lash: 1 }, brows: { up: 0.105, thick: 12, slope: 0.022, long: 1 },
       mouth: { wide: 0.062, smile: 0.009, at: 0.142 }, nose: 1,
       marks: (pen) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) pen.brush([[s * (0.185 + i * 0.022), 0.315], [s * (0.172 + i * 0.022), 0.285]], 5, '#b5573f', { from: 0.5 }); },

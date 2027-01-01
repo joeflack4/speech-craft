@@ -37,7 +37,7 @@ function through(list: readonly number[], at: number): number {
 export const throughV = (list: readonly V[], at: number): V => [0, 1, 2].map((i) => through(list.map((p) => p[i]), at)) as V;
 
 /** What kind of thing a corner belongs to: it decides how the shadow is inked. */
-export const KIND = { cloth: 0, hair: 1, skin: 2, leather: 3 } as const;
+export const KIND = { cloth: 0, hair: 1, skin: 2, leather: 3, inner: 4 } as const;
 export type Kind = keyof typeof KIND;
 
 export interface Point { p: V; w: Weights; n?: V }
@@ -181,7 +181,7 @@ export class Shape {
       const edge = (!round && (i < 0 || i > nu)) || j < 0 || j > nv;
       return place(clamp(i / nu), clamp(j / nv), edge ? 0 : 1);
     }, { ...look, spot }, { flip: !back, mirrorPaint });
-    if (inside) this.sheet(nu, nv, (s, t) => place(s, t, 0), { ...look, line: 0 }, { flip: back, mirrorPaint });
+    if (inside) this.sheet(nu, nv, (s, t) => place(s, t, 0), { ...look, kind: 'inner', line: 0 }, { flip: back, mirrorPaint });
   }
 
   /** A sharp lock: a blade that is thickest in its middle and ends in a point. `outward` is the way its flat side looks. */

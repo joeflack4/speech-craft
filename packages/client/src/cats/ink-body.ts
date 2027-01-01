@@ -12,7 +12,7 @@ export const end = (side: Side): 'L' | 'R' => (side < 0 ? 'L' : 'R');
 
 /** Each bone and the one it hangs on. */
 export const PARENT: Record<string, string> = {
-  hips: '', spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', earL: 'head', earR: 'head', hair1: 'head', hair2: 'hair1', hair3: 'hair2',
+  hips: '', spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', earL: 'head', earR: 'head', hair1: 'head', hair2: 'hair1', hair3: 'hair2', lockL: 'head', lockR: 'head',
   ...Object.fromEntries(SIDES.flatMap((s) => [[`upper${s}`, 'chest'], [`fore${s}`, `upper${s}`], [`hand${s}`, `fore${s}`], [`fingers${s}`, `hand${s}`], [`thigh${s}`, 'hips'], [`shin${s}`, `thigh${s}`], [`foot${s}`, `shin${s}`]])),
   tail1: 'hips', tail2: 'tail1', tail3: 'tail2', tail4: 'tail3', tail5: 'tail4',
 };
@@ -58,6 +58,8 @@ export interface Frame {
   tail: V[];
   earAt: { az: number; h: number; long: number; wide: number; lean: number; turn: number };
   hair: V[];
+  /** Where the loose locks at the sides hang from, round their right: see `skull`. */
+  locks?: V;
 }
 
 /** How far the arms stand off while the clothes are cut. */
@@ -97,6 +99,8 @@ export class Body {
       j[`shin${s}`] = [side * hx, f.knee, 0];
       j[`foot${s}`] = [side * hx, f.ankle, 0];
       j[`ear${s}`] = this.skull(side * f.earAt.az, f.earAt.h, 1);
+      const [az, h, r] = f.locks ?? [56, 0.6, 1.1];
+      j[`lock${s}`] = this.skull(side * az, h, r);
     }
     f.tail.slice(0, 5).forEach((p, i) => { j[`tail${i + 1}`] = p; });
     [0, 1, 2].forEach((i) => { j[`hair${i + 1}`] = f.hair[i]; });
@@ -258,6 +262,8 @@ export class Body {
     const c: V = [0, this.f.chin + this.f.head * 0.52, 0.005];
     return add(unit(sub(p, c)), n, 0.5);
   };
+  /** The weights of a lock that swings by itself from `from` on. */
+  swing = (bone: string, from = 0.25, to = 0.6) => (t: number): Weights => mixW({ head: 1 }, { [bone]: 1 }, smooth(from, to, t));
   /** What covers the skull under the locks: down to `low` at each place round the head. */
   scalp(low: (az: number) => number, look: Look, r = 1.05): void {
     this.shape.sheet(this.shape.n(32, 20), this.shape.n(16, 9), (s, t) => {
@@ -376,6 +382,8 @@ export class Body {
     const inside = this.spot(0.1, 0.12, (pen) => {
       pen.fill(paint.inside);
       pen.shape([[0.2, 0], [0.8, 0], [0.72, 0.5], [0.5, 0.86], [0.3, 0.5]], 'rgba(60,20,30,0.28)', true);
+      // Black at its root, where the ear goes into the hair.
+      pen.shape([[-0.02, -0.02], [-0.02, 0.5], [0.08, 0.3], [0.16, 0.42], [0.24, 0.2], [0.36, 0.3], [0.44, 0.13], [0.56, 0.3], [0.64, 0.16], [0.76, 0.34], [0.84, 0.2], [0.92, 0.42], [1.02, 0.5], [1.02, -0.02]], INK);
       for (let i = 0; i < 6; i++) { const x = 0.14 + i * 0.144; pen.brush([[x, 0.02], [x + (0.5 - x) * 0.2, 0.3], [x + (0.5 - x) * 0.45, 0.5 + 0.15 * pen.roll()]], 2); }
       pen.brush([[0.03, 0.1], [0.06, 0.55], [0.3, 0.92]], 2.4).brush([[0.97, 0.1], [0.94, 0.55], [0.7, 0.92]], 2.4);
     });
