@@ -186,7 +186,7 @@ export const face = (skin: string, blush: string, o: { brow?: number; freckles?:
     b.cloud(...at(k * 30, 0.245), w * 0.03, blush, 0.2, 0.7);
     // Two or three short strokes of the pencil, as blushes are drawn.
     for (let i = 0; i < 3; i++) { const [x, y] = at(k * 35 + (i - 1) * 4.6, 0.237); b.line([[x + 3, y - 5], [x - 3, y + 5]], 1.5, shaded(blush, 0.85), 0.5); }
-    if (o.freckles) for (let i = 0; i < 6; i++) { const [x, y] = at(k * (20 + b.any() * 20), 0.25 + b.any() * 0.06); b.spot(x, y, 1.6, 1.4, o.freckles, 0.7, 0.5); }
+    if (o.freckles) for (let i = 0; i < 6; i++) { const [x, y] = at(k * (11 + b.any() * 24), 0.19 + b.any() * 0.055); b.spot(x, y, 1.6, 1.4, o.freckles, 0.7, 0.5); }
   }
   b.cloud(...at(0, 0.195), w * 0.014, blush, 0.55).cloud(...at(0, 0.03), w * 0.03, blush, 0.25);
   const shade = o.shadow ?? ((az) => (o.brow ?? 0.63) + 0.02 * sin(az * 0.09 + 0.6) - 0.16 * Math.max(0, Math.abs(az) / 90 - 0.35));
