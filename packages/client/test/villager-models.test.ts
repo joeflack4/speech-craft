@@ -17,9 +17,9 @@ function corners(mesh: THREE.SkinnedMesh): THREE.Vector3[] {
 function crown(id: CastId): number {
   const g = geometryOf(chibi(id));
   const [p, b] = [g.attributes.position, g.attributes.skinIndex];
-  // The skull is drawn first: 27 rows of 36.
+  // The skull is drawn first: 35 rows of 52.
   let top = 0;
-  for (let i = 0; i < 27 * 36; i++) { expect(b.getX(i)).toBe(ALL_BONES.indexOf('head')); top = Math.max(top, p.getY(i)); }
+  for (let i = 0; i < 35 * 52; i++) { expect(b.getX(i)).toBe(ALL_BONES.indexOf('head')); top = Math.max(top, p.getY(i)); }
   return top;
 }
 

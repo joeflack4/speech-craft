@@ -94,7 +94,7 @@ function drawFeatures(s: Shape, c: Colours, f: Features, face: Face): void {
   drawMouth(s, f, face);
 }
 
-const skull = (s: Shape, skin: THREE.Color) => s.sheet('head', 36, 26, (u, v) => {
+const skull = (s: Shape, skin: THREE.Color) => s.sheet('head', 52, 34, (u, v) => {
   const [a, b] = [u * 2 * PI, v * PI];
   return [RX * full(cos(b)) * sin(b) * sin(a), HEAD + RY * cos(b), RZ * sin(b) * cos(a)];
 }, (_u, v) => mix(skin, shade(mix(skin, C(0xc7604a), 0.25), 0.88), smooth(0.86, 1, v)));
@@ -269,7 +269,7 @@ function woman(c: Colours): Drawing {
     mane(s, c.hair, { edge: back, thick: 0.05, curls: [150, 0.022], tips: 0, groove: 0, body: (t) => lerp(1, 0.7, t) });
     puff(s, [0, 0.415, 0.12], [0.28, 0.215, 0.255], 58, 0.25, c.hair);
     // Curls that got away, in front of the ears.
-    for (const x of [-1, 1]) s.tube('head', Array.from({ length: 15 }, (_, i): V => { const t = i / 14; const turn = t * 5 * PI; return lifted([x * (0.335 + 0.06 * sin(t * PI * 0.8) + 0.014 * cos(turn)), lerp(0.31, x > 0 ? -0.13 : -0.09, t), -0.165 + 0.03 * t + 0.016 * sin(turn)]); }), (t) => 0.026 * (1 - 0.35 * t), (_u, v) => shade(c.hair, 1.05 + 0.3 * sin(v * 5 * PI)), { along: 40, fine: 8 });
+    for (const x of [-1, 1]) s.tube('head', Array.from({ length: 15 }, (_, i): V => { const t = i / 14; const turn = t * 5 * PI; return lifted([x * (0.345 + 0.05 * sin(t * PI * 0.8) + 0.014 * cos(turn)), lerp(0.235, x > 0 ? -0.13 : -0.09, t), -0.165 + 0.03 * t + 0.016 * sin(turn)]); }), (t) => 0.026 * (1 - 0.35 * t), (_u, v) => shade(c.hair, 1.05 + 0.3 * sin(v * 5 * PI)), { along: 40, fine: 8 });
     // A cloth band that holds the hair, knotted at the side.
     s.sheet('head', 48, 8, (u, v) => {
       const a = u * 2 * PI;
@@ -317,7 +317,7 @@ function man(c: Colours): Drawing {
     beard(s, shade(c.hair, 0.95), { thick: 0.045, long: 0.045, locks: 17, top: keys([0, -0.625], [12, -0.6], [24, -0.5], [38, -0.43], [58, -0.36], [75, -0.14], [93, 0.16]) }, face.open);
     moustache(s, c.hair, 0.92, 0.014);
     // Locs, drawn back and tied out of the way of the fire.
-    mane(s, shade(c.hair, 0.8), { edge: keys([0, 0.6], [30, 0.56], [56, 0.3], [74, 0.04], [88, 0.12], [102, -0.02], [130, -0.45], [180, -0.58]), thick: 0.022, locks: 26, groove: 0.008, tips: 0.02, body: (t) => lerp(1.3, 0.6, t) });
+    mane(s, shade(c.hair, 0.8), { edge: keys([0, 0.6], [30, 0.56], [56, 0.3], [74, 0.04], [88, 0.12], [102, -0.02], [130, -0.45], [180, -0.58]), thick: 0.022, locks: 15, groove: 0.008, tips: 0.02, body: (t) => lerp(1.3, 0.6, t) });
     const knot = new THREE.Vector3(0, 0.53, 1).normalize();
     for (let i = 0; i < 19; i++) {
       const a = lerp(-1.72, 1.72, i / 18);
@@ -449,7 +449,7 @@ function oldMan(c: Colours): Drawing {
     legs(s, trouser(second.clone().lerp(C(0x5d4a3c), 0.8), 0.1, c.skin), c.shoes, 0, shade(c.shoes, 0.55));
     // A stick with a crook, its top in the hand.
     const wood = (_u: number, v: number) => shade(WOOD, 0.82 + 0.1 * sin(v * 60) * sin(v * 23));
-    s.tube('prop', [[0, -tall + 0.012, 0], [0.006, -tall * 0.6, 0.004], [-0.004, -tall * 0.25, 0], [0, 0.0, 0], [0, 0.045, 0.03], [0, 0.05, 0.085], [0, 0.015, 0.11]], (t) => 0.0155 + 0.006 * t, wood, { along: 34, fine: 9 });
+    s.tube('prop', [[0, -tall + 0.012, 0], [0.006, -tall * 0.6, 0.004], [-0.004, -tall * 0.25, 0], [0, 0.0, 0], [0, 0.045, -0.03], [0, 0.05, -0.085], [0, 0.015, -0.11]], (t) => 0.0155 + 0.006 * t, wood, { along: 34, fine: 9 });
     s.egg('prop', [0, -tall + 0.02, 0], [0.02, 0.02, 0.02], C(0x3c3640), { fine: 9 });
   } };
 }
