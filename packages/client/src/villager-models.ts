@@ -1,16 +1,27 @@
 /** The people of the villager test room, in each style. The room only knows `VillagerModel`, so either side can change alone. */
 import type * as THREE from 'three';
-import type { CastId, CastStyle } from '@speech-craft/shared';
+import type { CastId, CastStyle, CatHold, CatPose } from '@speech-craft/shared';
 import { chibi } from './villager-chibi';
 import { Talker } from './villager-rig';
+
+export interface VillagerNow {
+  /** In blocks a second. */
+  speed: number;
+  /** How loud they are speaking just now, 0 to 1. */
+  mouth: number;
+  /** What they are doing (CAT_POSES), and for how many seconds they have been. Without one: standing or walking by `speed`. */
+  pose?: CatPose;
+  since?: number;
+  holds?: CatHold;
+}
 
 export interface VillagerModel {
   /** Feet at the origin, facing -z. */
   object: THREE.Object3D;
   /** How tall they stand, for their bubble and name. */
   height: number;
-  /** Every frame. `speed` is in blocks a second; `mouth` is how loud they are speaking just now, 0 to 1. */
-  live(dt: number, now: { speed: number; mouth: number }): void;
+  /** Every frame. */
+  live(dt: number, now: VillagerNow): void;
   dispose(): void;
 }
 
