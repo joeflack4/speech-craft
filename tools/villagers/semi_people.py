@@ -204,7 +204,7 @@ def woman():
         return sw.knit(u, v, 0x38423f)
     r = d.rough
     leg, _ = r.limb(('upperleg01', 'lowerleg01', 'foot'), radius=0.8)
-    pieces.append(sw.shell(r, 'tights', r.over(0.05 + 0.06 * smooth(-r.points[:, 1], -d.foot - 1.4, -d.foot - 0.7), 1), np.minimum.reduce([d.hip - 0.5 - r.points[:, 1], r.points[:, 1] - d.foot - 0.1, 0.5 - r.arm]), leg, legs, turn=2 * np.pi * 0.8, hem=0, room=0.45))
+    pieces.append(sw.shell(r, 'tights', r.over(0.05 + 0.06 * smooth(-r.points[:, 1], -d.foot - 1.4, -d.foot - 0.7), 1), np.minimum.reduce([d.hip - 1.6 - r.points[:, 1], r.points[:, 1] - d.foot - 0.1, 0.5 - r.arm]), leg, legs, turn=2 * np.pi * 0.8, hem=0, room=0.45))
     over = [boots_part(p), *fit_of(pieces)]
     # ---- the sash
     g, f = sw.band(p, over, waist + 0.42, waist - 0.5, lift=0.06, rows=9, puff=0.05)
@@ -332,6 +332,13 @@ def finish(p, head, skin_, line_, pieces, az=AZ, el=EL):
     hair.plan(p, head, line_, az, el)
     hair.grip(p, skin_)
     pieces += [f() for f in getattr(p, 'late', [])]
+    of = {q.name: q for q in pieces}
+    for under, over in (('dress', 'vest'), ('shirt', 'vest'), ('shirt', 'coat')):
+        if under in of and over in of:
+            sw.hide(of[under], of[over])
+    if 'trousers' in of:
+        hip = joint(p, 'upperleg01.L')[1]
+        sw.hide(of['trousers'], of['skirt'], lambda q: q[:, 1] > hip - 0.5, 0.7)
     for q in pieces:
         if q.own is not None and q.own.shape[1] < len(p.extra):
             q.own = np.pad(q.own, ((0, 0), (0, len(p.extra) - q.own.shape[1])))
@@ -423,7 +430,7 @@ def line_of_hair(az, front=0.74, side=0.0, back=-0.62):
     return np.interp(np.abs(az), [0, 0.75, 1.0, 1.3, 1.7, 2.3, np.pi], [front, front - 0.06, side + 0.3, side - 0.25, side - 0.3, back + 0.06, back])
 
 
-def tousled(p, head, look, count, long, wide, whorl=(0.25, 1.25), lift=0.1, wild=0.35, fringe=(), back=None, seed=5, front=0.74, steps=8, under=0.7, stiff=1.3, weight=1.0):
+def tousled(p, head, look, count, long, wide, whorl=(0.25, 1.25), lift=0.1, wild=0.35, fringe=(), back=None, seed=5, front=0.74, steps=8, under=0.7, stiff=1.3, weight=1.0, sides=0.95):
     """Short locks that grow out from a whorl at the crown. `long` is a function of the way round, 0 in front."""
     L = Locks(seed)
     r = np.random.default_rng(seed)
@@ -449,6 +456,11 @@ def tousled(p, head, look, count, long, wide, whorl=(0.25, 1.25), lift=0.1, wild
             l = long(abs(az)) * (0.8 + 0.4 * r.random()) * (1.1 if layer else 1)
             line_, outs = grow(head, az, el, l, flow, off=off + 0.05 * r.random() * layer, steps=steps, stiff=stiff, weight=weight, rise=0.06 * layer, seed=i, flick=(lambda q: unit(q - head.c) * 0.2) if layer else None)
             L.add(line_, outs, wide * (0.85 + 0.4 * r.random()) * (1 if layer else 1.3), arch=0.3, tint=tint * (0.94 + 0.12 * r.random()), root=0.6, tip=0.04)
+    for s in (1, -1):  # before the place where other people have their ears
+        for i in range(5):
+            flow = lambda q, t, s=s: np.array([s * 0.15, -1.5, -0.1]) + lies(head, q, 0.2)
+            line_, outs = grow(head, s * (0.84 + 0.09 * i), 0.66 - 0.05 * i, sides * (0.85 + 0.25 * r.random()), flow, off=0.12 + 0.02 * (i % 2), steps=7, stiff=1.3, weight=1.3, curl=0.12, seed=70 + i)
+            L.add(line_, outs, 0.27, arch=0.3, tint=0.94 + 0.1 * r.random(), root=0.65, tip=0.04)
     for i, (az, el, s, l, wd) in enumerate(fringe):
         flow = lambda q, t, s=s: np.array([s * (0.8 + 0.2 * t), -1.0 - 0.4 * t, 0.6 * (1 - t) ** 2 - 0.1])
         line_, outs = grow(head, az, el, l, flow, off=0.15, steps=8, stiff=1.5, weight=0.5, rise=0.1, flick=np.array([s * 0.5, 0, 0.1]), seed=300 + i)
@@ -577,7 +589,17 @@ def trousers(p, d, colour, bag=0.16, end=0.9, patch=None, weave=sw.wool):
             w.lay(smooth(-at_knee, -0.01, 0.01), sw.linen(u, v, patch), 0.02)
             w.stitches(at_knee + 0.06, u + v, CREAM)
         return w.done()
-    return sw.shell(c, 'trousers', c.over(lift, 5), np.minimum.reduce([0.5 - d.arm_on, d.waist + 0.2 - q[:, 1], q[:, 1] - foot - end]), d.leg, painted, turn=2 * np.pi * 0.8)
+    piece = sw.shell(c, 'trousers', c.over(lift, 5), np.minimum.reduce([0.5 - d.arm_on, d.waist + 0.2 - q[:, 1], q[:, 1] - foot - end]), d.leg, painted, turn=2 * np.pi * 0.8)
+    # Over the joint they stay with the hips, as what is worn over them does, or a lap would come through it.
+    w = piece.weights
+    stay = smooth(piece.points[:, 1], d.hip - 0.35, d.hip + 0.3)[:, None]
+    root = np.zeros(w.shape[1])
+    root[p.rig.index['root']] = 1
+    leg = [i for i, b in enumerate(p.rig.names) if b.startswith(('upperleg', 'lowerleg'))]
+    moved = w[:, leg].sum(1, keepdims=True) * stay
+    w[:, leg] *= 1 - stay
+    piece.weights = w + moved * root
+    return piece
 
 
 def shafts(p, d, colour, tall=2.2, straps=True):
@@ -675,7 +697,7 @@ def girl():
     deep = d.neck[1] - 0.62 - q[:, 1]
     x = np.abs(q[:, 0])
     # Square in front and behind, between the two straps.
-    square = np.maximum(deep, x - 0.5)
+    square = np.maximum(deep, x - 0.4)
 
     def bib(u, v):
         w = sw.Work(u, v, sw.linen(u, v, CREAM))
@@ -686,7 +708,7 @@ def girl():
         w.sewn(np.maximum(np.abs(u) - 0.014, np.maximum(y + 0.62, -(y + 0.95))), TEAL)
         w.stitches(y + 0.06 + 9 * (u > 0.62), u, OCHRE)
         return w.done()
-    pieces.append(sw.shell(c, 'vest', vest, np.minimum.reduce([0.3 - d.arm_on, square, d.collar(-0.1), q[:, 1] - waist + 0.3]), d.body, bib, hem=0.06))
+    pieces.append(sw.shell(c, 'vest', vest, np.minimum.reduce([0.44 - d.arm_on, square, d.collar(0.0), q[:, 1] - waist + 0.3]), d.body, bib, hem=0.06))
     grid, flat, round_, centre = sw.gown(p, [d.fit], waist + 0.12, hem + 0.55, 0.5, n=9, deep=0.1, full=0.26, cols=89, rows=16, lift=0.1)
     half = round_.max() / 2
     rows = flat[:, 0, 1]
@@ -727,7 +749,7 @@ def girl():
         return w.done()
     r = d.rough
     leg, _ = r.limb(('upperleg01', 'lowerleg01', 'foot'), radius=0.8)
-    pieces.append(sw.shell(r, 'tights', r.over(0.05 + 0.06 * smooth(-r.points[:, 1], -d.foot - 1.4, -d.foot - 0.7), 1), np.minimum.reduce([d.hip - 0.1 - r.points[:, 1], r.points[:, 1] - d.foot - 0.1, 0.5 - r.arm]), leg, legs, turn=2 * np.pi * 0.8, hem=0))
+    pieces.append(sw.shell(r, 'tights', r.over(0.05 + 0.06 * smooth(-r.points[:, 1], -d.foot - 1.4, -d.foot - 0.7), 1), np.minimum.reduce([d.hip - 1.0 - r.points[:, 1], r.points[:, 1] - d.foot - 0.1, 0.5 - r.arm]), leg, legs, turn=2 * np.pi * 0.8, hem=0))
     over = [boots_part(p), *fit_of(pieces)]
     # A cord round the waist, tied in front.
     g, _ = sw.band(p, over, waist + 0.1, waist, lift=0.09, rows=2, puff=0)
@@ -821,7 +843,7 @@ def boy():
         o = wear.surface([Shape(coat)], np.array([[0.14, y], [-0.14, y]]), 2, 1).mean(0)
         sw.toggle(p, o + [0, 0, 0.02], [1, 0.05, 0], [0, 0, 1], 0.4, 0.07, ((RUST, CREAM, OCHRE), (OCHRE, CREAM, TEAL), (RUST, CREAM, OCHRE))[i], weights=sw.near(p, o[None], [Shape(coat)])[0])
     s = face(p, set(boots.hidden), 0xefbf9d, {'from': 'young_caucasian_male/young_lightskinned_male_diffuse.png', 'brow': dict(colour=0x8a5c30, thick=0.024, up=0.33, arch=0.03), 'lips': 0xd28a78, 'rosy': 1.1, 'more': (freckled,)},
-             (0x4f7fc0, 0x24375e, 0xb4dcf2), 0.66, 'child', 0x3a2618)
+             (0x4f7fc0, 0x24375e, 0xb4dcf2), 0.66, 'boy', 0x3a2618)
     wear.scarf(p, OCHRE, [Shape(x_) for x_ in pieces if x_.name in ('shirt', 'vest')], low=-0.14, full=0.13)
     sling(p, over, 1, 0.3, d.hip + 0.5)
     hw = np.zeros(len(p.rig.names))
@@ -844,7 +866,7 @@ def boy():
     dark, mid, lit = 0x5a3a1c, 0xa67338, 0xe8c27c
     scalp(p, s, head, 0x8a6030)
     look = {'name': 'locks', 'colour': lock_picture(dark, mid, lit)}
-    L = tousled(p, head, look, 58, lambda a: 0.85 if a < 1.6 else 0.8, 0.36, whorl=(0.5, 1.2), wild=0.4,
+    L = tousled(p, head, look, 88, lambda a: 0.9 if a < 1.6 else 0.86, 0.28, whorl=(0.5, 1.2), wild=0.36, weight=1.3, steps=7,
                 fringe=[(0.3, 1.02, 0.5, 1.05, 0.34), (0.1, 1.04, 0.35, 1.0, 0.34), (-0.1, 1.04, -0.15, 1.02, 0.34), (-0.3, 1.0, -0.45, 1.1, 0.34), (-0.5, 0.96, -0.6, 1.15, 0.32), (0.5, 0.96, 0.7, 1.15, 0.32), (0.0, 1.1, 0.6, 0.85, 0.22), (-0.2, 1.1, -0.6, 0.85, 0.22)], seed=15)
     L.done(p, look, head)
     hair.ears(p, head, [(0, 0xb07c40), (0.6, 0xa36f36), (0.85, 0x6a431f), (1, 0x4a2d16)], az=AZ, el=EL, tall=0.92, wide=0.88, tuft=0xfbefdc)
@@ -881,8 +903,8 @@ def man():
         w.h = w.h + 0.03 * sw.folds(u, v, 0.9, 84, 0.3)
         w.stitches(u - 0.16, v, OCHRE)
         return w.done()
-    pieces.append(sw.shell(c, 'shirt', c.over(0.07, 8), np.minimum.reduce([0.5 - d.arm_on, d.collar(0.2), q[:, 1] - d.hip - 0.3]), d.body, body))
-    end = d.elbow + 0.8 * (d.wrist - d.elbow)
+    pieces.append(sw.shell(c, 'shirt', c.over(0.05, 10), np.minimum.reduce([0.5 - d.arm_on, d.collar(0.2), q[:, 1] - d.waist, np.where(q[:, 2] > d.centre(q[:, 1]), 0.62, -1) + 2 * (q[:, 1] > d.neck[1] - 1.1) + 2 * (d.arm_on > 0.15) - np.abs(q[:, 0]) * (d.arm_on < 0.15)]), d.body, body))
+    end = d.wrist - 0.16
 
     def rolled(u, v):
         w = sw.Work(u, v, sw.linen(u, v, CREAM))
@@ -964,7 +986,7 @@ def man():
     dark, mid, lit = 0x131419, 0x30323c, 0x7b8292
     scalp(p, s, head, 0x2c2d35)
     look = {'name': 'locks', 'colour': lock_picture(dark, mid, lit)}
-    L = tousled(p, head, look, 62, lambda a_: 1.0 if a_ < 1.5 else 1.35, 0.38, whorl=(0.35, 1.15), wild=0.28, seed=25, front=0.8, weight=1.4, steps=9,
+    L = tousled(p, head, look, 74, lambda a_: 1.0 if a_ < 1.5 else 1.25, 0.32, whorl=(0.35, 1.15), wild=0.28, seed=25, front=0.8, weight=1.7, steps=7,
                 fringe=[(0.34, 1.02, 0.75, 1.35, 0.32), (0.18, 1.04, 0.5, 1.2, 0.28), (0.04, 1.06, -0.75, 1.15, 0.32), (-0.14, 1.04, -0.85, 1.35, 0.34), (-0.34, 1.0, -0.8, 1.5, 0.34), (0.52, 0.96, 0.7, 1.45, 0.32), (-0.54, 0.96, -0.6, 1.5, 0.3)])
     L.done(p, look, head)
     hair.ears(p, head, [(0, 0x4a4b56), (0.6, 0x3d3e49), (0.85, 0x1e1f27), (1, 0x17181e)], az=AZ, el=EL, tall=1.05, wide=0.92, tuft=0xdcdfe6)
@@ -988,18 +1010,18 @@ def rope(p, over, side, high, low, thick, lift, far):
     out = line_ - [0, neck[1] - 1.9, neck[2]]
     out[:, 0] *= 0.6
     line_ = line_ + unit(out) * lift
-    t = np.linspace(0, 1, 46)
+    t = np.linspace(0, 1, 36)
     at = np.linspace(0, 1, len(line_))
     line_ = np.stack([np.interp(t, at, line_[:, i]) for i in range(3)], 1)
-    sw.cord(p, line_, thick * (1 + 0.1 * np.sin(np.arange(46) * 2.1)), 0xc9a566, weights=sw.near(p, line_, [q for q in over if q.name != 'shoes'] if hasattr(over[0], 'name') else over, 10), sides=6, tile=0.18)
+    sw.cord(p, line_, thick * (1 + 0.1 * np.sin(np.arange(36) * 2.1)), 0xc9a566, weights=sw.near(p, line_, [q for q in over if q.name != 'shoes'] if hasattr(over[0], 'name') else over, 10), sides=6, tile=0.18)
 
 
 PEOPLE = {'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man}
 
 
-LEAST = {'under': 0.35, 'tail': 0.72, 'fur': 0.7, 'tufts': 0.75, 'inner': 0.6, 'hair': 0.55, 'lashes': 0.9, 'eyes': 0.85, 'skin': 0.5, 'teeth': 0.6, 'tongue': 0.4}
+LEAST = {'under': 0.35, 'tail': 0.72, 'fur': 0.7, 'tufts': 0.75, 'inner': 0.85, 'hair': 0.55, 'lashes': 0.9, 'eyes': 0.85, 'skin': 0.5, 'teeth': 0.6, 'tongue': 0.4}
 # Triangles that are enough for each part, by its name.
-ENOUGH = {'skin': 8000, 'teeth': 700, 'tongue': 200, 'shoes': 1300, 'dress': 2200, 'sleeves': 2200, 'cuffs': 400, 'tights': 700, 'skirt': 3000, 'under': 700, 'trousers': 3000, 'shafts': 1300, 'shirt': 1500, 'vest': 2200, 'coat': 2400, 'collar': 800, 'sash': 700}
+ENOUGH = {'skin': 8000, 'teeth': 700, 'tongue': 200, 'shoes': 1300, 'dress': 2200, 'sleeves': 2200, 'cuffs': 400, 'tights': 700, 'skirt': 3000, 'under': 700, 'trousers': 2600, 'shafts': 1100, 'shirt': 1500, 'vest': 2200, 'coat': 2200, 'collar': 800, 'sash': 700}
 
 
 def build(name):

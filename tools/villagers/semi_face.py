@@ -246,7 +246,7 @@ def skin_paint(p, tone, look):
         level = low / low[good].mean(0)
         level = np.clip(1 + (level - 1) * look.get('real', 0.3), 0.8, 1.15)
         c = np.ones_like(atlas) * rgb(tone) * level
-        face = (hands < 0.5) & (y > eye[1] - 1.3)
+        face = (hands < 0.5) & (y > eye[1] - 1.3) & (z > eye[2] - 0.8)
 
         def over(colour, much):
             nonlocal c
@@ -271,7 +271,7 @@ def skin_paint(p, tone, look):
         over((178, 84, 84), face * (x < 0.3) * np.exp(-((y - m[1]) / 0.014) ** 2) * smooth(lip, 0.02, 0.2) * 0.8)
         # Where an open mouth shows its inside.
         front_ = part.points[(lips[part.used] > 0.5)][:, 2].max()
-        cover(0x7c3430, face * smooth(front_ - 0.17 - z, 0, 0.05) * (np.abs(y - m[1]) < 0.2) * (x < 0.3) * (z > eye[2] - 0.7) * (lip > 0.02))
+        cover(0x7c3430, face * smooth(front_ - 0.3 - z, 0, 0.05) * (np.abs(y - m[1]) < 0.2) * (x < 0.15) * (z > eye[2] - 0.7) * (lip > 0.02))
         # Brows: two tapering strokes, and a few hairs at the start.
         soft = 0.008
         b = look['brow']
@@ -288,7 +288,7 @@ def skin_paint(p, tone, look):
             k = np.linspace(0, 1, 30)
             fold = edge + np.c_[0.015 * k, 0.034 + 0.028 * np.sin(np.pi * k ** 0.8)]
             here = face * (sx == s)
-            over((168, 104, 96), here * smooth(-stroke(x, y, fold, 0.006 * np.sin(np.pi * np.clip(k + 0.06, 0, 1)) + 0.001), -0.007, 0.004) * 0.75)
+            over((168, 104, 96), here * smooth(-stroke(x, y, fold, 0.006 * np.sin(np.pi * np.clip(k + 0.06, 0, 1)) + 0.001), -0.007, 0.004) * 0.45)
             cover(look.get('liner', 0x2c1a1a), here * smooth(-stroke(x, y, edge, np.full(30, 0.007)), -0.01, 0.006) * 0.85)
             e = p.posed[lid(p, False, side)]
             edge = curve(np.c_[np.abs(e[:, 0]), e[:, 1]], 30)
@@ -376,7 +376,7 @@ def lash_picture(colour, kind='adult', size=512):
     im = Image.new('L', (big, big), 0)
     d = ImageDraw.Draw(im)
     half = big // 2
-    full = {'adult': 1.0, 'child': 0.85, 'man': 0.72}[kind]
+    full = {'adult': 1.0, 'child': 0.85, 'boy': 0.62, 'man': 0.62}[kind]
     k = np.linspace(0, 1, 60)
     # A band that grows outwards and ends in a wing.
     band = half * (0.2 + 0.34 * k ** 1.2) * full
@@ -386,7 +386,7 @@ def lash_picture(colour, kind='adult', size=512):
     for a, tall, lean in [(0.16, 0.24, 0.0), (0.27, 0.32, 0.01), (0.38, 0.4, 0.015), (0.5, 0.5, 0.025), (0.61, 0.6, 0.035), (0.72, 0.74, 0.05), (0.83, 0.88, 0.07), (0.93, 0.97, 0.07)]:
         w = 0.05 + 0.02 * a
         d.polygon([((a - w) * big, half - 1), ((a + w * 0.7) * big, half - 1), ((a + lean) * big, half - half * tall * full)], fill=255)
-    for a in np.linspace(0.3, 0.95, 9 if kind != 'man' else 5):
+    for a in np.linspace(0.3, 0.95, 9 if kind in ('adult', 'child') else 5):
         w, tall = 0.012, 0.25 + 0.3 * a * rng.random()
         d.polygon([((a - w) * big, half + 8), ((a + w) * big, half + 8), ((a + 0.02) * big, half + 8 + half * tall * full)], fill=150)
     a = np.asarray(im.resize((size, size), Image.LANCZOS)).astype(float)

@@ -5,6 +5,7 @@
 //   npm run villager-pictures -- real boy man    only those. --cost also says what six of them cost to draw,
 //                                                --files <folder> takes the .glb files from elsewhere
 //   npm run villager-pictures -- cats semi       the cat people in one style, all or those named: cats-semi/sheet.png
+//                                                --light takes the light version of them
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -18,9 +19,11 @@ const real = !!cats || (wanted[0] === 'real' && !!wanted.shift());
 const option = (name, much) => { const i = wanted.indexOf(name); return i < 0 ? undefined : wanted.splice(i, much)[much - 1]; };
 const files = option('--files', 2) ?? path.join(root, 'packages', 'client', 'villagers-dev');
 const cost = option('--cost', 1);
+const light = option('--light', 1);
 
 /** On the edge of a block, with both hands held out in front. */
 const legs = { thighL: [1.5, 0, 0.1], thighR: [1.4, 0, -0.1], shinL: [-1.5, 0, 0], shinR: [-1.3, 0, 0], footL: [0, 0, 0], footR: [0, 0, 0] };
+const GROUND = { ...legs, thighL: [1.95, 0, 0.25], thighR: [1.95, 0, -0.25], shinL: [-2.2, 0, 0], shinR: [-2.2, 0, 0], waist: [-0.35, 0, 0], armL: [0.9, 0, 0], armR: [0.9, 0, 0], foreL: [1.9, 0, 0.3], foreR: [1.9, 0, -0.3], tail0: [1.2, 0, 0.9], tail1: [0.1, 0, 0.5], tail2: [0, 0, 0.4] };
 const SIT = { ...legs, armL: [0.5, 0, 0], armR: [0.5, 0, 0], foreL: [1.1, 0, 0], foreR: [1.1, 0, 0], gripL: [0, 0, 0], tail0: [0.9, 0, 0.5], tail1: [0.3, 0, 0.4], tail2: [0.3, 0, 0.3] };
 
 const { outputFiles } = await build({
@@ -53,11 +56,11 @@ try {
 
 /** A row of pictures for each person, and all six together by day and towards evening. */
 async function realOnes(page) {
-  const folder = path.join(out, cats ? `cats-${cats}` : 'villagers-real');
+  const folder = path.join(out, cats ? `cats-${cats}${light ? '-light' : ''}` : 'villagers-real');
   fs.mkdirSync(folder, { recursive: true });
   const all = await page.evaluate((c) => (c ? window.cats : window.ids), !!cats);
   const shoot = async (name, shot) => {
-    await page.evaluate((s) => window.shoot(s), cats ? { style: cats, ...shot } : shot);
+    await page.evaluate((s) => window.shoot(s), cats ? { style: cats, light: !!light, ...shot } : shot);
     await page.locator('canvas').screenshot({ path: path.join(folder, `${name}.png`) });
     return path.join(folder, `${name}.png`);
   };
@@ -67,7 +70,6 @@ async function realOnes(page) {
     const tall = child ? 1.5 : 2;
     const whole = { ids: [id], w: 420, h: 800, at: [0, tall * 0.46, 0], tall };
     const head = { ids: [id], head: true, w: 620, h: 800, at: [0, cats ? 0.09 : 0.07, 0], tall: (child ? 0.34 : 0.38) * (cats ? 1.15 : 1) };
-    if (process.env.ONLY) { await shoot(`${id}-test`, { ...head, round: 0, shadows: false }); continue; }
     rows.push([
       await shoot(`${id}-1-whole`, { ...whole, round: 0 }),
       await shoot(`${id}-2-quarter`, { ...whole, round: 0.75 }),
@@ -77,7 +79,7 @@ async function realOnes(page) {
       await shoot(`${id}-6-back`, { ...whole, round: 3.5 }),
       await shoot(`${id}-7-blink`, { ...head, round: -0.4, face: { blink: 1, jaw: 0, round: 0.9 } }),
       await shoot(`${id}-8-walk`, { ...whole, round: 1.1, speed: 1.3, seconds: 2.3 }),
-      ...(cats ? [await shoot(`${id}-9-sit`, { ...whole, round: 0.8, above: 0.2, drop: child ? 0.24 : 0.38, pose: SIT })] : []),
+      ...(cats ? [await shoot(`${id}-9-sit`, { ...whole, round: 0.8, above: 0.2, drop: child ? 0.24 : 0.38, pose: SIT }), await shoot(`${id}-10-ground`, { ...whole, round: 0.9, above: 0.2, drop: child ? 0.52 : 0.78, pose: GROUND })] : []),
     ]);
   }
   if (!wanted.length) {

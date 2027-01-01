@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CAST, CATS, catMember, type CastId, type CatId, type CatStyle } from '@speech-craft/shared';
 import { makeCat } from '../../packages/client/src/cats/index';
+import { makeSemi } from '../../packages/client/src/cats/semi';
 import { makeReal } from '../../packages/client/src/villager-real';
 import { CellLight } from '../../packages/client/src/light';
 import { Sky } from '../../packages/client/src/sky';
@@ -19,7 +20,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 200);
 
-interface Shot { ids: (CastId | CatId)[]; style?: CatStyle; pose?: Record<string, [number, number, number]>; drop?: number; w: number; h: number; at: [number, number, number]; tall: number; round: number; above?: number; face?: Record<string, number>; speed?: number; mouth?: number; shadows?: boolean; time?: number; seconds?: number; head?: boolean }
+interface Shot { ids: (CastId | CatId)[]; style?: CatStyle; light?: boolean; pose?: Record<string, [number, number, number]>; drop?: number; w: number; h: number; at: [number, number, number]; tall: number; round: number; above?: number; face?: Record<string, number>; speed?: number; mouth?: number; shadows?: boolean; time?: number; seconds?: number; head?: boolean }
 const cast = new Map<CastId | CatId, VillagerModel>();
 const light = new CellLight();
 /** Turned to where the sun of the morning shows their faces. */
@@ -31,7 +32,7 @@ async function shoot(s: Shot): Promise<void> {
   for (const m of cast.values()) m.object.removeFromParent();
   for (const [i, id] of s.ids.entries()) {
     if (!cast.has(id)) {
-      const made = catMember(id) ? await makeCat(id as CatId, s.style ?? 'semi') : await makeReal(id as CastId);
+      const made = s.light ? await makeSemi(id as CatId, undefined, true) : catMember(id) ? await makeCat(id as CatId, s.style ?? 'semi') : await makeReal(id as CastId);
       light.on(made.object);
       cast.set(id, made);
     }

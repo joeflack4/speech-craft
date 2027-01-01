@@ -288,7 +288,7 @@ def tinted(s, stops):
     return np.stack([np.interp(s, at, c[:, i]) for i in range(3)], 1)
 
 
-def ears(p, head, colours, inner=0xffc4b4, tall=1.0, wide=0.86, az=0.66, el=0.92, turn=0.32, lean=0.3, tuft=0xf3e6d3, long=0.075, layers=LAYERS, tipped=True):
+def ears(p, head, colours, inner=0xf29c8c, tall=1.0, wide=0.86, az=0.66, el=0.92, turn=0.32, lean=0.3, tuft=0xf3e6d3, long=0.075, layers=LAYERS, tipped=True):
     """Two ears high on the head, each on its own bone. `colours` go from the base to the tip."""
     r = np.random.default_rng(21)
     for s, side in ((1, 'L'), (-1, 'R')):
@@ -332,7 +332,7 @@ def ears(p, head, colours, inner=0xffc4b4, tall=1.0, wide=0.86, az=0.66, el=0.92
         ip = inside.reshape(-1, 3)
         k = np.repeat(h, cols)
         e = np.tile(np.abs(a), rows)
-        c = (rgb(inner) / 205) * (0.55 + 0.4 * smooth(k, 0.05, 0.7) + 0.16 * smooth(e, 0.4, 1))[:, None]
+        c = (rgb(inner) / 205) * (0.74 + 0.26 * smooth(k, 0.05, 0.6) + 0.1 * smooth(e, 0.4, 1))[:, None]
         rim = smooth(e, 0.8, 1)[:, None]
         q = Part('inner', ip, [[(v, v) for v in t[::-1]] for t in quads], uv * 0 + [0.3, 0.3], bone(p, 'head', len(ip)), fur_look(), tint=c * (1 - rim) + tinted(k, colours) * rim)
         q.own = own(p, f'ear{side}', len(ip))

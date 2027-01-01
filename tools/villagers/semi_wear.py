@@ -490,7 +490,19 @@ def grid_piece(name, grid, flat, weights, painted, closed=False, hem=0.05, key=N
         for i in range(m - 1):
             f = [(k + i,) * 2, (k + i + 1,) * 2, (k + m + i + 1,) * 2, (k + m + i,) * 2]
             faces.append(f if not flip else f[::-1])
-    return Piece(name, np.concatenate(P), faces, np.concatenate(U), np.concatenate(W), painted, key, np.concatenate(O) if ow is not None else None, room)
+    q = Piece(name, np.concatenate(P), faces, np.concatenate(U), np.concatenate(W), painted, key, np.concatenate(O) if ow is not None else None, room)
+    q.loops = [pts[ids] for ids in edges]
+    return q
+
+
+def hide(under, over, where=None, near_=0.34, edge=0.28):
+    """Takes out of a piece what another covers, but for a strip along that one's borders: it could only come through."""
+    from scipy.spatial import cKDTree
+    on = cKDTree(over.points).query(under.points)[0] < near_
+    on &= cKDTree(np.concatenate(over.loops)).query(under.points)[0] > edge
+    if where is not None:
+        on &= where(under.points)
+    under.faces = [f for f in under.faces if not all(on[v] for v, _ in f)]
 
 
 def near(p, points, parts, k=6):
@@ -531,7 +543,7 @@ def skirt_weights(p, points):
     i = np.floor(a).astype(int) % PANELS
     k = a - np.floor(a)
     k = k * k * (3 - 2 * k)
-    on = smooth(c[1] + 0.45 - q[:, 1], 0, 1.1)
+    on = smooth(c[1] + 0.42 - q[:, 1], 0, 0.72)
     low = smooth(knee + 0.7 - q[:, 1], 0, 1.4)
     r = np.arange(len(q))
     for j, share in ((i, 1 - k), ((i + 1) % PANELS, k)):

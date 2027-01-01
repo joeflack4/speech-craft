@@ -35,7 +35,7 @@ The microphone is the game's own: it needs the speech-to-text of [the game](voic
 - **A model:** change `packages/client/src/villager-chibi.ts` (the drawing), `villager-rig.ts` (ages and movement) or
   `villager-models.ts` (the styles). The page is rebuilt as you save; press G, "Reload".
   The realistic people are files in `packages/client/villagers-dev`, made by `tools/villagers/make.py` and moved by
-  `villager-real.ts`. Only this room hands them out; the game's builds leave them out.
+  `villager-real.ts`. The cat people of the `semi` style are there too (`tools/villagers/semi_make.py`, `cats/semi.ts`). Only this room hands them out; the game's builds leave them out.
 - **Server code** (the courtyard, the answers): close the window and start again.
 
 ## The voices
