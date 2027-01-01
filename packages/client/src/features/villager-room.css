@@ -5,4 +5,5 @@
 .vr-row { display: flex; gap: 8px; align-items: center; }
 .vr-row label { min-width: 64px; }
 .vr-row input[type='text'] { flex: 1; }
+.vr-row select { flex: 1; }
 .vr-status { margin: 0; min-height: 1.4em; }

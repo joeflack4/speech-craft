@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { B, CAST, CAST_ACCENTS, CAST_KIND, CAST_SPOTS, CAST_STYLES, nearestCast } from '@speech-craft/shared';
+import { B, CAST, CAST_ACCENTS, CAST_KIND, CAST_SPOTS, CAST_STYLES, CATS, CAT_SPOTS, CAT_STYLES, COURT, ROOM_MEMBERS, ROOM_TIMES, catStage, nearestCast } from '@speech-craft/shared';
 import { MAX_SAID, makeAnswers, readLines, system, trimReply } from '../src/features/villager-room';
 import type { Parents } from '../src/parents';
 import { startServer } from '../src/server';
@@ -28,13 +28,63 @@ describe('the villager room', () => {
       expect(state.world.serializeEdits()).toEqual([]);
       expect((await fetch(url)).status).toBe(404);
       expect((await post(`${url}/answer`, { who: 'man', text: 'Hi' })).status).toBe(404);
+      expect((await post(`${url}/set`, { set: 'people' })).status).toBe(404);
       expect((await fetch(new URL('/villagers-dev/man.glb', url))).status).toBe(404);
     });
   });
 
-  it('has each person in each style, facing the visitor, in two rows at noon', async () => {
+  it('shows the cat people first: each in each style on its own stage, facing the visitor', async () => {
     await withServer({ VILLAGER_ROOM: '1' }, async (server) => {
       const { game, state, spawn } = server.rooms.open('main')!;
+      game.tick(2);
+      const cats = game.entities.filter((e) => e.kind === CAST_KIND);
+      expect(cats.map((e) => `${e.state.who} ${e.state.style}`).sort()).toEqual(CATS.flatMap((c) => CAT_STYLES.map((s) => `${c.id} ${s}`)).sort());
+      expect(game.entities).toHaveLength(CATS.length * CAT_STYLES.length);
+      const floor = Math.floor(spawn[1]) - 1;
+      for (const e of cats) {
+        expect(state.get(Math.floor(e.pos[0]), floor, Math.floor(e.pos[2]))).toBe(B.planks);
+        expect(state.get(Math.floor(e.pos[0]), floor + 1, Math.floor(e.pos[2]))).toBe(B.air);
+        // Its front is toward where the visitor appears.
+        expect(-Math.sin(e.yaw) * (spawn[0] - e.pos[0]) - Math.cos(e.yaw) * (spawn[2] - e.pos[2])).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  it('lays a stage out for each style, whatever their number, apart and inside the courtyard', () => {
+    for (const of of [CAT_STYLES.length, CAT_STYLES.length + 1]) {
+      const stages = Array.from({ length: of }, (_, i) => catStage(i, of));
+      for (const [i, s] of stages.entries()) {
+        expect(s.dx - 2.5).toBeGreaterThan(COURT.west);
+        expect(s.dx + 2.5).toBeLessThan(COURT.east);
+        expect(s.dz - 2.5).toBeGreaterThan(COURT.north);
+        if (i) expect(Math.hypot(s.dx - stages[i - 1]!.dx, s.dz - stages[i - 1]!.dz)).toBeGreaterThan(5.5);
+      }
+    }
+    for (const a of CAT_SPOTS) for (const b of CAT_SPOTS) if (a !== b) expect(Math.hypot(a.dx - b.dx, a.dz - b.dz)).toBeGreaterThan(1.2);
+  });
+
+  it('changes the set and the time of day without a restart, and tells the page the time', async () => {
+    await withServer({ VILLAGER_ROOM: '1' }, async (server, url) => {
+      const { game, state } = server.rooms.open('main')!;
+      game.tick(2);
+      const told = vi.spyOn(game, 'broadcast');
+      expect(await (await post(`${url}/set`, { set: 'people', time: 'night' })).json()).toEqual({ set: 'people', time: 'night' });
+      game.tick(0.05);
+      expect(game.entities.filter((e) => e.kind === CAST_KIND)).toHaveLength(12);
+      expect(state.time).toBeCloseTo(ROOM_TIMES.night, 2);
+      expect(told).toHaveBeenCalledWith({ type: 'time', time: ROOM_TIMES.night });
+      // Anything else is not a choice.
+      expect(await (await post(`${url}/set`, { set: 'dogs', time: 'toString' })).json()).toEqual({ set: 'people', time: 'night' });
+      await post(`${url}/set`, { set: 'cats' });
+      game.tick(0.05);
+      expect(game.entities).toHaveLength(CATS.length * CAT_STYLES.length);
+    });
+  });
+
+  it('has each person in each style, facing the visitor, in two rows at noon', async () => {
+    await withServer({ VILLAGER_ROOM: '1' }, async (server, url) => {
+      const { game, state, spawn } = server.rooms.open('main')!;
+      await post(`${url}/set`, { set: 'people' });
       game.tick(2);
       const cast = game.entities.filter((e) => e.kind === CAST_KIND);
       expect(cast.map((e) => `${e.state.who} ${e.state.style}`).sort()).toEqual(CAST.flatMap((c) => CAST_STYLES.map((s) => `${c.id} ${s}`)).sort());
@@ -97,6 +147,10 @@ describe('the villager room', () => {
       expect((await post(`${url}/speak`, { who: '../man', text: 'Hello' })).status).toBe(400);
       expect((await post(`${url}/speak`, { who: 'man', text: 'x'.repeat(MAX_SAID + 1) })).status).toBe(400);
       expect((await post(`${url}/answer`, { who: 'nobody', text: 'Hi' })).status).toBe(400);
+      const cat = await (await post(`${url}/answer`, { who: 'cat-man', accent: 'american', text: 'Nice boat!' })).json() as { text: string; from: string };
+      expect(cat.from).toBe('written');
+      expect(readLines()['cat-man'].american).toContain(cat.text);
+      expect((await post(`${url}/speak`, { who: 'cat-girl', text: 'Hello' })).status).toBe(503);
     });
   });
 
@@ -112,6 +166,15 @@ describe('the villager room', () => {
     for (const { id } of CAST) for (const accent of CAST_ACCENTS) {
       expect(lines[id][accent].length).toBeGreaterThanOrEqual(5);
       for (const line of lines[id][accent]) expect(line.length).toBeLessThanOrEqual(150);
+    }
+    expect(ROOM_MEMBERS).toHaveLength(CAST.length + CATS.length);
+    for (const { id, as } of CATS) for (const accent of CAST_ACCENTS) {
+      expect(lines[id][accent]).toHaveLength(5);
+      expect(lines[id][accent][0]).toContain(as[accent].name);
+      for (const line of lines[id][accent]) {
+        expect(line.length).toBeLessThanOrEqual(90);
+        expect(line).not.toMatch(/\b(nya|meow|purr|paws?ome|kids?)\b/i);
+      }
     }
   });
 });
@@ -143,6 +206,13 @@ describe("the villagers' answers", () => {
       expect((await makeAnswers(folder(), parents, { ...env, AGENT: 'stub' }).answer('girl', 'american', 'Hello', true)).from).toBe('written');
       expect(fetched).not.toHaveBeenCalled();
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('know the cat people for what they are, without cat talk', () => {
+    const asked = system(CATS[0]!, 'british');
+    expect(asked).toMatch(/cat folk.*river and a forest/);
+    expect(asked).toMatch(/no cat puns/);
+    expect(system(CAST[0]!, 'british')).not.toMatch(/cat/i);
   });
 
   it('are kept short', () => {

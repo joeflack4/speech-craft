@@ -1,8 +1,14 @@
 # The villager test room
 
-A developer's room for trying out the villagers: the six people of the cast, each in every style of drawing, standing in
-a small courtyard to be looked at and talked to. Players never see it. It is only there when the server is started with
-`VILLAGER_ROOM=1`, which `npm run villagers` does.
+A developer's room for trying out villagers, standing in a courtyard to be looked at and talked to. Players never see it.
+It is only there when the server is started with `VILLAGER_ROOM=1`, which `npm run villagers` does.
+
+It shows one set at a time, chosen in the panel and remembered:
+
+- **Cat people** (the first time): four of an invented folk with a cat's ears and tail, each on a stage for every style of
+  drawing (`paper`, `ink`, `paint`, `semi`, `life`, from the flattest to the most lifelike). The stages stand on an arc
+  round where you appear, with a sign naming the style; turn a little to see the ends.
+- **People**: the six of the cast, in `chibi` and `real`, in two rows.
 
 ## Start it
 
@@ -18,7 +24,14 @@ a small courtyard to be looked at and talked to. Players never see it. It is onl
 | Click somebody | They say their next written line |
 | T (or Enter), then type | The nearest one answers |
 | Hold V | The same, by voice |
-| G | The panel: accent, speed, say this, next line, replay, play all, reload |
+| G | The panel: set, style, villager, accent, speed, time of day, turntable, say this, next line, replay, play all, reload |
+
+In the panel:
+
+- **Set** changes who stands there, at once.
+- **Style** brings you to that style's stage, and is what **Play all** goes through (the first style if none is chosen).
+  With the people, whose rows are in view from where you appear, it only chooses the row.
+- **Time of day**: noon, evening or night. **Turntable** turns every figure slowly, for looking at them from all sides.
 
 Answers come from the game's model when there is a key for it (`.env` in the checkout, or a saved Hugging Face token)
 and you say yes to the game's notice; else they are written lines. The game's checks and daily limits apply.
@@ -29,6 +42,9 @@ The microphone is the game's own: it needs the speech-to-text of [the game](voic
 ## Change things
 
 - **A line:** edit [`packages/server/villager-lines.json`](../packages/server/villager-lines.json), then G, "Reload voices and models".
+- **A cat person's line, name or role:** the same lines file, and `packages/shared/src/features/villager-cats.ts`.
+- **A cat person's model:** `packages/client/src/cats/`. A new style added to `CAT_STYLES` gets a stage, signs and a place
+  in the panel by itself.
 - **A voice:** put `<number>.wav` and `<number>.txt` (its exact words) in `D:\_Storage\projects\speech-craft-voices\voices\speech-craft`
   (`VILLAGER_CLIPS` for another folder). Which number each person uses is in `packages/shared/src/features/villager-cast.ts`
   (restart the room after changing that). A missing clip gives a babble and "voice not here yet".
@@ -50,10 +66,12 @@ The clips belong to a private repository. Never copy them into this one.
 
 ## Check it
 
-`npm run build && node playtest/villager-room.mjs` enters the room in a browser nobody sees, clicks everybody and leaves
-pictures in `playtest/out/villager-room/`.
+`npm run build && node playtest/villager-room.mjs` enters the room in a browser nobody sees, clicks everybody in both
+sets and leaves pictures in `playtest/out/villager-room/`. Name `cats` or `people` to check only those.
 
 ## A film of everybody
 
 `node playtest/villager-video.mjs`, after `npm run build` and with `VILLAGER_TTS_URL` set to a running speech service,
-films each person in each accent and style with the real sound, to `playtest/out/villager-video/villagers.mp4`.
+films each person in each accent and style of a set with the real sound, each style beginning with a slow turn round one
+figure, to `playtest/out/villager-video/villagers-cats.mp4`. `--set people` films the cast, `--styles ink,paint` only
+those styles, `american` or `british` only that accent. The camera's numbers are at the top of the script.
