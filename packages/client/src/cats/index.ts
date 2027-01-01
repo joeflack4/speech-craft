@@ -6,9 +6,9 @@ import type { VillagerModel } from '../villager-models';
 const standIn = async (id: CatId): Promise<VillagerModel> => (await import('../villager-models')).makeVillager(id.slice(4) as 'girl' | 'woman' | 'boy' | 'man', 'chibi');
 
 const STYLES: Record<CatStyle, (id: CatId) => Promise<VillagerModel>> = {
-  paper: standIn,
-  ink: standIn,
-  paint: standIn,
+  paper: async (id) => (await import('./paper')).makePaper(id),
+  ink: async (id) => (await import('./ink')).makeInk(id),
+  paint: async (id) => (await import('./paint')).makePaint(id),
   semi: async (id) => (await import('./semi')).makeSemi(id),
   life: standIn,
 };

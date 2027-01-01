@@ -40,6 +40,8 @@ export interface EntityKind {
   flies?: boolean;
   /** Flies, but can still be pointed at, hit and used, such as a boat. */
   pick?: boolean;
+  /** Moved like something that flies, but it stands on the ground, so it casts a shadow. */
+  grounded?: boolean;
   /** Lies on the ground to be picked up: moved by its own behaviour, can't be hit, and isn't counted as a creature. */
   item?: boolean;
   /** Stands in a plant block: never moves, players reach it through the block, and it has a limit of its own. */

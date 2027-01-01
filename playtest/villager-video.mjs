@@ -1,16 +1,19 @@
 // Films the villager test room (docs/villager-room.md): each person of a set in each accent and style says a line, with
 // the real sound, and each style begins with a slow turn round one figure. The page is a hidden browser's, drawn at the
 // pace of the clock, so the sound is laid on where it was played.
-//   npm run build && node playtest/villager-video.mjs [american british] [--set cats|people] [--styles ink,paint]
+//   npm run build && node playtest/villager-video.mjs [american british] [--set village|cats|people] [--styles ink,paint]
 //                                          to playtest/out/villager-video/villagers-<set>.mp4
 //   VILLAGER_TTS_URL=http://127.0.0.1:<port>   the speech service, already running
 //   ONLY=cat-man,cat-girl                      only those
+// The village's film is about 90 seconds of its day, in one style (the first of --styles) and accent (lib/village-film.mjs).
+//   VILLAGER_FILM_TALK=<file.json>             { "who", "question", "reply" }: an answer a model gave before, for its talk
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startBrowser, startServer } from './lib/quiet.mjs';
+import { filmVillage } from './lib/village-film.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -34,8 +37,8 @@ const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
 const set = option('--set') ?? 'cats';
 const wantedStyles = option('--styles')?.split(',');
-if (set !== 'cats' && set !== 'people') throw new Error('--set is cats or people.');
-const accents = args.length ? args : ['american', 'british'];
+if (!['village', 'cats', 'people'].includes(set)) throw new Error('--set is village, cats or people.');
+const accents = args.length ? args : set === 'village' ? ['american'] : ['american', 'british'];
 const only = process.env.ONLY?.split(',');
 // The other set's film stays.
 fs.rmSync(path.join(out, 'frames'), { recursive: true, force: true });
@@ -44,7 +47,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'speech-craft-playtest-'));
 const server = await startServer(data, path.join(out, 'server.log'), undefined, {
   VILLAGER_ROOM: '1', VILLAGER_ROOM_DATA: data, AGENT: 'stub', VILLAGER_TTS_URL: tts, VILLAGER_LINES: path.join(root, 'packages', 'server', 'villager-lines.json'),
-  VILLAGER_PEOPLE: path.join(root, 'packages', 'client', 'villagers-dev'),
+  VILLAGER_PEOPLE: path.join(root, 'packages', 'client', 'villagers-dev'), VILLAGER_PERSONALITIES: path.join(root, 'packages', 'server', 'villager-personalities'),
 });
 const browser = await startBrowser({ software: false });
 const size = { width: 1920, height: 1080 };
@@ -54,23 +57,23 @@ let problem;
 try {
   for (const accent of accents) {
     const context = await browser.newContext({ viewport: size });
-    await context.addInitScript(([a, set]) => {
+    await context.addInitScript(([a, set, style]) => {
       localStorage.setItem('speech-craft-settings', JSON.stringify({ renderDistance: 6, distancePicked: true, detail: 'high' }));
-      localStorage.setItem('speech-craft-villager-room', JSON.stringify({ set, accent: a, speed: 1, time: 'noon', turntable: false }));
+      localStorage.setItem('speech-craft-villager-room', JSON.stringify({ set, accent: a, speed: 1, time: 'noon', turntable: false, ...(style ? { style } : {}) }));
       window.__played = [];
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         if (this.buffer.duration > 1) window.__played.push({ at: Date.now() / 1000, lasts: this.buffer.duration });
         return start.apply(this, args);
       };
-    }, [accent, set]);
+    }, [accent, set, wantedStyles?.[0] ?? null]);
     for (const file of ['no-capture.js', 'page-hooks.js']) await context.addInitScript({ path: path.join(here, 'lib', file) });
     const page = await context.newPage();
     page.on('pageerror', (err) => console.log('page error', err.message));
     let wav;
     page.on('response', async (r) => { if (r.url().includes('/speak')) wav = r.status() === 200 ? r.body() : Promise.reject(new Error(`speech ${r.status()}`)); });
     await page.goto(`${server.url}/?villagers`);
-    await page.waitForFunction(() => window.speechcraft?.player && window.speechcraft.stats().chunks > 0 && window.speechcraft.stats().pending === 0 && [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'cast').length >= 12, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.speechcraft?.player && window.speechcraft.stats().chunks > 0 && window.speechcraft.stats().pending === 0 && [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'cast' || e.kind === 'cat-folk').length >= (document.querySelector('.villager-corner')?.textContent.includes('Cat village') ? 4 : 12), null, { timeout: 60000 });
     await page.addStyleTag({ content: `body > *:not(canvas):not(#vv) { visibility: hidden !important } #hud, #hud * { visibility: hidden !important }
       #vv { position: fixed; inset: auto 0 56px 0; z-index: 99999; text-align: center; font: 600 34px/1.5 system-ui, sans-serif; color: #fff6e4; visibility: visible !important }
       #vv div { width: fit-content; max-width: 1300px; margin: 10px auto 0; background: rgba(42,36,48,.82); border-radius: 16px; padding: 8px 28px; visibility: visible !important } #vv .who { font-size: 26px; color: #ffd873 } #vv:empty { display: none }` });
@@ -80,20 +83,25 @@ try {
     await page.evaluate(() => {
       const { scene } = window.speechcraft.game;
       scene.onBeforeRender = (_renderer, _scene, camera) => {
-        scene.traverse((o) => { if (o.isSprite) o.material.opacity = 0; if (o.isLineSegments) o.visible = false; });
+        const film = window.__film;
+        // Names and what is said stand in the village itself; elsewhere the subtitles say them.
+        scene.traverse((o) => { if (o.isSprite) o.material.opacity = film?.signs ? 1 : 0; if (o.isLineSegments) o.visible = false; });
         const { eye } = window.speechcraft.player;
         for (const o of scene.children) if (o.isGroup && o.rotation.order === 'YXZ' && Math.hypot(...o.position.toArray().map((v, i) => v - eye[i])) < 0.1) o.visible = false;
-        const film = window.__film;
         if (!film) return;
         // Only the one being filmed, so that nobody stands in front or beside.
-        scene.traverse((o) => { if (o.userData.cast) o.visible = o.userData.cast.id === film.id; });
+        if (film.id) scene.traverse((o) => { if (o.userData.cast) o.visible = o.userData.cast.id === film.id; });
         // An angle round them, from +z: fixed, or turning with the clock.
         const done = film.turn ? Math.min(1, (Date.now() / 1000 - film.turn.start) / film.turn.seconds) : 0;
         const angle = film.angle + (film.turn ? film.turn.round * (done - 0.5) : 0);
-        film.from = [film.to[0] + film.distance * Math.sin(angle), film.to[1] + film.above, film.to[2] + film.distance * Math.cos(angle)];
+        if (film.watch) {
+          // A fixed camera that follows somebody gently with its eyes.
+          const seen = [...window.speechcraft.game.entities.values()].find((e) => e.state.who === film.watch);
+          if (seen) film.to = film.to.map((v, i) => v + ([seen.pos[0], seen.pos[1] + 0.8, seen.pos[2]][i] - v) * 0.04);
+        } else if (!film.signs) film.from = [film.to[0] + film.distance * Math.sin(angle), film.to[1] + film.above, film.to[2] + film.distance * Math.cos(angle)];
         camera.position.set(...film.from);
         camera.lookAt(...film.to);
-        camera.zoom = Math.tan((camera.fov / 2) * (Math.PI / 180)) / (film.tall / 2 / Math.hypot(...film.from.map((v, i) => v - film.to[i])));
+        camera.zoom = film.tall ? Math.tan((camera.fov / 2) * (Math.PI / 180)) / (film.tall / 2 / Math.hypot(...film.from.map((v, i) => v - film.to[i]))) : 1;
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
       };
@@ -101,6 +109,22 @@ try {
     await page.mouse.click(960, 540);
     await sleep(3000);
     await sleep(1000);
+    if (set === 'village') {
+      const cdp = await context.newCDPSession(page);
+      const frames = [];
+      cdp.on('Page.screencastFrame', ({ data: jpeg, metadata, sessionId }) => {
+        void cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+        const file = path.join(out, 'frames', `${accent}-${String(frames.length).padStart(5, '0')}.jpg`);
+        frames.push({ file, at: metadata.timestamp });
+        fs.writeFileSync(file, Buffer.from(jpeg, 'base64'));
+      });
+      const spans = [];
+      const record = (on) => cdp.send(on ? 'Page.startScreencast' : 'Page.stopScreencast', on ? { format: 'jpeg', quality: 92, maxWidth: size.width, maxHeight: size.height, everyNthFrame: 1 } : {});
+      await filmVillage({ page, spans, record, out, accent, speech: () => wav, forget: () => { wav = undefined; } });
+      parts.push({ accent, frames, spans });
+      await context.close();
+      continue;
+    }
     // Who is there, who they are, and where the visitor appeared.
     const cast = await page.evaluate(() => {
       const found = [];
@@ -207,9 +231,9 @@ for (const { frames, spans } of parts) for (const span of spans) {
   const shown = frames.filter((f) => f.at >= span.from && f.at <= span.to);
   console.log(span.name ?? path.basename(span.sound), `${(shown.length / (span.to - span.from)).toFixed(0)} pictures a second`);
   shown.forEach((f, i) => list.push([f.file, (i + 1 < shown.length ? shown[i + 1].at : span.to) - (i ? f.at : span.from)]));
-  if (span.sound) {
-    inputs.push('-i', span.sound);
-    places.push(Math.round((clock + span.at - span.from) * 1000));
+  for (const { file, at } of span.sounds ?? (span.sound ? [{ file: span.sound, at: span.at }] : [])) {
+    inputs.push('-i', file);
+    places.push(Math.round((clock + at - span.from) * 1000));
   }
   clock += span.to - span.from;
 }

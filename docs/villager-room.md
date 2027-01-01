@@ -1,14 +1,49 @@
 # The villager test room
 
-A developer's room for trying out villagers, standing in a courtyard to be looked at and talked to. Players never see it.
-It is only there when the server is started with `VILLAGER_ROOM=1`, which `npm run villagers` does.
+A developer's room for trying out villagers. Players never see it. It is only there when the server is started with
+`VILLAGER_ROOM=1`, which `npm run villagers` does.
 
 It shows one set at a time, chosen in the panel and remembered:
 
-- **Cat people** (the first time): four of an invented folk with a cat's ears and tail, each on a stage for every style of
-  drawing (`paper`, `ink`, `paint`, `semi`, `life`, from the flattest to the most lifelike). The stages stand on an arc
-  round where you appear, with a sign naming the style; turn a little to see the ends.
+- **Cat village** (the first time): a small village of the cat people, an invented folk with a cat's ears and tail. Four of
+  them go about their day there, all in one style of drawing, chosen in the panel.
+- **Cat people**: the same four, each on a stage for every style (`paper`, `ink`, `paint`, `semi`, `life`, from the
+  flattest to the most lifelike), with a sign naming the style. The stages stand on an arc; turn a little to see the ends.
 - **People**: the six of the cast, in `chibi` and `real`, in two rows.
+
+## The village
+
+A pond with a jetty, two round houses and one on stilts, a lantern fire with seats, a store with baskets, a drying rack,
+a tree and a sunny rock, inside banks that keep the wide world out of view.
+
+| Who | Their day, which repeats every few minutes |
+| --- | --- |
+| Pella / Minna | the end of the jetty, under the tree, up on the rock to look, dancing in the flowers, the red house, the fire |
+| Sorrel / Isolde | carries baskets from the store to the fire, stands watch, sweeps, sits, looks over the pond |
+| Tuck / Jory | fishes off the jetty, creeps up on a butterfly and misses, checks the rack, sits by the fire and the store |
+| Corin / Bram | mends at the drying rack, carries the baskets back, yawns and naps on the rock, sits by the fire |
+
+After a minute, and then every few minutes, one of the two grown-ups plays the flute at the fire and the others come and
+dance. A day is the same every time.
+
+**Talking** stops the nearest one: click them, press T and type, or hold V and speak. A sign over their head shows that
+they are listening or thinking. They turn to you, answer, and go on with what they were doing after 8 quiet seconds, or
+when you walk off. A sleeper wakes first, who sits stays sitting, and a basket stays in hand.
+
+The steps of each day are in `packages/server/src/features/villager-routines.ts` and what is built in
+`villager-village.ts`. The poses the models are asked to show are `CAT_POSES` in
+`packages/shared/src/features/villager-cats.ts`.
+
+For a headset later: at Low detail the village takes at most about 90 draw calls and 200,000 triangles (the play test
+checks it), is drawn only 2 chunks far, and everything it tells you stands in the world, not only on the screen.
+
+## Personalities
+
+Each of the four has a file per accent in `packages/server/villager-personalities/`: temper, likes, worries, opinions,
+way of talking and what they think of the others. With a model, they talk about anything ordinary, in up to 4 sentences,
+and remember the last 12 turns with you while the room is open. They are also told their day and what they are doing.
+A change to a file is heard at the next thing you say. The game's safety checks on what goes in and comes out, the
+"For parents" switches and the daily limit are the game's own; Pip and the game outside this room are unchanged.
 
 ## Start it
 
@@ -29,7 +64,7 @@ It shows one set at a time, chosen in the panel and remembered:
 In the panel:
 
 - **Set** changes who stands there, at once.
-- **Style** brings you to that style's stage, and is what **Play all** goes through (the first style if none is chosen).
+- **Style** in the village is the style all four are in. Among the stages it brings you to that style's stage, and is what **Play all** goes through (the first style if none is chosen).
   With the people, whose rows are in view from where you appear, it only chooses the row.
 - **Time of day**: noon, evening or night. **Turntable** turns every figure slowly, for looking at them from all sides.
 
@@ -66,12 +101,16 @@ The clips belong to a private repository. Never copy them into this one.
 
 ## Check it
 
-`npm run build && node playtest/villager-room.mjs` enters the room in a browser nobody sees, clicks everybody in both
-sets and leaves pictures in `playtest/out/villager-room/`. Name `cats` or `people` to check only those.
+`npm run build && node playtest/villager-room.mjs` enters the room in a browser nobody sees, tries the village and clicks
+everybody in the other sets, and leaves pictures in `playtest/out/villager-room/`. Name `village`, `cats` or `people` to check only those.
 
 ## A film of everybody
 
+`node playtest/villager-video.mjs --set village` films about 90 seconds of the village's day: each one at their work, a
+talk, the flute and the night. `VILLAGER_FILM_TALK=<file.json>` (`{ "who": "cat-man", "question": ..., "reply": ... }`)
+shows an answer a model gave before, so that filming asks no model.
+
 `node playtest/villager-video.mjs`, after `npm run build` and with `VILLAGER_TTS_URL` set to a running speech service,
 films each person in each accent and style of a set with the real sound, each style beginning with a slow turn round one
-figure, to `playtest/out/villager-video/villagers-cats.mp4`. `--set people` films the cast, `--styles ink,paint` only
+figure, to `playtest/out/villager-video/villagers-cats.mp4` (the default set here is still `cats`). `--set people` films the cast, `--styles ink,paint` only
 those styles, `american` or `british` only that accent. The camera's numbers are at the top of the script.
