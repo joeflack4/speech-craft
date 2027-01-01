@@ -270,7 +270,8 @@ def skin_paint(p, tone, look):
         cover(look.get('lips', 0xd98a80), on * 0.72)
         over((178, 84, 84), face * (x < 0.3) * np.exp(-((y - m[1]) / 0.014) ** 2) * smooth(lip, 0.02, 0.2) * 0.8)
         # Where an open mouth shows its inside.
-        cover(0x7c3430, face * smooth(eye[2] + 0.17 - z, 0, 0.05) * (np.abs(y - m[1]) < 0.2) * (x < 0.3) * (z > eye[2] - 0.7) * (lip > 0.02))
+        front_ = part.points[(lips[part.used] > 0.5)][:, 2].max()
+        cover(0x7c3430, face * smooth(front_ - 0.17 - z, 0, 0.05) * (np.abs(y - m[1]) < 0.2) * (x < 0.3) * (z > eye[2] - 0.7) * (lip > 0.02))
         # Brows: two tapering strokes, and a few hairs at the start.
         soft = 0.008
         b = look['brow']
@@ -433,16 +434,22 @@ def lashes(p, colour=0x21151a, kind='adult', long=0.14):
 
 
 def mouth(p):
-    """Teeth and tongue, from the pack, whiter and simpler."""
+    """Teeth as a drawing has them, one pale band where the pack has the upper ones, and its tongue."""
     t = mh.Fitted('teeth/teeth_base')
     z = t.at(p.body)[:, 2]
-    seen = [f for f in t.faces if np.mean([z[v] for v, _ in f]) > z.min() + 0.62 * (z.max() - z.min())]
-    a = paint.load(t.texture(), 256)
-    p.fitted('teeth', t, {'name': 'teeth', 'colour': paint.image(a[..., :3] * 0.25 + np.array([240, 232, 226]) * 0.72)}, seen, morph=True)
-    jaw = p.parts[-1].morphs['jaw']
-    below = jaw[:, 1] < -0.02
-    jaw[below] *= [1, 1.35, 1]
-    jaw[below] -= [0, 0.1, 0.05]
-    jaw[~below, 1] -= 0.05
+    at = t.at(p.body)
+    q = at[(t.at(p.body + p.moved['jaw']) - at)[:, 1] > -0.02]  # the upper ones
+    a = np.linspace(-1, 1, 11)
+    x, z1 = np.abs(q[:, 0]).max() * 0.82, q[:, 2].max()
+    rows = np.linspace(q[:, 1].min() + 0.03, q[:, 1].max(), 3)
+    pts = np.array([[x * np.sin(k * 1.35), y, z1 - 0.01 - (z1 - z.min()) * 0.75 * (1 - np.cos(k * 1.35))] for y in rows for k in a])
+    i = p.rig.index['head']
+    pts = pts @ p.pose[i][:3, :3].T + p.pose[i][:3, 3]
+    faces = [[(v, v) for v in (r * 11 + c, r * 11 + c + 1, r * 11 + c + 12, r * 11 + c + 11)] for r in range(2) for c in range(10)]
+    w = np.zeros((33, len(p.rig.names)))
+    w[:, i] = 1
+    still = {m: np.zeros((33, 3)) for m in p.moved}
+    still['jaw'] = np.tile([0, -0.045, 0.0], (33, 1))
+    p.parts.append(Part('teeth', pts, faces, np.full((33, 2), 0.5), w, {'name': 'teeth', 'colour': paint.image(np.full((8, 8, 3), [246.0, 240, 234]))}, still))
     t = mh.Fitted('tongue/tongue01')
     p.fitted('tongue', t, {'name': 'tongue', 'colour': paint.image(np.full((8, 8, 3), [214.0, 120, 116]))}, morph=True)

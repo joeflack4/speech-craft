@@ -119,12 +119,18 @@ def grow(head, az, el, long, flow, off=0.05, steps=13, stiff=2.4, weight=0.8, ri
     return line, np.array(outs)
 
 
+def lies(head, q, off, hard=5.0):
+    """The pull back to the head of a place that is further off than `off`."""
+    e = unit(q - head.c)
+    return -e * np.clip((np.linalg.norm(q - head.c) - head.far(e) - off) * hard, 0, 1.6)
+
+
 class Locks:
     """Gathers locks into one mesh."""
     ACROSS = np.array([-1, -0.5, 0, 0.5, 1])
 
     def __init__(self, seed=1):
-        self.points, self.uv, self.faces, self.ns, self.tint = [], [], [], [], []
+        self.points, self.uv, self.faces, self.ns, self.tint, self.grids = [], [], [], [], [], []
         self.r = np.random.default_rng(seed)
         self.n = 0
 
@@ -147,6 +153,7 @@ class Locks:
         u = (self.r.integers(4) + 0.5 + k * 0.47) / 4
         uv = np.stack([np.tile(u, (m, 1)), np.repeat((0.01 + 0.98 * t)[:, None], many, 1)], 2)
         base = self.n
+        self.grids.append((base, m, many))
         for i in range(m - 1):
             for j in range(many - 1):
                 self.faces.append([(base + a, base + a) for a in (i * many + j, i * many + j + 1, (i + 1) * many + j + 1, (i + 1) * many + j)])
@@ -157,6 +164,7 @@ class Locks:
     def done(self, p, look, head, name='hair'):
         pts = np.concatenate(self.points)
         q = Part(name, pts, self.faces, np.concatenate(self.uv), hangs(p, head, pts), look, tint=np.concatenate(self.tint), normal=np.concatenate(self.ns))
+        q.grids = self.grids
         p.parts.append(q)
         return q
 

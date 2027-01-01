@@ -286,7 +286,12 @@ class Person:
         out = glb.Glb({'id': self.name, 'height': self.spec['tall'], 'source': 'MakeHuman base mesh, targets and system assets, CC0 1.0', 'eyes': (bones[names.index('eyeL')][2]).tolist()})
         out.skeleton(bones)
         count = 0
-        looks = {}
+        looks, pictures = {}, {}
+
+        def picture(image, quality):  # the same one for two looks is written once
+            if id(image) not in pictures:
+                pictures[id(image)] = out.image(image, quality)
+            return pictures[id(image)]
         for p in self.together():
             merged = np.zeros((len(p.points), len(bones)))
             np.add.at(merged.T, owner, p.weights.T)
@@ -311,7 +316,7 @@ class Person:
                     morphs[m] = ((d * size * [-1, 1, -1])[at], (bent * [-1, 1, -1])[at])
             colour = np.c_[np.clip(p.tint, 0, 1) ** 2.2, p.shade][at]
             if p.look['name'] not in looks:
-                looks[p.look['name']] = out.material(p.look['name'], *[out.image(p.look[k], q) if k in p.look else None for k, q in (('colour', 88), ('normal', 82))], p.look.get('extras'))
+                looks[p.look['name']] = out.material(p.look['name'], *[picture(p.look[k], q) if k in p.look else None for k, q in (('colour', 88), ('normal', 82))], p.look.get('extras'))
             out.mesh(p.name, looks[p.look['name']], (place(p.points) - shift)[at], n[at], p.uv[tx], tris, order[at], w[at], colour, morphs)
         bytes_ = out.save(path)
         high = {p.name: (place(p.points)[:, 1].max()).round(3) for p in self.parts if p.name in ('skin', 'hair')}

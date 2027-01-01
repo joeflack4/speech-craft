@@ -295,6 +295,12 @@ class Cloth:
         self.arm = part('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal', 'hand')
         self.side = np.where(self.points[:, 0] >= 0, 1, -1)
         self.points = self.soft(self.points, 1)
+        # Cloth falls straight between the hips.
+        hip, seat = joint(p, 'upperleg01.L'), self.points
+        on = (1 - smooth(np.abs(seat[:, 0]), 0.5, 0.85)) * (1 - smooth(np.abs(seat[:, 1] - hip[1] + 0.1), 0.55, 1.1)) * (self.arm < 0.5)
+        for _ in range(60 if fine else 20):
+            self.points = self.points + (self.soft(self.points, 1) - self.points) * on[:, None]
+        self.normal = normals(self.points, self.tris)
 
     def soft(self, q, rounds):
         for _ in range(rounds):

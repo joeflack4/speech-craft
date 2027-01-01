@@ -68,10 +68,13 @@ const LOOKS: Looks = {
 function FUR_TUFT(): OwnSurface { return { ...HAIR, name: 'semi-tuft', light: 'vec3 lit = vec3(smoothstep(-0.45, 0.75, nl) * 0.95); shine = 0.0;' }; }
 
 /** What each of them wears that swings. */
-const SKIRTED: ReadonlySet<CatId> = new Set(['cat-woman', 'cat-girl']);
+const SKIRTED: ReadonlySet<CatId> = new Set(['cat-woman', 'cat-girl', 'cat-man']);
 
-/** `load` is for tests, which have no server to ask. */
-export const makeSemi = (id: CatId, load?: Load): Promise<SemiCat> => fromFile(`semi-${id}`, (scene) => new SemiCat(id, scene), LOOKS, load);
+/** `load` is for tests, which have no server to ask. `light`: the version with half the triangles and two pictures, for a headset. */
+export const makeSemi = (id: CatId, load?: Load, light = false): Promise<SemiCat> => {
+  const file = `semi-${id}${light ? '-light' : ''}`;
+  return fromFile(file, (scene) => new SemiCat(id, scene, file), LOOKS, load);
+};
 
 const drift = (t: number, from: number) => Math.sin(t * 0.83 + from) * 0.55 + Math.sin(t * 1.31 + from * 2.7) * 0.3 + Math.sin(t * 0.29 + from * 3.3) * 0.15;
 
@@ -81,7 +84,7 @@ export class SemiCat extends RealVillager {
   private twitchSide: 'L' | 'R' = 'L';
   private readonly swing = { x: 0, v: 0 };
 
-  constructor(id: CatId, scene: THREE.Object3D) { super(`semi-${id}`, scene, catMember(id)!, SKIRTED.has(id)); }
+  constructor(id: CatId, scene: THREE.Object3D, file = `semi-${id}`) { super(file, scene, catMember(id)!, SKIRTED.has(id)); }
 
   override live(dt: number, now: { speed: number; mouth: number }): void {
     super.live(dt, now);
