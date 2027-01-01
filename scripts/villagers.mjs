@@ -93,7 +93,7 @@ process.on('exit', () => speech?.kill());
 if (!process.argv.includes('--no-window')) {
   const electron = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
   if (fs.existsSync(electron)) {
-    const window = spawn(electron, [path.join(root, 'scripts', 'villagers', 'window.cjs'), url, path.join(own, 'window')], { stdio: 'inherit' });
+    const window = spawn(electron, [path.join(root, 'scripts', 'villagers', 'window.cjs'), path.join(own, 'window'), url], { stdio: 'inherit' });
     window.once('exit', stop);
   } else console.warn(`No app window (node node_modules/electron/install.js fetches it). Open ${url} yourself.`);
 }

@@ -2,7 +2,8 @@
 // and a profile of its own, apart from the game's.
 const { app, BrowserWindow, Menu, session } = require('electron');
 
-const [url, profile] = process.argv.slice(2);
+// The address comes last: on Windows, Electron quits if anything follows one on its command line.
+const [profile, url] = process.argv.slice(2);
 app.setName('Speech Craft villagers');
 app.setPath('userData', profile);
 
@@ -14,7 +15,8 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((_wc, permission, requester) => allowed.has(permission) && ours(requester));
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({
-    width: 1280, height: 800, title: 'Speech Craft villagers (test)', backgroundColor: '#87b9e8',
+    width: 1280, height: 800, show: !process.env.VILLAGER_WINDOW_HIDDEN, // Hidden: for checking the start and stop.
+    title: 'Speech Craft villagers (test)', backgroundColor: '#87b9e8',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

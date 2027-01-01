@@ -31,7 +31,7 @@ describe('the villager room', () => {
     });
   });
 
-  it('has each person in each style, facing the visitor, on flat ground at noon', async () => {
+  it('has each person in each style, facing the visitor, in two rows at noon', async () => {
     await withServer({ VILLAGER_ROOM: '1' }, async (server) => {
       const { game, state, spawn } = server.rooms.open('main')!;
       game.tick(2);
@@ -41,8 +41,10 @@ describe('the villager room', () => {
       expect(state.time).toBeCloseTo(0.5, 2);
       const floor = Math.floor(spawn[1]) - 1;
       for (const e of cast) {
-        expect(state.get(Math.floor(e.pos[0]), floor, Math.floor(e.pos[2]))).not.toBe(B.air);
-        expect(state.get(Math.floor(e.pos[0]), floor + 1, Math.floor(e.pos[2]))).toBe(B.air);
+        const feet = Math.floor(e.pos[1]);
+        expect(feet - floor).toBe(e.state.style === CAST_STYLES[0] ? 1 : 2);
+        expect(state.get(Math.floor(e.pos[0]), feet - 1, Math.floor(e.pos[2]))).not.toBe(B.air);
+        expect(state.get(Math.floor(e.pos[0]), feet, Math.floor(e.pos[2]))).toBe(B.air);
         // North of the visitor, looking back south.
         expect(e.pos[2]).toBeLessThan(spawn[2]);
         expect(Math.cos(e.yaw)).toBeLessThan(0);

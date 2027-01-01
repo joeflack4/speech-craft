@@ -15,12 +15,12 @@ export const ROOM_TALK_REACH = 8;
 /** The courtyard, in blocks from where the visitor appears. North is -z, which the visitor faces. */
 export const COURT = { west: -11, east: 11, north: -16, south: 5 };
 const APART = 3;
-/** How far in front each style's row stands; the next row is half a step to the side, to be seen between the first. */
+/** How far in front each style's row stands. The next one is a block higher and half a step aside, to be seen over the first. */
 const ROWS = [8, 12];
 
-export interface CastSpot { id: CastId; style: CastStyle; dx: number; dz: number }
+export interface CastSpot { id: CastId; style: CastStyle; dx: number; dy: number; dz: number }
 export const CAST_SPOTS: readonly CastSpot[] = CAST_STYLES.flatMap((style, row) => CAST.map(({ id }, i) => ({
-  id, style, dx: (i - (CAST.length - 1) / 2) * APART + (row ? APART / 2 : 0), dz: -ROWS[row],
+  id, style, dx: (i - (CAST.length - 1) / 2) * APART + (row ? APART / 2 : 0), dy: row, dz: -ROWS[row],
 })));
 
 /** The one closest to `from` on the ground, within `reach`. */

@@ -39,6 +39,10 @@ function build(game: Game): void {
       if (post) game.setBlock(x, floor + 2, z, B.lamp);
     }
   }
+  // What those behind the front row stand on.
+  for (const { dx, dy, dz } of CAST_SPOTS) {
+    for (let i = -2; dy && i <= 1; i++) for (let up = 1; up <= dy; up++) for (let near = -1; near <= 1; near++) game.setBlock(Math.floor(sx + 0.5 + dx) + i, floor + up, sz + dz + near, B.planks);
+  }
   for (let dx = west; dx <= east; dx += 2) game.setBlock(sx + dx, floor + 1, sz + north, B.flower);
 }
 
@@ -53,8 +57,8 @@ function open(game: Game): boolean {
   mark.made = true;
   game.markDirty();
   const [sx, sy, sz] = game.spawnPoint;
-  for (const { id, style, dx, dz } of CAST_SPOTS) {
-    const at: [number, number, number] = [Math.floor(sx) + 0.5 + dx, Math.floor(sy), Math.floor(sz) + 0.5 + dz];
+  for (const { id, style, dx, dy, dz } of CAST_SPOTS) {
+    const at: [number, number, number] = [Math.floor(sx) + 0.5 + dx, Math.floor(sy) + dy, Math.floor(sz) + 0.5 + dz];
     const made = game.spawn(CAST_KIND, at, { state: { who: id, style } });
     if (made) game.face(made, game.spawnPoint);
   }
