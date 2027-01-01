@@ -18,7 +18,7 @@ KINDS = ('wool', 'linen', 'knit', 'waxed', 'leather', 'rope')
 class Bolt:
     """One picture for all somebody has on. Each piece of cloth asks for room on it, and paints itself there."""
 
-    def __init__(self, size=1024):
+    def __init__(self, size=1536):
         self.size, self.pieces, self.looks = size, [], {}
 
     def look(self, kind):
@@ -180,6 +180,9 @@ def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035
         at = at + nrm * short[:, None]
     if sub:
         at, quads, w, pts, belongs = finer(at, quads, w, pts, belongs)
+        # Rounding draws cloth in where it goes over a shoulder: let it out again.
+        n = normals(pts, np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]))
+        at = at + n * np.maximum(least - ((at - pts) * n).sum(1), 0)[:, None]
     good = keep(at, belongs)
     f = [list(q) for q in quads if good[q].all()]
     for o, d, *only in hem:
@@ -276,7 +279,8 @@ def armhole(p, side, low=1.0, wide_=0.95, deep=0.5, out=0.12):
     """An egg round the shoulder, for a garment without sleeves."""
     c = joint(p, f'upperarm01.{side}') + [out if side == 'L' else -out, -0.22, 0]
     r = np.array([deep, low, wide_]) * p.build
-    return lambda q: (np.linalg.norm((q - c) / r, axis=1) - 1) * deep
+    s = 1 if side == 'L' else -1
+    return lambda q: np.minimum((np.linalg.norm((q - c) / r, axis=1) - 1) * deep, 1.5 * p.build - q[:, 0] * s)
 
 
 def finer(at, quads, w, pts, belongs):
@@ -495,7 +499,7 @@ def around_band(p, bolt, name, kind, line, radius, paint_, weights_from, sides=1
 def thing(p, bolt, name, kind, pts, faces, uv, to, colour, near=None, tint_by=None):
     """Something small and solid. It takes its colour itself, from a plain corner of the picture."""
     if near is not None:
-        w = np.repeat(wide(p, wear.near_weights(pts.mean(0)[None], near)), len(pts), 0)
+        w = np.repeat(close_weights(p, pts.mean(0)[None], near), len(pts), 0)
     else:
         w = np.zeros((len(pts), len(p.rig.names) + len(EXTRA)))
         w[:, bone(p, to)] = 1
@@ -546,6 +550,11 @@ def tail_sleeve(p, bolt, tail, kind, paint_, over, long=0.55, name='sleeve'):
             ids = wear_near(part.points, q.points)
             q.weights = part.weights[ids]
     return part
+
+
+def close_weights(p, q, parts):
+    """The weights of whatever cloth is nearest to each place."""
+    return np.concatenate([wide(p, a.weights) for a in parts])[wear_near(np.concatenate([a.points for a in parts]), q)]
 
 
 def wear_near(cloud, q):

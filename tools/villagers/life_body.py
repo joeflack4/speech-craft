@@ -268,15 +268,19 @@ class Glb(glb.Glb):
 
 def bridge(much):
     """Broad and flat between the eyes, down to a short soft tip, as if the bones under it were a little a cat's."""
-    def put(p, v):
+    def put(p, body):
+        v = body
         eye = p.rig.head(v, 'eye.L')
         n = np.arange(len(v)) < 13380
+        size = p.face_size
+        v = v / size  # as on a grown-up's face
+        eye = eye / size
         x, y = v[:, 0], v[:, 1] - eye[1]
         front = v[n & (np.abs(x) < 0.3) & (np.abs(y) < 0.1), 2].max()
         on = np.exp(-(((y + 0.12) / 0.34) ** 2)) * np.exp(-(x / 0.24) ** 4) * (v[:, 2] > eye[2] - 0.1) * n
         # The ridge goes back a little, and its sides come up to meet it.
         ridge = np.exp(-(x / 0.085) ** 2)
-        v[:, 2] += much * on * (-0.055 * ridge + 0.055 * np.exp(-((np.abs(x) - 0.135) / 0.06) ** 2))
+        body[:, 2] += size * much * on * (-0.055 * ridge + 0.055 * np.exp(-((np.abs(x) - 0.135) / 0.06) ** 2))
     return put
 
 
@@ -284,9 +288,10 @@ def muzzle(much):
     """The upper lip is a little full at both sides of a line that runs from nose to mouth."""
     def put(p, v):
         lips = (p.rig.head(v, 'oris05', 'tail') + p.rig.head(v, 'oris01', 'tail')) / 2
-        q = v - lips
+        size = p.face_size
+        q = (v - lips) / size
         n = (np.arange(len(v)) < 13380) & (q[:, 2] > -0.4)
         pad = np.exp(-(((np.abs(q[:, 0]) - 0.15) / 0.11) ** 2 + ((q[:, 1] - 0.13) / 0.085) ** 2))
         line = np.exp(-((q[:, 0] / 0.03) ** 2 + ((q[:, 1] - 0.14) / 0.1) ** 2))
-        v[:, 2] += n * much * (0.045 * pad - 0.02 * line)
+        v[:, 2] += size * n * much * (0.045 * pad - 0.02 * line)
     return put

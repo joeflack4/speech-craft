@@ -295,10 +295,10 @@ def eyes(p, outer, inner, lid=0.9, big=1.0, slit=0.5, size=512):
     return part
 
 
-def face(p, skin_tone, brow_colour, brows='eyebrow001', lashes='eyelashes01'):
+def face(p, brow_colour, brows='eyebrow001', lashes='eyelashes01', lash=1.0):
     l = mh.Fitted(f'eyelashes/{lashes}')
     a = paint.load(l.texture(), 512)
-    p.fitted('lashes', l, {'name': 'lashes', 'colour': paint.image(np.dstack([np.ones((512, 512, 3)) * rgb(0x120c0a), a[..., 3]]))}, morph=True)
+    p.fitted('lashes', l, {'name': 'lashes', 'colour': paint.image(np.dstack([np.ones((512, 512, 3)) * rgb(0x120c0a), a[..., 3] * lash]))}, morph=True)
     b = mh.Fitted(f'eyebrows/{brows}')
     a = paint.load(b.texture(), 512)
     t = (paint.grey(a) / 255)[..., None]
@@ -314,6 +314,7 @@ def face(p, skin_tone, brow_colour, brows='eyebrow001', lashes='eyelashes01'):
     jaw[below] *= [1, 1.3, 1]
     jaw[below] -= [0, 0.05, 0.05]
     jaw[~below, 1] -= 0.045
+    part.points[:, 2] -= 0.035
     # Eye teeth a little longer and sharper than ours.
     q = part.points
     up = ~below
@@ -323,6 +324,8 @@ def face(p, skin_tone, brow_colour, brows='eyebrow001', lashes='eyelashes01'):
         k = np.exp(-((np.abs(q[:, 0] - mid - s * 0.165 * p.head_size) / 0.03) ** 2)) * up * smooth(edge + 0.1 - q[:, 1], 0, 0.1) * (q[:, 2] > q[up][:, 2].max() - 0.2)
         part.points[:, 1] -= 0.022 * k
     t = mh.Fitted('tongue/tongue01')
+    for k in ('wide', 'round', 'smile', 'brows', 'blink'):  # lips move over teeth, teeth stay
+        part.morphs[k] *= 0
     p.fitted('tongue', t, {'name': 'tongue', 'colour': paint.image(paint.load(t.texture(), 256)[..., :3])}, morph=True)
 
 
@@ -437,7 +440,7 @@ def lay(p, skull, roots, field, length, lift, width, root_colour, tip_colour, r,
     a = r.normal(0, roll, n)[:, None, None]
     side = across * np.cos(a) + face_ * np.sin(a)
     t = np.linspace(0, 1, segs + 1)
-    w = width[:, None] * (0.3 + 0.7 * np.sin(np.pi * np.clip(t * 0.95 + 0.06, 0, 1)) ** 0.6)[None] * (1 - taper * t[None] ** 3)
+    w = width[:, None] * (0.12 + 0.88 * np.sin(np.pi * np.clip(t * 0.97 + 0.03, 0, 1)) ** 0.6)[None] * (1 - taper * t[None] ** 3)
     col = r.integers(*columns, n)
     flip = r.choice([-1, 1], n)
     pts = np.stack([line - side * w[..., None] / 2, line + side * w[..., None] / 2], 2).reshape(-1, 3)
@@ -506,7 +509,7 @@ def ears(p, skin, coat, look, skin_rgb, tall=1.05, wide_=0.42, az=1.12, el=0.82,
         H, W = tall * z_, wide_ * z_
         grid = np.zeros((2, rows, cols, 3))
         for i, h in enumerate(v):
-            half = W * max(1 - h ** 1.45, 0) ** 0.8 * (1 + 0.16 * np.sin(np.pi * min(1, h * 1.3)))
+            half = W * max(1 - h ** 1.45, 0) ** 0.8 * (1 + 0.05 * np.sin(np.pi * min(1, h * 1.3)))
             half = max(half, 0.012)
             fan = np.radians(118 - 62 * h ** 0.8)
             R = half / np.sin(min(fan, np.pi / 2))

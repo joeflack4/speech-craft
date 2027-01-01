@@ -312,7 +312,7 @@ export class LifeCat implements VillagerModel {
       const low = pitch + shin.L.x * byLeft + shin.R.x * (1 - byLeft);
       const fore = clamp(0.5 + front * 0.75, 0, 1);
       // A knee that comes up takes the cloth before it along; the cloth behind it stays.
-      const top = pitch > 0 ? pitch * lerp(0.25, 1.02, fore) : pitch * lerp(1.05, 0.3, fore);
+      const top = pitch > 0 ? pitch * lerp(0.25, lerp(0.8, 1, smoothstep(pitch, 0.5, 1)), fore) : pitch * lerp(0.85, 0.25, fore);
       const fall = Math.sin(this.swish * 1.3 + i) * 0.012 - go * 0.05;
       const bottom = front >= 0 ? Math.max(fall, lerp(fall, low + 0.06, fore)) : Math.min(fall, lerp(low - 0.05, fall, fore));
       const sideways = (thigh.L.z * byLeft + thigh.R.z * (1 - byLeft)) * Math.abs(left);
