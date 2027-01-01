@@ -18,7 +18,7 @@ export const MEADOW: XZ = [3, -4];
 export const ROCK: XZ = [-7, -4];
 const POND = { x: 9.5, z: -17, rx: 4.4, rz: 5.4 };
 
-const LAMPS: readonly XZ[] = [[-4, -6], [4, -13], [-5, -20], [4, -22], [12, -8], [-13, -17], [4, -1]];
+const LAMPS: readonly XZ[] = [[-5, -7], [4, -13], [-5, -20], [4, -22], [12, -8], [-13, -17], [4, -1]];
 const FLOWERS: readonly XZ[] = [[1, -4], [2, -6], [5, -3], [6, -5], [4, -2], [-3, -3], [-4, -18], [-12, -14], [12, -24], [-6, -27], [6, -26], [-13, -2], [12, -2], [7, -10], [-10, -20]];
 
 /** Clears the ground to a flat lawn: before anything is built, so that nothing of another set is left. */
@@ -100,7 +100,8 @@ export function buildVillage(game: Game): void {
 
   // A rack for drying nets, and a tree.
   for (const x of [4, 7]) for (let up = 1; up <= 2; up++) put(x, up, -7, B.fence);
-  for (const x of [5, 6]) put(x, 2, -7, B.fence);
+  put(5, 2, -7, B.wool_white);
+  put(6, 2, -7, B.wool_blue);
   for (let up = 1; up <= 4; up++) put(11, up, -5, B.log);
   for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) for (let up = 4; up <= 6; up++) {
     if (Math.abs(x) + Math.abs(z) + Math.abs(up - 5) <= 3 && !(x === 0 && z === 0 && up === 4)) put(11 + x, up, -5 + z, B.leaves_free);
