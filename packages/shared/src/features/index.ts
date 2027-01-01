@@ -27,3 +27,4 @@ export * from './preview';
 export * from './water';
 export * from './villagers';
 export * from './friendly-fire';
+export * from './villager-cast';
