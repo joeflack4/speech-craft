@@ -1,8 +1,8 @@
 /** The people of the villager test room, in each style. The room only knows `VillagerModel`, so either side can change alone. */
-import * as THREE from 'three';
-import { castMember, readLook, type CastId, type CastStyle } from '@speech-craft/shared';
-import { Person } from './person';
-import { coloursOf } from './person-shape';
+import type * as THREE from 'three';
+import type { CastId, CastStyle } from '@speech-craft/shared';
+import { chibi } from './villager-chibi';
+import { Talker } from './villager-rig';
 
 export interface VillagerModel {
   /** Feet at the origin, facing -z. */
@@ -14,9 +14,13 @@ export interface VillagerModel {
   dispose(): void;
 }
 
+const inChibi = async (id: CastId): Promise<VillagerModel> => {
+  const talker = new Talker(`cast-${id}`, chibi(id));
+  return { object: talker.root, height: talker.height, live: (dt, now) => talker.live(dt, now), dispose: () => talker.dispose() };
+};
+
+/** A style is one way to make somebody. `real` has none of its own yet: put the one that loads its files here. */
+const STYLES: Record<CastStyle, (id: CastId) => Promise<VillagerModel>> = { chibi: inChibi, real: inChibi };
+
 /** May take a moment: the `real` ones load files. */
-export async function makeVillager(id: CastId, _style: CastStyle): Promise<VillagerModel> {
-  const look = readLook(castMember(id)!.look);
-  const person = new Person(look, { name: `cast-${id}`, colours: coloursOf(look) });
-  return { object: person.root, height: 1.7, live: (dt, { speed }) => person.live(dt, { speed }), dispose: () => person.dispose() };
-}
+export const makeVillager = (id: CastId, style: CastStyle): Promise<VillagerModel> => STYLES[style](id);

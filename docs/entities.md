@@ -107,6 +107,8 @@ A look is a pick from each list in `LOOK_PARTS` (`shared/src/person.ts`), writte
 
 On the client, `person-shape.ts` makes the shape: everything somebody has on is one mesh, coloured by its corners, and each corner follows one bone. So a person is one draw call, and one more for lanternstone's lights and one for the name. `person.ts` moves it: `new Person(look)`, `live(dt, { speed, pose })` each frame, `hands` to put things in (set `userData.busy` on one you place yourself; the arm reaches for it), `head` and `body` to hang things on, `wear(itemIds)`, and `dispose()`. Those who look alike share a shape. `studio.ts` takes pictures of people for the bag and the menus. `remote.ts` has the other players: `figures`, `hands`, `people` and `poses`.
 
+The villagers of the test room have an age, and a face that speaks. `villager-chibi.ts` draws each of the six from the same pieces in a player's size, `villager-rig.ts` fits that to their age with a `Frame` (heights, head, stoop) and moves it, and the mouth, brows and eyelids are morphs of the one mesh. `makeVillager(id, style)` in `villager-models.ts` makes one in a style; a new style is one more function in `STYLES` there. `npm run villager-pictures` puts pictures of them in `playtest/out`.
+
 `characters.ts` keeps up to five characters in the browser, and `creator.ts` is their window. `hello` carries the name and look; the message `character` changes them. The server's `change` (`connection.ts`) has a player with a new name leave and come in again where they stand, through `playerLeft` and `playerJoined`. So what a feature keeps by name must be put away in the first and taken out in the second.
 
 ## Armor and shield (`features/armor.ts`)

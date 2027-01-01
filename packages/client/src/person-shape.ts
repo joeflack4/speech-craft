@@ -9,6 +9,9 @@ import { ARMOR_MATERIALS, LOOK_PARTS, itemDef, type ArmorSlot, type Look } from 
 type V = [number, number, number];
 export const BONES = ['body', 'head', 'armL', 'armR', 'legL', 'legR', 'eyes', 'lids'] as const;
 export type Bone = (typeof BONES)[number];
+/** Something carried that moves by itself, such as a walking stick. Players have none, so `Person` leaves it out. */
+export const ALL_BONES = [...BONES, 'prop'] as const;
+export type AnyBone = (typeof ALL_BONES)[number];
 
 export const HEAD = 1.27;
 /** The head's own half width, height and depth. */
@@ -67,7 +70,7 @@ export class Shape {
   readonly index: number[] = [];
 
   /** A sheet of nu by nv squares. `ring`: it closes on itself round u. Smooth all over. */
-  sheet(bone: Bone, nu: number, nv: number, at: (u: number, v: number) => V, paint: Paint, ring = true): void {
+  sheet(bone: AnyBone, nu: number, nv: number, at: (u: number, v: number) => V, paint: Paint, ring = true): void {
     const first = this.pos.length / 3;
     const cols = ring ? nu : nu + 1;
     const points: V[] = [];
@@ -78,7 +81,7 @@ export class Shape {
       this.pos.push(...p);
       const c = typeof paint === 'function' ? paint(u, v, p) : paint;
       this.colour.push(c.r, c.g, c.b);
-      this.bone.push(BONES.indexOf(bone));
+      this.bone.push(ALL_BONES.indexOf(bone));
     }
     const sums = points.map((): V => [0, 0, 0]);
     const tri = (a: number, b: number, c: number) => {
@@ -106,7 +109,7 @@ export class Shape {
   }
 
   /** An egg. `turn` is about its own middle. */
-  egg(bone: Bone, [x, y, z]: V, [a, b, c]: V, paint: Paint, { turn = [0, 0, 0] as V | THREE.Quaternion, fine = 14 } = {}): void {
+  egg(bone: AnyBone, [x, y, z]: V, [a, b, c]: V, paint: Paint, { turn = [0, 0, 0] as V | THREE.Quaternion, fine = 14 } = {}): void {
     const m = Array.isArray(turn) ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)) : turn;
     const p = new THREE.Vector3();
     this.sheet(bone, fine, max(5, Math.round(fine * 0.6)), (u, v) => {
@@ -116,7 +119,7 @@ export class Shape {
   }
 
   /** Turned on a wheel round an upright line: [y, how far out, colour] from the top down. */
-  turned(bone: Bone, x: number, z: number, rows: readonly (readonly [number, number, THREE.Color])[], { deep = 1, fine = 18, ripple = (() => 1) as (a: number, y: number) => number } = {}): void {
+  turned(bone: AnyBone, x: number, z: number, rows: readonly (readonly [number, number, THREE.Color])[], { deep = 1, fine = 18, ripple = (() => 1) as (a: number, y: number) => number } = {}): void {
     this.sheet(bone, fine, rows.length - 1, (u, v) => {
       const [y, r] = rows[Math.round(v * (rows.length - 1))];
       const a = u * 2 * PI;
@@ -126,7 +129,7 @@ export class Shape {
   }
 
   /** A soft tube along a path, closed at both ends. */
-  tube(bone: Bone, path: readonly V[], out: (t: number, a: number) => number, paint: Paint, { along = 12, fine = 9, closed = false } = {}): void {
+  tube(bone: AnyBone, path: readonly V[], out: (t: number, a: number) => number, paint: Paint, { along = 12, fine = 9, closed = false } = {}): void {
     const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), closed);
     const n = closed ? along : along + 2;
     const frames = curve.computeFrenetFrames(along, closed);
@@ -221,6 +224,29 @@ const EYES: EyeShape[] = [
   { w: 0.078, h: 0.068, iris: 0.72, flick: 1 },
   { w: 0.07, h: 0.078, iris: 0.86, lid: 0.026 },
 ];
+/** One open eye, its middle at `x` on the face, or as far up as `y` says. */
+function drawEye(s: Shape, e: EyeShape, x: number, side: number, eye: THREE.Color, line: THREE.Color, lash: THREE.Color, y = EYE.y): void {
+  const lid = e.lid ?? Infinity;
+  const arch = e.lid === undefined ? 0 : 0.022;
+  const inner = { lid: lid - 0.004, arch };
+  if (!e.plain) spot(s, 'eyes', x, y, e.w, e.h, 0.003, (_o, _a, up) => (up > 0.35 ? C(0xd9dbe6) : C(0xfffdf8)), { lid, arch });
+  const [iw, ih] = [e.w * e.iris, e.h * (e.plain ? 1 : 0.97)];
+  const ix = x - side * 0.004;
+  // Dark at the rim and the top, glowing toward the bottom.
+  spot(s, 'eyes', ix, y, iw, ih, 0.006, (out, _a, up) => (out > 0.99 ? mix(line, eye, 0.25) : mix(shade(eye, 0.42), glowing(eye, 0.75), smooth(0.45, -0.75, up))), { ...inner, rings: 5 });
+  spot(s, 'eyes', ix, y, iw * 0.5, ih * 0.55, 0.009, () => mix(line, C(0x120c18), 0.6), { ...inner, rings: 1 });
+  const shine = min(e.h * 0.4, lid - 0.004);
+  spot(s, 'eyes', ix - iw * 0.32, y + shine, iw * 0.36, ih * 0.28, 0.012, () => WHITE, { ...inner, fine: 12, rings: 1 });
+  spot(s, 'eyes', ix + iw * 0.36, y - ih * 0.42, iw * 0.17, ih * 0.14, 0.012, () => light(eye, 0.8), { fine: 10, rings: 1 });
+  if (e.stars) spot(s, 'eyes', ix - iw * 0.42, y - ih * 0.2, iw * 0.12, ih * 0.1, 0.012, () => light(eye, 0.7), { fine: 8, rings: 1 });
+  // The upper lashes.
+  const top = (t: number): [number, number] => {
+    const a = lerp(PI * 1.02, -0.02 * PI, t);
+    return [x + side * -1 * cos(a) * -1 * e.w * 1.06, y + min(sin(a) * e.h * 1.04, lid + 0.003 + arch * (1 - cos(a) ** 2)) + (e.flick ? smooth(0.75, 1, t) * 0.016 * e.flick : 0)];
+  };
+  stroke(s, 'eyes', top, e.lid === undefined ? 0.022 : 0.026, 0.01, lash, 16);
+  if (e.flick) stroke(s, 'eyes', (t) => [x + side * (e.w * 0.96 + t * 0.026), y + e.h * 0.2 + t * 0.026 * e.flick!], 0.014, 0.01, lash, 3, 0.5);
+}
 function drawFace(s: Shape, look: Look, c: Colours): void {
   const { skin } = c;
   const line = mix(shade(skin, 0.2), C(0x2a1a22), 0.65);
@@ -238,27 +264,7 @@ function drawFace(s: Shape, look: Look, c: Colours): void {
       spot(s, 'eyes', x, EYE.y, 0.034, 0.05, 0.004, () => dark);
       spot(s, 'eyes', x - 0.01, EYE.y + 0.02, 0.011, 0.014, 0.007, () => WHITE, { fine: 10, rings: 1 });
     } else {
-      const e = EYES[look.eyes];
-      const lid = e.lid ?? Infinity;
-      const arch = e.lid === undefined ? 0 : 0.022;
-      const inner = { lid: lid - 0.004, arch };
-      if (!e.plain) spot(s, 'eyes', x, EYE.y, e.w, e.h, 0.003, (_o, _a, up) => (up > 0.35 ? C(0xd9dbe6) : C(0xfffdf8)), { lid, arch });
-      const [iw, ih] = [e.w * e.iris, e.h * (e.plain ? 1 : 0.97)];
-      const ix = x - side * 0.004;
-      // Dark at the rim and the top, glowing toward the bottom.
-      spot(s, 'eyes', ix, EYE.y, iw, ih, 0.006, (out, _a, up) => (out > 0.99 ? mix(line, c.eye, 0.25) : mix(shade(c.eye, 0.42), glowing(c.eye, 0.75), smooth(0.45, -0.75, up))), { ...inner, rings: 5 });
-      spot(s, 'eyes', ix, EYE.y, iw * 0.5, ih * 0.55, 0.009, () => mix(line, C(0x120c18), 0.6), { ...inner, rings: 1 });
-      const shine = min(e.h * 0.4, lid - 0.004);
-      spot(s, 'eyes', ix - iw * 0.32, EYE.y + shine, iw * 0.36, ih * 0.28, 0.012, () => WHITE, { ...inner, fine: 12, rings: 1 });
-      spot(s, 'eyes', ix + iw * 0.36, EYE.y - ih * 0.42, iw * 0.17, ih * 0.14, 0.012, () => light(c.eye, 0.8), { fine: 10, rings: 1 });
-      if (e.stars) spot(s, 'eyes', ix - iw * 0.42, EYE.y - ih * 0.2, iw * 0.12, ih * 0.1, 0.012, () => light(c.eye, 0.7), { fine: 8, rings: 1 });
-      // The upper lashes.
-      const top = (t: number): [number, number] => {
-        const a = lerp(PI * 1.02, -0.02 * PI, t);
-        return [x + side * -1 * cos(a) * -1 * e.w * 1.06, EYE.y + min(sin(a) * e.h * 1.04, lid + 0.003 + arch * (1 - cos(a) ** 2)) + (e.flick ? smooth(0.75, 1, t) * 0.016 * e.flick : 0)];
-      };
-      stroke(s, 'eyes', top, e.lid === undefined ? 0.022 : 0.026, 0.01, lash, 16);
-      if (e.flick) stroke(s, 'eyes', (t) => [x + side * (e.w * 0.96 + t * 0.026), EYE.y + e.h * 0.2 + t * 0.026 * e.flick!], 0.014, 0.01, lash, 3, 0.5);
+      drawEye(s, EYES[look.eyes], x, side, c.eye, line, lash);
     }
     stroke(s, 'lids', arc(-0.028, 0.06, -0.015), 0.017, 0.006, lash);
     stroke(s, 'head', (t) => [x + side * lerp(-0.045, 0.045, t), 0.098 + 0.014 * sin(t * PI * 0.9)], 0.016, 0.005, mix(shade(c.hair, 0.7), skin, 0.25), 8);
@@ -739,12 +745,11 @@ function arms(s: Shape, skin: THREE.Color, long: number, loose: number, sleeve: 
 }
 
 /** Both legs from the hip: `rows` from the top down, then shoes. */
-function legs(s: Shape, rows: Row[], shoe: THREE.Color, boot = 0): void {
+function legs(s: Shape, rows: Row[], shoe: THREE.Color, boot = 0, sole = light(shoe, 0.72)): void {
   for (const [bone, x] of [['legL', -1], ['legR', 1]] as const) {
     const px = x * HIP[0];
     s.turned(bone, px, 0, rows, { fine: 14 });
     const low = shade(shoe, 0.6);
-    const sole = light(shoe, 0.72);
     s.egg(bone, [px + x * 0.004, 0.068, -0.032], [0.082, 0.062, 0.122], (_u, v, p) => (p[1] < 0.036 ? sole : v < 0.2 ? light(shoe, 0.06) : shoe), { fine: 18 });
     s.turned(bone, px, -0.028, [[0.036, 0.06, sole], [0.032, 0.081, sole], [0.008, 0.083, sole], [0, 0.074, low], [0, 0, low]], { deep: 1.47, fine: 20 });
     if (boot) s.turned(bone, px, 0, [[boot, 0.06, low], [boot + 0.006, 0.078, light(shoe, 0.15)], [boot - 0.03, 0.08, light(shoe, 0.15)], [boot - 0.031, 0.076, shoe], [0.06, 0.077, shoe]], { fine: 14 });
@@ -942,7 +947,8 @@ function fit(s: Shape, build: Build): void {
   };
   const pivots = pivotsOf(build);
   s.bone.forEach((b, i) => {
-    const bone = BONES[b];
+    const bone = ALL_BONES[b];
+    if (bone === 'prop') return;
     if (bone === 'body') {
       const k = at(s.pos[i * 3 + 1]);
       s.pos[i * 3] *= k;
@@ -983,3 +989,9 @@ export function makeShape(look: Look, worn: readonly string[] = [], colours = co
   for (const s of [shape, glow]) fit(s, buildOf(look));
   return { shape, glow };
 }
+
+/** The pieces that people are made of, for those who are put together another way (villager-chibi.ts). */
+export const pieces = {
+  smooth, lerp, clamp, mix, shade, light, glowing, full, face, onFace, spot, stroke, drawEye, keys, mane, golden, tail, bun, tie, lifted,
+  band, press, rowsOf, cloth, skirt, arms, legs, trouser, front, button, patch, collar, wide, EYE, DEEP,
+};
