@@ -147,7 +147,7 @@ export class Figure {
     const turn = (u: number) => { const n = u * 2 - 1; return PI * sign(n) * lerp(abs(n), abs(n) ** 1.9, 0.75); };
     const high = (v: number) => 0.5 + 0.5 * cos(PI * v);
     this.s.surface({
-      nu: 38, nv: 34, rect, kind: KIND.skin, face: true, uv: (u, v) => [turn(u) / TAU + 0.5, 1 - high(v)],
+      nu: 38, nv: 38, rect, kind: KIND.skin, face: true, uv: (u, v) => [turn(u) / TAU + 0.5, 1 - high(v)],
       at: (u, v) => {
         const a = turn(u);
         const y = high(v);
@@ -156,7 +156,7 @@ export class Figure {
         const x = -w(y) * k(y) * sin(a);
         let z = (zb - zf) / 2 - ((zf + zb) / 2) * sign(c) * abs(c) ** (c > 0 ? 0.82 : 1);
         // A small nose, sharper below than above; a hint of lips; and the hollow of the eyes.
-        if (c > 0) z -= 0.036 * bump(x, 0, 0.034) * (y < 0.205 ? bump(y, 0.205, 0.026) : bump(y, 0.205, 0.085)) + 0.007 * bump(x, 0, 0.06) * bump(y, 0.105, 0.03) - 0.012 * bump(abs(x), 0.17, 0.07) * bump(y, 0.36, 0.07);
+        if (c > 0) z -= 0.046 * bump(x, 0, 0.032) * (y < 0.205 ? bump(y, 0.205, 0.024) : bump(y, 0.205, 0.08)) + bump(x, 0, 0.08) * (0.012 * bump(y, 0.108, 0.024) - 0.01 * bump(y, 0.158, 0.02) - 0.011 * bump(y, 0.066, 0.016) + 0.008 * bump(y, 0.03, 0.02)) - 0.012 * bump(abs(x), 0.17, 0.07) * bump(y, 0.36, 0.07);
         return this.onHead([x, y, z]);
       },
       bones: this.only('head'),
@@ -266,8 +266,8 @@ export class Figure {
   ear(side: Side, o: { rect: Rect; tall?: number; wide?: number; tilt?: number; ahead?: number }): void {
     const k = signOf(side);
     const { head } = this.b;
-    const { tall = 0.46, wide = 0.19, tilt = 0.34, ahead = 0.3 } = o;
-    const base = this.onHead([k * 0.205, 0.86, 0.03]);
+    const { tall = 0.52, wide = 0.19, tilt = 0.34, ahead = 0.3 } = o;
+    const base = this.onHead([k * 0.2, 0.8, 0.03]);
     const up = unit([k * sin(tilt), cos(tilt), -0.05]);
     // The hollow looks ahead and a little outwards.
     const flat: V = [-k * sin(ahead), 0, cos(ahead)];

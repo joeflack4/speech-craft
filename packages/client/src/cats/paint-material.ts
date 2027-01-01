@@ -117,11 +117,13 @@ const LIGHT = `
   float reach = max(0.0, stroke.g - 0.36) * 0.75;
   float band = hairy * smoothstep(0.6 - reach, 0.63 - reach, up) * (1.0 - smoothstep(0.6 + reach * 0.5, 0.63 + reach * 0.5, up)) * step(0.02, reach) * (1.0 - dark);
   vec3 wash = reflectedLight.indirectDiffuse + pigment * RECIPROCAL_PI * sunAll * 0.95;
-  vec3 pale = (reflectedLight.indirectDiffuse / max(pigment, 0.01) + RECIPROCAL_PI * sunAll) * vec3(1.0, 0.96, 0.9);
-  wash = mix(wash, pale * mix(pigment, vec3(1.0), 0.35), band * 0.75);
+  // The same colour with more water in it.
+  vec3 thin = pow(pigment, vec3(0.5));
+  vec3 pale = (reflectedLight.indirectDiffuse / max(pigment, 0.01) + RECIPROCAL_PI * sunAll) * mix(thin, vec3(1.0, 0.95, 0.88), 0.3);
+  wash = mix(wash, pale, band * 0.42);
   // The side towards the sun is painted thinnest, and not quite up to the line; on the other side the paint gathers there.
-  float edge = smoothstep(0.5, 0.25, across);
-  wash = mix(wash, pale, smoothstep(0.55, 0.95, facing) * 0.1 + edge * (1.0 - dark) * 0.28);
+  float edge = smoothstep(0.42, 0.18, across);
+  wash = mix(wash, pale, smoothstep(0.55, 0.95, facing) * 0.13 + edge * (1.0 - dark) * 0.3);
   glaze *= 1.0 - 0.18 * edge * dark;
   reflectedLight.indirectDiffuse = wash * glaze * 1.1;
   reflectedLight.directDiffuse = vec3(0.0);`;
