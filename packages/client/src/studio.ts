@@ -13,14 +13,19 @@ const FRAMES: Record<Framing, [number, number, number, number]> = {
   body: [0.6, 0.7, 0, 0.05],
 };
 
+/** The light people are pictured in. */
+export function lamps(): THREE.Light[] {
+  const sun = new THREE.DirectionalLight(0xfff3e2, 1.35);
+  sun.position.set(-2.2, 3, -3.4);
+  return [new THREE.HemisphereLight(0xffffff, 0xb79f95, 1.85), sun];
+}
+
 let studio: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | undefined;
 function open() {
   if (!studio) {
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     const scene = new THREE.Scene();
-    const sun = new THREE.DirectionalLight(0xfff3e2, 1.35);
-    sun.position.set(-2.2, 3, -3.4);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb79f95, 1.85), sun);
+    scene.add(...lamps());
     studio = { renderer, scene, camera: new THREE.PerspectiveCamera(20, 1, 0.1, 30) };
   }
   return studio;

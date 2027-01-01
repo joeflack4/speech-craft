@@ -5,22 +5,22 @@ import { look as scenery } from './look';
 import { ARM, BONES, HEAD, PIVOTS, buildOf, makeShape, pivotsOf, type Bone, type Build, type Colours, type Shape } from './person-shape';
 
 /** A little brighter than the land, so that faces read. Copied for each person who stands in the world, to take the light there (light.ts). */
-const skin = new THREE.MeshLambertMaterial({ color: new THREE.Color(1.16, 1.15, 1.13), vertexColors: true, side: THREE.DoubleSide, userData: { shared: true } });
+export const skin = new THREE.MeshLambertMaterial({ color: new THREE.Color(1.16, 1.15, 1.13), vertexColors: true, side: THREE.DoubleSide, userData: { shared: true } });
 const shine = new THREE.MeshBasicMaterial({ vertexColors: true, userData: { shared: true } });
 
-/** Those who look the same share one shape. It goes when the last of them does. */
+/** Those who look the same share one shape. It goes when the last of them does: `take` it once, and `giveBack` once. */
 interface Kept { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry; users: number }
 const shapes = new Map<string, Kept>();
-function take(key: string, make: () => { shape: Shape; glow: Shape }): Kept {
+export function take(key: string, make: () => { geometry(): THREE.BufferGeometry; glow?: Shape }): Kept {
   let kept = shapes.get(key);
   if (!kept) {
-    const { shape, glow } = make();
-    shapes.set(key, (kept = { solid: shape.geometry(), ...(glow.count ? { glow: glow.geometry() } : {}), users: 0 }));
+    const made = make();
+    shapes.set(key, (kept = { solid: made.geometry(), ...(made.glow?.count ? { glow: made.glow.geometry() } : {}), users: 0 }));
   }
   kept.users++;
   return kept;
 }
-function giveBack(key: string): void {
+export function giveBack(key: string): void {
   const kept = shapes.get(key);
   if (!kept || --kept.users) return;
   kept.solid.dispose();
@@ -99,7 +99,7 @@ export class Person {
     const before = this.key;
     this.key = key;
     this.worn = worn;
-    const kept = take(key, () => makeShape(this.look, this.worn, this.own?.colours, this.own?.more));
+    const kept = take(key, () => { const { shape, glow } = makeShape(this.look, this.worn, this.own?.colours, this.own?.more); return { geometry: () => shape.geometry(), glow }; });
     this.mesh.geometry = kept.solid;
     this.bright.visible = !!kept.glow;
     if (kept.glow) this.bright.geometry = kept.glow;
