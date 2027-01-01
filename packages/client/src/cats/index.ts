@@ -8,7 +8,7 @@ const standIn = async (id: CatId): Promise<VillagerModel> => (await import('../v
 const STYLES: Record<CatStyle, (id: CatId) => Promise<VillagerModel>> = {
   paper: async (id) => (await import('./paper')).makePaper(id),
   ink: async (id) => (await import('./ink')).makeInk(id),
-  paint: standIn,
+  paint: async (id) => (await import('./paint')).makePaint(id),
   semi: standIn,
   life: standIn,
 };
