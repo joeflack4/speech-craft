@@ -1,4 +1,4 @@
-/** Draws the six villagers of the test room beside a player, all to one scale. `npm run villagers` takes the pictures. */
+/** Draws the six villagers of the test room beside a player, all to one scale. `npm run villager-pictures` takes the pictures. */
 import * as THREE from 'three';
 import { CAST, STARTER, type CastStyle } from '@speech-craft/shared';
 import { Person } from '../../packages/client/src/person';

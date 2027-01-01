@@ -1,6 +1,6 @@
 // Pictures of the six villagers of the test room, beside a player, in a browser nobody sees.
-//   npm run villagers              the sheet, the faces, more sides and from 8 blocks away, to playtest/out
-//   npm run villagers -- faces     only that one: sheet, faces, more or far
+//   npm run villager-pictures              the sheet, the faces, more sides and from 8 blocks away, to playtest/out
+//   npm run villager-pictures -- faces     only that one: sheet, faces, more or far
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
