@@ -6,17 +6,16 @@ import { Page, type Brush } from './paint-page';
 import { lerp, run, smooth, type V } from './paint-shape';
 
 const { PI, sin, cos, abs, min, max } = Math;
-/** How somebody stands and carries themselves. Angles in radians; `hand` is where a free hand likes to be. */
+/** How somebody stands and carries themselves. Angles in radians. */
 export interface Manner {
   /** 1 is a calm grown person; more is livelier. */
   pace: number; lively: number;
-  /** Which hip the weight is on, -1 to 1. */
+  /** Which hip the weight is on: 1 is the right one. */
   weight: number;
   /** Shoulder (ahead, out), elbow (up, and in across the body), for the left and the right arm at rest. */
   arms: readonly [readonly [number, number, number, number], readonly [number, number, number, number]];
   /** How the head is held: turned and tilted. */
   head: readonly [number, number];
-  skirt?: boolean;
   stride: number;
   /** How high the tail is held. */
   tail: number;
@@ -34,7 +33,7 @@ const woman: Person = {
     trunk: [[0.8, 0.138, 0.095, 0.1], [0.9, 0.15, 0.1, 0.108], [1, 0.13, 0.092, 0.092], [1.085, 0.11, 0.083, 0.076], [1.16, 0.118, 0.096, 0.078], [1.23, 0.135, 0.108, 0.085], [1.285, 0.142, 0.1, 0.086], [1.325, 0.136, 0.082, 0.078], [1.352, 0.108, 0.066, 0.066], [1.372, 0.07, 0.054, 0.056], [1.39, 0.048, 0.046, 0.05]],
     tail: [[0, 0.96, 0.09], [0.02, 0.9, 0.2], [0.05, 0.76, 0.3], [0.1, 0.6, 0.37], [0.17, 0.5, 0.42], [0.25, 0.52, 0.46], [0.29, 0.63, 0.48], [0.25, 0.73, 0.5]], tailThick: 0.039,
   },
-  manner: { pace: 1, lively: 1, weight: 1, arms: [[0.02, 0.2, 0.22, 0], [-0.28, 0.62, 1.15, 1.05]], head: [0.06, -0.05], skirt: true, stride: 0.72, tail: 0 },
+  manner: { pace: 1, lively: 1, weight: 1, arms: [[0.02, 0.2, 0.22, 0], [-0.28, 0.62, 1.15, 1.05]], head: [0.06, -0.05], stride: 0.72, tail: 0 },
   eyes: [0.166, 0.352, 0.505, 0.098], sizes: [0.138, 0.14, 0.08, 0.08],
   features: { iris: ['#8a4a22', '#cf8a3a', '#f4cf74'], lash: '#3c3444', brow: '#4d5b70', lip: '#9c4a48', lashes: true, brows: 0.3, up: 0.25 },
   draw(f) {
@@ -62,7 +61,7 @@ const woman: Person = {
       [[[14, 1.02, 0.05], [-32, 0.93, 0.12], [-66, 0.7, 0.13], [-76, 0.34, 0.12], [-68, 0.02, 0.08], [-57, -0.2, 0.05]], 0.19],
       [[[16, 1.02, 0.05], [46, 0.93, 0.12], [70, 0.7, 0.13], [77, 0.34, 0.12], [69, 0.0, 0.08], [56, -0.28, 0.05]], 0.19],
     ];
-    for (let i = 0; i < 7; i++) f.lock({ at: [[88 + i * 30, 0.5, 0.03], [90 + i * 29, 0.24, 0.05], [100 + i * 25, -0.02 - (i % 2) * 0.05, 0.01]], w: 0.24, rect: lock[i % 3], nv: 7, shade: -0.5 });
+    for (let i = 0; i < 7; i++) f.lock({ at: [[88 + i * 30, 0.5, 0.03], [90 + i * 29, 0.24, 0.05], [100 + i * 25, -0.02 - (i % 2) * 0.05, 0.01]], w: 0.24, rect: lock[i % 3], nv: 7, shade: -0.5, line: 0 });
     // Behind, all of it is drawn to the nape.
     for (let i = 0; i < 13; i++) {
       const az = 80 + i * 17 + (i % 3) * 3;
@@ -76,7 +75,7 @@ const woman: Person = {
     // The plait: over her left shoulder and down in front.
     const braidBones = (p: V) => { const t = smooth(1.42, 1.34, p[1]); const d = smooth(1.34, 1.2, p[1]); return [['head', 1 - t], ['chest', t * (1 - d)], ['plait', d]] as const; };
     const braid: V[] = [[-0.02, 1.43, 0.115], [-0.085, 1.395, 0.085], [-0.128, 1.368, 0.015], [-0.122, 1.33, -0.078], [-0.098, 1.25, -0.128], [-0.09, 1.16, -0.126], [-0.092, 1.08, -0.124]];
-    f.plait(braid, { r: run([0, 0.03], [0.3, 0.029], [0.8, 0.023], [1, 0.015]), turns: 9, rects: [lock[1], lock[2]], bones: braidBones });
+    f.plait(braid, { r: run([0, 0.03], [0.3, 0.029], [0.8, 0.023], [1, 0.015]), turns: 8, rects: [lock[1], lock[2]], bones: braidBones });
     f.ball([-0.092, 1.073, -0.124], [0.02, 0.014, 0.02], f.piece('tie', 48, 32, art.plain(c.gold)), 'plait');
     for (let i = 0; i < 5; i++) { const k = (i - 2) * 0.012; f.lock({ loose: true, at: [[-0.092 + k * 0.5, 1.075, -0.126 + abs(k) * 0.4], [-0.093 + k * 1.3, 1.03, -0.136 + abs(k) * 0.6], [-0.092 + k * 0.9, 0.97, -0.13]], w: 0.1, rect: lock[i % 3], bones: f.only('plait'), nv: 6, line: 0.8 }); }
 
@@ -85,8 +84,8 @@ const woman: Person = {
     // The dress: a linen bodice and a long overskirt, with a river-blue skirt under it to the ankle.
     f.trunk({ rect: f.piece('bodice', 420, 200, art.linen(c.linen, { folds: 12 })), top: 1.386, low: 1.07, out: 0.004 });
     f.cord(Array.from({ length: 13 }, (_, i): V => { const a = (i / 12 - 0.5) * 2 * PI; return f.round(a, 1.379 - 0.012 * cos(a), 0.006); }), [0.007, 0.009], f.piece('neckline', 128, 24, art.plain(c.river)), f.trunkBones, { nv: 30 });
-    f.skirt({ rect: f.piece('under', 760, 200, art.linen(c.river, { folds: 26, low: '#7d9fa9' })), top: 0.62, low: 0.095, out: -0.012, flare: (v) => 0.06 + 0.07 * v, folds: 13, deep: 0.02, nv: 7 });
-    f.skirt({ rect: f.piece('over', 900, 480, art.linen(c.linen, { folds: 30, low: '#efe2c6', hem: art.leaves(c.sage, c.vest, 40), gather: true })), top: 1.085, low: 0.27, out: 0.004, flare: (v) => 0.012 * smooth(0, 0.15, v) + 0.125 * v ** 1.1, folds: 11, deep: 0.027, wave: 0.014 });
+    f.skirt({ rect: f.piece('under', 760, 200, art.linen(c.river, { folds: 26, low: '#7d9fa9' })), top: 0.62, low: 0.095, out: -0.012, flare: (v) => 0.06 + 0.07 * v, folds: 11, deep: 0.02, nu: 44, nv: 6 });
+    f.skirt({ rect: f.piece('over', 900, 480, art.linen(c.linen, { folds: 30, low: '#efe2c6', hem: art.leaves(c.sage, c.vest, 40), gather: true })), top: 1.085, low: 0.27, out: 0.004, flare: (v) => 0.012 * smooth(0, 0.15, v) + 0.125 * v ** 1.1, folds: 11, deep: 0.027, wave: 0.014, nu: 46, nv: 11 });
     both((s) => {
       f.sleeve(s, { rect: f.piece('arm', 90, 200, art.bare(c.skin, c.blush)), kind: 0.5, from: 0.2, r: run([0, 0.033], [0.5, 0.031], [1, 0.0215]), folds: 0, nv: 10 });
       f.sleeve(s, { rect: f.piece('sleeve', 240, 320, art.linen(c.linen, { folds: 9, gather: true })), to: 0.84, r: run([0, 0.05], [0.15, 0.053], [0.5, 0.05], [0.8, 0.064], [0.93, 0.054], [1, 0.033]), folds: 0.06 });
@@ -150,10 +149,9 @@ const man: Person = {
     const bare = f.piece('bare', 128, 160, art.bare(c.skin, c.blush));
     const lock = [0, 1, 2].map((i) => f.piece(`lock${i}`, 96, 320, art.hair(c.root, c.mid, c.tip, { strands: 4 + i })));
     f.head(f.piece('skin', 620, 300, (b) => { art.face(c.skin, c.blush, { brow: 0.66 })(b); const at = (az: number, y: number): readonly [number, number] => [b.w * (0.5 + az / 360), b.h * (1 - y)];
-      // A short beard on the chin.
-      b.cloud(b.w / 2, b.h * 0.985, b.w * 0.11, c.root, 0.3, 0.45);
-      b.blot(b.shape([at(-13, 0.05), at(-5, 0.062), at(0, 0.07), at(5, 0.062), at(13, 0.05), at(24, 0.0), at(0, -0.05), at(-24, 0.0)]), c.mid, 0.72, 2);
-      for (let i = 0; i < 12; i++) b.line([at(-14 + i * 2.5, 0.05), at(-15 + i * 2.7, 0.01)], 2, c.root, 0.7); }));
+      // A few days without a razor.
+      for (const az of [-26, -13, 0, 13, 26]) b.cloud(...at(az, 0.02 + Math.abs(az) * 0.0022), b.w * 0.05, c.root, 0.2, 0.7);
+      for (let i = 0; i < 34; i++) { const az = -32 + (i / 33) * 64 + (b.any() - 0.5) * 3; const y = 0.012 + abs(az) * 0.0024 + b.any() * 0.045; b.line([at(az, y), at(az * 1.03, y - 0.022)], 1.5, c.root, 0.42); } }));
     f.neckPart(bare);
     f.cap(f.piece('scalp', 320, 160, art.scalp(c.root, c.mid)), { brow: 0.8, nape: 0.24 });
     // Thick, short and pushed back, but it falls forward again.
@@ -172,12 +170,12 @@ const man: Person = {
     for (let i = 0; i < 9; i++) { const az = 92 + i * 22; f.lock({ at: [[az * 0.9, 0.62, 0.05], [az, 0.4, 0.08], [az + 4, 0.22, 0.06], [az + (i % 2 ? 14 : -12), 0.08 - (i % 3) * 0.04, 0.1]], w: 0.24, thick: 0.22, rect: lock[i % 3], nv: 9, blunt: 0.5 }); }
     // The upper half is tied up behind.
     for (let i = 0; i < 9; i++) { const az = 84 + i * 24; f.lock({ at: [[lerp(az, 0, 0.1), 1.02, 0.05], [az, 0.88, 0.12], [lerp(az, 180, 0.4), 0.72, 0.11], [180, 0.6, 0.1]], w: 0.27, rect: lock[i % 3], nv: 10, blunt: 0.35 }); }
+    for (const k of [-1, 1]) f.lock({ at: [[k * 78, 0.84, 0.04], [k * 88, 0.6, 0.06], [k * 92, 0.4, 0.05], [k * 90, 0.2, 0.04]], w: 0.34, rect: lock[1], nv: 7 });
     for (const [i, [at, w]] of front.entries()) f.lock({ at, w, rect: lock[i % 3], nv: 12, wave: at.length > 4 ? 0.02 : 0 });
-    for (const k of [-1, 0, 1]) f.lock({ loose: true, at: [f.onHead([k * 0.05, 0.045, -0.3]), f.onHead([k * 0.045, 0.0, -0.315]), f.onHead([k * 0.02, -0.055 + abs(k) * 0.02, -0.3])], w: 0.075, rect: lock[0], nv: 5, kind: 0.85, line: 0.5 });
     f.ball(f.onHead([0, 0.62, 0.55]), [0.034, 0.036, 0.034], lock[0], 'head', { kind: 0.85 });
     for (let i = 0; i < 5; i++) { const k = i - 2; f.lock({ loose: true, at: [f.onHead([0, 0.63, 0.54]), f.onHead([k * 0.05, 0.62 + abs(k) * 0.03, 0.68]), f.onHead([k * 0.12, 0.44 + (i % 2) * 0.1, 0.74])], w: 0.12, rect: lock[i % 3], nv: 6, line: 0.8 }); }
     f.ball(f.onHead([0, 0.62, 0.5]), [0.024, 0.024, 0.014], f.piece('tie', 48, 32, art.plain(c.rust)), 'head');
-    both((s) => f.ear(s, { rect: f.piece('ear', 200, 150, art.ear(c.mid, c.root, '#d9967c')), tall: 0.43, tilt: 0.42 }));
+    both((s) => f.ear(s, { rect: f.piece('ear', 200, 150, art.ear(c.mid, c.root, '#d9967c')), tall: 0.5, tilt: 0.42 }));
     f.tail(f.piece('fur', 120, 640, art.fur(c.mid, { bands: c.root, tip: c.root, from: 0.86 })), { tip: f.piece('tailtip', 64, 128, art.hair(c.root, c.root, c.mid, { strands: 4 })) });
 
     // A loose shirt with its sleeves rolled, under a long quilted coat without any.
@@ -231,7 +229,7 @@ const child = (more: Partial<Build>): Build => ({
 const girl: Person = {
   page: [2048, 2048],
   build: child({}),
-  manner: { pace: 1.35, lively: 1.4, weight: -0.7, arms: [[0.12, 0.24, 2.45, 0.42], [0.05, 0.3, 0.3, 0.05]], head: [0.1, 0.09], skirt: true, stride: 0.9, tail: 0.5 },
+  manner: { pace: 1.35, lively: 1.4, weight: -0.7, arms: [[0.12, 0.24, 2.45, 0.42], [0.05, 0.3, 0.3, 0.05]], head: [0.1, 0.09], stride: 0.9, tail: 0.5 },
   eyes: [0.172, 0.32, 0.485, 0.085], sizes: [0.15, 0.15, 0.085, 0.085],
   features: { iris: ['#2f5f8f', '#5fa0c4', '#bfe6e2'], lash: '#4a3740', brow: '#8d6a58', lip: '#a5524c', lashes: true, brows: 0.3, up: 0.16 },
   draw(f) {
@@ -253,8 +251,8 @@ const girl: Person = {
       [[[2, 1.02, 0.05], [44, 0.92, 0.13], [74, 0.68, 0.14], [82, 0.36, 0.14], [72, 0.08, 0.12]], 0.2],
     ];
     // Parted down the back into two plaits.
-    for (let i = 0; i < 12; i++) { const k = i < 6 ? 1 : -1; const az = k * (86 + (i % 6) * 18); f.lock({ at: [[az * 0.95, 1.02, 0.05], [az, 0.84, 0.12], [lerp(az, k * 104, 0.4), 0.5, 0.12], [k * 102, 0.19, 0.12]], w: 0.27, rect: lock[i % 3], nv: 11, blunt: 0.4 }); }
-    for (let i = 0; i < 5; i++) f.lock({ at: [[116 + i * 32, 0.4, 0.02], [118 + i * 31, 0.2, 0.05], [122 + i * 29, 0.0 - (i % 2) * 0.04, 0.03]], w: 0.24, rect: lock[i % 3], nv: 6, shade: -0.4 });
+    for (let i = 0; i < 12; i++) { const k = i < 6 ? 1 : -1; const az = k * (86 + (i % 6) * 18); f.lock({ at: [[az * 0.95, 1.02, 0.05], [az, 0.84, 0.12], [lerp(az, k * 104, 0.4), 0.5, 0.11 + (i % 6) * 0.008], [k * 102, 0.19, 0.1 + (i % 6) * 0.008]], w: 0.27, rect: lock[i % 3], nv: 11, blunt: 0.4 }); }
+    for (let i = 0; i < 5; i++) f.lock({ at: [[116 + i * 32, 0.72, 0.035], [118 + i * 31, 0.3, 0.06], [122 + i * 29, 0.0 - (i % 2) * 0.04, 0.03]], w: 0.3, rect: lock[i % 3], nv: 7, shade: -0.4 });
     for (const [i, [at, w]] of fringe.entries()) f.lock({ at, w, rect: lock[i % 3], nv: 12 });
     for (const at of [[[10, 1.02, 0.05], [30, 1.02, 0.14], [50, 0.95, 0.2]], [[-20, 1.0, 0.06], [-40, 0.96, 0.16], [-62, 0.84, 0.2]]] as V[][]) f.lock({ at, w: 0.05, rect: lock[1], nv: 7, line: 0.7 });
     both((s, k) => {
@@ -337,6 +335,7 @@ const boy: Person = {
       // And two that stand up.
       [[[30, 1.0, 0.04], [20, 1.02, 0.14], [-4, 1.02, 0.25]], 0.1], [[[170, 1.0, 0.04], [150, 1.0, 0.16], [120, 0.98, 0.28]], 0.1],
     ];
+    for (const k of [-1, 1]) f.lock({ at: [[k * 78, 0.84, 0.04], [k * 88, 0.6, 0.06], [k * 92, 0.42, 0.05], [k * 90, 0.24, 0.04]], w: 0.34, rect: lock[0], nv: 7 });
     for (const [i, [at, w]] of front.entries()) f.lock({ at, w: w * 1.1, thick: 0.22, blunt: 0.85, rect: lock[i % 3], nv: 11 });
     both((s) => f.ear(s, { rect: f.piece('ear', 200, 150, art.ear(c.mid, c.root, '#efae94')), tall: 0.48, wide: 0.205, tilt: s === 'L' ? 0.5 : 0.36 }));
     f.tail(f.piece('fur', 120, 560, art.fur(c.mid, { bands: c.root, tip: c.cream, from: 0.86 })), { tip: f.piece('tailtip', 64, 128, art.hair(c.tip, c.cream, '#fffaf0', { strands: 4 })) });

@@ -190,7 +190,7 @@ export class Figure {
   /** What lies close on the skull, from the brow line to the nape. */
   cap(rect: Rect, o: { out?: number; brow?: number; nape?: number } = {}): void {
     const { out = 0.022, brow = 0.74, nape = 0.12 } = o;
-    const low = (az: number) => lerp(brow, nape, smooth(38, 100, abs(az)));
+    const low = (az: number) => lerp(brow, nape, smooth(32, 76, abs(az)));
     this.s.surface({
       nu: 36, nv: 16, rect, kind: KIND.hair, bones: this.only('head'), soft: this.hairSoft, line: 0,
       at: (u, v) => { const az = (u - 0.5) * 360; const top = 0.6 + 0.42 + out - 0.002; return this.hairAt(az, lerp(low(az), top, sin(((1 - v) * PI) / 2)), out); },
@@ -297,7 +297,7 @@ export class Figure {
     const thick = o.thick ?? run([0, 0.62], [0.12, 0.8], [0.5, 1], [0.8, 1.08], [0.93, 0.8], [1, 0.5]);
     const bones = (v: number): Weights => { const at = clamp(v * TAIL - 0.5, 0, TAIL - 1); const i = floor(at); return [[`tail${i}`, 1 - (at - i)], [`tail${min(TAIL - 1, i + 1)}`, at - i]]; };
     this.s.tube({
-      path: Array.from({ length: 15 }, (_, i) => path(i / 14)), nu: 12, nv: 36, rect, kind: KIND.fur, caps: [0.02, 0.06],
+      path: Array.from({ length: 15 }, (_, i) => path(i / 14)), nu: 10, nv: 32, rect, kind: KIND.fur, caps: [0.02, 0.06],
       r: (v, a) => { const r = tailThick * thick(v) * (1 + (o.fluff ?? 0.05) * sin(v * 46 + 2 * sin(a * 2))); return [r, r]; },
       bones: (_p, _u, v) => bones(lerp(v, 0.5 - 0.5 * cos(v * PI), 0.75)),
       soft: (_p, _u, _v, n) => add(n, [0, 0.12, 0]),
@@ -331,7 +331,7 @@ export class Figure {
     this.s.tube({ ...common, path: [at(-0.16, 0, 0), at(0.02, 0, 0), at(0.28, 0.01, 0), at(0.56, 0, 0.03)], nu: 12, nv: 9, caps: [0, 0.14], r: (v) => [long * pw(v), long * pt(v)], bones: this.only(`hand${s}`) });
     for (const [i, [w, l]] of ([[0.158, 0.4], [0.055, 0.45], [-0.05, 0.42], [-0.15, 0.33]] as const).entries()) {
       const curl = 0.16 + i * 0.035;
-      this.s.tube({ ...common, path: [at(0.44, w * 0.92, 0.01), at(0.53 + l * 0.28, w * 1.04, 0.025), at(0.53 + l * 0.66, w, 0.03 + curl * 0.42), at(0.53 + l * 0.93, w * 0.94, 0.03 + curl)], nu: 7, nv: 8, caps: [0.1, 0.22], r: (v) => [long * lerp(0.056, 0.04, v), long * lerp(0.056, 0.038, v)], bones: this.only(`grip${s}`), soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
+      this.s.tube({ ...common, path: [at(0.44, w * 0.92, 0.01), at(0.53 + l * 0.28, w * 1.04, 0.025), at(0.53 + l * 0.66, w, 0.03 + curl * 0.42), at(0.53 + l * 0.93, w * 0.94, 0.03 + curl)], nu: 6, nv: 7, caps: [0.1, 0.22], r: (v) => [long * lerp(0.056, 0.04, v), long * lerp(0.056, 0.038, v)], bones: this.only(`grip${s}`), soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
     }
     this.s.tube({ ...common, path: [at(0.06, 0.07, 0.02), at(0.24, 0.235, 0.06), at(0.43, 0.3, 0.1), at(0.6, 0.285, 0.15)], nu: 8, nv: 8, caps: [0.1, 0.2], r: (v) => [long * lerp(0.085, 0.045, v), long * lerp(0.075, 0.042, v)], bones: this.only(`hand${s}`), soft: (_p, _u, _v, n) => add(n, palm, -0.7) });
   }
@@ -350,7 +350,7 @@ export class Figure {
   trunk(o: { rect: Rect; top: number; low: number; out?: number | ((y: number, a: number) => number); nv?: number; nu?: number; shade?: Surface['shade']; line?: Surface['line']; bones?: Surface['bones']; shut?: boolean }): void {
     const out = (y: number, a: number) => (typeof o.out === 'function' ? o.out(y, a) : o.out ?? 0.006);
     this.s.surface({
-      nu: o.nu ?? 30, nv: o.nv ?? 16, rect: o.rect, bones: o.bones ?? this.trunkBones, soft: this.trunkSoft, shade: o.shade, line: o.line,
+      nu: o.nu ?? 26, nv: o.nv ?? 12, rect: o.rect, bones: o.bones ?? this.trunkBones, soft: this.trunkSoft, shade: o.shade, line: o.line,
       at: (u, v) => { const a = (u - 0.5) * TAU; const y = lerp(o.top, o.low, v); return o.shut && v === 1 ? [0, y - 0.01, 0] : this.round(a, y, out(y, a)); },
     });
   }
@@ -475,7 +475,7 @@ export class Figure {
     // Out along the top and back along the underside.
     const from = (v: number) => (v < 0.55 ? v / 0.55 : v < 0.6 ? 1 : 1 - (v - 0.6) / 0.4);
     this.s.surface({
-      nu: 26, nv: 14, rect, looks: n, bones: this.only(o.bone ?? 'hat'), uv: (u, v) => [u, from(v)],
+      nu: 24, nv: 12, rect, looks: n, bones: this.only(o.bone ?? 'hat'), uv: (u, v) => [u, from(v)],
       at: (u, v) => {
         const t = from(v);
         const a = u * TAU;

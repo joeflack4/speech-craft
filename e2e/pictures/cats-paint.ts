@@ -56,5 +56,5 @@ function shoot(s: Shot): string {
   renderer.render(scene, camera);
   return canvas.toDataURL('image/png');
 }
-const cost = (): object => { renderer.render(scene, camera); const { calls, triangles } = renderer.info.render; return { calls, triangles, each: Object.fromEntries([...cast].map(([id, m]) => [id, (m.object.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh).geometry.index!.count / 3])) }; };
+const cost = (): object => { renderer.render(scene, camera); const { calls, triangles } = renderer.info.render; return { calls, triangles, each: Object.fromEntries([...cast].map(([id, m]) => { let n = 0; m.object.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (mesh.isSkinnedMesh) n += mesh.geometry.index!.count / 3; }); return [id, n]; })) }; };
 Object.assign(window, { shoot, cost });

@@ -41,15 +41,15 @@ function giveBack(id: CatId): void {
 export const paintKept = (): number => kept.size;
 
 type Turn = readonly [number, number, number];
-/** A way to hold still: how far joints are turned from hanging straight, where the hips are, and how far a skirt spreads by itself. */
+/** A way to hold still: how far joints are turned from hanging straight (ahead, about themselves, and sideways), how high the seat is, and how far a skirt spreads by itself. */
 export interface Pose { joints: Partial<Record<string, Turn>>; hips?: number; roll?: number; spread?: number; tail?: number }
-/** `hips` is how high the seat is above the ground. For trying the clothes, and for the movements to come. */
+/** For trying the clothes, and for the movements to come. */
 export const POSES: Record<string, Pose> = {
-  block: { hips: 0.5, spread: 0.12, tail: 0.5, joints: { thighL: [1.48, 0, -0.06], thighR: [1.48, 0, 0.06], shinL: [-1.42, 0, 0], shinR: [-1.3, 0, 0], armL: [0.55, 0, -0.1], armR: [0.5, 0, 0.1], foreL: [0.75, 0, 0.35], foreR: [0.8, 0, -0.35] } },
-  ground: { hips: 0, spread: 1.1, tail: 1.1, joints: { thighL: [1.42, 0.75, 0], thighR: [1.42, -0.75, 0], shinL: [-2.25, 0, 0], shinR: [-2.25, 0, 0], waist: [-0.08, 0, 0], armL: [0.45, 0, -0.14], armR: [0.45, 0, 0.14], foreL: [0.7, 0, 0.3], foreR: [0.7, 0, -0.3] } },
+  block: { hips: 0.5, spread: 0.12, tail: 0.95, joints: { thighL: [1.48, 0, -0.06], thighR: [1.48, 0, 0.06], shinL: [-1.42, 0, 0], shinR: [-1.3, 0, 0], armL: [0.55, 0, -0.1], armR: [0.5, 0, 0.1], foreL: [0.75, 0, 0.35], foreR: [0.8, 0, -0.35] } },
+  ground: { hips: 0, spread: 1.4, tail: 1.1, joints: { thighL: [1.45, 1.35, -0.75], thighR: [1.4, -1.35, 0.75], shinL: [-2.1, 0, 0], shinR: [-2.1, 0, 0], waist: [-0.08, 0, 0], armL: [0.45, 0, -0.14], armR: [0.45, 0, 0.14], foreL: [0.7, 0, 0.3], foreR: [0.7, 0, -0.3] } },
   hold: { joints: { armL: [0.55, 0, 0.02], armR: [0.55, 0, -0.02], foreL: [1.15, 0, 0.42], foreR: [1.15, 0, -0.42], gripL: [0, 0, 0.3], gripR: [0, 0, -0.3] } },
   lean: { joints: { hips: [0.14, 0, 0], waist: [-0.05, 0, 0], thighL: [0.16, 0, 0], thighR: [0.5, 0, 0], shinR: [-1.1, 0, 0], footR: [0.3, 0, 0], armL: [0.5, 0, 0.2], armR: [0.5, 0, -0.2], foreL: [1.5, 0, 0.9], foreR: [1.4, 0, -0.9] } },
-  curl: { hips: 0, roll: 1.42, spread: 0.2, tail: -1.1, joints: { waist: [-0.35, 0, 0], chest: [-0.3, 0, 0], neck: [-0.25, 0, 0], thighL: [1.75, 0, 0], thighR: [1.6, 0, 0], shinL: [-2, 0, 0], shinR: [-1.9, 0, 0], armL: [0.9, 0, 0.1], armR: [0.9, 0, -0.1], foreL: [1.8, 0, 0.2], foreR: [1.7, 0, -0.2] } },
+  curl: { hips: 0, roll: 1.42, spread: 0.2, tail: 0.6, joints: { waist: [-0.35, 0, 0], chest: [-0.3, 0, 0], neck: [-0.25, 0, 0], thighL: [1.75, 0, 0], thighR: [1.6, 0, 0], shinL: [-2, 0, 0], shinR: [-1.9, 0, 0], armL: [0.9, 0, 0.1], armR: [0.9, 0, -0.1], foreL: [1.8, 0, 0.2], foreR: [1.7, 0, -0.2] } },
 };
 
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -101,6 +101,8 @@ export class PaintCat implements VillagerModel {
       bone.position.set(x - a, y - b, z - c);
       (from ? this.bones[from] : this.object).add(bone);
     }
+    // Legs turn about themselves first, so that they can be crossed.
+    for (const s of ['L', 'R']) this.bones[`thigh${s}`].rotation.order = 'XZY';
     this.object.name = `paint-${id}`;
     this.object.updateMatrixWorld(true);
     this.face = {
@@ -223,7 +225,7 @@ export class PaintCat implements VillagerModel {
       const k = i / TAIL;
       const wave = sin(t * 1.25 - i * 0.62) * (0.05 + 0.09 * k) * lively + gone(t * 0.3, i * 0.2) * 0.03;
       const sit = pose?.tail ?? 0;
-      this.turn(`tail${i}`, (i < 3 ? m.tail * 0.15 + sit * 0.33 : -sit * 0.12) + sin(t * 0.8 - i * 0.5) * 0.03 * lively + go * (i < 3 ? 0.1 : -0.05), wave + (sit > 0.9 ? 0.22 : 0), wave * 0.5 + s * 0.05 * go);
+      this.turn(`tail${i}`, (i < 3 ? m.tail * 0.15 - sit * 0.36 : sit * 0.1) + sin(t * 0.8 - i * 0.5) * 0.03 * lively + go * (i < 3 ? 0.1 : -0.05), wave + (sit > 0.9 ? 0.22 : 0), wave * 0.5 + s * 0.05 * go);
     }
 
     this.cloth(pose?.spread ?? 0, t, s, go, say);
