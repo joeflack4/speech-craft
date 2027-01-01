@@ -101,7 +101,7 @@ class Artist {
     const { b, u, hip } = this;
     const leg = (side: number): Leg => ({ at: [side * b.joints.thighR[0], this.ankle, 0], pole: [side * 0.12, 0, -1], pitch: 0, yaw: -side * 0.1, flat: 1 });
     const arm = (side: number): Arm => ({ at: [side * (b.joints.upperR[0] + 0.085 * u), hip - 0.05 * u, -0.02], pole: [side * 0.35, 0, 1], turn: 0, curl: 1 });
-    return { hips: [0, b.joints.hips[1] - 0.006, 0], turn: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0.02, 0, 0], head: [0, 0, 0], legs: [leg(-1), leg(1)], arms: [arm(-1), arm(1)], tail: [0, 0, 1], round: 0, ears: [0, 0], slack: 1 };
+    return { hips: [0, b.joints.hips[1] - 0.0015, 0], turn: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0.02, 0, 0], head: [0, 0, 0], legs: [leg(-1), leg(1)], arms: [arm(-1), arm(1)], tail: [0, 0, 1], round: 0, ears: [0, 0], slack: 1 };
   }
   from(...draw: ((s: Stance) => void)[]): Stance { const s = this.plain(); for (const d of draw) d(s); return settle(s, this.b); }
   /** Goes through drawings that are held, over and over, or stops at the last with `once`. */
@@ -131,14 +131,14 @@ function stand(a: Artist): (s: Stance) => void {
   const t = m.calm ? 0 : m.t * manner.pace;
   return (s) => {
     const lean = manner.lean;
-    s.hips[0] = 0.02 * lean * u; s.hips[1] -= 0.006 * abs(lean);
+    s.hips[0] = 0.02 * lean * u; s.hips[1] -= 0.002 * abs(lean);
     s.turn[2] = -0.05 * lean;
     s.spine[2] = 0.055 * lean + 0.012 * sin(t * 0.6); s.chest[2] = 0.03 * lean; s.neck[2] = -0.02 * lean; s.head[2] = -0.035 * lean + 0.015 * sin(t * 0.45);
     // The leg without the weight rests in front, its knee loose.
     const loose = lean > 0 ? 0 : 1;
     s.legs[loose].at[2] -= 0.05 * u * abs(lean); s.legs[loose].at[0] *= 1.25; s.legs[1 - loose].at[0] += s.hips[0] * 0.6;
     s.legs[0].yaw = manner.feet[0]; s.legs[1].yaw = -manner.feet[1];
-    ([1, -1] as const).forEach((side, i) => { const { at, elbow, turn = 0 } = manner.rest[i]; a.hand(s, side, [side * at[0] + s.hips[0], j.hips[1] + at[1], at[2]], [side * elbow[0], elbow[1], elbow[2]], { turn }); });
+    ([1, -1] as const).forEach((side, i) => { const { at, elbow, turn = 0, curl = 1 } = manner.rest[i]; a.hand(s, side, [side * at[0] + s.hips[0], j.hips[1] + at[1], at[2]], [side * elbow[0], elbow[1], elbow[2]], { turn, curl }); });
     if (who === 'cat-girl') {
       // She can't stand still: up on her toes and down again.
       const up = m.calm ? 0 : smooth(0.55, 0.9, sin(t * 1.05)) * 0.028;
@@ -190,32 +190,33 @@ export const strideOf = (b: Build): number => (2 * (b.joints.thighL[1] - b.joint
 type Draw = (a: Artist) => Stance;
 type Ways = Record<CatId, Draw>;
 
-/** Sat on something 0.5 high. Small feet don't reach the ground. */
-const seated = (a: Artist) => (s: Stance) => { s.hips = [0, 0.5 + a.b.joints.hips[1] - a.hip + 0.085 * a.u, 0.06]; };
+/** Sat at the front edge of a block 0.5 high, whose middle is under them, so that the knees are over the edge. Small feet don't reach the ground. */
+const edge = (a: Artist): number => a.b.joints.thighL[1] - a.b.joints.shinL[1] - 0.6;
+const seated = (a: Artist) => (s: Stance) => { s.hips = [0, 0.5 + a.b.joints.hips[1] - a.hip + 0.085 * a.u, edge(a)]; };
 const SIT: Ways = {
   // Upright, her ankles crossed to one side and her hands one over the other.
   'cat-woman': (a) => { const { m, u } = a; const t = m.calm ? 0 : m.t; return a.from(seated(a), (s) => {
     s.turn = [0.04, 0.12, 0]; s.chest = [0.05, -0.1, 0.02]; s.head = [-0.02 + 0.02 * sin(t), 0, -0.07];
-    a.foot(s, -1, [0.05, a.ankle + 0.01, -0.3], [-0.1, 0.5, -1], { yaw: -0.3 }); a.foot(s, 1, [0.13, a.ankle + 0.035, -0.4], [0.05, 0.5, -1], { yaw: -0.4, pitch: -0.25 });
-    a.hand(s, 1, [0.1, 0.76, -0.27 * u], [1, 0, 0.6], { turn: 0.7 }); a.hand(s, -1, [-0.09, 0.745, -0.25 * u], [-1, 0, 0.6], { turn: 0.7 });
+    a.foot(s, -1, [0.05, a.ankle + 0.01, -0.67], [-0.1, 0.5, -1], { yaw: -0.3 }); a.foot(s, 1, [0.14, a.ankle + 0.035, -0.77], [0.05, 0.5, -1], { yaw: -0.4, pitch: -0.25 });
+    a.hand(s, 1, [0.09, 0.74, edge(a) - 0.29 * u], [1, 0, 0.6], { turn: -1.1, curl: 1.2 }); a.hand(s, -1, [-0.08, 0.725, edge(a) - 0.27 * u], [-1, 0, 0.6], { turn: -1.1, curl: 1.2 });
   }); },
   // Leaning on his knees, feet wide, as one who has carried things all day.
   'cat-man': (a) => { const { m } = a; const t = m.calm ? 0 : m.t; return a.from(seated(a), (s) => {
     s.turn = [-0.12, 0, 0]; s.spine = [-0.22, 0, 0]; s.chest = [-0.14, 0, 0.02 * sin(t * 0.7)]; s.neck = [0.14, 0, 0]; s.head = [0.24 + 0.02 * sin(t * 0.9), 0.05, 0.04];
-    for (const side of [-1, 1]) a.foot(s, side, [side * 0.2, a.ankle, -0.4 + side * 0.03], [side * 0.45, 0.5, -1], { yaw: -side * 0.35 });
-    a.hand(s, 1, [0.1, 0.73, -0.5], [1, 0.25, 0.4], { turn: 1, curl: 1.3 }); a.hand(s, -1, [-0.1, 0.72, -0.47], [-1, 0.25, 0.4], { turn: 0.7, curl: 1.3 });
+    for (const side of [-1, 1]) a.foot(s, side, [side * 0.2, a.ankle, -0.76 + side * 0.04], [side * 0.45, 0.5, -1], { yaw: -side * 0.35 });
+    a.hand(s, 1, [0.09, 0.72, edge(a) - 0.5], [1, 0.25, 0.4], { turn: -0.5, curl: 2.3 }); a.hand(s, -1, [-0.1, 0.71, edge(a) - 0.47], [-1, 0.25, 0.4], { turn: -0.8, curl: 2.3 });
   }); },
   // Her hands beside her on the seat, her feet swinging.
   'cat-girl': (a) => { const { m, u } = a; const t = m.calm ? 0 : m.t; return a.from(seated(a), (s) => {
     s.turn = [-0.05, 0, 0]; s.spine = [0.06, 0, 0]; s.chest = [0.1, 0.06 * sin(t * 1.1), 0]; s.head = [0.02, 0.1 * sin(t * 0.8), 0.12 * sin(t * 0.55)];
-    for (const side of [-1, 1]) { const q = sin(t * 4.2) * side * (sin(t * 0.7) > -0.5 ? 1 : 0.25); a.foot(s, side, [side * 0.06, 0.3 - 0.03 * abs(q), -0.27 - 0.1 * q], [0, 0.4, -1], { flat: 0.3, pitch: 0.2 }); }
-    for (const side of [-1, 1]) a.hand(s, side, [side * 0.2 * u * 1.3, 0.56, -0.05], [side * 0.3, 0.2, 1], { turn: -0.6, curl: 0.6 });
+    for (const side of [-1, 1]) { const q = sin(t * 4.2) * side * (sin(t * 0.7) > -0.5 ? 1 : 0.25); a.foot(s, side, [side * 0.06, 0.3 - 0.03 * abs(q), -0.65 - 0.08 * q], [0, 0.4, -1], { flat: 0.3, pitch: 0.2 }); }
+    for (const side of [-1, 1]) a.hand(s, side, [side * 0.2 * u * 1.3, 0.56, edge(a) - 0.09], [side * 0.3, 0.2, 1], { turn: -0.6, curl: 0.6 });
   }); },
   // One foot up on the seat, an arm round the knee; the other leg dangles.
   'cat-boy': (a) => { const { m } = a; const t = m.calm ? 0 : m.t; return a.from(seated(a), (s) => {
     s.turn = [0.12, -0.1, 0.04]; s.spine = [-0.06, 0, 0]; s.chest = [-0.06, 0.15, 0]; s.head = [0, 0.05, -0.08 + 0.05 * sin(t * 0.8)];
-    a.foot(s, 1, [0.11, 0.5 + a.ankle, -0.17], [0.35, 1, -0.6], { yaw: -0.25 }); a.foot(s, -1, [-0.08, 0.3, -0.26 - 0.07 * max(0, sin(t * 3.1))], [-0.15, 0.4, -1], { flat: 0.4, pitch: 0.25 });
-    a.hand(s, 1, [0.1, 0.72, -0.27], [1, 0, 0.3], { turn: 0.9 }); a.hand(s, -1, [-0.19, 0.57, 0.03], [-0.5, 0.1, 1], { curl: 0.6, turn: -0.5 });
+    a.foot(s, 1, [0.11, 0.5 + a.ankle, edge(a) - 0.2], [0.35, 1, -0.6], { yaw: -0.25 }); a.foot(s, -1, [-0.08, 0.3, -0.64 - 0.07 * max(0, sin(t * 3.1))], [-0.15, 0.4, -1], { flat: 0.4, pitch: 0.25 });
+    a.hand(s, 1, [0.08, 0.73, edge(a) - 0.31], [1, 0, 0.3], { turn: -0.6, curl: 1.4 }); a.hand(s, -1, [-0.2, 0.57, edge(a)], [-0.5, 0.1, 1], { curl: 0.6, turn: -0.5 });
   }); },
 };
 /** On the ground. */
@@ -225,19 +226,19 @@ const GROUND: Ways = {
   'cat-woman': (a) => { const t = a.m.calm ? 0 : a.m.t; return a.from(low(a, 0.06), (s) => {
     s.turn = [0, -0.25, -0.1]; s.spine = [0, 0.1, -0.06]; s.chest = [0.02, 0.15, 0.1]; s.head = [0.02 * sin(t), 0.05, 0.1];
     a.foot(s, -1, [0.2, 0.06, -0.24], [-0.75, 0.16, -1], { flat: 0, pitch: -0.5 }); a.foot(s, 1, [0.37, 0.06, 0.02], [0.2, 0.3, -1], { flat: 0, pitch: -0.5 });
-    a.hand(s, 1, [0.36, 0.05, 0.16], [0.5, 0, 1], { turn: -1, curl: 0.3 }); a.hand(s, -1, [-0.08, 0.27, -0.28], [-1, 0, 0.5], { turn: 0.7 });
+    a.hand(s, 1, [0.36, 0.05, 0.16], [0.5, 0, 1], { turn: -1, curl: 0.3 }); a.hand(s, -1, [-0.08, 0.27, -0.28], [-1, 0, 0.5], { turn: -1, curl: 1.2 });
   }); },
   // Cross-legged, straight up, a hand on each knee.
   'cat-man': (a) => { const t = a.m.calm ? 0 : a.m.t; return a.from(low(a, 0.08), (s) => {
     s.turn = [-0.06, 0, 0]; s.spine = [-0.04, 0, 0.02 * sin(t * 0.6)]; s.chest = [-0.05, 0, 0]; s.head = [0.04 + 0.02 * sin(t * 0.9), 0, 0];
     a.foot(s, -1, [0.13, 0.08, -0.27], [-1, 0.35, -0.55], { flat: 0, pitch: -0.5 }); a.foot(s, 1, [-0.13, 0.08, -0.35], [1, 0.35, -0.55], { flat: 0, pitch: -0.5 });
-    for (const side of [-1, 1]) a.hand(s, side, [side * 0.31, 0.33, -0.2], [side, -0.2, 0.7], { curl: 1.1, turn: 0.5 });
+    for (const side of [-1, 1]) a.hand(s, side, [side * 0.31, 0.33, -0.2], [side, -0.2, 0.7], { curl: 1.3, turn: -1 });
   }); },
   // Her arms round her knees, rocking a little.
   'cat-girl': (a) => { const t = a.m.calm ? 0 : a.m.t; const r = 0.05 * sin(t * 1.6); return a.from(low(a, 0.1), (s) => {
     s.turn = [0.1 + r, 0, 0]; s.spine = [-0.3, 0, 0]; s.chest = [-0.24, 0, 0]; s.neck = [0.14, 0, 0]; s.head = [0.24, 0.12 * sin(t * 0.5), 0.08];
     for (const side of [-1, 1]) a.foot(s, side, [side * 0.05, a.ankle + max(0, r) * 0.5, -0.22], [side * 0.08, 1, -0.9], { pitch: r * 2 });
-    a.hand(s, 1, [0.06, 0.22, -0.31], [1, 0.1, 0.2], { turn: 0.9 }); a.hand(s, -1, [-0.06, 0.2, -0.3], [-1, 0.1, 0.2], { turn: 0.9 });
+    a.hand(s, 1, [0.055, 0.25, -0.34], [1, 0.1, 0.2], { turn: -0.3, curl: 1.8 }); a.hand(s, -1, [-0.055, 0.22, -0.33], [-1, 0.1, 0.2], { turn: -0.3, curl: 1.8 });
   }); },
   // Leaning back on his hands, one leg over the other, his foot wagging.
   'cat-boy': (a) => { const t = a.m.calm ? 0 : a.m.t; return a.from(low(a, 0.06), (s) => {
@@ -261,7 +262,7 @@ const STRETCH: Ways = {
     [6, (s) => { s.spine = [-0.14, 0, 0]; s.chest = [-0.14, 0, 0]; s.head = [-0.1, 0, 0]; back(a, s); }],
     [16, (s) => { s.hips[2] = -0.07; s.turn = [0.14, 0, 0]; s.spine = [0.26, 0, 0]; s.chest = [0.22, 0, 0]; s.neck = [0.1, 0, 0]; s.head = [0.28, 0, 0]; back(a, s); s.gaze = 'shut'; s.mouth = 'grin'; }],
     [5, (s) => { s.spine = [-0.1, 0, 0]; s.chest = [-0.18, 0, 0]; for (const side of [-1, 1]) a.hand(s, side, [-side * 0.03, 1.28, -0.3], [side, 0.1, 0.2], { curl: 1.5 }); }],
-    [15, (s) => { s.spine = [0.1, 0, 0]; s.chest = [0.2, 0, 0]; s.head = [0.12, 0, 0.1]; for (const side of [-1, 1]) a.hand(s, side, [side * 0.66, 1.5, 0.12], [side * 0.2, -0.4, 1], { turn: -0.5, curl: 1.6 }); s.gaze = 'shut'; s.mouth = 'wide'; }],
+    [15, (s) => { s.spine = [0.1, 0, 0]; s.chest = [0.2, 0, 0]; s.head = [0.12, 0, 0.1]; for (const side of [-1, 1]) a.hand(s, side, [side * 0.66, 1.5, 0.12], [side * 0.2, -0.4, 1], { turn: -0.5, curl: 2.2 }); s.gaze = 'shut'; s.mouth = 'wide'; }],
     [7, (s) => { s.spine = [0, 0.3, 0]; s.chest = [0, 0.3, 0]; s.head = [0, -0.4, 0]; }],
     [7, (s) => { s.spine = [0, -0.3, 0]; s.chest = [0, -0.3, 0]; s.head = [0, 0.4, 0]; }],
   ]),
@@ -275,8 +276,8 @@ const STRETCH: Ways = {
   ]),
   // Fists up beside his ears and his elbows back, a twist each way, and down to his toes.
   'cat-boy': (a) => a.keys(stand(a), [
-    [5, (s) => { a.lower(s, 0.05); s.spine = [-0.15, 0, 0]; s.head = [-0.1, 0, 0]; for (const side of [-1, 1]) a.hand(s, side, [side * 0.09, 0.84, -0.17], [side, 0, 0.3], { curl: 1.7 }); }],
-    [13, (s) => { rise(s, 0.03); s.spine = [0.16, 0, 0]; s.chest = [0.18, 0, 0]; s.head = [0.3, 0, 0.12]; a.hand(s, 1, [0.16, 1.28, 0.03], [1, 0.5, 0.5], { curl: 1.7 }); a.hand(s, -1, [-0.24, 1.36, 0.05], [-1, 0.2, 0.6], { curl: 1.7 }); s.gaze = 'shut'; s.mouth = 'wide'; }],
+    [5, (s) => { a.lower(s, 0.05); s.spine = [-0.15, 0, 0]; s.head = [-0.1, 0, 0]; for (const side of [-1, 1]) a.hand(s, side, [side * 0.09, 0.84, -0.17], [side, 0, 0.3], { curl: 2.3 }); }],
+    [13, (s) => { rise(s, 0.03); s.spine = [0.16, 0, 0]; s.chest = [0.18, 0, 0]; s.head = [0.3, 0, 0.12]; a.hand(s, 1, [0.16, 1.28, 0.03], [1, 0.5, 0.5], { curl: 2.3 }); a.hand(s, -1, [-0.24, 1.36, 0.05], [-1, 0.2, 0.6], { curl: 2.3 }); s.gaze = 'shut'; s.mouth = 'wide'; }],
     [7, (s) => { s.spine = [0, 0.35, 0]; s.chest = [0, 0.4, 0]; s.head = [0, -0.3, 0]; elbows(a, s); }],
     [7, (s) => { s.spine = [0, -0.35, 0]; s.chest = [0, -0.4, 0]; s.head = [0, 0.3, 0]; elbows(a, s); }],
     [10, (s) => { s.hips[2] = 0.07; s.hips[1] -= 0.01; s.turn = [-0.75, 0, 0]; s.spine = [-0.5, 0, 0]; s.chest = [-0.4, 0, 0]; s.head = [0.3, 0, 0]; for (const side of [-1, 1]) a.hand(s, side, [side * 0.1, 0.2, -0.2], [side, 0, 0.1], { curl: 0.4 }); }],
@@ -285,7 +286,7 @@ const STRETCH: Ways = {
 const rise = (s: Stance, by: number): void => { s.hips[1] += by; for (const l of s.legs) { l.at[1] += by + 0.008; l.at[2] -= by * 0.5; l.pitch = -by * 11; } };
 const over = (a: Artist, s: Stance, x: number): void => { for (const side of [-1, 1]) a.hand(s, side, [side * 0.045 + x * 0.4, 0.6, 0.0], [side, 0.1, 0.15], { on: 'chest', curl: 1.2, turn: 0.8 }); };
 const back = (a: Artist, s: Stance): void => { for (const side of [-1, 1]) a.hand(s, side, [side * 0.16, 0.12, 0.1], [side, 0, 0.6], { on: 'hips', turn: 1.4 }); };
-const elbows = (a: Artist, s: Stance): void => { for (const side of [-1, 1]) a.hand(s, side, [side * 0.06, 0.1, -0.16], [side, 0.2, 0.25], { on: 'chest', curl: 1.6 }); };
+const elbows = (a: Artist, s: Stance): void => { for (const side of [-1, 1]) a.hand(s, side, [side * 0.06, 0.1, -0.16], [side, 0.2, 0.25], { on: 'chest', curl: 2.2 }); };
 
 const breathIn = (s: Stance) => { s.spine = [0.06, 0, 0]; s.chest = [0.1, 0, 0]; s.head = [0.12, 0, 0]; s.gaze = 'half'; s.mouth = 'little'; s.ears = [0.2, 0.2]; };
 const YAWN: Ways = {
@@ -298,8 +299,8 @@ const YAWN: Ways = {
   ]),
   // With his whole body, a fist at his mouth and the other arm out behind.
   'cat-man': (a) => a.keys(stand(a), [
-    [7, (s) => { breathIn(s); a.atFace(s, -1, [-0.5, -0.9, -0.2], [-1, -0.2, 0.3], { curl: 1.6 }); }],
-    [24, (s) => { s.turn = [0.08, 0, 0]; s.spine = [0.18, 0, 0]; s.chest = [0.2, 0.1, 0]; s.head = [0.34, 0, 0.05]; a.atFace(s, -1, [-0.42, -0.4, -0.16], [-1, 0.1, 0.2], { curl: 1.7, turn: 0.6 }); a.hand(s, 1, [0.5, 1.72, 0.16], [0.7, -0.3, 1], { curl: 1.7 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.7, 0.7]; }],
+    [7, (s) => { breathIn(s); a.atFace(s, -1, [-0.5, -0.9, -0.2], [-1, -0.2, 0.3], { curl: 2.2 }); }],
+    [24, (s) => { s.turn = [0.08, 0, 0]; s.spine = [0.18, 0, 0]; s.chest = [0.2, 0.1, 0]; s.head = [0.34, 0, 0.05]; a.atFace(s, -1, [-0.42, -0.4, -0.16], [-1, 0.1, 0.2], { curl: 2.3, turn: 0.6 }); a.hand(s, 1, [0.5, 1.72, 0.16], [0.7, -0.3, 1], { curl: 2.3 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.7, 0.7]; }],
     [7, (s) => { s.spine = [-0.1, 0, 0]; s.head = [-0.2, 0, 0]; s.gaze = 'shut'; s.mouth = 'little'; }],
     [10, (s) => { s.head = [0, 0, 0.1]; a.hand(s, 1, [0.1, 0.06, 0.13], [1, 0.4, 0.4], { on: 'head', curl: 1.2 }); s.gaze = 'half'; }],
   ]),
@@ -308,13 +309,13 @@ const YAWN: Ways = {
     [5, (s) => { breathIn(s); for (const side of [-1, 1]) a.atFace(s, side, [side * 0.35, -0.8, -0.2], [side, -0.3, 0.2]); }],
     [20, (s) => { rise(s, 0.02); s.chest = [0.14, 0, 0]; s.head = [0.26, 0, -0.08]; for (const side of [-1, 1]) a.atFace(s, side, [side * 0.3, -0.34, -0.2], [side, -0.2, 0.2], { turn: 0.9, curl: 0.7 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.6, 0.6]; }],
     [3, (s) => { s.head = [-0.1, 0.4, 0]; s.gaze = 'shut'; }], [3, (s) => { s.head = [-0.1, -0.4, 0]; s.gaze = 'shut'; }], [3, (s) => { s.head = [-0.1, 0.25, 0]; s.gaze = 'shut'; }],
-    [14, (s) => { s.head = [0, 0, 0.12]; a.atFace(s, -1, [-0.42, -0.02, -0.04], [-1, -0.4, 0.2], { curl: 1.6, turn: 0.4 }); s.gaze = 'half'; }],
+    [14, (s) => { s.head = [0, 0, 0.12]; a.atFace(s, -1, [-0.42, -0.02, -0.04], [-1, -0.4, 0.2], { curl: 2.2, turn: 0.4 }); s.gaze = 'half'; }],
   ]),
   // As wide as it goes, with a hand that comes too late.
   'cat-boy': (a) => a.keys(stand(a), [
     [5, (s) => { breathIn(s); }],
-    [10, (s) => { s.spine = [0.12, 0, 0]; s.chest = [0.16, 0, 0]; s.head = [0.36, 0, 0.12]; a.hand(s, 1, [0.36, 1.05, 0.1], [0.6, -0.2, 1], { curl: 1.6 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.6, 0.6]; }],
-    [12, (s) => { s.spine = [0.1, 0, 0]; s.chest = [0.12, 0, 0]; s.head = [0.28, 0, 0.1]; a.atFace(s, -1, [-0.36, -0.3, -0.2], [-1, 0.1, 0.2], { curl: 0.2, turn: 0.8 }); a.hand(s, 1, [0.3, 1.18, 0.1], [0.6, -0.2, 1], { curl: 1.6 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.6, 0.6]; }],
+    [10, (s) => { s.spine = [0.12, 0, 0]; s.chest = [0.16, 0, 0]; s.head = [0.36, 0, 0.12]; a.hand(s, 1, [0.36, 1.05, 0.1], [0.6, -0.2, 1], { curl: 2.2 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.6, 0.6]; }],
+    [12, (s) => { s.spine = [0.1, 0, 0]; s.chest = [0.12, 0, 0]; s.head = [0.28, 0, 0.1]; a.atFace(s, -1, [-0.36, -0.3, -0.2], [-1, 0.1, 0.2], { curl: 0.2, turn: 0.8 }); a.hand(s, 1, [0.3, 1.18, 0.1], [0.6, -0.2, 1], { curl: 2.2 }); s.gaze = 'shut'; s.mouth = 'wide'; s.ears = [0.6, 0.6]; }],
     [6, (s) => { s.spine = [-0.1, 0, 0]; s.head = [-0.16, 0, 0]; s.gaze = 'shut'; s.mouth = 'little'; }],
     [14, (s) => { s.head = [0, 0.1, 0]; s.gaze = 'half'; s.mouth = 'grin'; }],
   ]),
@@ -347,7 +348,7 @@ const DANCE: Ways = {
     };
     const clap = (apart: number, up: number) => (s: Stance) => {
       a.lower(s, up > 0 ? 0.01 : 0.07); s.spine = [0.06, 0, 0]; s.chest = [0.08, 0, up * 0.1]; s.head = [0.1, 0, up * 0.12];
-      for (const side of [-1, 1]) { a.hand(s, side, [side * (0.045 + apart), 0.34, -0.4 + apart * 0.4], [side, -0.4, 0.1], { on: 'chest', curl: 0.1, turn: 0.2 }); s.legs[side < 0 ? 0 : 1].at[0] = side * 0.14; }
+      for (const side of [-1, 1]) { a.hand(s, side, [side * (0.045 + apart), 0.17, -0.42 + apart * 0.4], [side, -0.4, 0.1], { on: 'chest', curl: 0.1, turn: 0.2 }); s.legs[side < 0 ? 0 : 1].at[0] = side * 0.14; }
       s.gaze = 'glad'; s.mouth = 'open';
     };
     return a.keys(stand(a), [[6, heel(1)], [6, heel(-1)], [6, heel(1)], [6, heel(-1)], [4, clap(0.2, 0)], [5, clap(0, 1)], [4, clap(0.2, 0)], [5, clap(0, -1)], [6, (s) => { heel(1)(s); s.turn[1] = 0.5; }]]);
@@ -372,11 +373,11 @@ const DANCE: Ways = {
     const jig = (way: number) => (s: Stance) => {
       a.lower(s, 0.07); s.hips[0] = way * 0.05; s.turn = [-0.06, -way * 0.3, 0]; s.spine = [-0.08, 0, -way * 0.1]; s.chest = [0, way * 0.45, 0]; s.head = [0.08, 0, way * 0.16];
       a.foot(s, way, [way * 0.12, a.ankle, 0.02], [way * 0.6, 0, -1]); a.foot(s, -way, [-way * 0.1, 0.27, -0.13], [-way * 0.8, 0.5, -1], { flat: 0.2, pitch: -0.2 });
-      a.hand(s, way, [way * 0.13, 0.13, -0.2], [way, 0.2, 0.3], { on: 'chest', curl: 1.7 }); a.hand(s, -way, [-way * 0.22, -0.1, 0.06], [-way, 0.1, 0.8], { on: 'chest', curl: 1.7 });
+      a.hand(s, way, [way * 0.13, 0.13, -0.2], [way, 0.2, 0.3], { on: 'chest', curl: 2.3 }); a.hand(s, -way, [-way * 0.22, -0.1, 0.06], [-way, 0.1, 0.8], { on: 'chest', curl: 2.3 });
       s.mouth = 'grin';
     };
-    const crouch = (s: Stance) => { a.lower(s, 0.2); s.turn = [-0.25, 0, 0]; s.spine = [-0.2, 0, 0]; s.head = [0.35, 0, 0]; for (const side of [-1, 1]) { a.hand(s, side, [side * 0.22, 0.52, 0.18], [side * 0.5, 0, 1], { curl: 1.6 }); s.legs[side < 0 ? 0 : 1].at[0] = side * 0.13; } s.mouth = 'little'; };
-    const jump = (s: Stance) => { s.hips[1] += 0.17; s.spine = [0.1, 0, 0]; s.chest = [0.14, 0, 0]; s.head = [0.16, 0, 0]; for (const side of [-1, 1]) { a.hand(s, side, [side * 0.2, 1.52, -0.04], [side, 0, 0.2], { curl: 1.7 }); a.foot(s, side, [side * 0.16, 0.27 + 0.05 * side, 0.12], [side * 0.7, 0.2, -1], { flat: 0, pitch: -0.5 }); } s.gaze = 'glad'; s.mouth = 'wide'; };
+    const crouch = (s: Stance) => { a.lower(s, 0.2); s.turn = [-0.25, 0, 0]; s.spine = [-0.2, 0, 0]; s.head = [0.35, 0, 0]; for (const side of [-1, 1]) { a.hand(s, side, [side * 0.22, 0.52, 0.18], [side * 0.5, 0, 1], { curl: 2.2 }); s.legs[side < 0 ? 0 : 1].at[0] = side * 0.13; } s.mouth = 'little'; };
+    const jump = (s: Stance) => { s.hips[1] += 0.17; s.spine = [0.1, 0, 0]; s.chest = [0.14, 0, 0]; s.head = [0.16, 0, 0]; for (const side of [-1, 1]) { a.hand(s, side, [side * 0.2, 1.52, -0.04], [side, 0, 0.2], { curl: 2.3 }); a.foot(s, side, [side * 0.16, 0.27 + 0.05 * side, 0.12], [side * 0.7, 0.2, -1], { flat: 0, pitch: -0.5 }); } s.gaze = 'glad'; s.mouth = 'wide'; };
     const there = (s: Stance) => { a.lower(s, 0.06); s.hips[0] = -0.05; s.turn = [0, 0.3, 0.06]; s.chest = [0.1, -0.2, -0.1]; s.head = [0.06, -0.1, 0.16]; a.foot(s, 1, [0.24, a.ankle, -0.1], [0.4, 0, -1], { yaw: -0.5 }); a.hand(s, 1, [0.36, 1.25, -0.12], [0.6, -0.6, 0.5], { curl: 1.5 }); a.hand(s, -1, [-0.14, 0.1, -0.04], [-1, 0, 0.5], { on: 'hips', turn: 1.2 }); s.gaze = 'glad'; s.mouth = 'grin'; };
     return a.keys(stand(a), [[4, jig(1)], [4, jig(-1)], [4, jig(1)], [4, jig(-1)], [4, crouch], [5, jump], [3, crouch], [14, there]]);
   },
@@ -388,9 +389,9 @@ const REACH: Ways = (() => {
     const { u } = a;
     const grab = (s: Stance, y: number, z: number) => { for (const side of [-1, 1]) a.hand(s, side, [side * (a.m.holds === 'basket' ? 0.16 : 0.07) * u, y, z * u], [side, 0, 0.5], { curl: 0.7, turn: 0.3 }); };
     const bottom = (s: Stance) => {
-      if (way === 'knees') { s.hips = [0, 0.5 * u, 0.14 * u]; s.turn = [-0.35, 0, 0]; s.spine = [-0.35, 0, 0]; s.chest = [-0.25, 0, 0]; s.head = [0.3, 0, 0]; a.foot(s, -1, [-0.1 * u, a.ankle, -0.14 * u], [-0.35, 0.3, -1]); a.foot(s, 1, [0.09 * u, a.ankle + 0.07, 0.16 * u], [0.3, -0.1, -1], { pitch: -0.9 }); }
-      if (way === 'back') { s.hips = [0, a.b.joints.hips[1] - 0.12, 0.15]; s.turn = [-0.85, 0, 0]; s.spine = [-0.45, 0, 0]; s.chest = [-0.3, 0, 0]; s.neck = [0.2, 0, 0]; s.head = [0.3, 0, 0]; for (const side of [-1, 1]) a.foot(s, side, [side * 0.15, a.ankle, side * 0.05], [side * 0.4, 0, -1], { yaw: -side * 0.3 }); }
-      if (way === 'squat') { s.hips = [0, a.ankle + 0.24, 0.12]; s.turn = [-0.3, 0, 0]; s.spine = [-0.2, 0, 0]; s.chest = [-0.2, 0, 0]; s.head = [0.25, 0, 0]; for (const side of [-1, 1]) a.foot(s, side, [side * 0.1, a.ankle + 0.02, -0.03], [side * 0.7, 0.4, -1], { yaw: -side * 0.4, pitch: -0.15 }); }
+      if (way === 'knees') { s.hips = [0, 0.5 * u, 0.14 * u]; s.turn = [-0.35, 0, 0]; s.spine = [-0.35, 0, 0]; s.chest = [-0.25, 0, 0]; s.head = [0.3, 0, 0]; a.foot(s, -1, [-0.1 * u, a.ankle, -0.14 * u], [-0.12, 0.3, -1]); a.foot(s, 1, [0.08 * u, a.ankle + 0.07, 0.18 * u], [0.1, -0.1, -1], { pitch: -0.9 }); }
+      if (way === 'back') { s.hips = [0, a.b.joints.hips[1] - 0.26, 0.2]; s.turn = [-0.9, 0, 0]; s.spine = [-0.45, 0, 0]; s.chest = [-0.3, 0, 0]; s.neck = [0.2, 0, 0]; s.head = [0.3, 0, 0]; for (const side of [-1, 1]) a.foot(s, side, [side * 0.15, a.ankle, side * 0.05], [side * 0.4, 0, -1], { yaw: -side * 0.3 }); }
+      if (way === 'squat') { s.hips = [0, a.ankle + 0.25, 0.14]; s.turn = [-0.3, 0, 0]; s.spine = [-0.2, 0, 0]; s.chest = [-0.2, 0, 0]; s.head = [0.25, 0, 0]; for (const side of [-1, 1]) a.foot(s, side, [side * 0.065, a.ankle + 0.035, -0.03 + side * 0.03], [side * 0.15, 0.4, -1], { yaw: -side * 0.1, pitch: -0.35 }); }
       if (way === 'lunge') { s.hips = [0, a.hip * 0.66, 0.02]; s.turn = [-0.7, 0, 0]; s.spine = [-0.4, 0.1, 0]; s.chest = [-0.3, 0.1, 0]; s.head = [0.45, 0, 0]; a.foot(s, -1, [-0.07, a.ankle, -0.17], [-0.3, 0.2, -1]); a.foot(s, 1, [0.09, a.ankle + 0.1, 0.33], [0.2, -0.2, -1], { pitch: -1 }); }
       grab(s, 0.13 * u + 0.02, way === 'back' ? -0.3 : -0.42);
     };
@@ -422,21 +423,21 @@ const nap = (way: number, tight: number, draw: (a: Artist, s: Stance) => void): 
   const { u, m } = a;
   const breath = m.calm ? 0 : sin((floor(m.n / 3) * 3 / 46) * 2 * PI);
   return a.from((s) => {
-    s.hips = [way * 0.2 * u, 0.155 * u, 0.1 * u]; s.turn = [-0.1, 0, way * (PI / 2 - 0.1)];
+    s.hips = [way * 0.2 * u, 0.165 * u, 0.1 * u]; s.turn = [-0.1, 0, way * (PI / 2 - 0.1)];
     s.spine = [-0.34 * tight + 0.012 * breath, 0, -way * 0.05]; s.chest = [-0.36 * tight + 0.02 * breath, 0, -way * 0.04]; s.neck = [-0.2 * tight, 0, way * 0.1]; s.head = [-0.22 * tight, 0, way * 0.12];
     const shin = a.b.joints.thighL[1] - a.b.joints.shinL[1];
     for (const side of [-1, 1]) a.foot(s, side, [side * 0.07 * u, -shin * (0.78 - 0.1 * tight) + (side === way ? 0.05 : 0) * u, (-0.06 - 0.06 * tight + (side === way ? -0.07 : 0)) * u], [side * 0.1, 0.5, -1], { on: 'hips', flat: 0, pitch: -0.5 });
-    s.tail = [0.42, 0, 0.15]; s.slack = 0.25; s.ears = [0.35, 0.35]; s.gaze = 'shut'; s.mouth = 'rest';
+    s.tail = [0.58, 0, 0.15]; s.slack = 0.25; s.ears = [0.35, 0.35]; s.gaze = 'shut'; s.mouth = 'rest';
     draw(a, s);
   });
 };
 const NAP: Ways = {
-  'cat-woman': nap(-1, 1, (a, s) => { a.atFace(s, -1, [-0.34, -0.1, 0.02], [-0.3, -1, -0.4], { turn: 0.6, curl: 0.6 }); a.atFace(s, 1, [0.12, -0.32, -0.2], [0.5, -1, -0.3], { curl: 1 }); }),
+  'cat-woman': nap(1, 1, (a, s) => { a.atFace(s, -1, [-0.36, -0.42, 0.06], [-0.3, -1, -0.4], { turn: 0.4, curl: 0.5 }); a.atFace(s, 1, [-0.06, -0.72, -0.3], [0.8, -1, -0.3], { curl: 1.2 }); }),
   // On his other side, an arm for a pillow and the other across himself.
-  'cat-man': nap(1, 0.72, (a, s) => { a.hand(s, 1, [0.24, 0.06, -0.06], [0.2, -0.3, -1], { on: 'head', curl: 0.6 }); a.hand(s, -1, [0.02, -0.02, -0.26], [-1, -0.4, -0.2], { on: 'chest', curl: 0.8 }); s.mouth = a.m.n % 46 < 23 ? 'little' : 'rest'; }),
+  'cat-man': nap(1, 0.72, (a, s) => { a.hand(s, -1, [-0.17, 0.03, -0.02], [-0.3, -0.4, -1], { on: 'head', curl: 0.6 }); a.hand(s, 1, [-0.06, -0.06, -0.24], [1, -0.4, -0.2], { on: 'chest', curl: 1.2, turn: -0.5 }); s.mouth = a.m.n % 46 < 23 ? 'little' : 'rest'; }),
   // As small as she can be, her knees at her chin.
-  'cat-girl': nap(-1, 1.3, (a, s) => { for (const side of [-1, 1]) a.atFace(s, side, [side * 0.2, -0.42, -0.14], [side * 0.5, -1, -0.3], { curl: 1.5, turn: 0.5 }); s.tail = [0.5, 0, 0.15]; }),
-  'cat-boy': nap(1, 0.9, (a, s) => { a.hand(s, 1, [0.1, 0.2, -0.24], [0.2, 0, -1], { on: 'head', curl: 0.3 }); a.atFace(s, -1, [-0.1, -0.5, -0.24], [-0.6, -1, -0.2], { curl: 0.8 }); s.legs[0].at[1] -= 0.08; s.legs[0].at[2] += 0.05; s.mouth = 'little'; }),
+  'cat-girl': nap(-1, 1.3, (a, s) => { for (const side of [-1, 1]) a.atFace(s, side, [side * 0.2, -0.42, -0.14], [side * 0.5, -1, -0.3], { curl: 1.5, turn: 0.5 }); s.tail = [0.66, 0, 0.15]; }),
+  'cat-boy': nap(-1, 0.9, (a, s) => { a.hand(s, 1, [0.13, 0.16, -0.2], [0.3, 0, -1], { on: 'head', curl: 0.3 }); a.atFace(s, -1, [0.05, -0.75, -0.3], [-0.8, -1, -0.2], { curl: 1.2 }); s.legs[1].at[1] -= 0.08; s.legs[1].at[2] += 0.05; s.mouth = 'little'; }),
 };
 
 /** Sat on the edge of something, or on the ground, with a rod. Now and then there is a pull at the line. */
@@ -447,17 +448,17 @@ const FISH: Ways = (() => {
     const bite = q >= 70 && q < 84 ? [0.4, 0, 0.5, 0, 1, 1, 0.8, 1, 0.9, 1, 0.8, 0.5, 0.2, 0][q - 70] : 0;
     return a.from(low(a, 0.08), (s) => {
       s.turn = [-0.04 + 0.1 * bite, 0, 0]; s.spine = [-0.12 + 0.2 * bite, 0, 0]; s.chest = [-0.08 + 0.12 * bite, 0.08, 0]; s.head = [0.08, 0, 0];
-      a.hand(s, 1, [0.1 * u, (0.44 + 0.13 * bite) * u, (-0.34 + 0.07 * bite) * u], [1, -0.2, 0.6], { curl: 1.6 });
-      a.hand(s, -1, [0.0, (0.37 + 0.12 * bite) * u, (-0.24 + 0.05 * bite) * u], [-1, -0.2, 0.5], { curl: 1.6, turn: 0.4 });
+      a.hand(s, 1, [0.1 * u, (0.44 + 0.13 * bite) * u, (-0.34 + 0.07 * bite) * u], [1, -0.2, 0.6], { curl: 2.3 });
+      a.hand(s, -1, [0.0, (0.37 + 0.12 * bite) * u, (-0.24 + 0.05 * bite) * u], [-1, -0.2, 0.5], { curl: 2.3, turn: 0.4 });
       if (bite > 0.6) { s.ears = [-0.2, -0.2]; s.mouth = 'open'; }
       knees(a, s, bite);
     });
   };
   const kneesUp = (wide: number) => (a: Artist, s: Stance) => { for (const side of [-1, 1]) a.foot(s, side, [side * 0.15 * a.u * wide, a.ankle, (-0.38 + side * 0.04) * a.u], [side * 0.5 * wide, 1, -0.4], { yaw: -side * 0.25 }); };
   return {
-    'cat-woman': angler((a, s) => { kneesUp(0.5)(a, s); s.head[2] = 0.06; }),
+    'cat-woman': angler((a, s) => { kneesUp(0.3)(a, s); s.head[2] = 0.06; }),
     'cat-man': angler((a, s) => { a.foot(s, -1, [0.13, 0.08, -0.27], [-1, 0.35, -0.55], { flat: 0, pitch: -0.5 }); a.foot(s, 1, [-0.13, 0.08, -0.35], [1, 0.35, -0.55], { flat: 0, pitch: -0.5 }); s.gaze = a.m.n % 96 < 50 && a.m.n % 96 > 8 ? 'half' : undefined; }),
-    'cat-girl': angler((a, s) => { kneesUp(0.7)(a, s); s.head[2] = 0.14 * sin(a.m.t * 0.9); }),
+    'cat-girl': angler((a, s) => { kneesUp(0.3)(a, s); s.head[2] = 0.14 * sin(a.m.t * 0.9); }),
     'cat-boy': angler((a, s, bite) => { kneesUp(1.2)(a, s); s.spine[0] -= 0.14 * (1 - bite); s.head[0] += 0.14; if (bite > 0.6) { s.hips[1] += 0.03; s.mouth = 'wide'; } }),
   };
 })();
@@ -503,7 +504,7 @@ const stalk: Draw = (a) => {
     for (const side of [-1, 1]) {
       const p = sin(w + (side < 0 ? 0 : PI));
       const up = max(0, cos(w + (side < 0 ? 0 : PI))) * k;
-      a.foot(s, side, [side * 0.12 * u, a.ankle + 0.05 * u * up, (0.02 - 0.15 * p * k + (k ? 0 : side * 0.07)) * u], [side * 0.5, 0.2, -1], { pitch: -0.25 * up });
+      a.foot(s, side, [side * 0.12 * u, a.ankle + 0.05 * u * up, (0.02 - 0.15 * p * k + (k ? 0 : side * 0.07)) * u], [side * (who === 'cat-boy' ? 0.5 : 0.12), 0.2, -1], { pitch: -0.25 * up });
       a.hand(s, side, [side * 0.13 * u, (who === 'cat-man' ? 0.5 : 0.36) * u + 0.1 * u * max(0, -cos(w + (side < 0 ? 0 : PI))) * k, (-0.42 + 0.12 * p * k) * u], [side, -0.2, 0.5], { curl: 1.35, turn: 0.2 });
     }
     s.tail = [-0.22, 0, 1.6]; s.ears = [-0.25, -0.25]; s.mouth = 'rest';
@@ -527,8 +528,8 @@ const sweep: Draw = (a) => {
     const q = x * c.far;
     a.lower(s, c.low * (1 - lift)); s.turn = [-0.1, -q * 0.2, 0]; s.spine = [-0.14 - c.low * 0.6, -q * 0.22, 0]; s.chest = [-0.08, -q * 0.25, q * 0.05]; s.head = [-0.05, q * 0.15, 0];
     a.foot(s, -1, [-0.12 * u, a.ankle, -0.12 * u], [-0.3, 0, -1]); a.foot(s, 1, [0.13 * u, a.ankle, 0.13 * u], [0.3, 0, -1], { yaw: -0.5 });
-    a.hand(s, 1, [(0.13 - q * 0.02) * u, (1.14 + 0.05 * lift) * u, -0.2 * u], [1, 0, 0.3], { curl: 1.6, turn: 0.3 });
-    a.hand(s, -1, [(-0.02 + q * 0.14) * u, (0.84 + 0.07 * lift) * u, -0.35 * u], [-1, -0.3, 0.3], { curl: 1.6, turn: 0.3 });
+    a.hand(s, 1, [(0.13 - q * 0.02) * u, (a.small ? 1.04 : 1.12 + 0.05 * lift) * u, -0.22 * u], [1, -0.5, 0.4], { curl: 2.3, turn: 0.3 });
+    a.hand(s, -1, [(-0.02 + q * 0.14) * u, (0.84 + 0.07 * lift) * u, -0.35 * u], [-1, -0.3, 0.3], { curl: 2.3, turn: 0.3 });
   };
   const d = (n: number) => max(3, Math.round(n * c.slow));
   return a.keys(stand(a), [[d(4), at(1, 0.6)], [d(5), at(0.5, 0)], [d(7), at(-1, 0)], [d(4), at(-0.9, 1)]]);
@@ -549,8 +550,8 @@ export function drawn(pose: CatPose, b: Build, m: Moment): Stance {
   // Something long in hand goes along at their side.
   if (m.holds && m.holds !== 'basket') {
     const { u } = a;
-    if (m.holds === 'flute') s.arms[1] = copyArm({ ...s.arms[1], curl: 1.6 });
-    else s.arms[1] = { at: [0.25 * u, 0.98 * u, -0.16 * u], pole: [0.6, -0.4, 1], turn: 0, curl: 1.6 };
+    if (m.holds === 'flute') s.arms[1] = copyArm({ ...s.arms[1], curl: 2.2 });
+    else s.arms[1] = { at: [0.25 * u, 0.98 * u, -0.16 * u], pole: [0.6, -0.4, 1], turn: 0, curl: 2.3 };
   }
   return s;
 }

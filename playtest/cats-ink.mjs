@@ -1,7 +1,7 @@
 // Pictures of the inked cat people, in a browser nobody sees, to playtest/out/cats-ink.
 //   node playtest/cats-ink.mjs                     every set for everybody
 //   node playtest/cats-ink.mjs turn,face cat-man   only those sets, only him. Sets: turn, face, talk, walk, far, close, poses,
-//   around, light, cost, film-<pose>, all
+//   around, sun, light, cost, film-<pose>, all
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -34,6 +34,7 @@ function rows(set, id) {
     far: [[0, 42, 90, 180].map((turn) => ({ ids: [id], w: 300, h: 330, y: t / 2, tall: 2, far: 6, above: 0.1, turn, plain: false })), [0, 42].map((turn) => ({ ids: [id], w: 600, h: 660, y: t * 0.6, tall: 2, far: 2.6, above: 0.1, turn, plain: false, time: turn ? 0.0 : 0.4 }))],
     poses: [POSES.slice(0, 7), POSES.slice(7)].map((r) => r.map(([pose, seconds, holds, speed = 0]) => ({ ...whole, w: 460, h: 620, y: t * 0.56, tall: t * 1.36, turn: 32, pose, seconds, holds, speed }))),
     around: [['sit', 2], ['ground', 2], ['nap', 2], ['fish', 2, 'fish']].map(([pose, seconds, holds]) => [0, 90, 180, -60].map((turn) => ({ ...whole, w: 560, h: 430, y: t * 0.33, tall: t * 0.95, turn, pose, seconds, holds }))),
+    sun: [20, 200].map((turn) => [0.27, 0.35, 0.45, 0.6, 0.73, 0.9].map((time) => ({ ...whole, w: 360, h: 640, turn, time, plain: false }))),
     light: [[0, 42, 90, 180, -42].map((turn) => ({ ...whole, turn, light: true })), [0, 38, 90].map((turn) => ({ ...head, turn, light: true }))],
     close: [[{ y: t * 0.72, turn: 20 }, { y: t * 0.47, turn: -35 }, { y: t * 0.16, turn: 30 }].map((s) => ({ ids: [id], w: 760, h: 760, tall: 0.62, ...s }))],
     ...Object.fromEntries(POSES.map(([pose, , holds, speed = 0]) => [`film-${pose}`, [0, 1].map((row) => Array.from({ length: 10 }, (_, i) => ({ ...whole, w: 300, h: 420, y: t * 0.56, tall: t * 1.4, turn: 32, pose, holds, speed, seconds: (row * 10 + i + 0.5) * (STEP[pose] ?? 2) / 12 })))])),

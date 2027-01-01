@@ -84,7 +84,7 @@ export function woman(detail: number): Person {
   const neckTube = { surface: (u: number, t: number, out = 0) => { const q = sin(u * 2 * PI); const r = lerp(0.05, 0.064, t) + out; const y = lerp(1.448, 1.385, t) + 0.012 * cos(u * 2 * PI); return { p: [q * r, y, lerp(0.008, 0.01, t) - -cos(u * 2 * PI) * r * 0.98] as V, w: { neck: 0.6 * (1 - t) + 0.1, chest: 0.3 + 0.6 * t }, n: [q, 0, cos(u * 2 * PI)] as V }; } };
   S.cloth(neckTube.surface, 20, 4, (s, t) => [s, t], { spot: collar }, { round: true, out: 0, thick: 0.007, lift: (_, t) => 0.005 * sin(t * PI * 2.2) ** 2 });
 
-  const under = b.skirt([[1.06, 0.108, 0.082, 0.072, 0], [0.98, 0.136, 0.098, 0.098, 0], [0.88, 0.162, 0.118, 0.125, 0], [0.74, 0.182, 0.142, 0.15, 0], [0.57, 0.2, 0.16, 0.168, 0]]);
+  const under = b.skirt([[1.06, 0.108, 0.082, 0.072, 0], [0.98, 0.136, 0.098, 0.098, 0], [0.88, 0.162, 0.118, 0.125, 0], [0.74, 0.182, 0.142, 0.15, 0], [0.53, 0.205, 0.165, 0.172, 0]]);
   const skirt = b.spot(1.16, 0.46, (pen) => {
     pen.fill(LINEN);
     border(pen, 0.72, 0.95, MOSS2, 2);
@@ -191,7 +191,7 @@ export function woman(detail: number): Person {
   b.tail({ spot: tail, kind: 'hair' }, (t) => lerp(0.021, 0.019, t) + 0.007 * smooth(0.5, 0.95, t), { look: frost, long: 0.19, wide: 0.0175, count: 8 });
 
   // Near-black hair, drawn up from the nape into a high knot. What was too short for it falls round her face, one lock of it white.
-  b.scalp((az) => lerp(0.8, 0.3, smooth(40, 110, abs(az))), raven, 1.02);
+  b.scalp((az) => lerp(0.8, 0.3, smooth(40, 110, abs(az))), raven, 1.045);
   const lock = (path: V[], wide: number, more = {}, look = raven) => b.lock(path, wide, look, more);
   for (const [a, w] of [[66, 0.13], [88, 0.13], [112, 0.14], [136, 0.14], [160, 0.14], [184, 0.14], [208, 0.14], [232, 0.14], [256, 0.13], [280, 0.13], [296, 0.12]] as const) {
     const back = lerp(a, 180, 0.62);
@@ -241,6 +241,6 @@ export function woman(detail: number): Person {
       mouth: { wide: 0.062, smile: 0.009, at: 0.142 }, nose: 1,
       marks: (pen) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) pen.brush([[s * (0.185 + i * 0.022), 0.315], [s * (0.172 + i * 0.022), 0.285]], 5, '#b5573f', { from: 0.5 }); },
     },
-    manner: { rest: [{ at: [0.205, -0.03, -0.01], elbow: [0.3, 0, 1], turn: 0 }, { at: [0.205, 0.145, -0.055], elbow: [1, 0, 0.9], turn: 1 }], lean: 1, pace: 1, lively: 0.9, feet: [0.14, 0.24] },
+    manner: { rest: [{ at: [0.205, -0.03, -0.01], elbow: [0.3, 0, 1], turn: 0 }, { at: [0.2, 0.15, 0.0], elbow: [1, 0, 0.8], turn: -0.5 }], lean: 1, pace: 1, lively: 0.9, feet: [0.14, 0.24] },
   };
 }

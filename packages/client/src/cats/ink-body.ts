@@ -170,9 +170,9 @@ export class Body {
       const right = smooth(-0.55, 0.55, side);
       const y = p.p[1];
       const much = held * smooth(this.f.hip[1] + 0.05, this.f.hip[1] - 0.1, y);
-      const low = smooth(this.f.knee + 0.05, this.f.knee - 0.08, y) * 0.9;
+      const low = smooth(this.f.knee + 0.12, this.f.knee + 0.01, y);
       const leg = (s: string) => ({ [`skirt${s}`]: 1 - low, [`hem${s}`]: low });
-      return { ...p, w: mixW({ hips: 1 }, mixW(leg('L'), leg('R'), right), much) };
+      return { ...p, w: mixW(this.trunk(y), mixW(leg('L'), leg('R'), right), much) };
     } };
   }
 

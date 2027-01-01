@@ -21,7 +21,7 @@ scene.add(stage);
 
 export interface Shot { ids: CatId[]; w: number; h: number; /** Degrees they are turned to their left. */ turn?: number; /** The middle of the picture, and how much of the height it shows. */ y: number; tall: number; x?: number; above?: number; far?: number; face?: [Gaze, Mouth]; speed?: number; mouth?: number; seconds?: number; time?: number; plain?: boolean; gap?: number; /** What they do, for `seconds`. */ pose?: CatPose; holds?: CatHold; light?: boolean; }
 
-const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: 0xb9ad98 }));
+const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: 0xb9ad98 }));
 
 function shoot(s: Shot): HTMLCanvasElement {
   stage.clear();

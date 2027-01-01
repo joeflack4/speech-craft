@@ -30,12 +30,12 @@ interface Kept { person: Person; body: THREE.BufferGeometry; face: THREE.BufferG
 const kept = new Map<string, Kept>();
 /** How finely they are made: all of it, or for a headset, which draws everything twice. */
 export type Detail = 'full' | 'light';
-const FINE: Record<Detail, number> = { full: 1, light: 0.6 };
+const FINE: Record<Detail, Record<CatId, number>> = { full: { 'cat-girl': 1, 'cat-woman': 0.88, 'cat-boy': 1, 'cat-man': 0.94 }, light: { 'cat-girl': 0.6, 'cat-woman': 0.49, 'cat-boy': 0.6, 'cat-man': 0.56 } };
 function take(id: CatId, detail: Detail): Kept {
   const key = `${id} ${detail}`;
   let k = kept.get(key);
   if (!k) {
-    const person = FOLK[id](FINE[detail]);
+    const person = FOLK[id](FINE[detail][id]);
     const face = person.body.features();
     person.body.sheet.settle(person.body.shape.uv);
     k = { person, body: person.body.shape.geometry(), face: face.geometry(), cloth: person.body.sheet.paint(), faces: faces(person.face), triangles: person.body.shape.triangles, users: 0 };
@@ -222,7 +222,7 @@ export class InkCat implements VillagerModel {
       const arm = s.arms[side < 0 ? 0 : 1];
       const up: V = [side * (this.joints.upperR[0] + 0.07 + 0.03 * sin(p * 2.3)) + s.hips[0], s.hips[1] - this.joints.hips[1] + this.joints.chest[1] + (0.02 + 0.035 * sin(p * 3.1 + i)) * u, s.hips[2] - 0.22 * u];
       arm.at = [0, 1, 2].map((k) => lerp(arm.at[k], up[k], g)) as V;
-      arm.turn = lerp(arm.turn, -0.5, g); arm.curl = lerp(arm.curl, 0.55, g);
+      arm.turn = lerp(arm.turn, 0.6, g); arm.curl = lerp(arm.curl, 0.55, g);
     });
     this.shown = copy(s);
 
@@ -289,12 +289,18 @@ export class InkCat implements VillagerModel {
       const raised = Math.atan2(-way.z, -way.y);
       skirt.quaternion.copy(thigh.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(UP, -loose * ago1(1).turnBy * 0.35));
       // Sat down, the cloth is drawn along to the knees.
-      skirt.position.copy(thigh.position).addScaledVector(way, 0.055 * this.height * smooth(0.5, 1.4, raised));
-      skirt.scale.set(wide, 1, wide);
+      const along = 0.055 * this.height * smooth(0.5, 1.4, raised);
+      skirt.position.copy(thigh.position).addScaledVector(way, along);
+      const flat = smooth(0.45, 1.3, raised);
+      skirt.scale.set(wide * (1 - 0.28 * flat), 1, wide * (1 - 0.54 * flat));
       const knee = new THREE.Vector3(0, -1, 0).applyQuaternion(bones[`shin${e}`].quaternion);
       const bent = Math.atan2(-knee.z, -knee.y);
       const { sway: q } = ago1(1);
-      hem.rotation.set(clamp(-raised * 0.95, min(0, bent), 0.15) + loose * clamp(-q.z * 0.5 + q.y * 0.4, -0.25, 0.25), 0, loose * clamp(q.x * 0.5, -0.25, 0.25));
+      const drop = clamp(-raised * 1.2, min(0, bent) * 1.1, 0.15);
+      // It bends where the knee is, wherever the cloth has been drawn to.
+      const [h, k] = [this.joints[`hem${e}`], this.joints[`skirt${e}`]];
+      hem.position.set(h[0] - k[0], h[1] - k[1] + along * (1 - cos(drop)), h[2] - k[2] - along * sin(drop));
+      hem.rotation.set(drop + loose * clamp(-q.z * 0.5 + q.y * 0.4, -0.25, 0.25), 0, loose * clamp(q.x * 0.5, -0.25, 0.25));
     }
 
     // ---- ears and tail

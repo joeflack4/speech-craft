@@ -11,7 +11,7 @@ export type P = [number, number];
 /** How somebody moves: where the hands rest, and how lively they are. Places are from the middle of the hips, in metres. */
 export interface Manner {
   /** Each hand, right then left: where it rests (`x` is outward), and which way the elbow points. */
-  rest: { at: V; elbow: V; turn?: number }[];
+  rest: { at: V; elbow: V; turn?: number; curl?: number }[];
   /** Weight on one leg: how far the hips go over. */
   lean: number;
   pace: number; lively: number;
@@ -160,7 +160,7 @@ export function held(b: Body, size: number, { wood, cord, straw, band, deep }: {
   S.tube(pipe, 8, 8, { spot: holes, kind: 'leather' }, { caps: 'both' });
 
   // A broom of birch twigs. Its end is at the bottom.
-  S.tube(up('broom', [[1.0, 0.013], [0.5, 0.0125], [-0.02, 0.014]]), 6, 5, stick, { caps: 'both' });
+  S.tube(up('broom', [[1.28, 0.013], [0.5, 0.0125], [-0.02, 0.014]]), 6, 5, stick, { caps: 'both' });
   const twigs = b.spot(0.34, 0.3, (pen) => {
     pen.fill(straw);
     for (let i = 0; i < 34; i++) { const x = (i + pen.roll() * 0.7) / 34; pen.brush([[x, 0.16], [x + 0.01, 0.5], [x + 0.03 * (pen.roll() - 0.5), 1.02]], i % 4 ? 1.8 : 4.4, i % 3 ? INK : deep, { from: 0.4, belly: 0.8, to: 0.8 }); }

@@ -12,7 +12,7 @@ const frameOf = (tall: number, more: Pick<Frame, 'tail' | 'earAt' | 'hair'> & Pa
   return {
     head: 0.236, chin: tall - 0.257, face: 1.03, jaw: 1.08, neck: { y: tall - 0.282, w: 0.031, z: 0.01 },
     shoulder: [0.096, tall - 0.318], upper: 0.186 * k, fore: 0.162 * k, hip: [0.054, 0.632 * k], knee: 0.348 * k, ankle: 0.066, waist: 0.8 * k,
-    torso: ([[1.03, 0.038, 0.036, 0.04, 0.01], [1.008, 0.072, 0.045, 0.05, 0.008], [0.985, 0.1, 0.058, 0.062, 0.005], [0.945, 0.105, 0.072, 0.068, 0.002], [0.88, 0.1, 0.078, 0.066, 0], [0.8, 0.096, 0.078, 0.064, 0], [0.72, 0.102, 0.076, 0.074, 0], [0.65, 0.106, 0.07, 0.078, 0], [0.59, 0.095, 0.055, 0.064, 0]] as Frame['torso']).map(([y, ...r]) => [tall - 0.246 - (1.054 - y) * k, ...r] as Frame['torso'][number]),
+    torso: ([[1.03, 0.038, 0.036, 0.04, 0.01], [1.012, 0.06, 0.044, 0.05, 0.008], [0.99, 0.084, 0.056, 0.06, 0.005], [0.945, 0.102, 0.072, 0.068, 0.002], [0.88, 0.1, 0.078, 0.066, 0], [0.8, 0.096, 0.078, 0.064, 0], [0.72, 0.102, 0.076, 0.074, 0], [0.65, 0.106, 0.07, 0.078, 0], [0.59, 0.095, 0.055, 0.064, 0]] as Frame['torso']).map(([y, ...r]) => [tall - 0.246 - (1.054 - y) * k, ...r] as Frame['torso'][number]),
     foot: 0.196, ...more,
   };
 };
@@ -62,7 +62,7 @@ export function girl(detail: number): Person {
   const collar = b.spot(0.2, 0.05, (pen) => { pen.fill(CREAM).stitches([[0, 0.8], [1, 0.8]], 1.6, 5, TEAL); });
   const neckline = v(1.012) * 0.3;
   both((side) => S.cloth(torso.surface, 9, 4, (s, t) => [0.5 - side * (0.008 + 0.47 * s), neckline + t * (v(0.965) - neckline) * (0.45 + 0.55 * sin(PI * (0.25 + 0.7 * s)) ** 0.5)], { spot: collar }, { out: 0.008, thick: 0.006 }));
-  const gown = b.skirt([[0.95, 0.108, 0.079, 0.07, 0], [0.86, 0.118, 0.092, 0.08, 0], [0.76, 0.134, 0.106, 0.1, 0], [0.64, 0.156, 0.126, 0.132, 0], [0.52, 0.178, 0.146, 0.152, 0], [0.41, 0.196, 0.162, 0.168, 0]]);
+  const gown = b.skirt([[0.95, 0.108, 0.079, 0.07, 0], [0.86, 0.118, 0.092, 0.08, 0], [0.76, 0.134, 0.106, 0.1, 0], [0.64, 0.156, 0.126, 0.132, 0], [0.5, 0.18, 0.148, 0.154, 0], [0.365, 0.2, 0.166, 0.172, 0]]);
   const dress = b.spot(1.14, 0.56, (pen) => {
     pen.fill(GOLD);
     drape(pen, 15, { top: 0.02, bottom: 0.78, mm: 3.2, deep: GOLD2 });
@@ -149,7 +149,7 @@ export function girl(detail: number): Person {
   S.lock([add(caught, [-0.01, -0.02, 0.01]), add(caught, [0.03, 0.03, 0.016]), add(caught, [0.05, 0.075, 0.012])], (t) => 0.004 * (1.2 - t), () => [0.5, 0.2, -1], twig, () => ({ head: 1 }), { steps: 5, thick: 0.9 });
   S.lock([add(caught, [0.024, 0.02, 0.01]), add(caught, [0.05, 0.03, 0]), add(caught, [0.078, 0.022, -0.006])], (t) => 0.014 * sin(PI * (0.1 + 0.9 * t)), () => [0.5, 0.6, -1], leaf, () => ({ head: 1 }), { steps: 6, thick: 0.25 });
 
-  held(b, 0.8, { wood: '#8a6240', cord: TEAL, straw: STRAW, band: PLUM, deep: HIDE });
+  held(b, 0.7, { wood: '#8a6240', cord: TEAL, straw: STRAW, band: PLUM, deep: HIDE });
 
   return {
     body: b,
@@ -159,7 +159,7 @@ export function girl(detail: number): Person {
       mouth: { wide: 0.06, smile: 0.018, at: 0.145 }, nose: 0.75,
       marks: (pen) => { for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) pen.brush([[s * (0.19 + i * 0.024), 0.292], [s * (0.176 + i * 0.024), 0.262]], 5, '#dd7f63', { from: 0.5 }); for (const [x, y] of [[0.06, 0.3], [0.09, 0.283], [0.115, 0.305]] as const) pen.dot(s * x, y, 7, '#c98a5e'); } },
     },
-    manner: { rest: [{ at: [0.045, 0.045, -0.165], elbow: [1, -0.2, 0.5], turn: 0.5 }, { at: [0.03, 0.03, -0.175], elbow: [1, -0.2, 0.5], turn: 0.5 }], lean: 0.7, pace: 1.3, lively: 1.35, feet: [-0.08, 0.16] },
+    manner: { rest: [{ at: [0.05, 0.02, -0.17], elbow: [1, -0.2, 0.5], turn: -0.5, curl: 1.5 }, { at: [0.045, 0.005, -0.18], elbow: [1, -0.2, 0.5], turn: -0.5, curl: 1.5 }], lean: 0.7, pace: 1.3, lively: 1.35, feet: [-0.08, 0.16] },
   };
 }
 
@@ -268,7 +268,7 @@ export function boy(detail: number): Person {
   const crown = b.skull(0, 1, 1);
   for (const [x, y, z, w] of [[0.012, 0.085, 0.02, 0.016], [-0.03, 0.07, 0.03, 0.017], [0.045, 0.055, 0.03, 0.016], [-0.008, 0.06, -0.035, 0.014]] as const) S.lock([add(crown, [x * 0.3, -0.02, z * 0.4]), add(crown, [x * 0.6, y * 0.55, z * 0.6]), add(crown, [x * 1.5, y, z * 1.7])], (t) => w * (t < 0.3 ? 1 : cos(((t - 0.3) / 0.7) * PI / 2)), () => [0, 0.1, -1], { ...wheat, shade: b.ball }, () => ({ head: 1 }), { steps: 6, thick: 0.7 });
 
-  held(b, 0.8, { wood: '#a5793f', cord: RED, straw: WICKER, band: SEA, deep: HIDE });
+  held(b, 0.7, { wood: '#a5793f', cord: RED, straw: WICKER, band: SEA, deep: HIDE });
 
   return {
     body: b,
@@ -279,6 +279,6 @@ export function boy(detail: number): Person {
       // A plaster on his nose: he was on a roof again.
       marks: (pen) => { pen.shape([[0.058, 0.318], [0.05, 0.352], [-0.05, 0.33], [-0.044, 0.296]], CREAM).seam([[0.058, 0.318], [0.05, 0.352], [-0.05, 0.33], [-0.044, 0.296], [0.058, 0.318]], 5); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) pen.brush([[s * (0.2 + i * 0.026), 0.288], [s * (0.186 + i * 0.026), 0.258]], 5, '#a8543c', { from: 0.5 }); },
     },
-    manner: { rest: [{ at: [0.135, 0.1, -0.045], elbow: [1, 0, 0.75], turn: 1 }, { at: [0.17, 0.12, -0.05], elbow: [1, 0, 0.75], turn: 1 }], lean: -0.6, pace: 1.35, lively: 1.5, feet: [0.26, 0.3] },
+    manner: { rest: [{ at: [0.155, 0.1, 0.0], elbow: [1, 0, 0.6], turn: -0.5, curl: 1.4 }, { at: [0.165, 0.11, 0.0], elbow: [1, 0, 0.6], turn: -0.5, curl: 1.4 }], lean: -0.6, pace: 1.35, lively: 1.5, feet: [0.26, 0.3] },
   };
 }
