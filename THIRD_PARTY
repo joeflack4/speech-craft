@@ -16,7 +16,7 @@ These files are fetched when the installer is built (scripts/fetch-voice.mjs); n
 
 Only in the source repository, for the villager test room, and not in the installed or hosted game:
 
-- The realistic villagers (packages/client/villagers-dev/*.glb), made by tools/villagers from MakeHuman's base body,
+- The realistic villagers and the semi cat people (packages/client/villagers-dev/*.glb), made by tools/villagers from MakeHuman's base body,
   targets, skeleton weights and system assets (skins, hair, clothes, eyes, teeth): CC0 1.0 Universal.
   Copyright 2020 Data Collection AB, Joel Palmius, Jonas Hauquier, who released them as CC0.
   http://www.makehumancommunity.org  https://creativecommons.org/publicdomain/zero/1.0/

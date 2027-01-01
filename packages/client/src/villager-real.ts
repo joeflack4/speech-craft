@@ -35,9 +35,12 @@ const SURFACES = {
     shine = pow(nh, 500.0) * 2.5;`,
 } as const;
 type Surface = keyof typeof SURFACES;
+/** A surface that another style brings: its `light` sets `lit` and `shine` as those above do, `sky` is what it does with the light from all round, and `colour` changes its colour first. `front`: only its outside is drawn. */
+export interface OwnSurface { name: string; light: string; sky?: string; colour?: string; front?: boolean }
+export type Looks = Record<string, { surface: Surface | OwnSurface; bright?: number; cards?: number; soft?: boolean; casts?: boolean }>;
 
 /** Which surface each look in the files has, and how bright it is drawn: a little over the land, as the game's own people are. */
-const LOOKS: Record<string, { surface: Surface; bright?: number; cards?: number; soft?: boolean }> = {
+const LOOKS: Looks = {
   skin: { surface: 'skin' }, eyes: { surface: 'eyes', bright: 0.95 }, lashes: { surface: 'hair', soft: true }, brows: { surface: 'hair', soft: true }, hair: { surface: 'hair', cards: 0.42 }, curls: { surface: 'hair', cards: 0.4 }, locks: { surface: 'hair', cards: 0.36 }, bun: { surface: 'hair' }, locs: { surface: 'hair' }, fringe: { surface: 'cloth', cards: 0.4 },
   teeth: { surface: 'wet', bright: 0.85 }, tongue: { surface: 'wet', bright: 0.8 }, shoes: { surface: 'leather' }, leather: { surface: 'leather' }, metal: { surface: 'wet' },
 };
@@ -47,7 +50,7 @@ const LOOKS: Record<string, { surface: Surface; bright?: number; cards?: number;
  * `onBeforeCompile`, so here that adds to what is there already. The fourth vertex colour is how open a place is to the sky.
  */
 class Real extends THREE.MeshLambertMaterial {
-  surface: Surface = 'cloth';
+  surface: Surface | OwnSurface = 'cloth';
   cards = false;
   constructor() {
     super();
@@ -55,8 +58,9 @@ class Real extends THREE.MeshLambertMaterial {
     let key = () => '';
     Object.defineProperty(this, 'onBeforeCompile', {
       get: () => (shader: Parameters<THREE.Material['onBeforeCompile']>[0], renderer: THREE.WebGLRenderer) => {
+        const own = typeof this.surface === 'object' ? this.surface : undefined;
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;')
+          .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor.rgb;${own?.colour ?? ''}`)
           // A card of hair brings the normals of the head it lies on, so its two sides are lit alike.
           .replace('#include <normal_fragment_begin>', this.cards ? THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0') : '#include <normal_fragment_begin>')
           .replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace(/float dotNL[\s\S]*?BRDF_Lambert\( material.diffuseColor \);/, `
@@ -64,13 +68,13 @@ class Real extends THREE.MeshLambertMaterial {
             float nh = max(dot(geometryNormal, normalize(directLight.direction + geometryViewDir)), 0.0);
             float fresnel = pow(1.0 - max(dot(geometryNormal, geometryViewDir), 0.0), 4.0);
             float shine;
-            ${SURFACES[this.surface]}
+            ${own?.light ?? SURFACES[this.surface as Surface]}
             float open = smoothstep(0.1, 0.75, vColor.a);
             reflectedLight.directDiffuse += open * directLight.color * (lit * BRDF_Lambert(material.diffuseColor) + shine * clamp(nl * 4.0, 0.0, 1.0));`))
           .replace('#include <aomap_fragment>', `
             vec3 sky = normalize(viewMatrix[1].xyz);
             float shut = vColor.a;
-            ${this.surface === 'skin' ? `reflectedLight.indirectDiffuse *= pow(vec3(shut), vec3(0.88, 1.0, 1.05));
+            ${own?.sky ? own.sky : this.surface === 'skin' ? `reflectedLight.indirectDiffuse *= pow(vec3(shut), vec3(0.88, 1.0, 1.05));
               reflectedLight.indirectDiffuse += shut * 0.035 * pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 3.0) * (0.6 + 0.4 * dot(normal, sky));`
     : this.surface === 'eyes' ? `reflectedLight.indirectDiffuse *= shut;
               vec3 back = reflect(-normalize(vViewPosition), normal);
@@ -80,7 +84,7 @@ class Real extends THREE.MeshLambertMaterial {
       },
       set: (f) => { more = f; },
     });
-    Object.defineProperty(this, 'customProgramCacheKey', { get: () => () => `real-${this.surface}-${this.cards}-${key()}`, set: (f) => { key = f; } });
+    Object.defineProperty(this, 'customProgramCacheKey', { get: () => () => `real-${typeof this.surface === 'object' ? this.surface.name : this.surface}-${this.cards}-${key()}`, set: (f) => { key = f; } });
   }
   override copy(from: THREE.MeshLambertMaterial): this {
     super.copy(from);
@@ -89,13 +93,13 @@ class Real extends THREE.MeshLambertMaterial {
   }
 }
 
-function dress(gltf: GLTF): void {
+function dress(gltf: GLTF, looks: Looks): void {
   const made = new Map<string, Real>();
   gltf.scene.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isMesh) return;
     const from = mesh.material as THREE.MeshStandardMaterial;
-    const { surface, bright = 1.1, cards, soft } = LOOKS[from.name] ?? { surface: 'cloth' as const };
+    const { surface, bright = 1.1, cards, soft, casts = true } = looks[from.name] ?? ({ surface: 'cloth' } as Looks[string]);
     let to = made.get(from.name);
     if (!to) {
       made.set(from.name, (to = new Real()));
@@ -107,7 +111,7 @@ function dress(gltf: GLTF): void {
       if (to.map) to.map.anisotropy = 4;
       to.color.setScalar(bright);
       to.vertexColors = true;
-      to.side = surface === 'skin' || surface === 'eyes' ? THREE.FrontSide : THREE.DoubleSide;
+      to.side = surface === 'skin' || surface === 'eyes' || (typeof surface === 'object' && surface.front) ? THREE.FrontSide : THREE.DoubleSide;
       // Strands are cut out, with the edges left to the card's smoothing. How much of a dot they cover must not reach
       // the canvas, or the page would show through the hair: so what is already there keeps its alpha.
       if (cards) Object.assign(to, { alphaTest: cards, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
@@ -117,19 +121,19 @@ function dress(gltf: GLTF): void {
     from.dispose();
     mesh.material = to;
     mesh.castShadow = mesh.receiveShadow = true;
-    if (from.name === 'lashes' || from.name === 'brows') mesh.castShadow = false;
+    if (from.name === 'lashes' || from.name === 'brows' || !casts) mesh.castShadow = false;
     // Nobody is further from their middle than this, however they move.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.4);
   });
 }
 
 /** Everybody of one kind shares one file's shapes and pictures, and the last to leave lets go of them. */
-const kept = new Map<CastId, { file: Promise<GLTF>; users: number }>();
+const kept = new Map<string, { file: Promise<GLTF>; users: number }>();
 const loader = new GLTFLoader();
 // Pictures as the page's own rules let them in: as images. The loader would fetch them, which its server doesn't allow.
 loader.register((parser) => { parser.textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'pictures-as-images' }; });
 
-function release(id: CastId): void {
+function release(id: string): void {
   const one = kept.get(id);
   if (!one || --one.users) return;
   kept.delete(id);
@@ -145,15 +149,19 @@ function release(id: CastId): void {
 }
 
 /** `load` is for tests, which have no server to ask. */
-export async function makeReal(id: CastId, load: (url: string) => Promise<GLTF> = (url) => loader.loadAsync(url)): Promise<VillagerModel> {
+export const makeReal = (id: CastId, load?: Load): Promise<VillagerModel> => fromFile(id, (scene) => new RealVillager(id, scene, castMember(id)!, SKIRTS.has(id)), LOOKS, load);
+
+export type Load = (url: string) => Promise<GLTF>;
+/** Somebody made from a file of this folder, by its name. */
+export async function fromFile<V extends RealVillager>(id: string, make: (scene: THREE.Object3D) => V, looks: Looks, load: Load = (url) => loader.loadAsync(url)): Promise<V> {
   let one = kept.get(id);
   if (!one) {
-    one = { file: load(`${FROM}${id}.glb`).then((gltf) => { dress(gltf); return gltf; }), users: 0 };
+    one = { file: load(`${FROM}${id}.glb`).then((gltf) => { dress(gltf, looks); return gltf; }), users: 0 };
     kept.set(id, one);
   }
   one.users++;
   try {
-    return new RealVillager(id, (await one.file).scene);
+    return make((await one.file).scene);
   } catch (err) {
     release(id);
     throw err;
@@ -161,7 +169,7 @@ export async function makeReal(id: CastId, load: (url: string) => Promise<GLTF> 
 }
 
 /** How each age carries itself. `quick` is how fast they are about it, `much` how far they move. */
-const WAYS = {
+export const WAYS = {
   child: { quick: 1.35, much: 1.35, blink: 3.2, glance: 1.7, step: 1.25 },
   adult: { quick: 1, much: 1, blink: 3.8, glance: 3.2, step: 1 },
   elder: { quick: 0.68, much: 0.8, blink: 4.6, glance: 4.4, step: 0.62 },
@@ -172,18 +180,18 @@ const SKIRTS: ReadonlySet<CastId> = new Set(['girl', 'woman', 'old-woman']);
 /** Something that comes and goes without a pattern, from -1 to 1. */
 const drift = (t: number, from: number) => Math.sin(t * 0.71 + from) * 0.5 + Math.sin(t * 1.13 + from * 2.3) * 0.3 + Math.sin(t * 0.37 + from * 4.1) * 0.2;
 
-class RealVillager implements VillagerModel {
+export class RealVillager implements VillagerModel {
   readonly object: THREE.Object3D;
   readonly height: number;
-  private readonly bones: Record<string, THREE.Bone> = {};
-  private readonly rest: Record<string, THREE.Vector3> = {};
+  protected readonly bones: Record<string, THREE.Bone> = {};
+  protected readonly rest: Record<string, THREE.Vector3> = {};
   private skeleton?: THREE.Skeleton;
   private readonly faces: { mesh: THREE.SkinnedMesh; at: Partial<Record<Morph, number>> }[] = [];
-  private readonly way: (typeof WAYS)[keyof typeof WAYS];
+  protected readonly way: (typeof WAYS)[keyof typeof WAYS];
   private readonly leg: number;
-  private clock = Math.random() * 100;
-  private step = 0;
-  private going = 0;
+  protected clock = Math.random() * 100;
+  protected step = 0;
+  protected going = 0;
   private blinkAt: number;
   private blinking = 1;
   private glanceAt = 0;
@@ -191,14 +199,13 @@ class RealVillager implements VillagerModel {
   private readonly gaze = { yaw: 0, pitch: 0 };
   private readonly turned = { yaw: 0, pitch: 0 };
   private jaw = 0;
-  private talking = 0;
+  protected talking = 0;
   private shapeAt = 0;
   private readonly shape = { wide: 0, round: 0, open: 1 };
   private readonly lips = { wide: 0, round: 0, open: 1 };
   private gone = false;
 
-  constructor(private readonly id: CastId, scene: THREE.Object3D) {
-    const member = castMember(id)!;
+  constructor(private readonly id: string, scene: THREE.Object3D, member: { height: number; age: keyof typeof WAYS }, private readonly skirted = false) {
     this.height = member.height;
     this.way = WAYS[member.age];
     this.object = clone(scene);
@@ -232,7 +239,7 @@ class RealVillager implements VillagerModel {
     // Walking: the legs swing as far as the ground goes by, so that the feet don't slide much.
     this.going = ease(this.going, Math.min(1, speed / 0.9), 7);
     const go = this.going;
-    const skirted = SKIRTS.has(this.id);
+    const { skirted } = this;
     const pace = (5.2 + Math.min(speed, 5) * 1.5) * (1.3 / (0.5 + this.leg)) ;
     this.step += dt * pace * Math.min(1, go * 4);
     const wide = go * Math.min(skirted ? 0.34 : 0.52, 0.16 + (speed / pace) * 0.95 / this.leg) * (calm < 1 ? 0.8 : 1);

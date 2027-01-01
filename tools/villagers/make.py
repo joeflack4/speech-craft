@@ -80,11 +80,13 @@ class Part:
         self.tris = np.array([[c[0] for c in t] for t in self.corners])
         self.normal = normals(points, self.tris) if normal is None else normal
         self.shade = np.ones(len(points))
+        self.own = None  # weights on bones that only this person has (Person.extra)
 
 
 class Person:
     def __init__(self, name, spec):
         self.name, self.spec = name, spec
+        self.extra = []  # bones that MakeHuman has none for: (name, the bone it hangs on, where it is as they stand)
         self.rig = mh.Rig()
         v = mh.macro(spec['gender'], spec['years'], spec['races'], spec.get('muscle', 0.5), spec.get('weight', 0.5), spec.get('height', 0.5), spec.get('proportions', 0.5))
         for t, amount in spec.get('details', {}).items():
@@ -280,13 +282,22 @@ class Person:
         for new, old, up in BONES:
             h = np.append(self.rig.head(self.body, old), 1)
             bones.append((new, up, place((self.pose[self.rig.index[old]] @ h)[:3]) - shift))
+        bones += [(new, up, place(np.asarray(at)) - shift) for new, up, at in self.extra]
         out = glb.Glb({'id': self.name, 'height': self.spec['tall'], 'source': 'MakeHuman base mesh, targets and system assets, CC0 1.0', 'eyes': (bones[names.index('eyeL')][2]).tolist()})
         out.skeleton(bones)
         count = 0
-        looks = {}
+        looks, pictures = {}, {}
+
+        def picture(image, quality):  # the same one for two looks is written once
+            if id(image) not in pictures:
+                pictures[id(image)] = out.image(image, quality)
+            return pictures[id(image)]
         for p in self.together():
-            merged = np.zeros((len(p.points), len(BONES)))
+            merged = np.zeros((len(p.points), len(bones)))
             np.add.at(merged.T, owner, p.weights.T)
+            if p.own is not None:
+                merged[:, :len(BONES)] *= 1 - p.own.sum(1, keepdims=True)
+                merged[:, len(BONES):] += p.own
             order = np.argsort(-merged, 1)[:, :4]
             w = np.take_along_axis(merged, order, 1)
             w[w < 0.004] = 0
@@ -305,7 +316,7 @@ class Person:
                     morphs[m] = ((d * size * [-1, 1, -1])[at], (bent * [-1, 1, -1])[at])
             colour = np.c_[np.clip(p.tint, 0, 1) ** 2.2, p.shade][at]
             if p.look['name'] not in looks:
-                looks[p.look['name']] = out.material(p.look['name'], *[out.image(p.look[k], q) if k in p.look else None for k, q in (('colour', 88), ('normal', 82))], p.look.get('extras'))
+                looks[p.look['name']] = out.material(p.look['name'], *[picture(p.look[k], q) if k in p.look else None for k, q in (('colour', 88), ('normal', 82))], p.look.get('extras'))
             out.mesh(p.name, looks[p.look['name']], (place(p.points) - shift)[at], n[at], p.uv[tx], tris, order[at], w[at], colour, morphs)
         bytes_ = out.save(path)
         high = {p.name: (place(p.points)[:, 1].max()).round(3) for p in self.parts if p.name in ('skin', 'hair')}
@@ -328,6 +339,8 @@ class Person:
             q = Part(ps[0].name, *(np.concatenate([getattr(p, k) for p in ps]) if k != 'faces' else faces for k in ('points', 'faces', 'uv', 'weights')), ps[0].look,
                      {m: np.concatenate([p.morphs[m] for p in ps]) for m in ps[0].morphs}, np.concatenate([p.tint for p in ps]), np.concatenate([p.normal for p in ps]))
             q.shade = np.concatenate([p.shade for p in ps])
+            if any(p.own is not None for p in ps):
+                q.own = np.concatenate([p.own if p.own is not None else np.zeros((len(p.points), len(self.extra))) for p in ps])
             out.append(q)
         return out
 

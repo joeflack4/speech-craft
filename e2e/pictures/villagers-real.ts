@@ -1,6 +1,8 @@
 /** Draws the realistic villagers in the game's own sky and light. `npm run villager-pictures -- real` takes the pictures. */
 import * as THREE from 'three';
-import { CAST, type CastId } from '@speech-craft/shared';
+import { CAST, CATS, catMember, type CastId, type CatId, type CatStyle } from '@speech-craft/shared';
+import { makeCat } from '../../packages/client/src/cats/index';
+import { makeSemi } from '../../packages/client/src/cats/semi';
 import { makeReal } from '../../packages/client/src/villager-real';
 import { CellLight } from '../../packages/client/src/light';
 import { Sky } from '../../packages/client/src/sky';
@@ -18,8 +20,8 @@ ground.receiveShadow = true;
 scene.add(ground);
 const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 200);
 
-interface Shot { ids: CastId[]; w: number; h: number; at: [number, number, number]; tall: number; round: number; above?: number; face?: Record<string, number>; speed?: number; mouth?: number; shadows?: boolean; time?: number; seconds?: number; head?: boolean }
-const cast = new Map<CastId, VillagerModel>();
+interface Shot { ids: (CastId | CatId)[]; style?: CatStyle; light?: boolean; pose?: Record<string, [number, number, number]>; drop?: number; w: number; h: number; at: [number, number, number]; tall: number; round: number; above?: number; face?: Record<string, number>; speed?: number; mouth?: number; shadows?: boolean; time?: number; seconds?: number; head?: boolean }
+const cast = new Map<CastId | CatId, VillagerModel>();
 const light = new CellLight();
 /** Turned to where the sun of the morning shows their faces. */
 const stage = new THREE.Group();
@@ -30,7 +32,7 @@ async function shoot(s: Shot): Promise<void> {
   for (const m of cast.values()) m.object.removeFromParent();
   for (const [i, id] of s.ids.entries()) {
     if (!cast.has(id)) {
-      const made = await makeReal(id);
+      const made = s.light ? await makeSemi(id as CatId, undefined, true) : catMember(id) ? await makeCat(id as CatId, s.style ?? 'semi') : await makeReal(id as CastId);
       light.on(made.object);
       cast.set(id, made);
     }
@@ -38,6 +40,10 @@ async function shoot(s: Shot): Promise<void> {
     m.object.position.set((i - (s.ids.length - 1) / 2) * -0.78, 0, 0);
     stage.add(m.object);
     for (let k = 0; k < (s.seconds ?? 1.5) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
+    // A pose to try the skinning with: turns of bones, and how far the hips come down.
+    for (const [b, turn] of Object.entries(s.pose ?? {})) m.object.getObjectByName(b)?.rotation.set(...turn);
+    (m as unknown as { follow?(): void }).follow?.();
+    if (s.drop) m.object.getObjectByName('hips')!.position.y -= s.drop;
     if (!s.face) continue;
     (m as unknown as { show(f: object): void }).show(s.face);
     for (const b of ['eyeL', 'eyeR', 'neck', 'head']) m.object.getObjectByName(b)!.rotation.set(0, 0, 0);
@@ -93,4 +99,4 @@ async function cost(): Promise<object> {
   return { ...drawn, withThem, noShadows, without, card: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL) };
 }
 
-Object.assign(window, { shoot, cost, ids: CAST.map((c) => c.id) });
+Object.assign(window, { shoot, cost, ids: CAST.map((c) => c.id), cats: CATS.map((c) => c.id) });
