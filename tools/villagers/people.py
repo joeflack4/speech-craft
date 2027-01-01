@@ -22,6 +22,9 @@ def face(p, hair, hair_look, brows, brow_colour, eyes, lashes='eyelashes01', las
     """Eyes, lashes, brows, teeth, tongue and hair."""
     e = mh.Fitted('eyes/high-poly')
     eye = paint.load(f'{mh.ASSETS}/eyes/materials/{eyes}_eye.png', 512)
+    if eyes == 'brown':  # the pack's brown is red
+        k = np.clip((eye[..., :1] - eye[..., 2:3]) / 60 - 0.3, 0, 1)
+        eye[..., :3] = eye[..., :3] * (1 - k) + k * paint.grey(eye)[..., None] * [1.25, 0.86, 0.6]
     p.fitted('eyes', e, {'name': 'eyes', 'colour': paint.image(eye[..., :3])}, [e.faces[f] for isl in islands(e.faces)[1:] for f in isl])  # without the clear cornea in front
     l = mh.Fitted(f'eyelashes/{lashes}')
     a = paint.load(l.texture(), 512)
@@ -34,7 +37,13 @@ def face(p, hair, hair_look, brows, brow_colour, eyes, lashes='eyelashes01', las
     a = paint.load(t.texture(), 512)
     z = t.at(p.body)[:, 2]
     seen = [f for f in t.faces if np.mean([z[v] for v, _ in f]) > z.min() + 0.45 * (z.max() - z.min())]
-    p.fitted('teeth', t, {'name': 'teeth', 'colour': paint.image(a[..., :3] * [0.98, 0.94, 0.85])}, seen, morph=True)
+    p.fitted('teeth', t, {'name': 'teeth', 'colour': paint.image(a[..., :3] * [0.95, 0.86, 0.72])}, seen, morph=True)
+    # An open mouth shows the upper teeth more than the lower.
+    jaw = p.parts[-1].morphs['jaw']
+    below = jaw[:, 1] < -0.02
+    jaw[below] *= [1, 1.35, 1]
+    jaw[below, 2] -= 0.05
+    jaw[~below, 1] -= 0.035
     t = mh.Fitted('tongue/tongue01')
     p.fitted('tongue', t, {'name': 'tongue', 'colour': paint.image(paint.load(t.texture(), 256)[..., :3])}, morph=True)
     if hair:
@@ -123,11 +132,11 @@ def woman():
     skirt = wear.skirt(p, dress, [top, tights(p)], waist, wear.joint(p, 'foot.L')[1] + 0.35, 0.9)
     face_ = skin(p, [shirt, boots], {'young_african_female/young_darkskinned_female_diffuse.png': 1}, (1.35, 1.27, 1.2))
     afro = mh.Fitted('hair/afro01')
-    face(p, afro, wear.strands(afro, 0x0d0908, 0x2a1e18), 'eyebrow006', 0x1a1210, 'brown', 'eyelashes02')
+    face(p, afro, wear.strands(afro, 0x0d0908, 0x2a1e18), 'eyebrow001', 0x1a1210, 'brown', 'eyelashes02')
     scalp(p, face_, (0.25, 0.2, 0.18))
     cap = next(q for q in p.parts if q.name == 'hair')
-    wear.curls(p, 0x0c0807, 0x4d372c, 1500)
-    wear.headband(p, cap, 0xd69a2d, lift=0.27)
+    band = wear.headband(p, cap, 0xd69a2d, lift=0.3)
+    wear.curls(p, 0x0c0807, 0x5a4234, 1500, band=band)
     wear.earrings(p)
     wear.apron(p, 0xf3e8d2, [top, skirt], wear.joint(p, 'spine01')[1] + 0.1, wear.joint(p, 'lowerleg01.L')[1] - 1.2, waist=waist - 0.1)
     return p
@@ -138,8 +147,10 @@ def bunches(p, dark, lit, tail=0.8):
     h = mh.Fitted('hair/ponytail01')
     isl = islands(h.faces)
     look = wear.strands(h, dark, lit)
-    cap = [f for i in isl[:2] for f in i]
-    return h, look, [h.faces[f] for f in cap], [f for i in isl[2:] for f in i]
+    at = h.at(p.body)
+    low = {id(i): min(at[v, 1] for f in i for v, _ in h.faces[f]) for i in isl}
+    eye = p.rig.head(p.body, 'eye.L')[1]
+    return h, look, [h.faces[f] for i in isl if low[id(i)] > eye - 1.3 for f in i]
 
 
 def girl():
@@ -152,19 +163,19 @@ def girl():
     green = 0x86a878
     chest = wear.joint(p, 'spine01')[1] - 0.15
     hem = wear.joint(p, 'lowerleg01.L')[1] - 0.45
-    skirt = wear.skirt(p, green, [top, tights(p)], chest, hem, 1.0, folds=(8, 0.07), name='pinafore', lift=0.09, rows=26)
+    skirt = wear.skirt(p, green, [top, tights(p)], chest, hem, 0.42, folds=(8, 0.06), name='pinafore', lift=0.09, rows=26)
     eye = None
 
     def spots(q):
         e, m = wear.face_region(p, part_[0])
-        return np.exp(-((q[:, 0] / 0.55) ** 2 + ((q[:, 1] - e[1] + 0.36) / 0.17) ** 2) ** 1.5) * (q[:, 2] > m[2] - 0.45)
+        return np.exp(-((q[:, 0] / 0.55) ** 2 + ((q[:, 1] - e[1] + 0.33) / 0.13) ** 2) ** 1.5) * (q[:, 2] > m[2] - 0.45)
     part_ = []
 
     def paint_(part, atlas):
         part_.append(part)
         return wear.freckles(spots, 4, 170)(part, atlas)
     face_ = skin(p, [shirt, boots], {'young_caucasian_female/young_lightskinned_female_diffuse.png': 1}, (1.05, 1.0, 0.97), (paint_, cheeks(p)))
-    hair, look, cap, rest = bunches(p, 0x6e2a10, 0xe07f3c)
+    hair, look, cap = bunches(p, 0x6e2a10, 0xe07f3c)
     face(p, None, None, 'eyebrow006', 0xa35a2c, 'green', 'eyelashes01', 0x5a3320)
     h = p.fitted('hair', hair, look, cap)
     scalp(p, face_, (0.85, 0.5, 0.3))
@@ -236,7 +247,8 @@ def boy():
     h = mh.Fitted('hair/short02')
     face(p, h, wear.strands(h, 0x1a100b, 0x5b3c2a), 'eyebrow001', 0x2a1a12, 'brown', 'eyelashes01')
     scalp(p, face_, (0.35, 0.27, 0.22))
-    wear.scarf(p, 0xc8603c, [top])
+    mop(p, face_, 0x1a100b, 0x5b3c2a)
+    wear.scarf(p, 0xc8603c, [top], low=-0.16, full=0.14)
     return p
 
 
@@ -252,14 +264,31 @@ def man():
     on = wear.beard_region(p, face_)
     crown(p, face_, (0.3, 0.26, 0.25))
     face_.tint *= 1 - 0.72 * on[:, None]
-    card = {'name': 'curls', 'colour': paint.image(wear.curl_cards(0x080505, 0x33241d))}
-    wear.tufts(p, face_, on, lambda q, n: np.array([0, -1, 0.15]), card, 1500, (0.24, 0.27), stand=0.5, out=-0.03, spin=0.6)
+    card = {'name': 'curls', 'colour': paint.image(wear.curl_cards(0x0e0908, 0x59443a))}
+    wear.tufts(p, face_, on, lambda q, n: np.array([0, -1, 0.15]), card, 1500, (0.2, 0.2), stand=0.4, out=-0.04, spin=0.6)
     wear.locs(p, face_, 0x0b0808, 0x42332c)
     waist = wear.joint(p, 'spine04')[1] + 0.1
     wear.apron(p, 0x8a5532, [top], wear.joint(p, 'spine01')[1] + 0.25, wear.joint(p, 'lowerleg01.L')[1] - 0.3, 'leather', waist=waist, bib=1.05, wide=1.25, tile=4)
     bibs = [q for q in p.parts if q.name.startswith('apron')]
     wear.belt(p, 0x50331f, [top, bibs[0]], waist)
     return p
+
+
+def mop(p, part, dark, lit):
+    """Loose locks over the pack's cap of hair, so that its edge isn't cut with scissors."""
+    hair = next(q for q in p.parts if q.name == 'hair')
+    eye = wear.joint(p, 'eye.L')
+    c = np.array([0, eye[1] + 0.3, eye[2] - 0.95])
+    q = hair.points - c
+    az = np.abs(np.arctan2(q[:, 0], q[:, 2]))
+    on = wear.smooth(q[:, 1], np.interp(az, [0, 1, 1.6, 3.2], [0.45, 0.35, 0.1, -0.5]), np.interp(az, [0, 1, 1.6, 3.2], [0.6, 0.5, 0.4, -0.2]))
+    card = {'name': 'locks', 'colour': paint.image(wear.strand_cards(dark, lit, wave=0.05, tip=0.6))}
+    hair.morphs = {}
+    n = (hair.points - c) / np.linalg.norm(hair.points - c, axis=1, keepdims=True)
+    flat = type(hair)('hair', hair.points, hair.faces, hair.uv, hair.weights, hair.look, normal=n)
+    # Out from the crown, and to one side over the forehead.
+    whorl = c + [0.15, 1.3, -0.45]
+    wear.tufts(p, flat, on, lambda at, m: (at - whorl) * [1, 0.6, 1] / np.linalg.norm(at - whorl) + [0.25, -0.35, 0.1], card, 520, (0.34, 0.62), stand=0.13, out=-0.02, spin=0.28, name='hair')
 
 
 def crown(p, part, colour, low=0.55):
@@ -285,7 +314,7 @@ def old_woman():
     waist = wear.joint(p, 'spine04')[1] + 0.3
     skirt = wear.skirt(p, 0x2f3f63, [top, tights(p)], waist, wear.joint(p, 'foot.L')[1] + 0.3, 0.85, seed=3)
     face_ = skin(p, [shirt, boots], {'old_caucasian_female/old_lightskinned_female_diffuse.png': 1}, (1.06, 1.02, 0.98), (cheeks(p, 0.1),), rough=0.04)
-    hair, look, cap, rest = bunches(p, 0x77777c, 0xe4e4e6)
+    hair, look, cap = bunches(p, 0x77777c, 0xe4e4e6)
     face(p, None, None, 'eyebrow006', 0xa9a5a0, 'blue', 'eyelashes01', 0x6b5f58)
     h = p.fitted('hair', hair, look, cap)
     scalp(p, face_, (0.8, 0.8, 0.82))
@@ -311,7 +340,7 @@ def old_man():
     face_ = skin(p, [shirt, boots], {'old_caucasian_male/old_lightskinned_male_diffuse.png': 1}, (1.0, 0.93, 0.85), (cheeks(p, 0.12),), rough=0.04)
     face(p, None, None, 'eyebrow009', 0xd8d4cc, 'grey', 'eyelashes01', 0x8a7a70)
     on = wear.beard_region(p, face_)
-    card = {'name': 'locks', 'colour': paint.image(wear.strand_cards(0xa9a49c, 0xfaf7f0, wave=0.05, tip=0.5))}
+    card = {'name': 'locks', 'colour': paint.image(wear.strand_cards(0xcfcac1, 0xffffff, wave=0.05, tip=0.5))}
     eye, m = wear.face_region(p, face_)
 
     def down(q, n):
@@ -319,7 +348,7 @@ def old_man():
         lip = abs(q[0]) < 0.36 and q[1] > m[1] + 0.05
         return np.array([np.sign(q[0]) * 1.1, -0.75, 0.1]) if lip else np.array([-q[0] * 0.55, -1, 0.12])
     chin = np.clip(1.2 - np.abs(face_.points[:, 0]) * 1.1, 0.35, 1)
-    wear.tufts(p, face_, on * chin, down, card, 950, (0.3, 0.72), stand=0.16, spin=0.16)
+    wear.tufts(p, face_, on * chin, down, card, 1100, (0.24, 0.72), stand=0.16, spin=0.14, long=lambda q: 0.45 if q[1] > m[1] + 0.03 and abs(q[0]) < 0.4 else 1)
     q = face_.points
     az = np.abs(np.arctan2(q[:, 0], q[:, 2] - (eye[2] - 0.95)))
     y = q[:, 1] - eye[1]
@@ -327,7 +356,6 @@ def old_man():
     ear = (np.abs(q[:, 0]) > np.abs(q[y > 0.5][:, 0]).max() * 0.99) & (y < 0.25)
     side = side * ~ear
     wear.tufts(p, face_, side, lambda a, n: np.array([0, -1, -0.55]), card, 420, (0.34, 0.62), stand=0.16, spin=0.2, name='hair')
-    wear.scarf(p, 0xd69a2d, [top, over], knot=False, full=0.1, low=-0.05)
     wear.stick(p)
     return p
 

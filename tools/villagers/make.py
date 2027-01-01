@@ -252,7 +252,7 @@ class Person:
                     np.add.at(c, p.tris[:, a], 1)
                 s = n / c
             # Eyes and teeth lie in a hollow, but wet things catch what light there is.
-            p.shade = np.maximum(s, {'eyes': 0.72, 'lashes': 0.5, 'brows': 0.7, 'teeth': 0.25, 'tongue': 0.25, 'beard': 0.3, 'hair': 0.2, 'spectacles': 0.6, 'earrings': 0.6, 'buckle': 0.7}.get(p.name, 0.08))
+            p.shade = np.maximum(s, {'eyes': 0.72, 'lashes': 0.5, 'brows': 0.7, 'teeth': 0.25, 'tongue': 0.25, 'beard': 0.5, 'hair': 0.25, 'spectacles': 0.6, 'earrings': 0.6, 'buckle': 0.7}.get(p.name, 0.08))
 
     # ---- writing it down
 

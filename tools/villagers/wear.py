@@ -483,7 +483,7 @@ def curl_cards(dark, lit, size=512, seed=3):
     return np.dstack([paint.spread(a[..., :3], a[..., 3] > 128, 5), a[..., 3]])
 
 
-def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28)):
+def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28), band=None):
     """A head of curls: many small tufts that stand out of the pack's cap of hair."""
     hair = next(q for q in person.parts if q.name == 'hair')
     keep = [f for isl in islands(hair.faces)[:2] for f in isl]
@@ -501,6 +501,8 @@ def curls(person, dark, lit, count, big=0.42, seed=5, out=(-0.05, 0.28)):
     at = at + n * (out[0] + (out[1] - out[0]) * r.random(count))[:, None]
     points, uv, faces, ns = [], [], [], []
     for i in range(count):
+        if band is not None and ((band.points - at[i]) ** 2).sum(1).min() < 0.27 ** 2:
+            at[i] -= n[i] * 0.3  # pressed down by the band
         # Lying on the head, tipped any way a little.
         z = n[i] + r.normal(0, 0.45, 3)
         z /= np.linalg.norm(z)
@@ -681,7 +683,7 @@ def scarf(person, colour, over, kind='linen', low=0.0, full=0.17, knot=True):
     rows = []
     for i, h in enumerate(hs):
         # Lower in front than behind.
-        y = neck[1] + low + 0.12 + h - 0.3 * np.cos(a) * 0.9
+        y = neck[1] + low + 0.02 + h * (1 - 0.25 * np.cos(a)) - 0.3 * np.cos(a)
         d = np.stack([np.sin(a), np.zeros(49), np.cos(a)], 1)
         r = np.array([rays(np.array([0, y_, neck[2] + 0.12]), d_[None], over + [skin])[0] for y_, d_ in zip(y, d)])
         r = np.minimum(np.where(r > 0, r, 0.6), 0.95)
@@ -729,6 +731,7 @@ def shawl(person, colour, over, kind='wool', low=3.0, pale=0xe8d3c4, seed=2):
     for i, th in enumerate(fine):
         d = np.stack([np.sin(th) * np.sin(a), np.full(cols, np.cos(th)), np.sin(th) * np.cos(a)], 1)
         r0[i] = rays(c, d, over)
+    r0[:, -1] = r0[:, 0]
     rho, y = r0 * np.sin(fine)[:, None], c[1] + r0 * np.cos(fine)[:, None]
     grid = np.zeros((rows, cols, 3))
     wave = np.random.default_rng(seed).random(3) * 6
@@ -738,7 +741,10 @@ def shawl(person, colour, over, kind='wool', low=3.0, pale=0xe8d3c4, seed=2):
         start = 0.66 + 0.06 * np.cos(a[j])  # the opening round the neck
         hem = neck[1] - low - 0.5 * max(0, -np.cos(a[j])) - 0.35 * max(0, np.cos(a[j]))
         keep = p >= start
-        p, h = np.r_[start, p[keep]], np.r_[h[keep].max() if keep.any() else neck[1], h[keep]]
+        # Open at the throat, close behind the neck.
+        line = neck[1] + 0.1 - 0.55 * max(0, np.cos(a[j])) ** 2
+        keep &= h < line
+        p, h = np.r_[start, p[keep]], np.r_[line, h[keep]]
         o = np.argsort(-h, kind='stable')
         p, h = np.maximum.accumulate(p[o]), h[o]
         hs = np.r_[h[h > hem], hem]
@@ -784,7 +790,7 @@ def shawl(person, colour, over, kind='wool', low=3.0, pale=0xe8d3c4, seed=2):
     return p
 
 
-def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, out=0.0, name='beard', vary=0.3, spin=0.3, shading=0.55):
+def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, out=0.0, name='beard', vary=0.3, spin=0.3, shading=0.55, long=None):
     """Small cards of hair that grow on skin where `region` says (0 to 1 for each of its points), and move with the face.
     `along(at, normal)` is the way the hair runs; `size` is how wide and long a card is."""
     tri = skin.points[skin.tris]
@@ -805,7 +811,7 @@ def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, ou
         tip = way * np.cos(stand) + n[i] * np.sin(stand)
         k = 1 + vary * r.normal()
         k = np.clip(k, 0.5, 1.6) * (0.6 + 0.4 * share[pick[i]])
-        w, l = size[0] * k, size[1] * k
+        w, l = size[0] * k, size[1] * k * (long(at[i]) if long else 1)
         q = r.integers(4)
         o = np.array([q % 2, q // 2]) * 0.5
         m = len(points)
@@ -859,7 +865,7 @@ def beard_region(person, skin, high=0.0):
     return on
 
 
-def locs(person, skin, dark, lit, tie=None, count=46, thick=0.085):
+def locs(person, skin, dark, lit, tie=None, count=42, thick=0.085):
     """Locs that lie back over the head to a tie, and hang from there."""
     eye = joint(person, 'eye.L')
     c = np.array([0, eye[1] + 0.45, eye[2] - 0.95])
@@ -873,7 +879,7 @@ def locs(person, skin, dark, lit, tie=None, count=46, thick=0.085):
             a = (i + 0.5) / n * 2 - 1
             # The hairline: over the forehead, in front of the ears, and low at the neck.
             az = a * np.pi * (0.9 - 0.15 * back)
-            el = np.interp(abs(az), [0, 0.7, 1.15, 1.5, 2.0, 2.9], [0.72, 0.68, 0.45, 0.12, -0.3, -0.45])
+            el = np.interp(abs(az), [0, 0.7, 1.15, 1.5, 2.0, 2.9], [0.58, 0.55, 0.38, 0.1, -0.3, -0.45])
             el = el + back * (1.2 - el) * (1 if abs(az) < 1.6 else 0.5)
             s = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
             e = (tie - c) / np.linalg.norm(tie - c)
@@ -892,7 +898,7 @@ def locs(person, skin, dark, lit, tie=None, count=46, thick=0.085):
             line = np.concatenate([lie, hang])
             w = thick * (0.85 + 0.3 * r.random()) * np.r_[0.75, np.ones(len(line) - 2), 0.6]
             w = w * (1 + 0.07 * np.sin(np.arange(len(line)) * 2.3 + i))
-            bits.append(tube(line, w, 6, tile=0.6))
+            bits.append(tube(line, w, 5, tile=0.6))
     p, f, u = join(bits)
     h, s = paint.weave('knit', 256)
     s = (s - s.min()) / (s.max() - s.min())
