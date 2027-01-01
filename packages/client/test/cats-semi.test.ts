@@ -54,6 +54,19 @@ describe('the cat people, semi', () => {
     cat.dispose();
   });
 
+  it.each(CATS.map((c) => c.id))('%s has a light version with the same bones, for a headset', async (id) => {
+    const [cat, light] = [await makeSemi(id, load), await makeSemi(id, load, true)];
+    const names = (o: THREE.Object3D) => { const all: string[] = []; o.traverse((b) => { if ((b as THREE.Bone).isBone) all.push(b.name); }); return all; };
+    expect(names(light.object)).toEqual(names(cat.object));
+    const all = meshes(light.object);
+    expect(all.length).toBeLessThanOrEqual(6);
+    expect(all.reduce((n, m) => n + m.geometry.index!.count / 3, 0)).toBeLessThan(30000);
+    expect(Math.abs(box(all.find((m) => m.name === 'skin')!).max.y - cat.height)).toBeLessThan(0.03);
+    light.live(0.016, { speed: 1, mouth: 1 });
+    cat.dispose();
+    light.dispose();
+  });
+
   it('is dressed: there is skin only at the head, the hands, a neckline and a lower arm', async () => {
     for (const { id } of CATS) {
       const cat = await makeSemi(id, load);
