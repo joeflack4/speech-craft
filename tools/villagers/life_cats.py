@@ -154,7 +154,7 @@ def woman():
         st = np.maximum(st, stitch(np.abs(slit - 0.13), q[..., 1]))
         return mix(c, rgb(0xcdbb8a), st * 0.55), z + 0.008 * st
     bodice = cloth.sewn(p, bolt, 'bodice', 'wool', sleeveless(p), lambda q, n, b: np.full(len(q), 0.17), bodice_paint,
-                        hem=[((0, waist - 0.28, 0), (0, 1, 0)), ((0, neck[1] - 0.16, neck[2]), (0, -1, -0.5)), (cloth.armhole(p, 'L'), None), (cloth.armhole(p, 'R'), None)], relax=40, least=0.14)
+                        hem=[((0, waist - 0.28, 0), (0, 1, 0)), ((0, neck[1] + 0.02, neck[2]), (0, -1, -0.42)), (cloth.armhole(p, 'L'), None), (cloth.armhole(p, 'R'), None)], relax=40, least=0.14)
 
     def skirt_paint(u, v, x, y, q):
         c = wool(x, y, q)
@@ -334,7 +334,7 @@ def man():
         over_ = np.exp(-(f / 0.02) ** 2)
         return mix(c * (0.86 + 0.24 * h)[..., None] * (1 - 0.45 * over_)[..., None], rgb(0xe6d3a2), st * 0.75), 0.06 * h + seam(side) + 0.02 * smooth(-f, 0, 0.02) + 0.012 * smooth(1.5 - neck[1] + q[..., 1], 0, 0.02) * 0
     jerkin = cloth.sewn(p, bolt, 'bodice', 'waxed', sleeveless(p), lambda q, n, b: np.full(len(q), 0.25), jerkin_paint,
-                        hem=[((0, waist - 0.25, 0), (0, 1, 0)), ((0, neck[1] - 0.2, neck[2]), (0, -1, -0.65)), (cloth.armhole(p, 'L', low=1.05), None), (cloth.armhole(p, 'R', low=1.05), None)], relax=30, least=0.22)
+                        hem=[((0, waist - 0.25, 0), (0, 1, 0)), ((0, neck[1] + 0.0, neck[2]), (0, -1, -0.5)), (cloth.armhole(p, 'L', low=1.05), None), (cloth.armhole(p, 'R', low=1.05), None)], relax=30, least=0.22)
 
     def jerkin_skirt(u, v, x, y, q):
         h = long_folds(u * 2 * np.pi, y, 46, 8) * (0.35 + 0.65 * v)
@@ -383,7 +383,7 @@ def hair_man(p, s, coat):
     def back(at, t, n):
         to = tie - at
         return unit(to) * (0.5 + 1.1 * t) + np.stack([0.12 * np.sign(at[:, 0]), np.full(len(at), 0.55 * (1 - t) ** 2), np.full(len(at), -0.6 * (1 - t))], 1)
-    for count, width, lift, far, columns in ((300, 0.34, 0.06, 1.0, (3, 4)), (360, 0.26, 0.12, 1.0, (2, 8)), (120, 0.14, 0.14, 0.97, (1, 8))):
+    for count, width, lift, far, columns in ((240, 0.37, 0.06, 1.0, (3, 4)), (290, 0.28, 0.12, 1.0, (2, 8)), (90, 0.14, 0.14, 0.97, (1, 8))):
         roots = fur.roots_on(p, s, share, count, r)
         h = fur.head_at(p, roots)
         c = coat(h, 'hair')
@@ -408,7 +408,7 @@ def beard(p, s, coat, r):
     z = p.head_size
     on = wear.beard_region(p, s, 0.0) * (s.points[:, 2] > joint(p, 'eye.L')[2] - 0.75)
     eye, m = wear.face_region(p, s)
-    roots_n = 900
+    roots_n = 680
     s.tint = s.tint * (1 - 0.45 * np.clip(on, 0, 1))[:, None]
     tri = s.points[s.tris]
     k = on[s.tris].mean(1) * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
@@ -424,7 +424,7 @@ def beard(p, s, coat, r):
         d = unit(d - n[i] * min(0, d @ n[i]) + n[i] * 0.22)
         put.append((at[i] - n[i] * 0.01, d, z * (0.14 if lip[i] else 0.2 + 0.1 * r.random())))
     c = coat(np.array([[0.0, 0, 0]]), 'hair')[0]
-    q = fur.ribbons(p, put, 0.085 * z, c * 1.15, 'head', r, np.array([0, 0.0, 1.0]), bend=0.12, rows=(0, 0.5, 1), facings=n)
+    q = fur.ribbons(p, put, 0.1 * z, c * 1.15, 'head', r, np.array([0, 0.0, 1.0]), bend=0.12, rows=(0, 0.5, 1), facings=n)
     root = np.repeat(s.tris[pick, b.argmax(1)], 6)
     q.weights = cloth.wide(p, s.weights[root])
     q.morphs = {k: d[root] for k, d in s.morphs.items()}
@@ -499,7 +499,7 @@ def girl():
         h = 0.5 * ridges(a, s, 57, 0.9)
         return mix(c * (0.85 + 0.25 * h)[..., None], rgb(0xe3d3a6), st * 0.75), z + 0.05 * h
     bodice = cloth.sewn(p, bolt, 'bodice', 'wool', sleeveless(p), lambda q, n, b: np.full(len(q), 0.15), bodice_paint,
-                        hem=[((0, waist - 0.28 * k, 0), (0, 1, 0)), ((0, neck[1] - 0.16, neck[2]), (0, -1, -0.5)), (cloth.armhole(p, 'L', low=1.1), None), (cloth.armhole(p, 'R', low=1.1), None)], relax=24, least=0.12)
+                        hem=[((0, waist - 0.28 * k, 0), (0, 1, 0)), ((0, neck[1] + 0.02, neck[2]), (0, -1, -0.42)), (cloth.armhole(p, 'L', low=1.1), None), (cloth.armhole(p, 'R', low=1.1), None)], relax=24, least=0.12)
 
     def skirt_paint(u, v, x, y, q):
         c, st, z = patches(u, v, x, y, q, 10, 3)
@@ -538,7 +538,7 @@ def hair_girl(p, s, coat):
         off, u, _ = skull.out(ties[i][None])
         ties[i] = ties[i] + u[0] * (0.1 * z - off[0])
     front = smooth(h0[:, 2], -0.62, -0.3)
-    for count, width, lift, columns in ((280, 0.3, 0.05, (3, 4)), (340, 0.22, 0.09, (2, 8)), (110, 0.13, 0.12, (1, 8))):
+    for count, width, lift, columns in ((230, 0.33, 0.05, (3, 4)), (280, 0.24, 0.09, (2, 8)), (80, 0.13, 0.12, (1, 8))):
         roots = fur.roots_on(p, s, share, count, r)
         side = np.where(roots[:, 0] + 0.02 * r.normal(size=count) > 0, 1, -1)
         tie = np.stack([ties[i] for i in side])
@@ -605,7 +605,7 @@ def boy():
     coat = fur.sandy(0xd3a468, 0xa8642f, 0xf0dfc0)
     pelt = fur_look(0.7)
     bolt = cloth.Bolt()
-    indigo, tan = 0x3f5378, 0x7d6346
+    indigo, tan = 0x47586f, 0x7d6346
     k = p.k
     neck, waist = joint(p, 'neck01'), joint(p, 'spine04')[1]
     hip = joint(p, 'upperleg01.L')[1]
@@ -624,7 +624,7 @@ def boy():
     def trousers_paint(tag, a, x, s, q):
         c = brown(a, x, q)
         if tag.startswith('leg'):
-            h = ridges(a, s, 76, 1.5) * (0.35 + 0.65 * np.exp(-((s - knee) / 0.6) ** 2))
+            h = ridges(a, s, 76, 1.5) * (0.35 + 0.35 * np.exp(-((s - knee) / 0.6) ** 2))
             side = np.abs(np.abs(a) - 1.57) * 0.6
         else:
             h, side = ridges(a, s, 77, 1) * 0.5, np.where(q[..., 2] > 0, np.abs(q[..., 0]), 9)
@@ -671,7 +671,7 @@ def boy():
     shape = people.tights(p)
     lower = cloth.skirt(p, bolt, [shape, trousers], waist + 0.1, hip - 1.0 * k, 0.28, tail_paint, kind='linen', folds=(9, 0.1), rows=9, cols=57, lift=0.07)
 
-    rolled(p, bolt, [smock], 0.26, 0x536a92, width=0.42 * k, fat=0.05)
+    rolled(p, bolt, [smock], 0.26, 0x5b6e88, width=0.42 * k, fat=0.05)
     rope_belt(p, bolt, [smock, lower], waist + 0.05, 0xcbb487)
     kerchief(p, bolt, [smock], 0xc28b35, full=0.13, seed=9, dots=None)
     floats(p, bolt, [smock], 0x8a4b2c)
@@ -929,7 +929,7 @@ def collar(p, bolt, over, paint_, tall=0.42, fat=0.07):
     down = np.stack([np.sin(a) * (r[::-1][:4] + fat * np.array([1.2, 1.9, 2.1, 2.0])[:, None]), y[::-1][:4], np.cos(a) * (r[::-1][:4] + fat * np.array([1.2, 1.9, 2.1, 2.0])[:, None]) + z], 2)
     grid = np.concatenate([up, down])
     grid[:, -1] = grid[:, 0]
-    cloth.panel(p, bolt, 'collar', 'knit', grid, paint_, near=over, wrap=True, thick=0.03)
+    cloth.panel(p, bolt, 'collar', 'knit', grid, paint_, near=over, wrap=True, thick=0.03, judge=5)
 
 
 def strap_over(p, bolt, over, points, name, kind, paint_, half=0.13, lift=0.05, fine=1.2, cols=3):
@@ -1106,9 +1106,9 @@ def rope_belt(p, bolt, over, at, colour):
 
 
 def floats(p, bolt, over, colour):
-    """Cork floats on a line, slung across the chest."""
+    """Cork floats on a line, slung across the chest from belt to belt."""
     hip_ = joint(p, 'spine04')[1]
-    line = over_shoulder(p, over, (-0.8 * p.build, hip_ + 0.45), (-0.78 * p.build, hip_ + 0.5), 0.55 * p.build, 12)
+    line = over_shoulder(p, over, (-0.8 * p.build, hip_ + 0.06), (-0.7 * p.build, hip_ + 0.06), 0.55 * p.build, 12)
     for _ in range(2):
         line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
     mid = np.array([0, 0, joint(p, 'spine02')[2]])
@@ -1117,12 +1117,9 @@ def floats(p, bolt, over, colour):
     up = smooth(line[:, 1], joint(p, 'neck01')[1] - 1.0 * p.k, joint(p, 'neck01')[1] - 0.5 * p.k)[:, None]
     out = unit(out * (1 - up) + np.array([0, 1.0, 0]) * up)
     cord = line + out * 0.05
-    a, b = cord[-1], cord[0]
-    t = np.linspace(0, np.pi, 7)[1:-1]
-    under = (a + b) / 2 + np.outer(np.cos(t), (a - b) / 2) + np.outer(np.sin(t), [-0.3 * p.build, -0.05, 0])
-    rope(p, bolt, np.concatenate([cord, under, cord[:1]]), 0.035, 0xd8cba8, over, 5)
+    rope(p, bolt, cord, 0.035, 0xd8cba8, over, 5)
     way = unit(np.gradient(line, axis=0))
-    for i, j in enumerate((1, 3, 5, 7, 9)):
+    for i, j in enumerate((2, 4, 6, 8, 10)):
         d = way[j]
         c = line[j] + out[j] * 0.14
         prof = [(0.05, -0.16), (0.11, -0.13), (0.125, 0), (0.11, 0.13), (0.05, 0.16)]

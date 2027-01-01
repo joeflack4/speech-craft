@@ -359,7 +359,7 @@ def settle(p):
 
 # ---- cloth made from rows of points: skirts, belts, bands, aprons
 
-def panel(p, bolt, name, kind, grid, paint_, weights=None, near=None, wrap=False, thick=0.045, fine=1.0, outward=None):
+def panel(p, bolt, name, kind, grid, paint_, weights=None, near=None, wrap=False, thick=0.045, fine=1.0, outward=None, judge=0):
     """A piece of cloth from a grid (rows, columns, 3). `paint_(u, v, x, y, q)`: shares of its width and height, and decimetres."""
     rows, cols = grid.shape[:2]
     if weights is None:
@@ -388,7 +388,7 @@ def panel(p, bolt, name, kind, grid, paint_, weights=None, near=None, wrap=False
     mid = outward if outward is not None else np.array([0, 0, joint(p, 'spine03')[2]])
     d = pts - mid
     d[:, 1] = 0
-    if (normals(pts, tri) * d).sum() < 0:
+    if (normals(pts, tri) * d)[judge * cols:].sum() < 0:  # `judge`: the row from which on its outside is out
         faces = [f[::-1] for f in faces]
     part = Part(name, pts, faces, np.stack([U, V], -1).reshape(-1, 2), weights.reshape(rows * cols, -1), bolt.look(kind))
     if wrap:
