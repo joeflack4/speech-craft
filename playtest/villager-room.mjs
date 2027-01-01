@@ -2,12 +2,14 @@
 // walked up to and clicked, and pictures are taken. Not among the scenarios of `npm run playtest`: a developer's room.
 //   npm run build && node playtest/villager-room.mjs [village cats people]
 //   VILLAGER_TTS_URL=http://127.0.0.1:<port>   with a speech service already running, its voices are fetched too
+//   VILLAGE_STYLE=paper                        the style the village is looked at in
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sleep, startGame } from './lib/game.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tts = process.env.VILLAGER_TTS_URL;
+const drawn = process.env.VILLAGE_STYLE;
 const sets = process.argv.slice(2).length ? process.argv.slice(2) : ['village', 'cats', 'people'];
 const game = await startGame({
   name: 'villager-room',
@@ -74,6 +76,14 @@ const cost = async (what) => {
   await game.expect(`${what}: ${draws} draw calls, ${triangles} triangles`, draws <= 90 && triangles <= 200_000);
 };
 
+/** A place from four sides. */
+async function around(start, what, [x, z], far, up) {
+  for (const [side, dx, dz] of [['south', 0, 1], ['east', 1, 0], ['north', 0, -1], ['west', -1, 0]]) {
+    await look(start, [x + dx * far, z + dz * far], [x, up, z]);
+    await game.picture(`village ${what} from the ${side}`);
+  }
+}
+
 async function village(start) {
   await sleep(2000);
   await game.picture('village from where you appear');
@@ -116,6 +126,13 @@ async function village(start) {
   await game.need('village: the others come to dance', () => [...window.speechcraft.game.entities.values()].filter((e) => e.state.pose === 'dance').length === 3, undefined, 30000);
   await game.picture('village dancing');
   await cost('village, everybody at the fire');
+  await around(start, 'the dance', [-1, -13], 4.5, 1);
+  await ask({ until: { who: 'cat-man', pose: 'nap' } });
+  await sleep(1500);
+  await around(start, 'the nap', [-7, -4], 3, 0.8);
+  await ask({ until: { who: 'cat-boy', pose: 'fish' } });
+  await sleep(1500);
+  await around(start, 'the jetty', [7.5, -16.5], 3.5, 0.6);
   for (const time of ['evening', 'night']) {
     await panel();
     await pick('Time of day', time);
@@ -126,17 +143,20 @@ async function village(start) {
   }
   await panel();
   await pick('Time of day', 'noon');
-  await pick('Style', 'paint');
+  await pick('Style', drawn === 'paint' ? 'semi' : 'paint');
   await game.picture('village panel');
   await close();
-  await game.need('village: the style changes for all four', () => [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'cat-folk' && e.state.style === 'paint').length === 4);
+  await game.need('village: the style changes for all four', (style) => [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'cat-folk' && e.state.style === style).length === 4, drawn === 'paint' ? 'semi' : 'paint');
   await look(start, [0, 0], [-1, 1, -13]);
 }
 
 let failed = false;
 try {
   // At Low detail, as a weak computer or a headset would be: the costs are measured so.
-  await game.page.evaluate(() => localStorage.setItem('speech-craft-settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('speech-craft-settings') ?? '{}'), detail: 'low' })));
+  await game.page.evaluate((style) => {
+    localStorage.setItem('speech-craft-settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('speech-craft-settings') ?? '{}'), detail: 'low' }));
+    if (style) localStorage.setItem('speech-craft-villager-room', JSON.stringify({ style }));
+  }, drawn ?? null);
   await game.page.reload();
   await game.page.waitForFunction(() => window.speechcraft?.player && window.speechcraft.stats().chunks > 0 && window.speechcraft.stats().pending === 0, null, { timeout: 60000 });
   await game.waitFor(() => window.speechcraft.player.onGround);

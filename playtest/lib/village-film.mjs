@@ -13,7 +13,7 @@ const SHOTS = {
   jetty: { until: ['cat-boy', 'fish'], from: [4.5, 2.4, -12.5], watch: 'cat-boy', tall: 3.6, seconds: 7, says: 'Tuck fishes off the jetty, with Pella beside him' },
   carry: { until: ['cat-woman', 'carry'], from: [-2.5, 2.6, -6], watch: 'cat-woman', tall: 4, seconds: 8, says: 'Sorrel carries a basket from the store to the fire' },
   sweep: { until: ['cat-woman', 'sweep'], from: [-2.5, 2.1, -7], watch: 'cat-woman', tall: 3.2, seconds: 5, says: 'then sweeps the path' },
-  hunt: { until: ['cat-boy', 'stalk'], from: [6.5, 2.2, 0], watch: 'cat-boy', tall: 3.6, seconds: 10, says: 'Tuck is after a butterfly again' },
+  hunt: { until: ['cat-boy', 'stalk'], from: [1.2, 2.3, 0.6], watch: 'cat-boy', tall: 3.6, seconds: 10, says: 'Tuck is after a butterfly again' },
   dry: { until: ['cat-man', 'stand'], from: [2.5, 2.2, -11], watch: 'cat-man', tall: 3.2, seconds: 5, says: 'Corin mends at the drying rack' },
   nap: { until: ['cat-man', 'nap'], from: [-3.6, 2.2, -1.6], watch: 'cat-man', tall: 3, seconds: 5, says: 'and naps on the sunny rock' },
   flute: { until: ['cat-woman', 'flute'], from: [3.5, 3, -7], to: [-1, 0.7, -13], tall: 5.5, seconds: 16, says: 'Every few minutes: the flute at the fire, and everybody dances', music: true },

@@ -28,6 +28,9 @@ export interface Step {
 }
 
 const SLOTS = { store: STORE_SLOTS, fire: FIRE_SLOTS };
+/** How long one stretch and one yawn take to be shown, in seconds: a step of either lasts that long. */
+const STRETCH = 5.4;
+const YAWN = 4.6;
 const STAND: Record<'store' | 'fire', XZ> = { store: [-6, -15], fire: [2, -9] };
 
 const seat = (i: number, seconds: number, doing: string): Step => ({ at: SEATS[i]!, pose: 'sit', for: seconds, face: FIRE, up: 0, doing });
@@ -39,11 +42,11 @@ export const ROUTINES: Record<CatId, readonly Step[]> = {
     { at: [8, -16], pose: 'ground', for: 24, face: [13, -16], doing: 'sitting on the end of the jetty, watching the water' },
     { at: [9, -4], pose: 'reach', for: 1.2, face: [11, -5], doing: 'picking something interesting up from under the big tree' },
     { at: [9, -4], pose: 'stand', for: 6, face: [0, 0], doing: 'turning a find over in her hands' },
-    { at: [-7, -3], pose: 'stretch', for: 6, up: 0.5, face: [0, 0], doing: 'standing on the sunny rock to see further' },
+    { at: [-7, -3], pose: 'stretch', for: STRETCH, up: 0.5, face: [0, 0], doing: 'standing on the sunny rock to see further' },
     { at: [1, -5], pose: 'dance', for: 8, face: [0, 0], doing: 'dancing among the flowers for no reason at all' },
     { at: [-5, -21], pose: 'stand', for: 8, face: [-9, -23], doing: 'looking for things round the red-roofed house' },
     seat(1, 22, 'sitting by the lantern fire telling what she found'),
-    { at: [-2, -20], pose: 'yawn', for: 4, face: [0, -12], doing: 'having a big yawn near the house on stilts' },
+    { at: [-2, -20], pose: 'yawn', for: YAWN, face: [0, -12], doing: 'having a big yawn near the house on stilts' },
   ],
   'cat-woman': [
     take('store', 'lifting a basket at the store'),
@@ -54,26 +57,26 @@ export const ROUTINES: Record<CatId, readonly Step[]> = {
     put('fire', 'taking another basket to the fire'),
     seat(0, 25, 'sitting by the lantern fire resting her feet'),
     { at: [4, -13], pose: 'stand', for: 8, face: [12, -18], up: 0, doing: 'looking over the pond to see how high the water is' },
-    { at: [2, -20], pose: 'stretch', for: 5, face: [0, -12], doing: 'having a long stretch' },
+    { at: [2, -20], pose: 'stretch', for: STRETCH, face: [0, -12], doing: 'having a long stretch' },
   ],
   'cat-boy': [
     { at: [8, -17], pose: 'fish', for: 40, holds: 'fish', face: [13, -17], doing: 'fishing off the end of the jetty' },
     { at: MEADOW, hunt: true, pose: 'stalk', for: 14, doing: 'creeping up on a butterfly' },
-    { at: MEADOW, pose: 'stretch', for: 5, face: [0, 0], doing: 'stretching, as if he had never been after any butterfly' },
+    { at: MEADOW, pose: 'stretch', for: STRETCH, face: [0, 0], doing: 'stretching, as if he had never been after any butterfly' },
     { at: [6, -8], pose: 'stand', for: 6, face: [5, -7], doing: 'checking the drying rack for nets' },
     seat(2, 18, 'sitting by the lantern fire'),
     { at: [-6, -18], pose: 'ground', for: 12, face: [0, -13], doing: 'sitting on the ground by the store' },
     { at: MEADOW, hunt: true, pose: 'stalk', for: 14, doing: 'after that butterfly again' },
-    { at: MEADOW, pose: 'yawn', for: 4, face: [0, 0], doing: 'yawning, quite unbothered' },
+    { at: MEADOW, pose: 'yawn', for: YAWN, face: [0, 0], doing: 'yawning, quite unbothered' },
   ],
   'cat-man': [
     { at: [5, -8], pose: 'reach', for: 1.2, face: [5, -7], doing: 'hanging things on the drying rack' },
     { at: [5, -8], pose: 'stand', for: 12, face: [5, -7], doing: 'mending at the drying rack' },
     take('fire', 'picking up a basket by the fire'),
     put('store', 'carrying a basket back to the store'),
-    { at: ROCK, pose: 'yawn', for: 4, up: 0.5, face: [0, 0], doing: 'yawning on the sunny rock' },
+    { at: ROCK, pose: 'yawn', for: YAWN, up: 0.5, face: [0, 0], doing: 'yawning on the sunny rock' },
     { at: ROCK, pose: 'nap', for: 35, up: 0.5, face: [0, 0], doing: 'napping on the sunny rock' },
-    { at: ROCK, pose: 'stretch', for: 5, up: 0.5, face: [0, 0], doing: 'waking up with a stretch' },
+    { at: ROCK, pose: 'stretch', for: STRETCH, up: 0.5, face: [0, 0], doing: 'waking up with a stretch' },
     take('fire', 'picking up another basket'),
     put('store', 'putting a basket away'),
     seat(3, 20, 'sitting by the lantern fire'),
@@ -268,7 +271,7 @@ function attendVisitor(a: Actor, v: Village, game: Game, dt: number): void {
   a.goal = undefined;
   a.path = [];
   const was = a.entity.state.pose as CatPose;
-  if (was === 'nap') a.waking = 1.6;
+  if (was === 'nap') a.waking = YAWN;
   if (a.waking > 0) {
     a.waking -= dt;
     pose(a, 'yawn');

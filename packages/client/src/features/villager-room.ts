@@ -640,7 +640,7 @@ function villager(entity: EntityView) {
         bubble = drop(object, bubble);
         if (said) {
           // In the sign's place, with the name at its head, so that it is in view from close by.
-          bubble = card([member.as[saved.accent].name, ...wrap(said.text)], false);
+          bubble = card([member.as[saved.accent].name, ...wrap(said.text, said.text.length > 150 ? 42 : 30)], false);
           object.add(bubble);
         }
       }

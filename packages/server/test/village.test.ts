@@ -179,7 +179,8 @@ describe('the cat village', () => {
     speak('cat-man');
     run(0.5);
     expect(poseOf(village, 'cat-man')).toBe('yawn');
-    run(2);
+    // One whole yawn before anything else.
+    run(5);
     expect(poseOf(village, 'cat-man')).toBe('stand');
     until('cat-girl', 'sit');
     speak('cat-girl');
