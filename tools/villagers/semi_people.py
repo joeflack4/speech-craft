@@ -692,8 +692,8 @@ def girl():
     what she found."""
     p = SemiPerson('cat-girl', dict(
         gender='female', years=9, races={'caucasian': 0.4, 'asian': 0.35, 'african': 0.25}, height=0.5, weight=0.28, muscle=0.35, tall=1.3, arms=(15, 4, 20), astride=1.0,
-        mood={'mouth-corner-puller': 0.4}, details={**SLIGHT, **SOFT, 'head/head-round': 0.4, 'nose/nose-scale-horiz-decr': 0.3, 'mouth/mouth-scale-horiz-decr': 0.2, 'eyes/*eye-height2-incr': 0.5, 'eyes/*eye-height3-incr': 0.4},
-        face=dict(open=(0.115, 0.1), ball=(1.74, 2.3, 1.0), jaw=0.1, cheeks=0.08, head=1.17), faces={'jaw': 1.3, 'round': 0.8}))
+        mood={'mouth-corner-puller': 0.8}, details={**SLIGHT, **SOFT, 'head/head-round': 0.4, 'nose/nose-scale-horiz-decr': 0.3, 'mouth/mouth-scale-horiz-decr': 0.2, 'eyes/*eye-height2-incr': 0.5, 'eyes/*eye-height3-incr': 0.4},
+        face=dict(open=(0.115, 0.1), ball=(1.74, 2.3, 1.0), jaw=0.1, cheeks=0.08, head=1.17, sheet=(0.95, 1.1, 0.84, 0.72)), faces={'jaw': 1.3, 'round': 0.8}))
     d = Dressed(p)
     c = d.cloth
     boots = shoes(p, 0x6a4128, 'shoes01')
@@ -824,7 +824,7 @@ def boy():
     p = SemiPerson('cat-boy', dict(
         gender='male', years=9, races={'caucasian': 0.75, 'asian': 0.25}, height=0.5, weight=0.28, muscle=0.35, tall=1.33, arms=(15, 4, 20), astride=2.0,
         mood={'mouth-corner-puller': 0.45}, details={**SLIGHT, **SOFT, 'head/head-round': 0.35, 'nose/nose-scale-horiz-decr': 0.2, 'mouth/mouth-scale-horiz-decr': 0.1, 'eyes/*eye-height2-incr': 0.5, 'eyes/*eye-height3-incr': 0.4},
-        face=dict(open=(0.11, 0.092), ball=(1.72, 2.2, 1.0), jaw=0.12, cheeks=0.06, head=1.17), faces={'jaw': 1.3, 'round': 0.8}))
+        face=dict(open=(0.11, 0.092), ball=(1.72, 2.2, 1.0), jaw=0.12, cheeks=0.06, head=1.17, sheet=(0.9, 1.2, 0.8, 0.9)), faces={'jaw': 1.3, 'round': 0.8}))
     d = Dressed(p)
     c = d.cloth
     q = c.points
@@ -1055,9 +1055,9 @@ def rope(p, over, side, high, low, thick, lift, far):
 PEOPLE = {'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man}
 
 
-LEAST = {'under': 0.35, 'tail': 0.72, 'fur': 0.7, 'tufts': 0.75, 'inner': 0.85, 'hair': 0.55, 'lashes': 0.9, 'eyes': 0.85, 'skin': 0.68, 'teeth': 0.6, 'tongue': 0.4}
+LEAST = {'under': 0.35, 'tail': 0.72, 'fur': 0.7, 'tufts': 0.75, 'inner': 0.85, 'hair': 0.55, 'lashes': 0.9, 'eyes': 0.85, 'skin': 0.68, 'teeth': 0.95, 'tongue': 0.95}
 # Triangles that are enough for each part, by its name.
-ENOUGH = {'skin': 8000, 'teeth': 700, 'tongue': 200, 'shoes': 1300, 'dress': 2200, 'sleeves': 2200, 'cuffs': 400, 'tights': 700, 'skirt': 3000, 'under': 700, 'trousers': 2600, 'shafts': 1100, 'shirt': 1500, 'vest': 2200, 'coat': 2200, 'collar': 800, 'sash': 700}
+ENOUGH = {'skin': 8000, 'teeth': 700, 'tongue': 120, 'shoes': 1300, 'dress': 2200, 'sleeves': 2200, 'cuffs': 400, 'tights': 700, 'skirt': 3000, 'under': 700, 'trousers': 2600, 'shafts': 1100, 'shirt': 1500, 'vest': 2200, 'coat': 2200, 'collar': 800, 'sash': 700}
 
 
 def build(name):

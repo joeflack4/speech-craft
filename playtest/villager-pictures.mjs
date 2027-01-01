@@ -6,7 +6,8 @@
 //                                                --files <folder> takes the .glb files from elsewhere
 //   npm run villager-pictures -- cats semi       the cat people in one style, all or those named: cats-semi/sheet.png
 //                                                --light takes the light version of them, --poses shows each of them in
-//                                                every pose instead, from two sides: cats-semi/poses-<who>.png
+//                                                every pose instead, from two sides: cats-semi/poses-<who>.png,
+//                                                --mouths their faces while they talk: cats-semi/mouths.png
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -22,6 +23,7 @@ const files = option('--files', 2) ?? path.join(root, 'packages', 'client', 'vil
 const cost = option('--cost', 1);
 const light = option('--light', 1);
 const poses = option('--poses', 1);
+const mouths = option('--mouths', 1);
 
 /** On the edge of a block, with both hands held out in front. */
 const legs = { thighL: [1.5, 0, 0.1], thighR: [1.4, 0, -0.1], shinL: [-1.5, 0, 0], shinR: [-1.3, 0, 0], footL: [0, 0, 0], footR: [0, 0, 0] };
@@ -96,6 +98,13 @@ async function realOnes(page) {
     const tall = child ? 1.5 : 2;
     const whole = { ids: [id], w: 420, h: 800, at: [0, tall * 0.46, 0], tall };
     const head = { ids: [id], head: true, w: 620, h: 800, at: [0, cats ? 0.09 : 0.07, 0], tall: (child ? 0.34 : 0.38) * (cats ? 1.15 : 1) };
+    if (mouths) {
+      const near = { ...head, h: 620, tall: head.tall * 0.68, at: [0, 0.055, 0] };
+      const row = [];
+      for (const [i, [round, face]] of [[0, { jaw: 0 }], [0, { jaw: 0.1 }], [0, { jaw: 0.3 }], [0, { jaw: 0.62 }], [0.4, { jaw: 0.45 }], [-0.4, { jaw: 0, round: 0.9 }], [0, { blink: 1 }]].entries()) row.push(await shoot(`mouth-${id}-${i}`, { ...near, round, face: { blink: 0, jaw: 0, wide: 0, round: 0, smile: 0.2, brows: 0, ...face } }));
+      rows.push(row);
+      continue;
+    }
     rows.push([
       await shoot(`${id}-1-whole`, { ...whole, round: 0 }),
       await shoot(`${id}-2-quarter`, { ...whole, round: 0.75 }),
@@ -108,14 +117,16 @@ async function realOnes(page) {
       ...(cats ? [await shoot(`${id}-9-sit`, { ...whole, round: 0.8, above: 0.2, drop: child ? 0.24 : 0.38, pose: SIT }), await shoot(`${id}-10-ground`, { ...whole, round: 0.9, above: 0.2, drop: child ? 0.52 : 0.78, pose: GROUND })] : []),
     ]);
   }
-  if (!wanted.length) {
+  if (!wanted.length && !mouths) {
     const group = { ids: all, w: 1640, h: 760, at: [0, 0.93, 0], tall: 2.35 };
     rows.push([await shoot('all', { ...group, round: 0.12 }), await shoot('all-evening', { ...group, round: -0.2, time: 0.7 })]);
   }
   if (cost) console.log(JSON.stringify(await page.evaluate(() => window.cost()), null, 1));
   const image = (f) => `<img src="data:image/png;base64,${fs.readFileSync(f, 'base64')}">`;
   await page.setViewportSize({ width: 800, height: 600 });
-  await page.setContent(`<style>body{margin:0;background:#333;width:max-content}div{display:flex}img{height:640px;display:block}</style>${rows.map((r) => `<div>${r.map(image).join('')}</div>`).join('')}`);
-  await page.screenshot({ path: path.join(folder, 'sheet.png'), fullPage: true });
-  console.log(path.join(folder, 'sheet.png'));
+  await page.setContent(`<style>body{margin:0;background:#333;width:max-content}div{display:flex}img{height:${mouths ? 300 : 640}px;display:block}</style>${rows.map((r) => `<div>${r.map(image).join('')}</div>`).join('')}`);
+  const sheet = path.join(folder, mouths ? 'mouths.png' : 'sheet.png');
+  await page.screenshot({ path: sheet, fullPage: true });
+  if (mouths) for (const f of rows.flat()) fs.rmSync(f);
+  console.log(sheet);
 }
