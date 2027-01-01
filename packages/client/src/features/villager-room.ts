@@ -16,6 +16,7 @@ import { CellLight } from '../light';
 import { play, registerSound } from '../sounds';
 import { makeVillager, type VillagerModel } from '../villager-models';
 import './villager-room.css';
+import tune from './villager-tune.json';
 
 interface Info {
   lines: Record<RoomId, Record<CastAccent, string[]>>;
@@ -460,16 +461,8 @@ registerClientFeature({
 
 // ---------- the flute, the baskets and the butterfly ----------
 
-/** A short tune of our own for the flute: when each note begins and how long it is, in seconds, and its pitch. */
-const TUNE: readonly (readonly [number, number, number])[] = [
-  [0, 0.5, 587], [0.55, 0.3, 659], [0.9, 0.9, 880], [1.85, 0.4, 740], [2.3, 0.4, 659], [2.75, 1.1, 587],
-  [4.1, 0.3, 440], [4.45, 0.3, 587], [4.8, 0.6, 740], [5.45, 0.6, 988], [6.1, 0.35, 880], [6.5, 1.2, 740],
-  [7.9, 0.35, 659], [8.3, 0.35, 740], [8.7, 0.45, 659], [9.2, 1.4, 587],
-];
-/** How long before it begins again. */
-const TUNE_LASTS = 11;
 registerSound('villager_flute', {
-  layers: TUNE.flatMap(([at, length, freq]) => [
+  layers: (tune.notes as [number, number, number][]).flatMap(([at, length, freq]) => [
     { wave: 'sine' as const, freq, length, at, gain: 0.22, attack: 0.07, flutter: [5.5, 0.18] as [number, number] },
     { wave: 'triangle' as const, freq: freq * 2, length: length * 0.8, at, gain: 0.025, attack: 0.07 },
   ]),
@@ -480,7 +473,7 @@ function music(game: ClientGame): void {
   const player = [...game.entities.values()].find((e) => e.kind === FOLK_KIND && e.state.pose === 'flute');
   if (!player) { nextTune = 0; return; }
   if (performance.now() < nextTune) return;
-  nextTune = performance.now() + TUNE_LASTS * 1000;
+  nextTune = performance.now() + tune.lasts * 1000;
   play('villager_flute', { at: head(player) });
 }
 
