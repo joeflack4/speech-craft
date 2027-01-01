@@ -14,7 +14,7 @@ import { Entities } from './entities';
 import './features';
 import { weatherDetail } from './features/weather';
 import { countFrame, showFps } from './fps-meter';
-import { openVillagerRoom } from './features/villager-room';
+import { openVillagerRoom, roomView } from './features/villager-room';
 import { bindFullscreen } from './fullscreen';
 import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
@@ -590,7 +590,8 @@ function bindMenu(): void {
 }
 
 function applyDistance(): void {
-  const distance = viewDistance(lowDetail(), settings.renderDistance, settings.distancePicked);
+  // The developer's villager room asks for a short view in its village; anywhere else the limit is none.
+  const distance = Math.min(roomView.limit, viewDistance(lowDetail(), settings.renderDistance, settings.distancePicked));
   sky.setDistance(distance);
   if (chunks) chunks.distance = distance;
 }
@@ -878,6 +879,7 @@ sessionStorage.removeItem(GOODBYE);
 bindMenu();
 // The developer's villager room goes straight in, with Pip out of the way and no music over the voices.
 let inVillagerRoom = false;
+roomView.changed = applyDistance;
 void openVillagerRoom().then((open) => {
   if (!open) return;
   inVillagerRoom = true;
