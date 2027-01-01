@@ -1,6 +1,6 @@
 /** Draws sheets of the game's own pictures in a page: every item, every creature, some people. Nothing moves in them. */
 import * as THREE from 'three';
-import { ARMOR_SLOTS, allItems, entityKinds, type EntityView } from '@speech-craft/shared';
+import { ARMOR_SLOTS, CAST_KIND, allItems, entityKinds, type EntityView } from '@speech-craft/shared';
 import '../../packages/client/src/features';
 import { STARTERS } from '../../packages/client/src/characters';
 import { entityModels } from '../../packages/client/src/hooks';
@@ -30,7 +30,8 @@ function items() {
 
 function creatures() {
   const size = 160;
-  const kinds = [...entityModels.keys()].filter((kind) => entityKinds().some((k) => k.kind === kind && k.hp > 0 && !k.item)).sort();
+  // The villager test room's people are in no game; `npm run villager-pictures` draws them.
+  const kinds = [...entityModels.keys()].filter((kind) => kind !== CAST_KIND && entityKinds().some((k) => k.kind === kind && k.hp > 0 && !k.item)).sort();
   const shots = kinds.flatMap((kind) => [{ kind, night: false, side: 0 }, { kind, night: true, side: 0.7 }]);
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
   renderer.setSize(size, size, false);
