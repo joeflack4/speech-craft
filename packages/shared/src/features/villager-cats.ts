@@ -13,6 +13,32 @@ export type CatId = 'cat-girl' | 'cat-woman' | 'cat-boy' | 'cat-man';
 export const CAT_STYLES = ['paper', 'ink', 'paint', 'semi', 'life'] as const;
 export type CatStyle = (typeof CAT_STYLES)[number];
 
+/**
+ * What a cat person can be doing: the contract between whoever draws them and whoever moves them about. A model that has
+ * no picture of a pose stands, or walks while `speed` says it is moving. Feet stay at the origin, facing -z, in all of them.
+ */
+export const CAT_POSES = {
+  stand: 'standing at ease',
+  walk: 'walking, at the speed given',
+  sit: 'sitting on a seat 0.5 high, which is under them at the origin',
+  ground: 'sitting on the ground',
+  stretch: 'a long stretch',
+  yawn: 'a yawn, with a hand to it',
+  dance: 'dancing on the spot',
+  reach: 'bending to pick something up or put it down, 1.2 s from start to end',
+  carry: 'walking or standing with what is held out in front',
+  nap: 'curled up asleep on the ground',
+  fish: 'sitting, holding a rod out in front',
+  flute: 'playing a flute',
+  stalk: 'crouched low and creeping, at the speed given',
+  pounce: 'a leap forward and down, 0.8 s from start to end',
+  sweep: 'sweeping the ground with a broom',
+} as const;
+export type CatPose = keyof typeof CAT_POSES;
+/** What can be in their hands. The model draws it. */
+export const CAT_HOLDS = ['basket', 'fish', 'flute', 'broom'] as const;
+export type CatHold = (typeof CAT_HOLDS)[number];
+
 export interface CatMember {
   id: CatId;
   age: CastAge;
