@@ -94,5 +94,70 @@
       "When I was young the village was three houses and a very cross goose.",
       "Mind how you go now. And do close the gate behind you."
     ]
+  },
+
+  "cat-girl": {
+    "american": [
+      "Hi, I'm Pella! I found a blue feather. Want to guess where? You'll never guess.",
+      "I can get from the well to the big oak without touching the ground once.",
+      "Somebody left a boot in the river. Only one! I've been thinking about it all day.",
+      "If you lost something, tell me. I find things. It's sort of my job.",
+      "The old willow has a hollow at the top. That's where I keep the good stuff."
+    ],
+    "british": [
+      "Hello, I'm Minna. I've seen fourteen kinds of bird this week. Would you like the list?",
+      "There's a kingfisher down by the bend. If you're very quiet, I'll show you.",
+      "Please walk round the reeds. A moorhen is nesting and she's rather particular.",
+      "I heard an owl last night. I wrote it down, but I still need to see it.",
+      "Do tell me if you spot a heron. I like to note the time."
+    ]
+  },
+  "cat-woman": {
+    "american": [
+      "Hey there, I'm Sorrel. I scout the trails, so ask me before you wander off.",
+      "River's a little high today. Use the stepping stones by the alders, not the ford.",
+      "I saw deer tracks up the north path. Fresh ones, maybe an hour old.",
+      "Take a breath. Nobody gets lost in a hurry if they stop and look around.",
+      "There's a good patch of berries past the ridge. I'll mark the way for you."
+    ],
+    "british": [
+      "Evening. I'm Isolde, and I lead the night watch. All's well so far.",
+      "If you're out after dark, carry a lamp and tell somebody where you're going.",
+      "I've two watchers on the bridge and one at the forest gate. Sleep easy.",
+      "Something rattled the sheds last night. A badger, as it turned out.",
+      "Sit by the fire a minute. You look as though you've walked all day."
+    ]
+  },
+  "cat-boy": {
+    "american": [
+      "I'm Tuck! I'm gonna be the best fisherman on this whole river!",
+      "I had one this big on the line! Then the line broke. It's true!",
+      "Don't splash! You'll scare my fish. Okay, I splashed first, but still.",
+      "I dug up a whole can of worms. Wanna hold one?",
+      "One day I'll have my own boat, and nobody gets to tell me where to row."
+    ],
+    "british": [
+      "Alright? I'm Jory. Best view in the village is off the mill roof.",
+      "I wasn't on the roof. I was just very near the top of it.",
+      "You can see the whole river from the chapel tiles. Don't tell anyone I said.",
+      "Race you to the ridge pole! You take the stairs, I'll take the drainpipe.",
+      "Somebody's hat is stuck on the chimney again. I might fetch it, for a biscuit."
+    ]
+  },
+  "cat-man": {
+    "american": [
+      "Howdy, I'm Corin. I make saddles and boats, and I mend whatever else breaks.",
+      "Good leather takes patience. Rush it and it'll crack on you come winter.",
+      "I've got a hull on the stocks out back. Come see her once the tar dries.",
+      "That strap of yours is fraying. Leave it with me and I'll stitch it tonight.",
+      "Ash for the ribs, cedar for the planks. That's how my father built them."
+    ],
+    "british": [
+      "Hello there! I'm Bram, the ferryman. Hop in whenever you fancy crossing.",
+      "Lovely day on the water. Barely a ripple from here to the far bank.",
+      "No charge today. Though I wouldn't say no to a slice of that pie.",
+      "I've rowed this crossing more times than I can count, and I still like it.",
+      "Sit in the middle, keep your hands in, and tell me what's new up the road."
+    ]
   }
 }
