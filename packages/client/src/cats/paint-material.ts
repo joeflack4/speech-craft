@@ -89,7 +89,7 @@ const PIGMENT = `
   float across = abs(dot(normalize(vNormal), normalize(vViewPosition)));
   float rim = smoothstep(0.52, 0.12, across + (cloudy.g - 0.5) * 0.3);
   float skinny = step(0.25, vPaint.z) * step(vPaint.z, 0.75);
-  float much = 1.0 + (cloudy.g - 0.5) * mix(0.95, 0.35, skinny) + tooth * mix(0.42 - 0.2 * step(0.75, vPaint.z), 0.2, skinny) + rim * mix(0.5, 0.3, skinny);
+  float much = 1.0 + (cloudy.g - 0.5) * mix(1.25, 0.4, skinny) + tooth * mix(0.42 - 0.2 * step(0.75, vPaint.z), 0.2, skinny) + rim * mix(0.22, 0.2, skinny);
   // Where there is little paint the paper shows.
   pigment = pow(max(pigment, vec3(0.004)), vec3(max(much, 0.35)));
   diffuseColor.rgb = pigment;`;
@@ -109,22 +109,27 @@ const LIGHT = `
   glaze *= mix(vec3(1.0), vec3(1.04, 0.91, 0.86), bleed * strong * (0.8 - 0.3 * skinny));
   // Hair catches the light in one pale band round the head.
   float hairy = step(0.95, vPaint.z);
-  float up = dot(here, normalize(viewMatrix[1].xyz)) + (abs(fract(vPage.x * 97.0) - 0.5) - 0.25) * 0.22 + (cloudy.b - 0.5) * 0.12;
-  float band = hairy * smoothstep(0.56, 0.59, up) * (1.0 - smoothstep(0.64, 0.68, up)) * (1.0 - dark);
+  float up = dot(here, normalize(viewMatrix[1].xyz)) + (cloudy.b - 0.5) * 0.2;
+  // Each stroke of it as long as its own brush had paint for.
+  vec3 stroke = texture2D(paper, vec2(vPage.x * 2.3, vPage.y * 0.1)).rgb;
+  float reach = max(0.0, stroke.g - 0.4) * 0.55;
+  float band = hairy * smoothstep(0.6 - reach, 0.63 - reach, up) * (1.0 - smoothstep(0.6 + reach * 0.5, 0.63 + reach * 0.5, up)) * step(0.02, reach) * (1.0 - dark);
   vec3 wash = reflectedLight.indirectDiffuse + pigment * RECIPROCAL_PI * sunAll * 0.95;
   vec3 pale = (reflectedLight.indirectDiffuse / max(pigment, 0.01) + RECIPROCAL_PI * sunAll) * vec3(1.0, 0.96, 0.9);
   wash = mix(wash, pale * mix(pigment, vec3(1.0), 0.35), band * 0.75);
-  // The side towards the sun is painted thinnest.
-  wash = mix(wash, pale, smoothstep(0.55, 0.95, facing) * 0.1);
+  // The side towards the sun is painted thinnest, and not quite up to the line; on the other side the paint gathers there.
+  float edge = smoothstep(0.5, 0.25, across);
+  wash = mix(wash, pale, smoothstep(0.55, 0.95, facing) * 0.1 + edge * (1.0 - dark) * 0.28);
+  glaze *= 1.0 - 0.18 * edge * dark;
   reflectedLight.indirectDiffuse = wash * glaze * 1.1;
   reflectedLight.directDiffuse = vec3(0.0);`;
 
 const LINE = `
   vec4 colour = texture2D(page, vPage, 3.0);
   vec3 pigment = pow(colour.rgb, vec3(1.35)) * 0.3 + vec3(0.03, 0.012, 0.02);
-  float tooth = texture2D(paper, vOnPaper.xy * 3.1).r;
-  // The pencil skips where the paper is low.
-  if (tooth < 0.36 * vOnPaper.z) discard;
+  // The pencil is fainter where the paper is low.
+  float tooth = texture2D(paper, vOnPaper.xy * 2.0).r;
+  pigment = mix(pigment, colour.rgb, smoothstep(0.6, 0.25, tooth) * 0.55 * vOnPaper.z);
   diffuseColor.rgb = pigment;`;
 
 type Compile = THREE.Material['onBeforeCompile'];
@@ -160,7 +165,7 @@ export class Paint extends THREE.MeshLambertMaterial {
       .replace('#include <project_vertex>', `#include <project_vertex>
         ${this.line ? `
         // As thick on the screen from near as from a few steps away, then thinner, so that nobody far off is all line.
-        float wide = min(0.0034 * -mvPosition.z / projectionMatrix[1][1], 0.0062) * paint.y * (1.0 + 0.45 * sin(position.x * 41.0 + position.y * 57.0 + position.z * 33.0));
+        float wide = min(0.0034 * -mvPosition.z / projectionMatrix[1][1], 0.0062) * paint.y * (1.0 + 0.55 * sin(position.x * 41.0 + position.y * 57.0 + position.z * 33.0) * sin(position.y * 23.0 + 2.0));
         // (Three turns the normals of a shape that is seen from behind.)
         mvPosition.xyz -= normalize(transformedNormal) * wide;
         // Not quite where the paint is, as when a page is drawn and coloured by hand.

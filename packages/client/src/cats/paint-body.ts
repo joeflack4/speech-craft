@@ -142,7 +142,7 @@ export class Figure {
     const { cheek = 1, jaw = 1 } = this.b;
     const k = (n: number) => lerp(cheek, 1, smooth(0.4, 0.7, n));
     const w = run([0, 0], [0.012, 0.046 * jaw], [0.04, 0.1 * jaw], [0.1, 0.178 * jaw], [0.17, 0.245], [0.25, 0.292], [0.36, 0.322], [0.5, 0.332], [0.66, 0.342], [0.8, 0.31], [0.9, 0.235], [0.965, 0.14], [1, 0]);
-    const f = run([0, 0.285], [0.015, 0.312], [0.05, 0.326], [0.1, 0.33], [0.18, 0.338], [0.28, 0.344], [0.38, 0.342], [0.5, 0.358], [0.64, 0.366], [0.77, 0.345], [0.87, 0.28], [0.95, 0.175], [1, 0]);
+    const f = run([0, 0.292], [0.015, 0.322], [0.05, 0.335], [0.1, 0.333], [0.18, 0.338], [0.28, 0.344], [0.38, 0.342], [0.5, 0.358], [0.64, 0.366], [0.77, 0.345], [0.87, 0.28], [0.95, 0.175], [1, 0]);
     const r = run([0, -0.29], [0.02, -0.2], [0.07, -0.05], [0.15, 0.1], [0.28, 0.25], [0.42, 0.35], [0.6, 0.41], [0.75, 0.4], [0.87, 0.32], [0.95, 0.2], [1, 0]);
     const turn = (u: number) => { const n = u * 2 - 1; return PI * sign(n) * lerp(abs(n), abs(n) ** 1.9, 0.75); };
     const high = (v: number) => 0.5 + 0.5 * cos(PI * v);
@@ -269,8 +269,8 @@ export class Figure {
       soft: (_p, u, _v, n) => (sin(u * TAU) > 0 ? add(n, back, 0.6) : unit(add([0, 0.3, 0], back, -1))),
       shade: (_p, u, v) => (sin(u * TAU) < 0 ? -0.5 * (1 - v) : 0),
     });
-    for (const [x, tip, l, wd] of [[0.1, 0.1, 0.3, 0.07], [0.06, 0.03, 0.37, 0.065], [0.02, -0.05, 0.33, 0.07], [-0.03, -0.11, 0.26, 0.06], [0.13, 0.2, 0.2, 0.055]] as const) {
-      this.lock({ loose: true, at: [at(x * k, -0.03, 0.01), at(x * 0.9 * k, l * 0.45, -0.05), at(tip * k, l, -0.085)], w: wd, thick: 0.22, rect: o.tuft, bones: this.only(`ear${side}`), nv: 6, line: 0.28, kind: KIND.fur });
+    for (const [x, tip, l, wd] of [[0.13, 0.13, 0.25, 0.12], [0.07, 0.07, 0.29, 0.11], [0.0, -0.02, 0.24, 0.1]] as const) {
+      this.lock({ loose: true, at: [at(x * k, -0.03, 0.01), at(x * 1.05 * k, l * 0.5, -0.05), at(tip * k, l, -0.055)], w: wd, thick: 0.22, rect: o.tuft, bones: this.only(`ear${side}`), nv: 6, line: 0.28, kind: KIND.fur });
     }
   }
 
@@ -358,7 +358,7 @@ export class Figure {
         return [p[0], y, p[2]];
       },
       bones: this.hemBones,
-      soft: (p, u, _v, m) => { const a = (u - 0.5) * TAU; return add(unit([p[0], 0.05, p[2]]), [m[0], m[1] * 0.3, m[2]], 0.55 + 0.1 * sin(a)); },
+      soft: (p, _u, _v, m) => add(unit([p[0], 0.05, p[2]]), [m[0], m[1] * 0.3, m[2]], 0.95),
       shade: (_p, _u, v) => (v > 0.97 ? -2 : (o.shade ?? 0) - 0.9 * smooth(0.1, 0, v)),
     });
   }

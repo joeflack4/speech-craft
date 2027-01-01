@@ -148,8 +148,9 @@ export const ear = (fur: string, tip: string, inner: string): Paint => (b) => {
   ctx.fillStyle = inner;
   ctx.fillRect(w * 0.5, -9, w * 0.5 + 9, h + 18);
   b.cloud(w * 0.75, h * 0.2, h * 0.5, '#c65f62', 0.45).cloud(w * 0.75, h * 0.75, h * 0.3, '#fff0e2', 0.4);
-  // The rim of fur comes round to the front.
-  for (const x of [0.5, 1]) for (let i = 0; i < 24; i++) { const y = (i / 24) * h; const k = x === 1 ? -1 : 1; b.line([[w * x - k * 4, y], [w * x + k * w * 0.05, y + h * 0.02], [w * x + k * w * (0.05 + b.any() * 0.05), y + h * 0.06]], 5, fur, 0.9); }
+  // Long pale hairs fan out from the base, and the rim of fur comes round to the front.
+  for (let i = 0; i < 22; i++) { const k = (i / 21 - 0.5) * 2; b.line([[w * (0.75 + k * 0.17), -6], [w * (0.75 + k * 0.17) + k * 5, h * 0.2], [w * (0.75 + k * 0.13) + k * 9, h * (0.34 + b.any() * 0.28 * (1 - 0.5 * k * k))]], 6, i % 3 ? '#fff6ea' : '#f0c8b8', 0.85); }
+  for (const x of [0.5, 1]) { const k = x === 1 ? -1 : 1; b.blot(b.shape([[w * x - k * 9, -9], [w * x + k * w * 0.045, -9], ...Array.from({ length: 9 }, (_, i): P => [w * x + k * w * (i % 2 ? 0.03 : 0.055), h * ((i + 1) / 9)]), [w * x - k * 9, h + 9]]), fur, 0.95, 1); }
 };
 export const fur = (c: string, o: { bands?: string; tip?: string; from?: number; under?: string } = {}): Paint => (b) => {
   const { w, h } = b;

@@ -162,10 +162,10 @@ export class PaintCat implements VillagerModel {
     // Standing: the weight on one leg, and now and then on the other.
     const shift = m.weight * still * (pose ? 0 : 1);
     const lean = shift * (0.75 + 0.25 * sin(t * 0.21));
-    const tilt = lean * 0.07;
+    const tilt = lean * 0.085;
     const hips = bones.hips;
     const seat = pose?.hips === undefined ? leg : pose.hips + 0.075;
-    hips.position.set(lean * 0.022 + c * 0.01 * go, seat - abs(lean) * 0.004 + (abs(c) - 0.6) * wide * 0.06, 0);
+    hips.position.set(lean * 0.03 + c * 0.01 * go, seat - abs(lean) * 0.004 + (abs(c) - 0.6) * wide * 0.06, 0);
     this.turn('hips', 0, s * wide * 0.16 - lean * 0.06, (pose?.roll ?? 0) - tilt - c * 0.02 * go);
     for (const [side, k] of [['L', -1], ['R', 1]] as const) {
       const swing = s * k;
@@ -176,12 +176,12 @@ export class PaintCat implements VillagerModel {
       this.turn(`thigh${side}`, thigh, -k * loose * 0.25, tilt + k * 0.02 + k * loose * 0.05);
       this.turn(`shin${side}`, -knee, 0, 0);
       this.turn(`foot${side}`, -thigh * 0.75 + knee * 0.75, 0, -tilt * 0.6);
-      const [ahead, out, elbow] = m.arms[k < 0 ? 0 : 1];
+      const [ahead, out, elbow, across] = m.arms[k < 0 ? 0 : 1];
       // While they talk, one hand and then the other comes up to help.
       const help = say * smooth(0.15, 0.95, sin(t * 1.2 + k * 1.3)) * still;
       const beat = help * sin(t * 5.1) * 0.09;
       this.turn(`arm${side}`, lerp(ahead, 0.06, go) - swing * wide * 0.85 + help * 0.3 + gone(t * 0.5, k * 3) * 0.03 * lively * still, 0, k * (lerp(out, 0.17, go) + help * 0.1 - OUT + breath * 0.008) + tilt * 0.6);
-      this.turn(`fore${side}`, lerp(elbow, 0.3 + max(0, -swing) * 0.3, go) + help * 1.15 + beat, 0, -k * help * 0.15);
+      this.turn(`fore${side}`, lerp(elbow, 0.3 + max(0, -swing) * 0.3, go) + help * 1.15 + beat, 0, -k * (across * still + help * 0.15));
       this.turn(`hand${side}`, help * 0.25 + gone(t * 0.7, k * 9) * 0.05, help * k * -0.5, k * help * 0.25);
       this.turn(`grip${side}`, 0, 0, k * -0.02 * sin(t * 0.8) - k * help * 0.2);
     }
