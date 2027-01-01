@@ -1,6 +1,6 @@
 /** Draws the paper cat people in the game's own sky and light, among blocks. playtest/paper-pictures.mjs takes the pictures. */
 import * as THREE from 'three';
-import type { CatId } from '@speech-craft/shared';
+import type { CatHold, CatId, CatPose } from '@speech-craft/shared';
 import { makeCat } from '../../packages/client/src/cats';
 import type { PaperCat } from '../../packages/client/src/cats/paper';
 import { drawSheet } from '../../packages/client/src/cats/paper-sheet';
@@ -24,6 +24,8 @@ const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 200);
 export interface Shot {
   ids: CatId[]; w: number; h: number; /** Degrees round them that the camera stands, and how far away. */ round?: number; away?: number; fov?: number;
   at?: number; eye?: number; gap?: number; speed?: number; mouth?: number; seconds?: number; time?: number; shadows?: boolean; shown?: Record<string, string>; level?: [number, number]; turned?: number[]; still?: boolean;
+  /** What they do and hold, and for how long; `seconds` is how long they have done it. */
+  pose?: CatPose; holds?: CatHold;
 }
 const cast = new Map<CatId, PaperCat>();
 const light = new CellLight();
@@ -53,8 +55,10 @@ async function shoot(s: Shot): Promise<void> {
   renderer.render(scene, camera);
   for (const id of s.ids) {
     const m = cast.get(id)!;
-    for (let k = 0; k < (s.seconds ?? 1) * 12; k++) m.live(1 / 12 + 0.0001, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
-    if (s.shown) { Object.assign(m.shown, { eyes: 'open' }, s.shown); (m as unknown as { lay(): void }).lay(); } else if (!s.still) { m.shown.eyes = 'open'; (m as unknown as { lay(): void }).lay(); }
+    // Each picture of something they do starts from standing.
+    if (s.pose) for (let k = 0; k < 8; k++) m.live(1 / 12 + 0.0001, { speed: 0, mouth: 0 });
+    for (let k = 0; k < (s.seconds ?? 1) * 12; k++) m.live(1 / 12 + 0.0001, { speed: s.speed ?? 0, mouth: s.mouth ?? 0, pose: s.pose, holds: s.holds, ...(s.pose ? { since: k / 12 } : {}) });
+    if (s.shown) { Object.assign(m.shown, { eyes: 'open' }, s.shown); (m as unknown as { lay(): void }).lay(); } else if (!s.still && !s.pose) { m.shown.eyes = 'open'; (m as unknown as { lay(): void }).lay(); }
   }
   renderer.render(scene, camera);
 }

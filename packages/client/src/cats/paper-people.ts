@@ -7,9 +7,15 @@ import { Pen, Tube, dim, lerp, mix, oval, smooth, type P, type Row } from './pap
 import { EYES, MOUTHS, drawBrows, drawEar, drawEyes, drawFace, drawMouth, earFoot, type Face } from './paper-face';
 import { braided, bunches, knotted, tousled, drawBackHair, drawHair, shadowsOf, type Hair } from './paper-hair';
 import { border, braid, cloth, coil, edging, folds, hand, line, reeds, shoe, strap, tail, toggle, type Shoe, type Trim } from './paper-cloth';
+import { napBraid, napPiece, propPieces, type NapLook } from './paper-props';
 import { headSide, type Build, type Piece, type Pose, type View } from './paper-body';
 
-export interface Paper { build: Build; pieces(view: View): Piece[]; /** How lively, and how heavy on their feet. */ manner: { pace: number; lively: number }; /** How they stand when nothing else is going on. */ stance(pose: Pose): void }
+export interface Paper {
+  build: Build; pieces(view: View): Piece[];
+  /** How they look curled up. */
+  nap: NapLook;
+  /** How lively, and how heavy on their feet. */ manner: { pace: number; lively: number }; /** How they stand when nothing else is going on. */ stance(pose: Pose): void;
+}
 
 function headPieces(b: Build, f: Face, hair: Hair, view: View): Piece[] {
   const side = headSide(view);
@@ -74,6 +80,7 @@ function woman(): Paper {
   const legRows: Row[] = [[-82, 3.9, 4.2], [-70, 4.4, 5], [-56, 5.9, 6.2, -0.6], [-44, 5.2, 5.4], [-36, 5.9, 6], [-15, 7.6, 8], [4, 8.2, 9]];
   return {
     build: b, manner: { pace: 1, lively: 1 },
+    nap: { size: 1, top: dress, sleeve: dress, cuff: leather, skin: face.skin, sash: '#d3a951', collar: '#d8b25a', lower: dress, hem: [trim.ground, trim.edge, trim.mark], leg: leather, shoe: { upper: leather, sole: '#3a2620', trim: '#e2c68d' }, more: (p, side) => { if (side === 'front') napBraid(p, hair, '#3c8d8a'); } },
     stance(q) { q.hips.roll = 2; q.chest.roll = -3; q.head.roll = 2.5; Object.assign(q.arms[0], { out: 15, lift: 4, bend: 24 }); Object.assign(q.arms[1], { out: 24, lift: 0, bend: 60, inward: 46 }); q.legs[1].out = 1; q.legs[0].out = 5; },
     pieces(view) {
       const trunk = new Tube(trunkRows, view, 0.12);
@@ -192,6 +199,7 @@ function girl(): Paper {
   const legRows: Row[] = [[-57, 2.9, 3], [-48, 3.5, 3.8], [-40, 4.1, 4.4, -0.3], [-29, 3.9, 4.1], [-15, 5, 5.3], [3, 5.6, 6.2]];
   return {
     build: b, manner: { pace: 1.35, lively: 1.5 },
+    nap: { size: 0.78, top: dress, sleeve: dress, cuff: face.skin, skin: face.skin, sash: '#e5c77d', collar: linen, lower: dress, hem: [trim.ground, trim.edge, trim.mark], leg: teal, shoe: { upper: leather, sole: '#3f2922', trim: '#8fe0c4' } },
     stance(q) { q.hips.roll = -2; q.chest.roll = 3; q.head.roll = -4; Object.assign(q.arms[0], { out: 20, bend: 20, lift: -4 }); Object.assign(q.arms[1], { out: 16, lift: 12, bend: 118, inward: 44, hand: 'hold' }); q.legs[0].out = 1; q.legs[1].out = 6; },
     pieces(view) {
       const trunk = new Tube(trunkRows, view, 0.12);
@@ -259,7 +267,7 @@ function girl(): Paper {
 // ---------- Tuck and Jory: going to be a fisherman, and up on every roof ----------
 
 function boy(): Paper {
-  const b: Build = { head: 26.2, chin: 106.8, shoulder: [10.8, 98], waist: 79, hip: [5.4, 64.5], arm: [19, 17], leg: [29, 27.5], ankle: 8, hand: 0.78, foot: 0.86, tail: 56 };
+  const b: Build = { head: 26.2, chin: 106.8, shoulder: [10.8, 98], waist: 79, hip: [5.4, 64.5], arm: [19, 17], leg: [29, 27.5], ankle: 8, hand: 0.78, foot: 0.86, tail: 56, trousers: true };
   const hair = { base: '#b9bcc0', lit: '#e9ebe8', dark: '#7f8493', tip: '#5b6072' };
   const face: Face = { age: 'child', man: true, skin: '#f2c8a4', blush: '#dd7a5e', lip: '#b9584f', iris: ['#1d3a63', '#3f82c0', '#a6dcf2'], brow: '#5b6072', eye: [1.05, 1.16], at: 39, fur: '#a9adb4', furDark: '#565b6c', inner: '#e5a593' };
   const [smock, slate, linen, leather] = ['#b5452f', '#4b5468', '#efe3c8', '#6b4630'];
@@ -270,6 +278,7 @@ function boy(): Paper {
   const legRows: Row[] = [[-57, 3, 3.1], [-48, 3.6, 3.9], [-41, 4.2, 4.5, -0.3], [-29, 4.1, 4.3], [-15, 5.2, 5.5], [3, 5.8, 6.4]];
   return {
     build: b, manner: { pace: 1.3, lively: 1.6 },
+    nap: { size: 0.79, top: smock, sleeve: smock, cuff: face.skin, skin: face.skin, sash: '#dcc391', collar: '#3a7f8c', lower: slate, leg: linen, shoe: { upper: leather, sole: '#33231f', trim: linen } },
     stance(q) { q.hips.roll = 2.5; q.chest.roll = -3; q.head.roll = 3; Object.assign(q.arms[0], { out: 42, lift: -6, bend: 62, inward: 62, hand: 'hold' }); Object.assign(q.arms[1], { out: 14, bend: 20 }); q.legs[0].out = 7; q.legs[1].out = 4; },
     pieces(view) {
       const trunk = new Tube(trunkRows, view, 0.12);
@@ -344,7 +353,7 @@ function boy(): Paper {
 // ---------- Corin and Bram: saddles, boats and the ferry ----------
 
 function man(): Paper {
-  const b: Build = { head: 26.2, chin: 155.8, shoulder: [18, 144.4], waist: 112, hip: [8.4, 94], arm: [29.5, 26], leg: [44, 40.5], ankle: 9.5, hand: 1.16, foot: 1.1, tail: 84 };
+  const b: Build = { head: 26.2, chin: 155.8, shoulder: [18, 144.4], waist: 112, hip: [8.4, 94], arm: [29.5, 26], leg: [44, 40.5], ankle: 9.5, hand: 1.16, foot: 1.1, tail: 84, trousers: true };
   const hair = { base: '#2f3448', lit: '#6c7fa6', dark: '#1d1f2e' };
   const face: Face = { age: 'adult', man: true, skin: '#a8714c', blush: '#a04a34', lip: '#7d3f34', iris: ['#1f4028', '#4c9455', '#b6e08a'], brow: '#1d1f2e', eye: [0.96, 0.92], at: 43, lids: 0.85, beard: '#2b2c3c', fur: '#2f3448', furDark: '#151722', inner: '#a8685a' };
   const [coat, lining, linen, leather, trousers] = ['#34456f', '#d09a3e', '#efe6d2', '#74482c', '#7d6a52'];
@@ -355,6 +364,7 @@ function man(): Paper {
   const legRows: Row[] = [[-88, 3.9, 4.4], [-75, 4.3, 5], [-60, 5.6, 6.2, -0.6], [-47, 5.3, 5.7], [-36, 5.9, 6.3], [-15, 7.4, 8.2], [4, 8, 9.4]];
   return {
     build: b, manner: { pace: 0.86, lively: 0.8 },
+    nap: { size: 1.1, top: coat, sleeve: linen, cuff: leather, skin: face.skin, sash: leather, collar: '#d8b25a', lower: trousers, leg: leather, shoe: { upper: leather, sole: '#2f201c', trim: dim(leather, 0.45) } },
     stance(q) { q.hips.roll = -1.5; q.chest.roll = 2; q.head.roll = -1.5; Object.assign(q.arms[0], { out: 17, lift: 2, bend: 22 }); Object.assign(q.arms[1], { out: 32, lift: -4, bend: 58, inward: 52, hand: 'hold' }); q.legs[0].out = 6; q.legs[1].out = 4; },
     pieces(view) {
       const trunk = new Tube(trunkRows, view, 0.12);
@@ -386,7 +396,7 @@ function man(): Paper {
       out.push({ name: 'trunk', hold: { on: 'trunk' }, over: 20, draw(p) {
         cloth(p, trunk, { top: 167, bottom: 149 }, face.skin, { line: 0.34, shade: 1.8, dark: dim(face.skin, 0.75) });
         cloth(p, trunk, { top: (a) => 152.6 - 2.4 * Math.cos(a / 57), bottom: 104, more: 0.4 }, linen, { shade: 1.6 }, () => folds(p, trunk, linen, [[14, 112, 128, 8, 8], [-16, 112, 130, 8, -6]], 0.4));
-        cloth(p, trunk, { top: 108, bottom: 81, more: 0.6 }, trousers, { shade: 2 }, () => line(p, trunk, '0 106, 0 94, 0 82', 0.34, { from: 1, to: 1 }, 0.6));
+        cloth(p, trunk, { top: 108, bottom: (a) => 87 - 2 * Math.cos((a - view) / 57), more: 0.6 }, trousers, { shade: 2 }, () => line(p, trunk, '0 106, 0 94, 0 82', 0.34, { from: 1, to: 1 }, 0.6));
         line(p, trunk, '0 150, 1 142, 0 134', 0.34, { from: 1 }, 0.4);
         for (const h of [146, 141, 136.5]) line(p, trunk, `-5 ${h}, 0 ${h - 1}, 5 ${h}`, 0.5, { ink: leather, from: 1, to: 1 }, 0.5);
         cloth(p, trunk, { top: (a) => 151.6 - 2 * Math.cos(a / 57), bottom: 104, lo: (h) => open(h), hi: (h) => 360 - open(h), more: 1.3 }, coat, { shade: 2.2 }, () => {
@@ -436,5 +446,8 @@ function man(): Paper {
     },
   };
 }
+
+/** What is the same from every side: what they hold. And the sleeper, from in front and from behind. */
+export const loosePieces = (paper: Paper): { held: Piece[]; naps: { front: Piece; back: Piece } } => ({ held: propPieces(), naps: { front: napPiece(paper.nap, 'front'), back: napPiece(paper.nap, 'back') } });
 
 export const PAPERS: Record<CatId, () => Paper> = { 'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man };

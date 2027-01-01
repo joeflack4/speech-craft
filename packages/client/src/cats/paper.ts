@@ -4,11 +4,13 @@
  * as in a drawn film. Between two drawings the layers of the face slide over each other a little, as if it had depth.
  */
 import * as THREE from 'three';
-import { catMember, type CatId } from '@speech-craft/shared';
+import { catMember, type CatId, type CatPose } from '@speech-craft/shared';
 import { look as scenery } from '../look';
-import type { VillagerModel } from '../villager-models';
-import { VIEWS, flatten, follow, standing, type Pose, type View } from './paper-body';
+import type { VillagerModel, VillagerNow } from '../villager-models';
+import { VIEWS, between, flatten, layers, solve, standing, follow, type Flat, type Pose, type Solved, type View } from './paper-body';
+import { act, type Look, type Scene } from './paper-moves';
 import { RAD, clamp, lerp, smooth } from './paper-pen';
+import { NAP, lying } from './paper-props';
 import { giveSheet, takeSheet, type Sheet, type Spot } from './paper-sheet';
 import type { EyeSet, MouthSet } from './paper-face';
 
@@ -19,6 +21,13 @@ const BEAT = 12;
 const LIFT = 1;
 const turnOf = (deg: number): number => ((((deg + 180) % 360) + 360) % 360) - 180;
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** How many drawings a change from one pose to another takes. What is quick in itself starts at once. */
+const CHANGE: Partial<Record<CatPose, number>> = { pounce: 2, reach: 2, nap: 6, stalk: 5 };
+/** After so many drawings of lying down, the curled-up one. */
+const DOWN = 5;
+/** Those in which a hand is free to make a point. */
+const FREE: ReadonlySet<string> = new Set(['stand', 'sit', 'ground']);
 
 /** One drawing of each set is shown. */
 type Shown = Record<string, string>;
@@ -32,6 +41,16 @@ export class PaperCat implements VillagerModel {
   off = 0;
   pose: Pose = standing();
   shown: Shown = { eyes: 'open', mouth: 'rest', hand0: 'rest', hand1: 'rest' };
+  /** The pose as it lies flat now. */
+  flat!: Flat;
+  /** Curled up, which is a drawing of its own. */
+  asleep = false;
+  private solved?: Solved;
+  private before?: Solved;
+  private doing = '';
+  private changed = 1;
+  private changing = 1;
+  private own = 0;
   private readonly sheet: Sheet;
   private readonly manner: Sheet['paper']['manner'];
   /** Where the viewer is, in degrees round them: 0 in front, 90 at their left. */
@@ -72,7 +91,8 @@ export class PaperCat implements VillagerModel {
     this.mesh = new THREE.Mesh(g, [ink, depth]);
     this.mesh.castShadow = true;
     const high = build.chin + build.head;
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, high / 200, 0), high / 100);
+    // Arms, leaps and a fishing rod reach further than they are tall.
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, high / 200, 0), high / 100 + 1.4);
     this.mesh.onBeforeRender = (_r, _s, camera) => this.face(camera);
     // Its shadow is that of the drawing held square to the sun, so it is never a thin line.
     this.mesh.onBeforeShadow = (_r, _o, _c, light) => {
@@ -95,7 +115,7 @@ export class PaperCat implements VillagerModel {
 
   seenFrom(degrees: number): void { this.from = degrees; }
 
-  live(dt: number, now: { speed: number; mouth: number }): void {
+  live(dt: number, now: VillagerNow): void {
     this.since += dt;
     if (this.since < 1 / BEAT) return;
     // After a long pause they go on from here, rather than catch up.
@@ -103,25 +123,74 @@ export class PaperCat implements VillagerModel {
     this.step(now);
   }
 
-  private step({ speed, mouth }: { speed: number; mouth: number }): void {
+  private step(now: VillagerNow): void {
     const dt = 1 / BEAT;
     this.clock += dt;
+    const pose = now.pose === 'walk' ? undefined : now.pose;
+    const key = `${pose ?? 'stand'} ${now.holds ?? ''}`;
+    if (key !== this.doing) {
+      this.before = this.solved;
+      this.changing = CHANGE[pose ?? 'stand'] ?? 4;
+      this.changed = 0;
+      this.own = 0;
+      // Up from a nap through the same crouch that led to it.
+      if (this.asleep) this.before = solve(this.sheet.paper.build, this.crouched());
+      this.doing = key;
+    } else this.own += dt;
+    this.changed++;
+    this.asleep = pose === 'nap' && (this.changed > DOWN || (now.since ?? 0) > 1);
+    const { q, scene } = this.stand(now.speed, clamp(now.mouth), dt, pose ?? 'stand');
+    if (now.holds) scene.holds = now.holds;
+    scene.since = now.since ?? this.own;
+    const look = act(q, pose, scene);
+    const next = solve(this.sheet.paper.build, q);
+    const t = clamp(this.changed / this.changing);
+    this.solved = this.before && t < 1 ? between(this.before, next, smooth(0, 1, t)) : next;
+    this.pose = this.solved.pose;
     this.choose();
-    this.move(speed, clamp(mouth), dt);
+    this.expression(look, scene.say, scene.t);
+    this.flat = flatten(this.sheet.paper.build, this.solved, this.view, this.off);
+    if (this.asleep) this.lieDown();
     this.lay();
+  }
+
+  private crouched(): Pose {
+    const q = standing();
+    act(q, 'nap', { b: this.sheet.paper.build, id: this.id, t: 0, since: 0, speed: 0, phase: 0, wide: 0, say: 0, points: [0, 0], calm: true });
+    return q;
+  }
+
+  /** Head, tail and breath of the sleeper. */
+  private lieDown(): void {
+    const { paper } = this.sheet;
+    const { size } = paper.nap;
+    const { chin, turn, tail } = NAP[abs(this.view) > 100 ? 'back' : 'front'];
+    const breath = sin(this.clock * 1.15);
+    const q = { ...standing(), ears: this.pose.ears };
+    q.chest.breath = breath * 0.012;
+    const flat = flatten(paper.build, q, this.view);
+    flat.head = { at: [chin[0] * size, chin[1] * size + breath * 0.25 + 1], turn, yaw: 0, nod: 0 };
+    flat.tail = lying(tail, size);
+    // Its tip twitches in a dream.
+    const twitch = sin(this.clock * 0.9) > 0.86 ? sin(this.clock * 13) * 1.6 : 0;
+    const end = flat.tail.length - 1;
+    for (let i = end - 5; i <= end; i++) flat.tail[i] = [flat.tail[i][0], flat.tail[i][1] + (twitch * (i - end + 6)) / 6];
+    this.flat = flat;
   }
 
   /** The drawing nearest to where the viewer stands, and not at once back to the last one. */
   private choose(): void {
-    const off = turnOf(this.from - this.view);
+    const from = this.from - this.pose.spin;
+    const off = turnOf(from - this.view);
     if (abs(off) > 27) {
-      this.view = VIEWS.reduce((a, b) => (abs(turnOf(this.from - b)) < abs(turnOf(this.from - a)) ? b : a));
+      this.view = VIEWS.reduce((a, b) => (abs(turnOf(from - b)) < abs(turnOf(from - a)) ? b : a));
       this.turning = 2;
     } else if (this.turning) this.turning--;
-    this.off = Math.round(turnOf(this.from - this.view) / 4) * 4;
+    this.off = Math.round(turnOf(from - this.view) / 4) * 4;
   }
 
-  private move(speed: number, mouth: number, dt: number): void {
+  /** Standing and walking, and what goes on in every pose: breath, the nods of somebody talking, cloth that lags behind. */
+  private stand(speed: number, mouth: number, dt: number, pose: string): { q: Pose; scene: Scene } {
     const { pace, lively } = this.manner;
     const calm = scenery.calm;
     const t = this.clock * pace;
@@ -152,6 +221,7 @@ export class PaperCat implements VillagerModel {
     q.head.roll = still.head.roll * (1 - say * 0.6) + (calm ? 0 : sin(t * 0.43) * 1.3) + say * lively * (sin(t * 2.3) * 2.2 + sin(t * 1.1) * 1.4);
     q.head.nod = say * lively * (sin(t * 5.1) * 2.6 + 1) + (calm ? 0 : sin(t * 0.37) * 1.2);
     q.head.yaw = calm ? 0 : Math.round(sin(t * 0.31) * 1.3) * 5 * stand;
+    const points: [number, number] = [0, 0];
     for (const i of [0, 1] as const) {
       const s = i ? -1 : 1;
       // The leg on the ground stays nearly straight; the one in the air bends.
@@ -160,12 +230,12 @@ export class PaperCat implements VillagerModel {
       const rest = still.arms[i];
       const arm = { lift: -s * swing * 30 * wide, out: 9, bend: 14 + 20 * wide, inward: 3 };
       // One hand, then the other, goes up to make a point.
-      const turn = smooth(0.15, 0.8, sin(t * 0.95 + i * 2.6)) * say * min(1, lively) * (1 - wide);
+      const turn = smooth(0.15, 0.8, sin(t * 0.95 + i * 2.6)) * say * min(1, lively) * (1 - wide) * (FREE.has(pose) ? 1 : 0);
+      points[i] = turn;
       const beat = sin(t * 5.1) * 6;
       const point = { lift: 20, out: 20 + i * 4, bend: 84 + beat, inward: -34 };
       const mixed = (k: 'lift' | 'out' | 'bend' | 'inward') => lerp(lerp(arm[k], rest[k] + (k === 'out' ? breath * 0.7 : 0), stand), point[k], turn);
-      q.arms[i] = { lift: mixed('lift'), out: mixed('out'), bend: mixed('bend'), inward: mixed('inward') };
-      this.shown[`hand${i}`] = turn > 0.45 ? 'open' : stand > 0.5 ? rest.hand ?? 'rest' : 'rest';
+      q.arms[i] = { lift: mixed('lift'), out: mixed('out'), bend: mixed('bend'), inward: mixed('inward'), hand: turn > 0.45 ? 'open' : stand > 0.5 ? rest.hand : 'rest' };
     }
     // The lower foot is on the ground.
     const reach = (l: Pose['legs'][0]) => cos(l.lift * RAD) * cos(l.out * RAD) * build.leg[0] + cos((l.lift - l.bend) * RAD) * build.leg[1];
@@ -181,37 +251,39 @@ export class PaperCat implements VillagerModel {
     q.tail = { from: sin(t * 0.8) * 7 * wag + wide * 26, curl: sin(t * 0.8 - 0.9) * 22 * wag - wide * 40 + say * 14, wave: t * 1.5 * wag };
 
     if (this.clock > this.earAt) { this.earAt = this.clock + 2.5 + Math.random() * 5; q.ears = calm ? 0 : 9; } else q.ears = say * 4 * sin(t * 2.3);
-    this.pose = q;
-    this.expression(say, t);
+    return { q, scene: { b: build, id: this.id, t, since: 0, speed, phase: this.phase, wide, say, points, calm } };
   }
 
-  private expression(say: number, t: number): void {
+  private expression(look: Look, say: number, t: number): void {
+    for (const i of [0, 1] as const) this.shown[`hand${i}`] = this.pose.arms[i].hand ?? 'rest';
+    if (this.asleep) { this.shown.eyes = 'shut'; this.shown.mouth = 'rest'; return; }
     // Half, shut, half: three drawings.
     if (this.clock > this.blinkAt) { this.blinking = 0; this.blinkAt = this.clock + (2.4 + Math.random() * 3.2) * (scenery.calm ? 1.6 : 1); }
     const lids: EyeSet[] = ['half', 'shut', 'half'];
-    this.shown.eyes = lids[this.blinking++] ?? (say > 0.5 && sin(t * 0.7) > 0.93 ? 'glad' : 'open');
+    const talking = say > 0.35;
+    this.shown.eyes = lids[this.blinking++] ?? (talking && look.eyes !== 'glad' ? undefined : look.eyes) ?? (say > 0.5 && sin(t * 0.7) > 0.93 ? 'glad' : 'open');
     // How far open goes with how loud it is; which shape it has goes round, as sounds do.
     const loud = this.loud;
     const turn = Math.floor(this.clock * BEAT) % 5;
-    const shape: MouthSet = loud < 0.05 ? 'rest' : loud < 0.2 ? (['little', 'teeth', 'little', 'rest', 'little'] as const)[turn] : loud < 0.5 ? (['open', 'teeth', 'round', 'open', 'little'] as const)[turn] : (['wide', 'open', 'wide', 'round', 'open'] as const)[turn];
+    const shape: MouthSet = loud < 0.05 ? (talking ? undefined : look.mouth) ?? 'rest' : loud < 0.2 ? (['little', 'teeth', 'little', 'rest', 'little'] as const)[turn] : loud < 0.5 ? (['open', 'teeth', 'round', 'open', 'little'] as const)[turn] : (['wide', 'open', 'wide', 'round', 'open'] as const)[turn];
     this.shown.mouth = shape;
   }
 
-  /** What is up now: one of each set, from the back to the front. */
+  /** What is up now, from the back to the front. */
   pieces(): Spot[] {
-    const { ahead } = flatten(this.sheet.paper.build, this.pose, this.view);
-    // Seen from behind, an arm held in front of the body is hidden by it.
-    const over = (s: Spot) => (abs(this.view) > 100 && /^(hand|cuff|sleeve)/.test(s.name) && ahead[Number(/\d/.exec(s.name)![0])] > 0.34 * this.sheet.paper.build.arm[0] ? s.over - 25 : s.over);
-    return this.sheet.views[this.view].filter((s) => !s.set || s.name === `${s.set}:${this.shown[s.set]}`).sort((a, b) => over(a) - over(b));
+    if (!this.asleep) return layers(this.sheet.views[this.view], this.flat, this.shown);
+    const behind = abs(this.view) > 100;
+    const head = this.sheet.views[behind ? 180 : 0].filter((s) => s.hold.on === 'head' || s.name === 'tail').map((s) => (s.name === 'tail' ? { ...s, over: 70 } : s));
+    return layers([...head, this.sheet.naps[behind ? 'back' : 'front']], this.flat, this.shown);
   }
 
   /** Lays the pieces on the puppet. */
   private lay(): void {
-    const flat = flatten(this.sheet.paper.build, this.pose, this.view, this.off);
+    const { flat } = this;
     const g = this.mesh.geometry;
     const [position, uv, index] = [g.attributes.position as THREE.BufferAttribute, g.attributes.uv as THREE.BufferAttribute, g.index!];
     // While it changes to another side it is a little narrow, as if seen in the turn.
-    const thin = (this.turning === 2 ? 0.84 : this.turning === 1 ? 0.95 : 1) / 100;
+    const thin = ((this.turning === 2 ? 0.84 : this.turning === 1 ? 0.95 : 1) * (this.asleep ? { 0: 1, 45: 0.94, 90: 0.84, 135: 0.94, 180: 1 }[abs(this.view) as 0]! : 1)) / 100;
     let [n, f] = [0, 0];
     for (const { hold, box, uv: on, cuts: [c, r] } of this.pieces()) {
       const go = follow(flat, hold);

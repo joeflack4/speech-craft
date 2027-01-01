@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import type { CatId } from '@speech-craft/shared';
 import { VIEWS, type Hold, type View } from './paper-body';
-import { PAPERS, type Paper } from './paper-people';
+import { PAPERS, loosePieces, type Paper } from './paper-people';
 import { Pen, type Op, type P } from './paper-pen';
 
 /** Dots to a centimetre at the body. From 1.5 blocks away a centimetre is about 4.7 dots of a 1080-line screen. */
 const DOTS = 5.3;
 const WIDE = 2048;
-/** With its smaller copies, 2048 by 3072 dots take 33 MB. */
-const MOST = 3072;
+/** With its smaller copies, 2048 by 3584 dots take 39 MB. */
+const MOST = 3584;
 const GAP = 4;
 
 export interface Spot {
@@ -21,7 +21,7 @@ export interface Spot {
   /** How many squares it is cut in, so that it can bend. */
   cuts: [number, number];
 }
-export interface Sheet { paper: Paper; views: Record<View, Spot[]>; texture: THREE.Texture; size: [number, number] }
+export interface Sheet { paper: Paper; views: Record<View, Spot[]>; naps: Record<'front' | 'back', Spot>; texture: THREE.Texture; size: [number, number] }
 
 const edge = 0.5;
 /** The room a drawing takes. What is clipped lies inside something that isn't. */
@@ -32,7 +32,7 @@ export function boxOf(ops: readonly Op[]): Spot['box'] {
 }
 
 const CUTS: Record<Hold['on'], (h: Hold) => [number, number]> = {
-  trunk: () => [3, 10], head: (h) => ('hang' in h && h.hang ? [4, 6] : [1, 1]), arm: () => [5, 14], leg: () => [3, 14], hand: () => [1, 1], foot: () => [1, 1], skirt: () => [10, 12], hang: () => [2, 7], tail: () => [30, 2],
+  trunk: () => [3, 10], head: (h) => ('hang' in h && h.hang ? [4, 6] : [1, 1]), arm: () => [5, 14], leg: () => [3, 14], hand: () => [1, 1], foot: () => [1, 1], skirt: () => [10, 12], hang: () => [2, 7], tail: () => [30, 2], prop: () => [1, 1], ground: () => [1, 1],
 };
 
 type Draw = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'fill' | 'clip' | 'save' | 'restore'> & { fillStyle: unknown; globalAlpha: number };
@@ -73,13 +73,15 @@ function lay(boxes: { w: number; h: number }[], scale: number): { at: P[]; high:
 
 export function drawSheet(id: CatId): Sheet {
   const paper = PAPERS[id]();
-  const all = VIEWS.flatMap((view) => paper.pieces(view).map((piece) => {
+  const loose = loosePieces(paper);
+  const wanted = [...VIEWS.flatMap((view) => paper.pieces(view).map((piece) => ({ view, piece }))), ...[...loose.held, loose.naps.front, loose.naps.back].map((piece) => ({ view: undefined, piece }))];
+  const all = wanted.map(({ view, piece }) => {
     const pen = new Pen();
     piece.draw(pen);
     const box = boxOf(pen.ops);
     const dots = DOTS * (piece.fine ?? 1);
     return { view, piece, ops: pen.ops, box, dots, w: (box[2] - box[0]) * dots, h: (box[3] - box[1]) * dots };
-  }));
+  });
   let scale = 1;
   let laid = lay(all, scale);
   while (laid.high > MOST) laid = lay(all, (scale *= 0.97));
@@ -89,18 +91,22 @@ export function drawSheet(id: CatId): Sheet {
   canvas.height = high;
   const ctx = canvas.getContext('2d')!;
   const views = Object.fromEntries(VIEWS.map((v) => [v, [] as Spot[]])) as Record<View, Spot[]>;
+  const naps = {} as Sheet['naps'];
   all.forEach(({ view, piece, ops, box, dots, w, h }, i) => {
     const [x, y] = laid.at[i];
     const d = dots * scale;
     paint(ctx, ops, ([a, b]) => [x + (a - box[0]) * d, y + (box[3] - b) * d]);
-    views[view].push({ name: piece.name, set: piece.set, hold: piece.hold, over: piece.over, box, cuts: CUTS[piece.hold.on](piece.hold), uv: [x / WIDE, 1 - (y + h * scale) / high, (x + w * scale) / WIDE, 1 - y / high] });
+    const spot: Spot = { name: piece.name, set: piece.set, hold: piece.hold, over: piece.over, box, cuts: CUTS[piece.hold.on](piece.hold), uv: [x / WIDE, 1 - (y + h * scale) / high, (x + w * scale) / WIDE, 1 - y / high] };
+    if (piece === loose.naps.front) naps.front = spot;
+    else if (piece === loose.naps.back) naps.back = spot;
+    else for (const v of view === undefined ? VIEWS : [view]) views[v].push(spot);
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   // The dots are in the card's memory then, so the canvas can let go of its own.
   texture.onUpdate = () => { texture.onUpdate = null; canvas.width = canvas.height = 1; };
-  return { paper, views, texture, size: [WIDE, high] };
+  return { paper, views, naps, texture, size: [WIDE, high] };
 }
 
 // ---------- those who look the same share a sheet; it goes with the last of them ----------
