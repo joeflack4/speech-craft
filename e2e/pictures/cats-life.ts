@@ -29,10 +29,10 @@ scene.add(stage);
 const both = (b: string, [x, y, z]: [number, number, number]) => ({ [`${b}L`]: [x, y, z], [`${b}R`]: [x, -y, -z] });
 /** Ways to bend everything as far as it goes, to see that nothing breaks. */
 const POSES: Record<string, Pose & { seat?: number }> = {
-  sit: { turns: { ...both('thigh', [1.5, 0, -0.06]), ...both('shin', [-1.5, 0, 0]), ...both('fore', [0.9, 0, 0]), ...both('arm', [0.25, 0, 0]) }, lift: 0, tail: 1.2, seat: 0.5 },
-  ground: { turns: { ...both('thigh', [1.75, 0, -0.35]), ...both('shin', [-2.2, 0, 0]), ...both('arm', [0.7, 0, 0]), ...both('fore', [0.7, 0, 0]), waist: [0.15, 0, 0], belly: [0.15, 0, 0] }, tail: 1.9 },
-  curl: { turns: { ...both('thigh', [2.2, 0, 0]), ...both('shin', [-2.3, 0, 0]), ...both('arm', [0.9, 0, 0]), ...both('fore', [1.5, 0, 0]), waist: [0.35, 0, 0], belly: [0.35, 0, 0], chest: [0.3, 0, 0], upper: [0.25, 0, 0], neck: [0.3, 0, 0], head: [0.2, 0, 0] }, tail: 2 },
-  stretch: { turns: { armL: [2.95, 0, 0.15], armR: [2.95, 0, -0.15], foreL: [0.2, 0, 0], foreR: [0.2, 0, 0], clavL: [0, 0, -0.3], clavR: [0, 0, 0.3], chest: [-0.15, 0, 0], belly: [-0.1, 0, 0], neck: [-0.2, 0, 0] } },
+  sit: { turns: { ...both('thigh', [1.5, 0, -0.06]), ...both('shin', [-1.5, 0, 0]), ...both('fore', [0.9, 0, 0]), ...both('arm', [0.25, 0, 0]) }, lift: 0, tail: 0.9, seat: 0.5 },
+  ground: { turns: { ...both('thigh', [1.75, 0, -0.35]), ...both('shin', [-2.2, 0, 0]), ...both('arm', [0.7, 0, 0]), ...both('fore', [0.7, 0, 0]), waist: [-0.15, 0, 0], belly: [-0.15, 0, 0] }, tail: 1.3 },
+  curl: { turns: { ...both('thigh', [2.2, 0, 0]), ...both('shin', [-2.3, 0, 0]), ...both('arm', [0.9, 0, 0]), ...both('fore', [1.5, 0, 0]), waist: [-0.35, 0, 0], belly: [-0.35, 0, 0], chest: [-0.3, 0, 0], upper: [-0.25, 0, 0], neck: [-0.3, 0, 0], head: [-0.2, 0, 0] }, tail: 1.3 },
+  stretch: { turns: { armL: [2.9, 0, -0.25], armR: [2.9, 0, 0.25], foreL: [0.2, 0, 0], foreR: [0.2, 0, 0], clavL: [0, 0, -0.35], clavR: [0, 0, 0.35], chest: [0.15, 0, 0], belly: [0.1, 0, 0], neck: [0.15, 0, 0] } },
   hold: { turns: { ...both('arm', [0.55, 0, 0.1]), ...both('fore', [1.05, 0, 0]), ...both('twist', [0, 1.1, 0]), ...both('fingers', [0.5, 0, 0]), ...both('tips', [0.5, 0, 0]) } },
   dance: { turns: { thighL: [1.15, 0, -0.35], shinL: [-1.3, 0, 0], armL: [0.3, 0, -1.9], armR: [0.4, 0, 1.4], foreL: [0.6, 0, 0], foreR: [1.2, 0, 0], chest: [0, 0.3, 0.1] } },
 };

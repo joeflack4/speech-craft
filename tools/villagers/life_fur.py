@@ -149,7 +149,7 @@ def arm_at(p, q, side):
     return np.stack([np.arctan2((out * across).sum(-1), (out * back).sum(-1)), (q - a) @ fore / p.head_size, np.zeros(len(q)) + (1 if side == 'L' else 2)], -1), way
 
 
-def pelt(p, skin, coat, ruff=0.0, temple=1.0, long=1.0):
+def pelt(p, skin, coat, ruff=0.0, temple=1.0, long=1.0, scalp=None):
     """Short fur on the skin that shows: from the temples down the sides of the neck, on the forearms and the backs of the
     hands. The skin under it takes its colour. Gives how long it is at each point."""
     q = skin.points
@@ -159,11 +159,16 @@ def pelt(p, skin, coat, ruff=0.0, temple=1.0, long=1.0):
     a = np.abs(np.arctan2(h[:, 0], h[:, 2] + 0.95))
     y = h[:, 1]
     # Where the fur begins, as an angle from the front, from the top of the temple to the collar.
-    edge = np.interp(-y, [-0.75, -0.35, 0.0, 0.3, 0.6, 0.85, 1.05, 1.35, 1.9, 2.6], [0.86, 0.92, 1.02, 1.1, 1.12 - ruff * 0.2, 1.06 - ruff * 0.32, 0.9 - ruff * 0.2, 0.8, 0.85, 0.85]) * temple
+    edge = np.interp(-y, [-0.75, -0.35, 0.0, 0.3, 0.6, 0.85, 1.05, 1.35, 1.9, 2.6], [0.78, 0.8, 0.88, 0.97, 1.03 - ruff * 0.2, 1.0 - ruff * 0.32, 0.86 - ruff * 0.2, 0.78, 0.8, 0.8]) * temple
     edge = edge + 0.07 * noise3(h, 2.2, 3)
     on = smooth(a, edge - 0.14, edge + 0.3)
     length = on * np.interp(-y, [-0.8, 0, 0.5, 0.95, 1.4, 2.2], [0.05, 0.045, 0.06, 0.09 + ruff * 0.14, 0.085 + ruff * 0.06, 0.08]) * long
     colour = coat(h, 'head') / 255
+    if scalp is not None:  # under the hair too, so that a parting shows fur
+        length = np.maximum(length, scalp * 0.05 * long)
+        on = np.maximum(on, scalp)
+        colour = mix(colour, coat(h, 'hair') / 255, smooth(scalp, 0.2, 0.9))
+    skin.scalp = np.zeros(len(q)) if scalp is None else scalp
     way = np.stack([np.sign(h[:, 0]) * 0.25, np.full(len(q), -0.75), np.interp(-y, [0, 1.2, 1.8], [-0.75, -0.45, -0.1])], 1)
     place = np.stack([a * 0.78, y], 1) * p.head_size
     for side, s in (('L', 1), ('R', -1)):
@@ -207,9 +212,9 @@ def skin_paint(p, coat, warm=(1, 1, 1), nose=(0.8, 0.66, 0.64), rim=0.5, lips=(0
     def put(part, atlas):
         size = np.array([atlas.shape[1], atlas.shape[0]])
         uv = np.array([[part.uv[c[1]] * size for c in t] for t in part.corners])
-        vals = np.concatenate([part.points, part.on[:, None], part.normal], 1)[part.tris]
+        vals = np.concatenate([part.points, part.on[:, None], part.scalp[:, None]], 1)[part.tris]
         at, good = raster(uv, vals, atlas.shape[:2])
-        q, on, n = at[..., :3], at[..., 3].clip(0, 1), at[..., 4:]
+        q, on, hair = at[..., :3], at[..., 3].clip(0, 1), at[..., 4].clip(0, 1)
         m = good
         h = head_at(p, q[m])
         out = atlas.copy()
@@ -239,7 +244,7 @@ def skin_paint(p, coat, warm=(1, 1, 1), nose=(0.8, 0.66, 0.64), rim=0.5, lips=(0
             c = c * (1 - spot[:, None] * freckles * np.array([0.3, 0.45, 0.5]))
         fur = np.zeros((len(h), 3))
         arms = q[m][:, 1] < joint(p, 'spine01')[1]
-        fur[~arms] = coat(h[~arms], 'head')
+        fur[~arms] = mix(coat(h[~arms], 'head'), coat(h[~arms], 'hair'), smooth(hair[m][~arms], 0.2, 0.9))
         for side, s in (('L', 1), ('R', -1)):
             a = arms & (q[m][:, 0] * s > 0)
             if a.any():
@@ -247,7 +252,7 @@ def skin_paint(p, coat, warm=(1, 1, 1), nose=(0.8, 0.66, 0.64), rim=0.5, lips=(0
         streak = 1 + 0.2 * noise3(h, [30, 7, 30], 54)
         # The edge of the fur is single hairs on skin.
         edge = np.clip(on[m] * 1.5 + 0.55 * noise3(h, [34, 9, 34], 55) * (on[m] * (1 - on[m]) * 4) - 0.1, 0, 1)
-        c = mix(c, fur * streak[:, None] * 0.72, edge * under)
+        c = mix(c, fur * streak[:, None] * 0.85, edge * under)
         out[m] = c
         return out
     return put
@@ -256,9 +261,9 @@ def skin_paint(p, coat, warm=(1, 1, 1), nose=(0.8, 0.66, 0.64), rim=0.5, lips=(0
 def eyes(p, outer, inner, lid=0.9, big=1.0, slit=0.5, size=512):
     """Eyes with a large iris, lighter round the pupil, and a pupil that is an oval on end. Painted from the shape itself."""
     e = mh.Fitted('eyes/high-poly')
-    faces = [e.faces[f] for isl in islands(e.faces)[1:] for f in isl]
-    part = p.fitted('eyes', e, {'name': 'eyes'}, faces)
     at_rest = e.at(p.body)
+    faces = [e.faces[f] for isl in islands(e.faces)[1:] for f in isl if at_rest[[v for v, _ in e.faces[f]], 2].mean() > p.rig.head(p.body, 'eye.L')[2] - 0.02]
+    part = p.fitted('eyes', e, {'name': 'eyes'}, faces)
     out, good = np.zeros((size, size, 3)), np.zeros((size, size), bool)
     for s, side in ((1, 'L'), (-1, 'R')):
         c = p.rig.head(p.body, f'eye.{side}')
@@ -316,7 +321,7 @@ def face(p, skin_tone, brow_colour, brows='eyebrow001', lashes='eyelashes01'):
     edge = q[up][:, 1].min()
     for s in (1, -1):
         k = np.exp(-((np.abs(q[:, 0] - mid - s * 0.165 * p.head_size) / 0.03) ** 2)) * up * smooth(edge + 0.1 - q[:, 1], 0, 0.1) * (q[:, 2] > q[up][:, 2].max() - 0.2)
-        part.points[:, 1] -= 0.035 * k
+        part.points[:, 1] -= 0.022 * k
     t = mh.Fitted('tongue/tongue01')
     p.fitted('tongue', t, {'name': 'tongue', 'colour': paint.image(paint.load(t.texture(), 256)[..., :3])}, morph=True)
 
@@ -424,13 +429,15 @@ def lay(p, skull, roots, field, length, lift, width, root_colour, tip_colour, r,
         before = unit(nxt - at)
         at = nxt
         line[:, k], norm[:, k] = at, m
+    for _ in range(2):
+        line[:, 1:-1] = (line[:, :-2] + 2 * line[:, 1:-1] + line[:, 2:]) / 4
     way = unit(np.gradient(line, axis=1))
     across = unit(np.cross(way, norm))
     face_ = np.cross(across, way)
     a = r.normal(0, roll, n)[:, None, None]
     side = across * np.cos(a) + face_ * np.sin(a)
     t = np.linspace(0, 1, segs + 1)
-    w = width[:, None] * (0.55 + 0.45 * np.sin(np.pi * np.clip(t * 0.9 + 0.12, 0, 1)))[None] * (1 - taper * t[None] ** 3)
+    w = width[:, None] * (0.3 + 0.7 * np.sin(np.pi * np.clip(t * 0.95 + 0.06, 0, 1)) ** 0.6)[None] * (1 - taper * t[None] ** 3)
     col = r.integers(*columns, n)
     flip = r.choice([-1, 1], n)
     pts = np.stack([line - side * w[..., None] / 2, line + side * w[..., None] / 2], 2).reshape(-1, 3)
@@ -516,14 +523,14 @@ def ears(p, skin, coat, look, skin_rgb, tall=1.05, wide_=0.42, az=1.12, el=0.82,
         # It grows out of the head: the foot spreads and dives under the skin.
         for g in range(2):
             for i, h in enumerate(v):
-                k = smooth(0.3 - h, 0, 0.3)
+                k = smooth(0.42 - h, 0, 0.42)
                 if k <= 0:
                     continue
                 off, w, _ = skull.out(grid[g, i])
                 flare = unit(grid[g, i] - (base + up * H * h)) * (0.14 * k ** 2 if g == 0 else 0.02 * k) * z_
                 grid[g, i] += flare
                 off, w, _ = skull.out(grid[g, i])
-                want = off * (1 - k ** 3) + (-0.05) * k ** 3
+                want = off * (1 - k ** 2) + (-0.05) * k ** 2
                 grid[g, i] += w * (want - off)[:, None]
         p.spots[f'ear{side}'] = base + up * 0.02
         weight = np.zeros((rows * cols, len(p.rig.names) + len(EXTRA)))
@@ -557,29 +564,30 @@ def ears(p, skin, coat, look, skin_rgb, tall=1.05, wide_=0.42, az=1.12, el=0.82,
         put = []
         for side_, n, far in ((-1, int(46 * tuft), 1.0), (1, int(16 * tuft), 0.7)):
             for _ in range(n):
-                h = 0.04 + 0.5 * r.random() ** 1.3
+                h = 0.04 + (0.5 if side_ < 0 else 0.2) * r.random() ** 1.3
                 i, j = h * (rows - 1), (side_ * (0.95 - 0.3 * r.random()) + 1) / 2 * (cols - 1)
                 a = grid[1, int(i), int(round(j))] * (1 - i % 1) + grid[1, min(int(i) + 1, rows - 1), int(round(j))] * (i % 1)
-                to = unit(across * -side_ * (0.3 + 0.35 * r.random()) + up * (0.9 + 0.5 * r.random()) + front * (0.3 * r.random() + 0.05))
+                to = unit(across * -side_ * (0.3 + 0.35 * r.random() + (0.5 if side_ > 0 else 0)) + up * (0.9 + 0.5 * r.random()) + front * (0.3 * r.random() + 0.05))
                 put.append((a, to, (0.38 + 0.3 * r.random()) * far * z_ * (1 - 0.35 * h)))
-        ribbons(p, put, 0.085 * z_, pale, f'ear{side}', r, front)
+        ribbons(p, put, 0.075 * z_, pale, f'ear{side}', r, front, columns=(0, 7))
         # A small tuft at the tip.
         c = coat(np.array([[0.95, 0.9, 0.0]]), 'ear')[0]
         put = [(grid[0, -2, cols // 2] + across * r.normal(0, 0.02), unit(up + across * (0.25 + 0.15 * r.normal()) + r.normal(0, 0.1, 3)), (0.1 + 0.1 * r.random()) * z_) for _ in range(int(7 * tuft))]
         ribbons(p, put, 0.05 * z_, c, f'ear{side}', r, front, bend=0.05)
 
 
-def ribbons(p, put, width, colour, to, r, facing, bend=0.25, name='hair'):
+def ribbons(p, put, width, colour, to, r, facing, bend=0.25, name='hair', columns=(0, 8), rows=(0, 0.35, 0.7, 1), facings=None):
     """A few loose ribbons of hair: each a start, a direction and a length."""
     pts, uv, faces, ns, comb, tint = [], [], [], [], [], []
     c = rgb(colour) if np.isscalar(colour) else np.asarray(colour)
-    for a, d, l in put:
-        side = unit(np.cross(d, facing + r.normal(0, 0.35, 3)))
+    for i, (a, d, l) in enumerate(put):
+        to_ = facing if facings is None else facings[i]
+        side = unit(np.cross(d, to_ + r.normal(0, 0.35, 3)))
         n = unit(np.cross(side, d))
-        n = n * np.sign(n @ facing)
-        k, col = len(pts), r.integers(0, 8)
+        n = n * np.sign(n @ to_)
+        k, col = len(pts), r.integers(*columns)
         shade = 0.85 + 0.3 * r.random()
-        for t in (0, 0.35, 0.7, 1):
+        for t in rows:
             m = a + d * l * t + n * bend * l * t * (1 - t) + np.array([0, -0.12, 0]) * l * t * t
             for s in (-1, 1):
                 pts.append(m + side * s * width / 2 * (1 - 0.3 * t))
@@ -587,11 +595,12 @@ def ribbons(p, put, width, colour, to, r, facing, bend=0.25, name='hair'):
                 ns.append(unit(n + side * s * 0.4))
                 comb.append([*d, t])
                 tint.append(c * shade / 255)
-        faces += [[(k + 2 * j + x, k + 2 * j + x) for x in (0, 2, 3, 1)] for j in range(3)]
+        faces += [[(k + 2 * j + x, k + 2 * j + x) for x in (0, 2, 3, 1)] for j in range(len(rows) - 1)]
     w = np.zeros((len(pts), len(p.rig.names) + len(EXTRA)))
     w[:, bone(p, to)] = 1
     q = Part(name, np.array(pts), faces, np.array(uv), w, hair_look(), tint=np.array(tint), normal=np.array(ns))
     q.comb = np.array(comb)
+    q.open = 0.75  # light gets at it from all sides
     p.parts.append(q)
     return q
 

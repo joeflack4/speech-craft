@@ -101,10 +101,9 @@ def seam(d):
 
 def ridges(a, s, seed, often=1.0, slant=0.8):
     """Folds that run across a tube, pushed together: a height from 0 to 1."""
-    w = noise3(np.stack([a * 0.8, s * 0.9, a * 0 + seed], -1), 1, seed) * 1.5
-    f = np.sin((s * often + slant * np.sin(a + seed) * 0.35 + w) * 2 * np.pi)
-    g = np.sin((s * often * 1.7 - slant * np.cos(a * 1.0 + seed) * 0.4 - w * 1.3) * 2 * np.pi)
-    return (1 - np.abs(f)) ** 1.6 * 0.65 + (1 - np.abs(g)) ** 2 * 0.35
+    w = 0.5 * noise3(np.stack([np.cos(a) * 0.8, np.sin(a) * 0.8, s * 0.5 + seed], -1), 1, seed)
+    at = lambda k, n: noise3(np.stack([np.cos(a) * 0.55, np.sin(a) * 0.55, s * often * k + slant * 0.3 * np.sin(a + n) + w], -1), [1, 1, 1.5], seed + n)
+    return np.clip((1 - np.abs(at(1.0, 1)) * 1.6), 0, 1) ** 2 * 0.65 + np.clip((1 - np.abs(at(1.9, 2)) * 1.7), 0, 1) ** 2 * 0.35
 
 
 def long_folds(a, s, seed, count=7):
@@ -163,7 +162,8 @@ def along(line, q):
 
 def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035, thick=0.05, sub=True, shape=None, seams=None, fine=1.0):
     """A garment: the body's shape let out by `loose(q, n, where)`, smoothed as cloth smooths over hollows, kept where
-    `keep(q, where)` says and cut straight at each plane of `hem` (a point and a direction: the cloth is on the side it points to; and for which places, if not all)."""
+    `keep(q, where)` says and cut straight at each plane of `hem` (a point and a direction: the cloth is on the side it points to; and for which places, if not all).
+    Or a function that says how far inside each place is, and None."""
     pts, quads, nrm, w = tights(p)
     names = p.rig.names
     belongs = np.array([0 if names[i].startswith(('upperarm', 'lowerarm', 'wrist', 'finger')) else 1 if names[i].startswith(('upperleg', 'lowerleg', 'foot', 'toe')) else 2 for i in w.argmax(1)])
@@ -180,33 +180,26 @@ def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035
         at = at + nrm * short[:, None]
     if sub:
         at, quads, w, pts, belongs = finer(at, quads, w, pts, belongs)
-    ok = keep(at, belongs)
-    cuts = [(np.array(o, float), unit(np.array(d, float)), only[0](at) if only else np.ones(len(at), bool)) for o, d, *only in hem]
-    for o, d, m in cuts:
-        ok &= ~m | ((at - o) @ d > 0)
-    f = quads[(ok[quads]).any(1) & keep(at, belongs)[quads].all(1)]
-    # The points just over a cutting line are drawn back onto it.
-    near = np.unique(f)
-    for o, d, m in cuts:
-        out = np.minimum((at - o) @ d, 0) * m
-        at[near] -= out[near][:, None] * d
-    used = np.unique(f)
+    good = keep(at, belongs)
+    f = [list(q) for q in quads if good[q].all()]
+    for o, d, *only in hem:
+        f, at, w, belongs = clip(f, at, w, belongs, o if callable(o) else np.array(o, float), unit(np.array(d, float)) if d is not None else None, only[0] if only else None)
+    used = np.unique([v for q in f for v in q])
     index = np.full(len(at), -1)
     index[used] = np.arange(len(used))
-    f, at, w, belongs = index[f], at[used], w[used], belongs[used]
-    size = np.linalg.norm(np.cross(at[f[:, 2]] - at[f[:, 0]], at[f[:, 3]] - at[f[:, 1]]), axis=1)
-    f = f[size > 1e-5]
+    f, at, w, belongs = [[int(index[v]) for v in q] for q in f], at[used], w[used], belongs[used]
     line = limbs(p)
     # Each face belongs to one piece: an arm, a leg or the body, unrolled round its own middle.
-    which = np.where((belongs[f] == 0).sum(1) >= 2, 0, np.where((belongs[f] == 1).sum(1) >= 2, 1, 2))
+    mid = np.array([at[q].mean(0) for q in f])
+    which = np.array([0 if (belongs[q] == 0).mean() >= 0.5 else 1 if (belongs[q] == 1).mean() >= 0.5 else 2 for q in f])
     faces, uv, grain, pieces = [], [], [], []
     spine = joint(p, 'spine03')
     for kind_, tag in ((0, 'arm'), (1, 'leg'), (2, 'body')):
         for s, x in ((('L', 1), ('R', -1)) if kind_ < 2 else (('', 0),)):
-            mine = f[(which == kind_) & ((at[f][:, :, 0].mean(1) * x > 0) if x else True)]
+            mine = [f[i] for i in np.nonzero((which == kind_) & ((mid[:, 0] * x > 0) if x else True))[0]]
             if not len(mine):
                 continue
-            ids = np.unique(mine)
+            ids = np.unique([v for q in mine for v in q])
             if kind_ < 2:
                 c = along(line[f'{tag}{s}'], at)
             else:
@@ -243,6 +236,47 @@ def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035
     p.parts.append(part)
     lining(p, part, bolt, kind, thick)
     return part
+
+
+def clip(faces, at, w, belongs, o, d, only):
+    """Cuts cloth straight along a plane, and keeps the side `d` points to. Or `o` says how far inside each place is."""
+    far = o(at) if callable(o) else (at - o) @ d
+    far = np.where(np.abs(far) < 0.015, 0, far)  # no slivers
+    if only is not None:
+        far = np.where(only(at), far, 1.0)
+    new, a0, a1, share = {}, [], [], []
+    out = []
+    for f in faces:
+        g = [far[v] for v in f]
+        if max(g) <= 0:
+            continue
+        if min(g) >= 0:
+            out.append(f)
+            continue
+        q = []
+        for v, n, x, y in zip(f, f[1:] + f[:1], g, g[1:] + g[:1]):
+            if x >= 0:
+                q.append(v)
+            if x * y < 0:
+                k = (min(v, n), max(v, n))
+                if k not in new:
+                    new[k] = len(at) + len(a0)
+                    a0.append(v), a1.append(n), share.append(x / (x - y))
+                q.append(new[k])
+        if len(q) > 2:
+            out.append(q)
+    if a0:
+        s = np.array(share)[:, None]
+        more = lambda t: np.concatenate([t, t[a0] * (1 - s) + t[a1] * s])
+        at, w, belongs = more(at), more(w), np.concatenate([belongs, belongs[a0]])
+    return out, at, w, belongs
+
+
+def armhole(p, side, low=1.0, wide_=0.95, deep=0.5, out=0.12):
+    """An egg round the shoulder, for a garment without sleeves."""
+    c = joint(p, f'upperarm01.{side}') + [out if side == 'L' else -out, -0.22, 0]
+    r = np.array([deep, low, wide_]) * p.build
+    return lambda q: (np.linalg.norm((q - c) / r, axis=1) - 1) * deep
 
 
 def finer(at, quads, w, pts, belongs):
@@ -306,7 +340,7 @@ def lining(p, part, bolt, kind, thick):
         i, j = index[a], index[b]
         faces.append([(j, j), (i, i), (i + m, i + m), (j + m, j + m)])
         faces.append([(j + m, j + m), (i + m, i + m), (i + 2 * m, i + 2 * m), (j + 2 * m, j + 2 * m)])
-    q = Part(part.name, pts, faces, uv, np.concatenate([part.weights[ids]] * 3), part.look, tint=np.repeat([[0.9], [0.8], [0.35]], m, 0) * np.ones(3))
+    q = Part(part.name, pts, faces, uv, np.concatenate([part.weights[ids]] * 3), part.look, tint=np.repeat([[0.9], [0.8], [0.55]], m, 0) * np.ones(3))
     q.grain = uv.copy()
     q.of = (part, np.concatenate([[tx[v] for v in ids]] * 3))  # gets its place in the picture from the cloth it edges
     p.parts.append(q)
@@ -376,7 +410,7 @@ def skirt(p, bolt, over, waist, hem, flare, paint_, kind='wool', folds=(9, 0.12)
     angles = np.linspace(0, 2 * np.pi, cols)
     k = np.linspace(0, 1, rows)
     heights = waist + (hem - waist) * k
-    knee = joint(p, 'lowerleg01.L')[1] + 1
+    knee = joint(p, 'lowerleg01.L')[1] + p.k
     r = wear.around(over, np.maximum(heights, knee), angles, centre, rig=p.rig)
     r[:, -1] = r[:, 0]
     r = np.maximum.accumulate(wear.soften(r, 6), 0)
@@ -386,7 +420,7 @@ def skirt(p, bolt, over, waist, hem, flare, paint_, kind='wool', folds=(9, 0.12)
     r = r + lift + flare * k[:, None] ** 1.1 + folds[1] * f[None] * (gather + k[:, None]) ** 0.8 * 2
     grid = np.stack([np.sin(angles)[None] * r, np.repeat(heights[:, None], cols, 1), np.cos(angles)[None] * r], 2)
     grid[..., 2] += np.array([centre(h)[1] for h in heights])[:, None]
-    hip, kn = joint(p, 'upperleg01.L')[1] + 0.55, joint(p, 'lowerleg01.L')[1] + 0.3
+    hip, kn = joint(p, 'upperleg01.L')[1] + 0.55 * p.k, joint(p, 'lowerleg01.L')[1] + 0.3 * p.k
     for i in range(ROUND):
         a = i / ROUND * 2 * np.pi
         for h, t in ((hip, 'a'), (kn, 'b')):
@@ -397,16 +431,19 @@ def skirt(p, bolt, over, waist, hem, flare, paint_, kind='wool', folds=(9, 0.12)
     t = (angles / (2 * np.pi) * ROUND) % ROUND
     lo = np.floor(t).astype(int) % ROUND
     m = smooth(t - np.floor(t), 0, 1)
-    top = smooth(hip + 0.45 - heights, 0, 0.9)
-    low = smooth(kn + 0.5 - heights, 0, 1.0)
+    top = smooth(hip + 0.45 * p.k - heights, 0, 0.9 * p.k)
+    low = smooth(kn + 0.5 * p.k - heights, 0, p.k)
     for c in range(cols):
         for j, s in ((lo[c], 1 - m[c]), ((lo[c] + 1) % ROUND, m[c])):
             w[:, c, bone(p, f'hang{j}a')] += s * top * (1 - low)
             w[:, c, bone(p, f'hang{j}b')] += s * top * low
     above = 1 - top
-    rise = smooth(heights, hip + 0.3, joint(p, 'spine04')[1] + 0.5)
+    rise = smooth(heights, hip + 0.3 * p.k, joint(p, 'spine04')[1] + 0.5 * p.k)
     w[..., bone(p, 'root')] += (above * (1 - rise * 0.6))[:, None]
-    w[..., bone(p, 'spine04')] += (above * rise * 0.6)[:, None]
+    # A skirt that starts high goes with the chest up there.
+    high = smooth(heights, joint(p, 'spine04')[1] + 0.3 * p.k, joint(p, 'spine02')[1])
+    w[..., bone(p, 'spine04')] += (above * rise * 0.6 * (1 - high))[:, None]
+    w[..., bone(p, 'spine02')] += (above * rise * 0.6 * high)[:, None]
     part = panel(p, bolt, name, kind, grid, paint_, weights=w, wrap=True, thick=thick, fine=fine)
     part.centre, part.folds = centre, f
     return part
@@ -530,7 +567,7 @@ def boots(p, bolt, top, colour, over, folder='shoes01', socks=None, cuff=0.0, lo
         ankle, knee = joint(p, f'foot.{side}'), joint(p, f'lowerleg01.{side}')
         d = unit(knee - ankle)
         a = np.linspace(0, 2 * np.pi, 21)
-        hs = np.linspace(-0.28, top, 11)
+        hs = np.linspace(-0.28 * p.k, top, 11)
         mine = [type('T', (), {'points': q.points, 'tris': q.tris})() for q in over]
         line = ankle + np.outer(hs, d)
         front = unit(np.array([0, 0, 1.0]) - d * d[2])
@@ -539,9 +576,9 @@ def boots(p, bolt, top, colour, over, folder='shoes01', socks=None, cuff=0.0, lo
         for c in line:
             dirs = np.outer(np.sin(a), sd) - np.outer(np.cos(a), front)
             hit = wear.rays(c, dirs, mine)
-            rr.append(np.where(hit > 1.2, 0.5, hit))
+            rr.append(np.where(hit > 1.2 * p.k, 0.5 * p.k, hit))
         rr = np.array(rr)
-        rr = np.where(rr <= 0.05, 0.42, rr)
+        rr = np.where(rr <= 0.05, 0.42 * p.k, rr)
         rr[:, -1] = rr[:, 0]
         for _ in range(3):
             rr = (np.roll(rr[:, :-1], 1, 1) + rr[:, :-1] + np.roll(rr[:, :-1], -1, 1)) / 3

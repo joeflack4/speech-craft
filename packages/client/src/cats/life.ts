@@ -297,7 +297,7 @@ export class LifeCat implements VillagerModel {
       const wave = Math.sin(this.swish * 1.5 - k * 2.6) * (0.03 + 0.09 * k) + Math.sin(this.swish * 0.6 - k * 1.3 + 2) * 0.05;
       const tip = Math.max(0, k - 0.6) * drift(t * 1.7, 21) * 0.7;
       bones[`tail${i}`].rotation.set(
-        up * (1.15 - k * 0.5) * 0.28 - (i < 4 ? 0.09 * go : 0) + Math.sin(this.swish * 1.1 - k * 2) * 0.025 * way.tail,
+        -up * (1.15 - k * 0.5) * 0.28 - (i < 4 ? 0.09 * go : 0) + Math.sin(this.swish * 1.1 - k * 2) * 0.025 * way.tail,
         (wave * way.tail + tip) * lively, 0);
     }
     if (!this.skirted) return;
@@ -311,9 +311,8 @@ export class LifeCat implements VillagerModel {
       const pitch = thigh.L.x * byLeft + thigh.R.x * (1 - byLeft);
       const low = pitch + shin.L.x * byLeft + shin.R.x * (1 - byLeft);
       const fore = clamp(0.5 + front * 0.75, 0, 1);
-      // A knee that comes up takes the cloth before it along; the cloth behind it stays, unless they sit on it.
-      const sat = smoothstep(pitch, 0.6, 1.3);
-      const top = pitch > 0 ? pitch * lerp(lerp(0.3, 0.93, sat), 1.02, fore) : pitch * lerp(1.05, 0.3, fore);
+      // A knee that comes up takes the cloth before it along; the cloth behind it stays.
+      const top = pitch > 0 ? pitch * lerp(0.25, 1.02, fore) : pitch * lerp(1.05, 0.3, fore);
       const fall = Math.sin(this.swish * 1.3 + i) * 0.012 - go * 0.05;
       const bottom = front >= 0 ? Math.max(fall, lerp(fall, low + 0.06, fore)) : Math.min(fall, lerp(low - 0.05, fall, fore));
       const sideways = (thigh.L.z * byLeft + thigh.R.z * (1 - byLeft)) * Math.abs(left);

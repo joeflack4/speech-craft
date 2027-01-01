@@ -96,6 +96,8 @@ class Cat(make.Person):
         self.pose = self.stand()
         self.posed, self.turned = mh.skin(self.body, self.rig.weights, self.pose)
         self.head_size = (self.posed[:13380][:, 1].max() - wear.joint(self, 'eye.L')[1]) / 1.04  # 1 for a grown-up's
+        self.k = (self.posed[:13380][:, 1].max() - self.posed[:13380][:, 1].min()) / 15.9  # how large somebody is beside a grown woman
+        self.build = wear.joint(self, 'upperarm01.L')[0] / 1.51  # and how wide
         self.spots = {}  # where the bones of EXTRA start, as they stand
         self.mouth()
 

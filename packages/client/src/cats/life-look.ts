@@ -50,7 +50,7 @@ type Weave = keyof typeof WEAVES;
 interface Look { surface: Surface; weave?: Weave; deep?: number; bright?: number; cards?: number; soft?: boolean; glow?: number }
 export const LOOKS: Record<string, Look> = {
   skin: { surface: 'skin' }, ear: { surface: 'skin' }, eyes: { surface: 'eyes', bright: 1.0 },
-  lashes: { surface: 'cloth', soft: true }, brows: { surface: 'cloth', soft: true }, hair: { surface: 'hair', cards: 0.36 }, fur: { surface: 'fur' },
+  lashes: { surface: 'cloth', soft: true }, brows: { surface: 'cloth', soft: true }, hair: { surface: 'hair', cards: 0.36 }, plait: { surface: 'hair' }, fur: { surface: 'fur' },
   teeth: { surface: 'wet', bright: 0.9 }, tongue: { surface: 'wet', bright: 0.85 }, shoes: { surface: 'leather' },
   wool: { surface: 'wool', weave: 'wool', deep: 0.5 }, linen: { surface: 'cloth', weave: 'linen', deep: 0.35 }, knit: { surface: 'wool', weave: 'knit', deep: 1.1 }, waxed: { surface: 'waxed', weave: 'linen', deep: 0.12 },
   leather: { surface: 'leather', weave: 'leather', deep: 0.25 }, rope: { surface: 'cloth', weave: 'rope', deep: 0.8 }, cord: { surface: 'cloth' }, metal: { surface: 'metal' }, horn: { surface: 'wet', glow: 0.55 },
@@ -144,7 +144,7 @@ export class Life extends THREE.MeshLambertMaterial {
           // Threads, as far away as they can be told apart.
           vec2 dx = dFdx(vGrain), dy = dFdy(vGrain);
           float wide = max(length(dx), length(dy));
-          grained = 1.0 - smoothstep(0.006, 0.02, wide);
+          grained = 1.0 - smoothstep(0.004, 0.011, wide);
           float here = weave(vGrain);
           if (grained > 0.0) {
             vec2 rise = vec2(weave(vGrain + vec2(0.004, 0.0)), weave(vGrain + vec2(0.0, 0.004))) - here;
