@@ -534,18 +534,19 @@ def skirt_weights(p, points):
     return w.reshape(points.shape[:-1] + (-1,))
 
 
-def gown(p, cloth_points, tris_of, waist, hem, flare, n=9, deep=0.1, cols=113, rows=26, lift=0.05, seed=1, full=0.25, tight=0.0):
+def gown(p, tris_of, waist, hem, flare, n=9, deep=0.1, cols=113, rows=26, lift=0.05, seed=1, full=0.25, gap=0.0):
     """The shape of a skirt from `waist` to `hem`: rows and columns of points, and the same flat."""
     c0 = (joint(p, 'upperleg01.L') + joint(p, 'upperleg01.R')) / 2
     top = joint(p, 'spine03')
     centre = lambda h: np.array([0, c0[2] + (top[2] - c0[2]) * np.clip((h - c0[1]) / (top[1] - c0[1]), 0, 1)])
-    a = np.linspace(-np.pi, np.pi, cols)  # from the back, all the way round
+    a = np.linspace(-np.pi, np.pi, cols) if not gap else np.linspace(gap, 2 * np.pi - gap, cols)  # from the back all the way round, or open in front
     k = np.linspace(0, 1, rows) ** 0.9
     y = waist + (hem - waist) * k
     low = joint(p, 'lowerleg01.L')[1] + 1
     r = wear.around(tris_of, np.maximum(y, low), a, centre, rig=p.rig)
-    r[:, -1] = r[:, 0]
-    r = np.maximum.accumulate(wear.soften(r, 6), 0)
+    if not gap:
+        r[:, -1] = r[:, 0]
+    r = np.maximum.accumulate(wear.soften(r, 6, not gap), 0)
     rng = np.random.default_rng(seed)
     ph = rng.random(6) * 6.28
     f = np.sin(a * n + ph[0] + 0.9 * np.sin(a * 2 + ph[1])) * 0.6 + np.sin(a * (n * 2 - 3) + ph[2]) * 0.28 + np.sin(a * 4 + ph[3]) * 0.3
@@ -556,7 +557,7 @@ def gown(p, cloth_points, tris_of, waist, hem, flare, n=9, deep=0.1, cols=113, r
     r = r + (r.mean(1, keepdims=True) - r) * 0.35 * g
     grid = np.stack([np.sin(a)[None] * r, np.repeat(y[:, None], cols, 1), np.cos(a)[None] * r], 2)
     grid[..., 2] += np.array([centre(h)[1] for h in y])[:, None]
-    flat = np.stack([np.repeat((a / np.pi)[None], rows, 0), np.repeat(y[:, None], cols, 1)], 2)
+    flat = np.stack([np.repeat((np.minimum(np.abs(a), 2 * np.pi - np.abs(a)) / np.pi)[None], rows, 0), np.repeat(y[:, None], cols, 1)], 2)
     round_ = np.linalg.norm(np.diff(grid, axis=1), axis=2).sum(1)
     return grid, flat, round_, centre
 

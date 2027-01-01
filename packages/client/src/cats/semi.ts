@@ -21,7 +21,8 @@ const rim = (much: number, own = 0.5) => `reflectedLight.indirectDiffuse *= shut
 /** Light falls on skin and hair in two tones with a soft, warm step between them, as a painter would put it. */
 const SKIN: OwnSurface = {
   name: 'semi-skin',
-  light: `vec3 lit = smoothstep(vec3(-0.3, -0.22, -0.2), vec3(0.36, 0.4, 0.41), vec3(nl)) * 0.84;
+  front: true,
+  light: `vec3 lit = smoothstep(vec3(-0.3, -0.22, -0.2), vec3(0.36, 0.4, 0.41), vec3(nl)) * 0.7 + 0.14;
     shine = pow(nh, 30.0) * 0.035;`,
   sky: rim(0.09),
 };
@@ -55,12 +56,14 @@ const CLOTH: OwnSurface = {
 };
 const EYES: OwnSurface = {
   name: 'semi-eyes',
+  front: true,
   light: 'vec3 lit = vec3(0.8 + 0.1 * nl); shine = 0.0;',
   sky: 'reflectedLight.indirectDiffuse *= 0.5 + 0.5 * shut;',
 };
 const LOOKS: Looks = {
-  skin: { surface: SKIN }, eyes: { surface: EYES, bright: 1.05 }, lashes: { surface: 'cloth', soft: true }, locks: { surface: HAIR, cards: 0.4, bright: 1.15 }, tufts: { surface: FUR_TUFT(), cards: 0.35 },
-  fur: { surface: FUR, bright: 1.1 }, cloth: { surface: CLOTH }, leather: { surface: 'leather' }, shoes: { surface: 'leather' }, teeth: { surface: 'wet', bright: 0.9 }, tongue: { surface: 'wet', bright: 0.85 },
+  // Skin would throw spots of shadow on itself; the hair and the clothes round it throw enough.
+  skin: { surface: SKIN, casts: false }, eyes: { surface: EYES, bright: 1.05, casts: false }, lashes: { surface: 'cloth', soft: true }, locks: { surface: HAIR, cards: 0.4, bright: 1.15 }, tufts: { surface: FUR_TUFT(), cards: 0.35 },
+  fur: { surface: FUR, bright: 1.1 }, cloth: { surface: CLOTH }, leather: { surface: 'leather' }, shoes: { surface: 'leather' }, teeth: { surface: EYES, bright: 0.85, casts: false }, tongue: { surface: 'wet', bright: 0.85, casts: false },
 };
 function FUR_TUFT(): OwnSurface { return { ...HAIR, name: 'semi-tuft', light: 'vec3 lit = vec3(smoothstep(-0.45, 0.75, nl) * 0.95); shine = 0.0;' }; }
 
@@ -88,6 +91,9 @@ export class SemiCat extends RealVillager {
     this.ears(Math.min(dt, 0.1));
     this.skirt(Math.min(dt, 0.1), now.speed);
   }
+
+  /** After something else has put the legs somewhere: the skirt goes there too. */
+  follow(): void { this.skirt(0, 0); }
 
   /** It is carried, never still: a slow wave that runs down it, wider at the end, and the tip has a mind of its own. */
   private tail(speed: number): void {

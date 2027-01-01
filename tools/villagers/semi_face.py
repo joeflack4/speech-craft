@@ -142,6 +142,25 @@ class SemiPerson(Person):
         return np.where(q[:, 1:2] > base[1] - 0.3, out, q)
 
 
+def even(p, part, rounds=14):
+    """Light falls on a drawn face as on a simpler shape than it has: the way it faces is smoothed, less at lids and lips."""
+    e = np.concatenate([part.tris[:, [0, 1]], part.tris[:, [1, 2]], part.tris[:, [2, 0]]])
+    e = np.unique(np.r_[e, e[:, ::-1]], axis=0)
+    count = np.maximum(np.bincount(e[:, 0], minlength=len(part.points)), 1)[:, None]
+    eye, m = wear.joint(p, 'eye.L'), mouth_at(p)
+    q = part.points
+    x = np.abs(q[:, 0])
+    near = np.maximum(1 - smooth(np.hypot(x - eye[0], q[:, 1] - eye[1]), 0.1, 0.26), 1 - smooth(np.hypot(x / 1.5, q[:, 1] - m[1]), 0.1, 0.2))
+    on = ((1 - 0.75 * near) * (q[:, 1] > eye[1] - 1.1))[:, None]
+    n = part.normal
+    for _ in range(rounds):
+        s = np.zeros_like(n)
+        np.add.at(s, e[:, 0], n[e[:, 1]])
+        n = n + (s / count - n) * 0.6 * on
+        n = n / np.linalg.norm(n, axis=1, keepdims=True)
+    part.normal = n
+
+
 # ---- skin
 
 def bake(part, size, *values):
@@ -256,7 +275,7 @@ def skin_paint(p, tone, look):
         soft = 0.008
         b = look['brow']
         bx, by = eye[0], eye[1] + b.get('up', 0.34)
-        line = curve([[bx - 0.17, by - 0.035 + b.get('sad', 0.0)], [bx - 0.02, by + 0.02], [bx + 0.14, by + b.get('arch', 0.045)], [bx + 0.29, by - 0.03]])
+        line = curve([[bx - 0.17, by - 0.008 + b.get('sad', 0.0)], [bx - 0.02, by + 0.028], [bx + 0.14, by + b.get('arch', 0.045)], [bx + 0.29, by - 0.03]])
         k = np.linspace(0, 1, len(line))
         thick = b.get('thick', 0.021) * np.interp(k, [0, 0.1, 0.45, 1], [0.62, 0.95, 1, 0.12])
         cover(b['colour'], smooth(-stroke(x, y, line, thick) , -soft, soft) * face * 0.9)

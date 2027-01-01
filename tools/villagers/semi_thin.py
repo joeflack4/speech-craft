@@ -7,8 +7,9 @@ import numpy as np
 from make import Part
 
 
-def thin(part, target, dear=None, flat=0.35):
-    """Down to `target` triangles, if it can. `dear` says for each point how much more it costs to take it out."""
+def thin(part, target, dear=None, flat=0.35, hold=None):
+    """Down to `target` triangles, if it can. `dear` says for each point how much more it costs to take it out,
+    and `hold` which ones must stay."""
     q = part.points
     tri = part.tris.copy()
     tex = np.array([[c[1] for c in t] for t in part.corners])
@@ -35,6 +36,8 @@ def thin(part, target, dear=None, flat=0.35):
             e = (min(x, y), max(x, y))
             edges[e] = edges.get(e, 0) + 1
     fixed = np.array([len(x) != 1 for x in texs])
+    if hold is not None:
+        fixed |= hold
     for (x, y), m in edges.items():
         if m != 2:
             fixed[x] = fixed[y] = True

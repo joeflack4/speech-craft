@@ -35,9 +35,9 @@ const SURFACES = {
     shine = pow(nh, 500.0) * 2.5;`,
 } as const;
 type Surface = keyof typeof SURFACES;
-/** A surface that another style brings: its `light` sets `lit` and `shine` as those above do, `sky` is what it does with the light from all round, and `colour` changes its colour first. */
-export interface OwnSurface { name: string; light: string; sky?: string; colour?: string }
-export type Looks = Record<string, { surface: Surface | OwnSurface; bright?: number; cards?: number; soft?: boolean }>;
+/** A surface that another style brings: its `light` sets `lit` and `shine` as those above do, `sky` is what it does with the light from all round, and `colour` changes its colour first. `front`: only its outside is drawn. */
+export interface OwnSurface { name: string; light: string; sky?: string; colour?: string; front?: boolean }
+export type Looks = Record<string, { surface: Surface | OwnSurface; bright?: number; cards?: number; soft?: boolean; casts?: boolean }>;
 
 /** Which surface each look in the files has, and how bright it is drawn: a little over the land, as the game's own people are. */
 const LOOKS: Looks = {
@@ -99,7 +99,7 @@ function dress(gltf: GLTF, looks: Looks): void {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isMesh) return;
     const from = mesh.material as THREE.MeshStandardMaterial;
-    const { surface, bright = 1.1, cards, soft } = looks[from.name] ?? { surface: 'cloth' as const };
+    const { surface, bright = 1.1, cards, soft, casts = true } = looks[from.name] ?? ({ surface: 'cloth' } as Looks[string]);
     let to = made.get(from.name);
     if (!to) {
       made.set(from.name, (to = new Real()));
@@ -111,7 +111,7 @@ function dress(gltf: GLTF, looks: Looks): void {
       if (to.map) to.map.anisotropy = 4;
       to.color.setScalar(bright);
       to.vertexColors = true;
-      to.side = surface === 'skin' || surface === 'eyes' ? THREE.FrontSide : THREE.DoubleSide;
+      to.side = surface === 'skin' || surface === 'eyes' || (typeof surface === 'object' && surface.front) ? THREE.FrontSide : THREE.DoubleSide;
       // Strands are cut out, with the edges left to the card's smoothing. How much of a dot they cover must not reach
       // the canvas, or the page would show through the hair: so what is already there keeps its alpha.
       if (cards) Object.assign(to, { alphaTest: cards, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
@@ -121,7 +121,7 @@ function dress(gltf: GLTF, looks: Looks): void {
     from.dispose();
     mesh.material = to;
     mesh.castShadow = mesh.receiveShadow = true;
-    if (from.name === 'lashes' || from.name === 'brows') mesh.castShadow = false;
+    if (from.name === 'lashes' || from.name === 'brows' || !casts) mesh.castShadow = false;
     // Nobody is further from their middle than this, however they move.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.4);
   });

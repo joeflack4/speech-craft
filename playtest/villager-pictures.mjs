@@ -19,6 +19,10 @@ const option = (name, much) => { const i = wanted.indexOf(name); return i < 0 ? 
 const files = option('--files', 2) ?? path.join(root, 'packages', 'client', 'villagers-dev');
 const cost = option('--cost', 1);
 
+/** On the edge of a block, with both hands held out in front. */
+const legs = { thighL: [1.5, 0, 0.1], thighR: [1.4, 0, -0.1], shinL: [-1.5, 0, 0], shinR: [-1.3, 0, 0], footL: [0, 0, 0], footR: [0, 0, 0] };
+const SIT = { ...legs, armL: [0.5, 0, 0], armR: [0.5, 0, 0], foreL: [1.1, 0, 0], foreR: [1.1, 0, 0], gripL: [0, 0, 0], tail0: [0.9, 0, 0.5], tail1: [0.3, 0, 0.4], tail2: [0.3, 0, 0.3] };
+
 const { outputFiles } = await build({
   entryPoints: [path.join(root, 'e2e', 'pictures', real ? 'villagers-real.ts' : 'villagers.ts')], bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: path.join(root, 'tsconfig.base.json'),
   loader: { '.css': 'empty' }, define: { 'import.meta.url': '"http://localhost/"', 'import.meta.env': '{}' }, logLevel: 'silent',
@@ -63,6 +67,7 @@ async function realOnes(page) {
     const tall = child ? 1.5 : 2;
     const whole = { ids: [id], w: 420, h: 800, at: [0, tall * 0.46, 0], tall };
     const head = { ids: [id], head: true, w: 620, h: 800, at: [0, cats ? 0.09 : 0.07, 0], tall: (child ? 0.34 : 0.38) * (cats ? 1.15 : 1) };
+    if (process.env.ONLY) { await shoot(`${id}-test`, { ...head, round: 0, shadows: false }); continue; }
     rows.push([
       await shoot(`${id}-1-whole`, { ...whole, round: 0 }),
       await shoot(`${id}-2-quarter`, { ...whole, round: 0.75 }),
@@ -72,6 +77,7 @@ async function realOnes(page) {
       await shoot(`${id}-6-back`, { ...whole, round: 3.5 }),
       await shoot(`${id}-7-blink`, { ...head, round: -0.4, face: { blink: 1, jaw: 0, round: 0.9 } }),
       await shoot(`${id}-8-walk`, { ...whole, round: 1.1, speed: 1.3, seconds: 2.3 }),
+      ...(cats ? [await shoot(`${id}-9-sit`, { ...whole, round: 0.8, above: 0.2, drop: child ? 0.24 : 0.38, pose: SIT })] : []),
     ]);
   }
   if (!wanted.length) {

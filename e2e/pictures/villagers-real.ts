@@ -41,6 +41,7 @@ async function shoot(s: Shot): Promise<void> {
     for (let k = 0; k < (s.seconds ?? 1.5) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
     // A pose to try the skinning with: turns of bones, and how far the hips come down.
     for (const [b, turn] of Object.entries(s.pose ?? {})) m.object.getObjectByName(b)?.rotation.set(...turn);
+    (m as unknown as { follow?(): void }).follow?.();
     if (s.drop) m.object.getObjectByName('hips')!.position.y -= s.drop;
     if (!s.face) continue;
     (m as unknown as { show(f: object): void }).show(s.face);
