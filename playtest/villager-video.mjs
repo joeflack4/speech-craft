@@ -37,7 +37,8 @@ const wantedStyles = option('--styles')?.split(',');
 if (set !== 'cats' && set !== 'people') throw new Error('--set is cats or people.');
 const accents = args.length ? args : ['american', 'british'];
 const only = process.env.ONLY?.split(',');
-fs.rmSync(out, { recursive: true, force: true });
+// The other set's film stays.
+fs.rmSync(path.join(out, 'frames'), { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'frames'), { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'speech-craft-playtest-'));
