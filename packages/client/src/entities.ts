@@ -90,7 +90,7 @@ export class Entities {
   casters(into: Caster[]): Caster[] {
     for (const { view, group } of this.drawn.values()) {
       const kind = entityKind(view.kind);
-      if (!kind || kind.flies || kind.item || kind.planted) continue;
+      if (!kind || (kind.flies && !kind.grounded) || kind.item || kind.planted) continue;
       into.push([group.position.x, group.position.y, group.position.z, kind.width * entitySize(view) * 0.7]);
     }
     return into;

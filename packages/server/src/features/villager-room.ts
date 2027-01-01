@@ -6,17 +6,26 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express, { type Express, type RequestHandler } from 'express';
 import {
-  B, CAST_ACCENTS, CAST_KIND, COURT, ROOM_MEMBERS, ROOM_SETS, ROOM_SET_IDS, ROOM_TIMES, STAGE, catMember, catStage, nearestCast, roomMember,
-  type CastAccent, type RoomId, type RoomMember, type RoomSet, type RoomTime,
+  B, BASKET_KIND, BUTTERFLY_KIND, CAST_ACCENTS, CAST_KIND, CAT_POSES, CAT_STYLES, COURT, FOLK_KIND, VILLAGE_STYLE, ROOM_MEMBERS, ROOM_SETS, ROOM_SET_IDS, ROOM_TIMES, STAGE, catMember, catStage, nearestCast, roomMember,
+  type CastAccent, type CatId, type CatPose, type CatStyle, type RoomId, type RoomMember, type RoomSet, type RoomTime,
 } from '@speech-craft/shared';
 import { DAILY_LIMITS, PERSONA } from '../agent';
 import { AskLimit } from '../door';
 import type { Game } from '../game';
 import { registerBehaviour, registerSystem } from '../hooks';
 import { receivers, type Parents } from '../parents';
+import { doing, engage, live, makeVillage, type Village } from './villager-routines';
+import { buildVillage, level } from './villager-village';
 
-/** `set` and `time` are what the panel has chosen: which villagers stand there, and the time of day. */
-export const villagerRoom: { on: boolean; set: RoomSet; time: RoomTime } = { on: false, set: 'cats', time: 'noon' };
+/**
+ * What the page has chosen, for the world to take up at its next tick: which villagers are there, the time of day, the
+ * village's style, who has been spoken to (and for how long), and what to skip ahead to. `doing` is what the world tells.
+ */
+export const villagerRoom: {
+  on: boolean; set: RoomSet; time: RoomTime; style: CatStyle; heard: Map<CatId, number>; until?: { who: CatId; pose: CatPose }; doing: Map<CatId, string>;
+} = { on: false, set: 'village', time: 'noon', style: VILLAGE_STYLE, heard: new Map(), doing: new Map() };
+
+const OURS = new Set([CAST_KIND, FOLK_KIND, BASKET_KIND, BUTTERFLY_KIND]);
 
 export const MAX_SAID = 300;
 const MAX_REPLY = 220;
@@ -24,10 +33,12 @@ const MAX_TOKENS = 120;
 
 // ---------- the courtyard ----------
 
-function build(game: Game, set: RoomSet): void {
+function build(game: Game, set: Exclude<RoomSet, 'village'>): void {
   const [sx, sy, sz] = game.spawnPoint.map(Math.floor);
   const floor = sy - 1;
   const { west, east, north, south } = COURT;
+  // Nothing of the village is left behind the courtyard.
+  level(game, floor, sx!, sz!);
   for (let dx = west - 1; dx <= east + 1; dx++) {
     for (let dz = north - 1; dz <= south + 1; dz++) {
       const [x, z] = [sx + dx, sz + dz];
@@ -70,9 +81,14 @@ function build(game: Game, set: RoomSet): void {
   for (let dx = west; dx <= east; dx += 2) game.setBlock(sx + dx, floor + 1, sz + north, B.flower);
 }
 
-/** Puts the courtyard and one set of villagers there, in place of whoever stood there before. */
-function stand(game: Game, set: RoomSet): void {
-  for (const e of [...game.entities]) if (e.kind === CAST_KIND) game.despawn(e);
+/** Puts one set of villagers there, with their courtyard or their village, in place of whoever was there before. */
+function stand(game: Game, set: RoomSet): Village | undefined {
+  for (const e of [...game.entities]) if (OURS.has(e.kind)) game.despawn(e);
+  if (set === 'village') {
+    buildVillage(game);
+    game.markDirty();
+    return makeVillage(game, villagerRoom.style);
+  }
   build(game, set);
   game.markDirty();
   const [sx, sy, sz] = game.spawnPoint;
@@ -81,35 +97,54 @@ function stand(game: Game, set: RoomSet): void {
     const made = game.spawn(CAST_KIND, at, { state: { who: id, style } });
     if (made) game.face(made, game.spawnPoint);
   }
+  return undefined;
 }
 
+interface Room { open: boolean; set: RoomSet; time: RoomTime; wait: number; village?: Village }
+
 /** Only a world made for the room is built in: never one with somebody's building in it. */
-function open(game: Game): boolean {
+function open(game: Game, s: Room): boolean {
   const mark = game.data('villager-room', () => ({ made: false }));
   if (!mark.made && (game.state.objects.size || game.state.world.serializeEdits().length)) {
     console.warn('The villager room needs a world of its own: this one has been built in, so it is left alone.');
     return false;
   }
-  stand(game, villagerRoom.set);
+  s.village = stand(game, (s.set = villagerRoom.set));
   mark.made = true;
   return true;
 }
 
-const scratch = (game: Game) => game.scratch('villager-room', () => ({ open: false, set: villagerRoom.set, time: villagerRoom.time, wait: 1 }));
+const scratch = (game: Game) => game.scratch('villager-room', (): Room => ({ open: false, set: villagerRoom.set, time: villagerRoom.time, wait: 1 }));
+
+/** The village takes up what the page has asked for, and moves on. */
+function villageTick(game: Game, v: Village, dt: number): void {
+  for (const a of v.actors) if (a.entity.state.style !== villagerRoom.style) a.entity.state.style = villagerRoom.style;
+  for (const [who, seconds] of villagerRoom.heard) engage(v, who, seconds);
+  villagerRoom.heard.clear();
+  const until = villagerRoom.until;
+  if (until) {
+    villagerRoom.until = undefined;
+    const there = () => v.actors.find((a) => a.id === until.who)?.entity.state.pose === until.pose;
+    // Ten minutes at the most, in one go.
+    for (let i = 0; i < 6000 && !there(); i++) live(v, game, 0.1);
+  }
+  live(v, game, dt);
+  for (const a of v.actors) villagerRoom.doing.set(a.id, doing(v, a.id));
+}
 
 registerSystem({
   id: 'villager-room',
   start(game) {
     if (!villagerRoom.on) return;
     const s = scratch(game);
-    s.set = villagerRoom.set;
-    s.open = open(game);
+    s.open = open(game, s);
   },
   tick(game, dt) {
     if (!villagerRoom.on) return;
     const s = scratch(game);
     if (!s.open) return;
-    if (s.set !== villagerRoom.set) stand(game, (s.set = villagerRoom.set));
+    if (s.set !== villagerRoom.set) s.village = stand(game, (s.set = villagerRoom.set));
+    if (s.village) villageTick(game, s.village, dt);
     if (s.time === villagerRoom.time && (s.wait += dt) < 1) return;
     s.wait = 0;
     s.time = villagerRoom.time;
@@ -117,7 +152,7 @@ registerSystem({
     game.state.setTime(ROOM_TIMES[s.time]);
     game.broadcast({ type: 'time', time: game.state.time });
     game.state.setWeather('clear');
-    for (const e of game.entities) if (e.kind !== CAST_KIND && !e.def.item) game.despawn(e);
+    for (const e of game.entities) if (!OURS.has(e.kind) && !e.def.item) game.despawn(e);
   },
 });
 
@@ -240,6 +275,10 @@ export function villagerRoomRoutes(app: Express, { dataDir, parents, guard, env 
   // A server that starts shows the first set, at noon, until its page says otherwise.
   villagerRoom.set = ROOM_SET_IDS[0]!;
   villagerRoom.time = 'noon';
+  villagerRoom.style = VILLAGE_STYLE;
+  villagerRoom.heard.clear();
+  villagerRoom.doing.clear();
+  villagerRoom.until = undefined;
 
   app.use('/villagers-dev', express.static(peopleFolder(), { index: false, cacheControl: false }));
   app.get('/api/villager-room', guard, async (req, res) => {
@@ -255,14 +294,25 @@ export function villagerRoomRoutes(app: Express, { dataDir, parents, guard, env 
       const items = [first, ...CAST_ACCENTS.filter((a) => a !== first)].flatMap((accent) => sets.flatMap((s) => ROOM_SETS[s].members).flatMap((c) => lines[c.id][accent].map((text) => ({ voice: c.as[accent].voice, text }))));
       void toSpeech('/warm', { items }, 5000).catch(() => {});
     }
-    res.set('Cache-Control', 'no-store').json({ lines, set: villagerRoom.set, time: villagerRoom.time, speech: voices, online: await answers.online() });
+    res.set('Cache-Control', 'no-store').json({ lines, set: villagerRoom.set, time: villagerRoom.time, style: villagerRoom.style, speech: voices, online: await answers.online() });
   });
 
   app.post('/api/villager-room/set', guard, json, (req, res) => {
-    const { set, time } = req.body ?? {};
+    const { set, time, style, until } = req.body ?? {};
+    if (CAT_STYLES.includes(style)) villagerRoom.style = style;
+    // For the film and the checks: run the village on until somebody is doing something.
+    if (catMember(until?.who) && Object.hasOwn(CAT_POSES, until?.pose)) villagerRoom.until = { who: until.who, pose: until.pose };
     if (ROOM_SET_IDS.includes(set)) villagerRoom.set = set;
     if (typeof time === 'string' && Object.hasOwn(ROOM_TIMES, time)) villagerRoom.time = time as RoomTime;
-    res.json({ set: villagerRoom.set, time: villagerRoom.time });
+    res.json({ set: villagerRoom.set, time: villagerRoom.time, style: villagerRoom.style });
+  });
+
+  // Somebody is spoken to: they stop and stay. `lasts` is how much longer they will be speaking.
+  app.post('/api/villager-room/engage', guard, json, (req, res) => {
+    const { who, lasts } = req.body ?? {};
+    if (!catMember(who)) { res.status(400).json({ message: 'Nobody who walks about.' }); return; }
+    villagerRoom.heard.set(who, typeof lasts === 'number' && Number.isFinite(lasts) ? lasts : 0);
+    res.json({});
   });
 
   app.post('/api/villager-room/speak', guard, json, async (req, res) => {

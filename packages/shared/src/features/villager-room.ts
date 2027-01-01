@@ -1,6 +1,6 @@
 /**
- * The villager test room (docs/villager-room.md), a developer's room: one set of villagers at a time, the cat people or
- * the people of the cast, stands in a flat courtyard to be talked to. The server opens it only with VILLAGER_ROOM=1; in
+ * The villager test room (docs/villager-room.md), a developer's room: the cat village, or one set of villagers standing
+ * in a flat courtyard, the cat people or the people of the cast, to be looked at and talked to. The server opens it only with VILLAGER_ROOM=1; in
  * any other game nothing here is used.
  */
 import { registerEntityKind } from '../entities';
@@ -9,7 +9,18 @@ import { CAST, CAST_STYLES, castMember, type CastId, type CastMember, type CastS
 import { CATS, CAT_STYLES, catMember, type CatId, type CatMember, type CatStyle } from './villager-cats';
 
 export const CAST_KIND = 'cast';
+/** Somebody who lives in the cat village: moved by the room's routines, not by the game's physics. */
+export const FOLK_KIND = 'cat-folk';
+export const BASKET_KIND = 'village-basket';
+export const BUTTERFLY_KIND = 'village-butterfly';
 registerEntityKind({ kind: CAST_KIND, name: 'Cast member', width: 0.55, height: 1.7, hp: 20, speed: 0, faction: 'neutral', safe: true, rooted: true });
+
+registerEntityKind({ kind: FOLK_KIND, name: 'Cat villager', width: 0.55, height: 1.7, hp: 20, speed: 0, faction: 'neutral', safe: true, flies: true, pick: true, grounded: true });
+registerEntityKind({ kind: BASKET_KIND, name: 'Basket', width: 0.5, height: 0.4, hp: 1, speed: 0, faction: 'neutral', safe: true, flies: true });
+registerEntityKind({ kind: BUTTERFLY_KIND, name: 'Butterfly', width: 0.2, height: 0.2, hp: 1, speed: 0, faction: 'neutral', safe: true, flies: true });
+
+/** Somebody to talk to. */
+export const isTalker = (kind: string): boolean => kind === CAST_KIND || kind === FOLK_KIND;
 
 /** Talking to somebody further than this is talking to nobody in particular: the nearest still answers. */
 export const ROOM_TALK_REACH = 8;
@@ -46,7 +57,7 @@ export const CAT_SPOTS: readonly CatSpot[] = CAT_STYLES.flatMap((style, i) => {
 
 // ---------- the two sets: the room shows one at a time ----------
 
-export type RoomSet = 'cats' | 'people';
+export type RoomSet = 'village' | 'cats' | 'people';
 export type RoomId = CastId | CatId;
 export type RoomStyle = CastStyle | CatStyle;
 export type RoomMember = CastMember | CatMember;
@@ -57,12 +68,16 @@ export interface RoomSetOf {
   spots: readonly { id: RoomId; style: RoomStyle; dx: number; dy: number; dz: number }[];
 }
 export const ROOM_SETS: Record<RoomSet, RoomSetOf> = {
+  // One style at a time lives in the village, and they walk about: no spots.
+  village: { label: 'Cat village', members: CATS, styles: CAT_STYLES, spots: [] },
   cats: { label: 'Cat people', members: CATS, styles: CAT_STYLES, spots: CAT_SPOTS },
   people: { label: 'People', members: CAST, styles: CAST_STYLES, spots: CAST_SPOTS },
 };
 /** The first is the one shown until somebody chooses. */
 export const ROOM_SET_IDS = Object.keys(ROOM_SETS) as RoomSet[];
-export const ROOM_MEMBERS: readonly RoomMember[] = ROOM_SET_IDS.flatMap((set) => ROOM_SETS[set].members);
+export const ROOM_MEMBERS: readonly RoomMember[] = [...CAST, ...CATS];
+/** The style the village is in until another is chosen. */
+export const VILLAGE_STYLE: CatStyle = 'ink';
 export const roomMember = (id: string): RoomMember | undefined => castMember(id) ?? catMember(id);
 
 /** The times of day the room can be looked at in, as the game counts them: 0.5 is noon, 0 midnight. */
