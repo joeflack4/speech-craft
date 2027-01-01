@@ -147,6 +147,18 @@ describe('the cat people, semi', () => {
     }
   });
 
+  it('has a drawn inside of the mouth and teeth that open with the jaw, in the full version', async () => {
+    for (const { id } of CATS) {
+      const cat = await makeSemi(id, load);
+      for (const name of ['tongue', 'teeth']) {
+        const mesh = meshes(cat.object).find((m) => m.name === name)!;
+        const jaw = mesh.geometry.morphAttributes.position![mesh.morphTargetDictionary!.jaw];
+        expect(Math.min(...Array.from({ length: jaw.count }, (_, i) => jaw.getY(i))), `${id}, ${name}`).toBeLessThan(-0.002);
+      }
+      cat.dispose();
+    }
+  });
+
   it('talks in every pose but the nap', async () => {
     const cat = await makeSemi('cat-girl', load, true);
     const skin = meshes(cat.object).find((m) => m.name === 'skin')!;

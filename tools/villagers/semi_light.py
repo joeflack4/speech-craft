@@ -12,10 +12,10 @@ from semi_thin import thin
 SIZE = 2048
 # Where each look's picture goes on the sheet: left, top, width, height.
 PLACES = {'cloth': (0, 0, 1408, 1408), 'locks': (0, 1408, 1024, 640), 'skin': (1408, 0, 640, 840), 'eyes': (1408, 840, 512, 256), 'lashes': (1408, 1096, 256, 256),
-          'tufts': (1664, 1096, 256, 128), 'shoes': (1408, 1352, 384, 384), 'tuft2': (1664, 1224, 256, 128)}
+          'tufts': (1664, 1096, 256, 128), 'shoes': (1408, 1352, 384, 384), 'tuft2': (1664, 1224, 256, 128), 'tongue': (1408, 1760, 128, 128), 'teeth': (1536, 1760, 64, 64)}
 PLAIN = (1984, 1984, 64, 64)  # one grey, for what has only its own colour
 # What each look is drawn as, if not with the rest.
-AS = {'skin': 'face', 'tongue': 'face', 'lashes': 'face', 'fur': 'fur'}
+AS = {'skin': 'face', 'tongue': 'face', 'lashes': 'face', 'teeth': 'face', 'fur': 'fur'}
 ENOUGH = {'skin': 4600, 'dress': 1100, 'sleeves': 1100, 'cuffs': 260, 'tights': 420, 'skirt': 1500, 'under': 450, 'trousers': 1500, 'shafts': 620, 'shirt': 700, 'vest': 1100, 'coat': 1200, 'shoes': 700, 'collar': 420, 'sash': 400, 'scarf': 600}
 LAYERS = (0, 3, 5)  # of the fur
 
@@ -93,13 +93,13 @@ def light(p):
                 place = PLACES[key]
                 if key not in done:
                     done[key] = True
-                    paste(look['colour'], place, {'skin': 255, 'eyes': 255, 'shoes': 120}.get(key))
+                    paste(look['colour'], place, {'skin': 255, 'eyes': 255, 'shoes': 120, 'tongue': 40}.get(key))
                 uv = np.clip(q.uv, 0.002, 0.998)
                 q.uv = (uv * place[2:] + place[:2]) / SIZE
             else:
                 q.uv = np.full(q.uv.shape, 0.0) + (np.array(PLAIN[:2]) + 32) / SIZE
             if name == 'teeth':
-                q.morphs, q.tint = {}, np.full(q.tint.shape, 1.0)
+                q.tint = np.full(q.tint.shape, 1.0)
         if as_ == 'face':  # what is drawn as one changes shape as one
             q.morphs = {m: q.morphs.get(m, np.zeros(q.points.shape)) for m in next(o for o in p.parts if o.name == 'skin').morphs}
         q.look = looks.setdefault(as_, {'name': as_, 'colour': look['colour'] if as_ == 'fur' else None})

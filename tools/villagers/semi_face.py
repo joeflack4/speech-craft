@@ -284,14 +284,20 @@ def skin_paint(p, tone, look):
         over((226, 170, 158), 0.6 * np.exp(-((x / 0.5) ** 2 + ((y - m[1] + 0.52) / 0.12) ** 2)) * (hands < 0.5) * (z < eye[2] + 0.02))
         # Lips: full colour in the middle, soft at the edge.
         on = smooth(lip, 0.25, 0.6) * face
-        cover(look.get('lips', 0xd98a80), on * 0.34)
-        # One short line for a mouth, turned up a little at its ends.
+        cover(look.get('lips', 0xd98a80), on * 0.16)
+        # One short line for a mouth, where the lips meet.
         half = look.get('smile', 0.12)
-        line = np.array([[0, -0.006], [half * 0.5, -0.008], [half * 0.85, 0.004], [half, 0.014]])
-        cover(0x8c4440, face * smooth(-stroke(x, y - m[1], line, np.array([0.009, 0.01, 0.008, 0.002])), -0.008, 0.005) * 0.9)
-        # Where an open mouth shows its inside.
-        front_ = part.points[(lips[part.used] > 0.5)][:, 2].max()
-        cover(0x7c3430, face * smooth(front_ - 0.3 - z, 0, 0.05) * (np.abs(y - m[1]) < 0.2) * (x < 0.15) * (z > eye[2] - 0.7) * (lip > 0.02))
+        gx, top, low_, _, _ = lip_line(p)
+        meet = np.interp(np.linspace(0, half, 6), gx, (top[:, 1] + low_[:, 1]) / 2) - m[1]
+        line = np.stack([np.linspace(0, half, 6), meet], 1)
+        cover(0x8c4440, face * smooth(-stroke(x, y - m[1], line, np.array([0.009, 0.01, 0.01, 0.009, 0.006, 0.002])), -0.008, 0.005) * 0.9)
+        # The inside of the lips, as a drawing has it: dark, with a darker line round it.
+        deep = bake(part, size, inside(part, m))[0][..., 0]
+        lower = smooth(bake(part, size, np.linalg.norm(part.morphs['jaw'], axis=1) > 0.15)[0][..., 0], 0.4, 0.6)
+        over_ = y - np.interp(x, gx, (top[:, 1] + low_[:, 1]) / 2)
+        cover(0x6b2a24, smooth(deep, 0.12, 0.2) * (1 - lower) * (1 - smooth(over_, 0.008, 0.018) * (1 - smooth(deep, 0.6, 0.9))))
+        cover(0xa9584f, smooth(deep, 0.12, 0.2) * lower)
+        cover(0xe08d86, smooth(deep, 0.5, 0.62) * lower * (1 - smooth(x, 0.07, 0.1)))
         # Brows: two tapering strokes, and a few hairs at the start.
         soft = 0.008
         b = look['brow']
@@ -306,17 +312,73 @@ def skin_paint(p, tone, look):
             n = [0, 0, 1]
             edge = curve(np.c_[np.abs(e[:, 0]), e[:, 1]], 30)
             k = np.linspace(0, 1, 30)
-            fold = edge + np.c_[0.015 * k, 0.034 + 0.028 * np.sin(np.pi * k ** 0.8)]
             here = face * (sx == s)
-            over((168, 104, 96), here * smooth(-stroke(x, y, fold, 0.005 * np.sin(np.pi * np.clip(k * 1.3 - 0.2, 0, 1)) - 0.001), -0.007, 0.004) * 0.14)
             cover(look.get('liner', 0x2c1a1a), here * smooth(-stroke(x, y, edge, np.full(30, 0.007)), -0.01, 0.006) * 0.85)
             e = p.posed[lid(p, False, side)]
             edge = curve(np.c_[np.abs(e[:, 0]), e[:, 1]], 30)
             over((150, 92, 88), here * smooth(-stroke(x, y, edge, 0.003 + 0.007 * k), -0.012, 0.004) * 0.7)
         for f in look.get('more', ()):
             c = f(c, x, y, z, face, eye, m, sx)
-        return np.where(good[..., None], c, atlas)
+        # What is round each piece has its colour, so that no seam shows when the picture is made smaller.
+        from scipy.ndimage import distance_transform_edt
+        row, col = distance_transform_edt(~good, return_distances=False, return_indices=True)
+        return c[row, col]
     return put
+
+
+def inside(part, m):
+    """1 at the points of the skin that the shut lips hide, 0 at the others."""
+    q, t = part.points, part.tris
+    some = np.nonzero((np.abs(q[:, 0]) < 0.45) & (np.abs(q[:, 1] - m[1]) < 0.5) & (q[:, 2] > m[2] - 1.1))[0]
+    near = np.abs(q[t].mean(1) - m).max(1) < 0.7
+    a, u, v = q[t[near, 0]], q[t[near, 1]] - q[t[near, 0]], q[t[near, 2]] - q[t[near, 0]]
+    hidden = np.ones(len(some), bool)
+    for way in ([0, 0, 1.0], [0, 0.5, 1], [0, -0.5, 1], [0.5, 0, 1], [-0.5, 0, 1]):
+        h = np.cross(way, v)
+        d = (u * h).sum(1)
+        d = np.where(np.abs(d) < 1e-12, 1e-12, d)
+        for i, o in enumerate(q[some]):
+            if hidden[i]:
+                s = o - a
+                x = (s * h).sum(1) / d
+                c = np.cross(s, u)
+                y = c @ np.asarray(way) / d
+                far = (v * c).sum(1) / d
+                hidden[i] = ((x > 0) & (y > 0) & (x + y < 1) & (far > 0.004)).any()
+    out = np.zeros(len(q))
+    # Nostrils are hidden too.
+    out[some[hidden & ((q[some, 1] < m[1] + 0.06) | (q[some, 2] < m[2] - 0.25))]] = 1
+    return out
+
+
+def lip_line(p, n=25):
+    """Where the lips meet, from one corner to the other: how far to the side, the upper and the lower edge of what is to
+    be seen between them, a little behind, and how far each goes as the mouth opens."""
+    skin = next(q for q in p.parts if q.name == 'skin')
+    m = mouth_at(p)
+    q, jaw = skin.points - m, skin.morphs['jaw']
+    x, hid = np.abs(q[:, 0]), inside(skin, m) > 0.5
+    near = np.abs(q[:, 1]) < 0.16
+    at = np.arange(0, 0.34, 0.02)
+    rows = []
+    for c in at:
+        by = near & (np.abs(x - c) < 0.022)
+        k = by & hid & (q[:, 2] > q[by & ~hid, 2].max() - 0.16) & (np.abs(q[:, 1]) < 0.06)
+        if k.any():
+            rows.append([c, q[k, 1].mean(), q[k, 2].mean()])
+    rows = np.array(rows)
+    far, sharp, drop, wide = p.spec['face'].get('sheet', (1.0, 0.8, 1.03, 1.0))
+    end = (rows[-1, 0] + 0.005) * wide
+    gx = np.linspace(-end, end, n)
+    # Smooth, and the same on both sides.
+    y, z = (np.polyval(np.polyfit(rows[:, 0] ** 2, rows[:, c], 2), np.minimum(gx ** 2, rows[-1, 0] ** 2)) for c in (1, 2))
+    k = 1 - 0.6 * (gx / end) ** 4
+    top = np.stack([m[0] + gx, m[1] + y + 0.03 * k, m[2] + z - 0.02], 1)
+    low = np.stack([m[0] + gx, m[1] + y - 0.03 * k, m[2] + z - 0.035], 1)
+    # The lower lip goes furthest in the middle, and the corners stay.
+    lip = jaw[near & (x < 0.1)]
+    most = lip[np.argmin(lip[:, 1])] * [0, drop, drop]
+    return gx, top, low, np.zeros((n, 3)), np.clip(1 - (gx / end / far) ** 2, 0, 1)[:, None] ** sharp * most
 
 
 def mouth_at(p):
@@ -454,22 +516,31 @@ def lashes(p, colour=0x21151a, kind='adult', long=0.14):
 
 
 def mouth(p):
-    """Teeth as a drawing has them, one pale band where the pack has the upper ones, and its tongue."""
-    t = mh.Fitted('teeth/teeth_base')
-    z = t.at(p.body)[:, 2]
-    at = t.at(p.body)
-    q = at[(t.at(p.body + p.moved['jaw']) - at)[:, 1] > -0.02]  # the upper ones
-    a = np.linspace(-1, 1, 11)
-    x, z1 = np.abs(q[:, 0]).max() * 0.82, q[:, 2].max()
-    rows = np.linspace(q[:, 1].min() + 0.03, q[:, 1].max(), 3)
-    pts = np.array([[x * np.sin(k * 1.35), y, z1 - 0.01 - (z1 - z.min()) * 0.75 * (1 - np.cos(k * 1.35))] for y in rows for k in a])
+    """Teeth as a drawing has them: one thin white band under the upper lip, with a cat's two small fangs, and behind them one
+    smooth sheet with the dark and the tongue drawn on it, that the lower lip draws down as it goes."""
     i = p.rig.index['head']
-    pts = pts @ p.pose[i][:3, :3].T + p.pose[i][:3, 3]
-    faces = [[(v, v) for v in (r * 11 + c, r * 11 + c + 1, r * 11 + c + 12, r * 11 + c + 11)] for r in range(2) for c in range(10)]
-    w = np.zeros((33, len(p.rig.names)))
-    w[:, i] = 1
-    still = {m: np.zeros((33, 3)) for m in p.moved}
-    still['jaw'] = np.tile([0, -0.045, 0.0], (33, 1))
-    p.parts.append(Part('teeth', pts, faces, np.full((33, 2), 0.5), w, {'name': 'teeth', 'colour': paint.image(np.full((8, 8, 3), [246.0, 240, 234]))}, still))
-    t = mh.Fitted('tongue/tongue01')
-    p.fitted('tongue', t, {'name': 'tongue', 'colour': paint.image(np.full((8, 8, 3), [214.0, 120, 116]))}, morph=True)
+    gx, top, low, up, down = lip_line(p)
+    n = len(gx)
+    gv = np.linspace(0, 1, 6)
+    sheet = np.concatenate([top * (1 - v) + low * v for v in gv])
+    f = [[(v, v) for v in (r * n + c, r * n + c + n, r * n + c + n + 1, r * n + c + 1)] for r in range(5) for c in range(n - 1)]
+    ww = np.zeros((6 * n, len(p.rig.names)))
+    ww[:, i] = 1
+    goes = {k: np.zeros((6 * n, 3)) for k in p.moved}
+    goes['jaw'] = np.concatenate([up * (1 - v) + down * v for v in gv])
+    wide = np.stack([np.tile(gx / gx[-1] / 2 + 0.5, 6), np.repeat(gv, n)], 1)
+    yy, xx = np.mgrid[0:128, 0:128] / 127.0
+    pink = smooth(1 - np.hypot((xx - 0.5) / 0.27, (yy - 1.0) / 0.42), 0, 0.05)[..., None]
+    groove = np.exp(-((xx - 0.5) / 0.018) ** 2)[..., None] * smooth(yy, 0.66, 0.8)[..., None] * 0.25
+    drawn = rgb(0x6e2a25) * (1 - 0.25 * (1 - smooth(yy, 0.1, 0.5))[..., None])
+    drawn = drawn * (1 - pink) + rgb(0xea9791) * (1 - groove * [0.3, 1, 1]) * pink
+    p.parts.append(Part('tongue', sheet, f, wide, ww, {'name': 'tongue', 'colour': paint.image(drawn)}, goes))
+    a = gx / gx[-1]
+    tooth = [0, 0, 0.012]
+    pts = np.concatenate([top * 0.45 + low * 0.55 + tooth, top + tooth])
+    faces = [[(v, v) for v in (c, c + 1, c + n + 1, c + n)] for c in range(n - 1)]
+    moves = {m: np.zeros((2 * n, 3)) for m in p.moved}
+    # They come down from behind the lip as it opens, the fangs further.
+    moves['jaw'] = np.concatenate([up, up])
+    moves['jaw'][:n, 1] -= (0.045 + 0.06 * np.clip(1 - np.abs(np.abs(a) - 0.5) / 0.14, 0, 1)) * (1 - a ** 4)
+    p.parts.append(Part('teeth', pts, faces, np.full((2 * n, 2), 0.5), ww[:2 * n], {'name': 'teeth', 'colour': paint.image(np.full((8, 8, 3), [250.0, 246, 240]))}, moves))

@@ -71,13 +71,15 @@ const WHAT = `vec2 spot = vMapUv * 2048.0;
     bool strands = (spot.y >= 1408.0 && spot.x < 1024.0) || (spot.x >= 1664.0 && spot.y >= 1096.0 && spot.y < 1352.0);
     bool lash = spot.x >= 1408.0 && spot.x < 1664.0 && spot.y >= 1096.0 && spot.y < 1352.0;
     bool skin = spot.x >= 1408.0 && spot.y < 840.0;
-    bool eye = spot.x >= 1408.0 && spot.y >= 840.0 && spot.y < 1096.0;`;
+    bool mouth = spot.x >= 1408.0 && spot.x < 1600.0 && spot.y >= 1760.0 && spot.y < 1888.0;
+    bool eye = mouth || (spot.x >= 1408.0 && spot.y >= 840.0 && spot.y < 1096.0);`;
 const either = (of: 'light' | 'sky') => `if (skin) { ${SKIN[of]} } else if (eye) { ${EYES[of]} } else if (strands) { ${HAIR[of]} } else { ${CLOTH[of]} }`.replaceAll('vec3 lit =', 'lit =');
 const SHEET: OwnSurface = {
   name: 'semi-sheet',
   colour: `${WHAT}
     if ((skin || eye) && !gl_FrontFacing) discard;
-    if (!strands && !lash) diffuseColor.a = 1.0;`,
+    // Far over 1, or the smoothing of cut edges takes what lies next to it on the sheet for a hole.
+    if (!strands && !lash) diffuseColor.a = 20.0;`,
   light: `${WHAT}
     vec3 lit = vec3(0.0);
     shine = 0.0;
@@ -88,7 +90,7 @@ const LOOKS: Looks = {
   face: { surface: SHEET, cards: 0.4, casts: false }, sheet: { surface: SHEET, cards: 0.4 },
   // Skin would throw spots of shadow on itself; the hair and the clothes round it throw enough.
   skin: { surface: SKIN, casts: false }, eyes: { surface: EYES, bright: 1.05, casts: false }, lashes: { surface: 'cloth', soft: true }, locks: { surface: HAIR, cards: 0.4, bright: 1.15 }, tufts: { surface: FUR_TUFT(), cards: 0.35 },
-  fur: { surface: FUR, bright: 1.1 }, cloth: { surface: CLOTH }, leather: { surface: 'leather' }, shoes: { surface: 'leather' }, teeth: { surface: EYES, bright: 0.85, casts: false }, tongue: { surface: 'wet', bright: 0.85, casts: false },
+  fur: { surface: FUR, bright: 1.1 }, cloth: { surface: CLOTH }, leather: { surface: 'leather' }, shoes: { surface: 'leather' }, teeth: { surface: EYES, bright: 1.05, casts: false }, tongue: { surface: EYES, bright: 1.05, casts: false },
 };
 function FUR_TUFT(): OwnSurface { return { ...HAIR, name: 'semi-tuft', light: 'vec3 lit = vec3(smoothstep(-0.45, 0.75, nl) * 0.95); shine = 0.0;' }; }
 
