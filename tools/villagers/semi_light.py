@@ -41,6 +41,7 @@ def used(part, faces):
                {m: d[ids] for m, d in part.morphs.items()}, part.tint[ids], part.normal[ids])
     new.shade = part.shade[ids]
     new.own = part.own[ids] if part.own is not None else None
+    new.still = getattr(part, 'still', False)
     return new
 
 

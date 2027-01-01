@@ -107,4 +107,5 @@ def thin(part, target, dear=None, flat=0.35, hold=None):
     new = Part(part.name, q[used], faces, part.uv, part.weights[used], part.look, {m: d[used] for m, d in part.morphs.items()}, part.tint[used], part.normal[used])
     new.shade = part.shade[used]
     new.own = part.own[used] if part.own is not None else None
+    new.still = getattr(part, 'still', False)
     return new

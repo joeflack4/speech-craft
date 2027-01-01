@@ -6,7 +6,7 @@ import { makeSemi } from '../../packages/client/src/cats/semi';
 import { makeReal } from '../../packages/client/src/villager-real';
 import { CellLight } from '../../packages/client/src/light';
 import { Sky } from '../../packages/client/src/sky';
-import type { VillagerModel } from '../../packages/client/src/villager-models';
+import type { VillagerModel, VillagerNow } from '../../packages/client/src/villager-models';
 
 const canvas = document.createElement('canvas');
 document.body.style.margin = '0';
@@ -20,7 +20,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 200);
 
-interface Shot { ids: (CastId | CatId)[]; style?: CatStyle; light?: boolean; pose?: Record<string, [number, number, number]>; drop?: number; w: number; h: number; at: [number, number, number]; tall: number; round: number; above?: number; face?: Record<string, number>; speed?: number; mouth?: number; shadows?: boolean; time?: number; seconds?: number; head?: boolean }
+interface Shot { ids: (CastId | CatId)[]; style?: CatStyle; light?: boolean; pose?: Record<string, [number, number, number]>; drop?: number; now?: Partial<VillagerNow>; seat?: boolean; w: number; h: number; at: [number, number, number]; tall: number; round: number; above?: number; face?: Record<string, number>; speed?: number; mouth?: number; shadows?: boolean; time?: number; seconds?: number; head?: boolean }
 const cast = new Map<CastId | CatId, VillagerModel>();
 const light = new CellLight();
 /** Turned to where the sun of the morning shows their faces. */
@@ -28,7 +28,13 @@ const stage = new THREE.Group();
 stage.rotation.y = Math.PI;
 scene.add(stage);
 
+/** What somebody who sits has under them. */
+const seat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: 0xa98a62 }));
+seat.castShadow = seat.receiveShadow = true;
+stage.add(seat);
+
 async function shoot(s: Shot): Promise<void> {
+  seat.visible = !!s.seat;
   for (const m of cast.values()) m.object.removeFromParent();
   for (const [i, id] of s.ids.entries()) {
     if (!cast.has(id)) {
@@ -39,7 +45,7 @@ async function shoot(s: Shot): Promise<void> {
     const m = cast.get(id)!;
     m.object.position.set((i - (s.ids.length - 1) / 2) * -0.78, 0, 0);
     stage.add(m.object);
-    for (let k = 0; k < (s.seconds ?? 1.5) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
+    for (let k = 0; k < (s.seconds ?? 1.5) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0, ...s.now });
     // A pose to try the skinning with: turns of bones, and how far the hips come down.
     for (const [b, turn] of Object.entries(s.pose ?? {})) m.object.getObjectByName(b)?.rotation.set(...turn);
     (m as unknown as { follow?(): void }).follow?.();

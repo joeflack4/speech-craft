@@ -169,6 +169,13 @@ class Locks:
         return q
 
 
+def swing(p, part, name, much):
+    """Some of the hair swings on a bone of its own: `much` of it, for each point."""
+    if part.own is None:
+        part.own = np.zeros((len(part.points), len(p.extra)))
+    part.own[:, place_of(p, name)] = much
+
+
 def hangs(p, head, pts):
     """Hair goes with the head, and what lies on the shoulders with the chest."""
     w = np.zeros((len(pts), len(p.rig.names)))
@@ -376,7 +383,7 @@ def place_of(p, name):
 TAIL = 8
 
 
-def plan(p, head, line, az=0.66, el=0.92):
+def plan(p, head, line, az=0.66, el=0.92, swings=()):
     """The bones that only cats have: ears, a chain down the tail, and the closing of each hand."""
     for s, side in ((1, 'L'), (-1, 'R')):
         p.extra.append((f'ear{side}', 'head', head.at(az * s, el, -0.05)))
@@ -384,8 +391,9 @@ def plan(p, head, line, az=0.66, el=0.92):
     for i, t in enumerate(np.linspace(0, 1, TAIL + 1)[:-1]):
         p.extra.append((f'tail{i}', f'tail{i - 1}' if i else 'hips', np.array([np.interp(t, far, line[:, a]) for a in range(3)])))
     for side in 'LR':
-        knuckles = np.mean([wear.joint(p, f'finger{f}-1.{side}') for f in (2, 3, 4, 5)], 0)
-        p.extra.append((f'grip{side}', f'hand{side}', knuckles))
+        for name, up, n in ((f'grip{side}', f'hand{side}', 1), (f'curl{side}', f'grip{side}', 2)):
+            p.extra.append((name, up, np.mean([wear.joint(p, f'finger{f}-{n}.{side}') for f in (2, 3, 4, 5)], 0)))
+    p.extra += swings
 
 
 def along(line):
@@ -398,7 +406,7 @@ def grip(p, skin):
     skin.own = np.zeros((len(skin.points), len(p.extra)))
     for i, b in enumerate(p.rig.names):
         if b.startswith('finger') and b[6] != '1':
-            skin.own[:, place_of(p, f'grip{b[-1]}')] += skin.weights[:, i]
+            skin.own[:, place_of(p, f"{'grip' if b[8] == '1' else 'curl'}{b[-1]}")] += skin.weights[:, i]
 
 
 def tail(p, line, colours, thick=(0.2, 0.36, 0.42, 0.14), long=(0.06, 0.16, 0.26, 0.3), sides=12, rows=24, layers=LAYERS, rings=()):

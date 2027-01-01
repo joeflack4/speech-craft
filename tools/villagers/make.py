@@ -313,6 +313,8 @@ class Person:
                 for m, d in p.morphs.items():
                     bent = normals(p.points + d, p.tris) - normals(p.points, p.tris)
                     bent[np.linalg.norm(d, axis=1) < 1e-4] *= 0
+                    if getattr(p, 'still', False):
+                        bent *= 0
                     morphs[m] = ((d * size * [-1, 1, -1])[at], (bent * [-1, 1, -1])[at])
             colour = np.c_[np.clip(p.tint, 0, 1) ** 2.2, p.shade][at]
             if p.look['name'] not in looks:
