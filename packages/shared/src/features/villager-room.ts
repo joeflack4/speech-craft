@@ -77,7 +77,7 @@ export const ROOM_SETS: Record<RoomSet, RoomSetOf> = {
 export const ROOM_SET_IDS = Object.keys(ROOM_SETS) as RoomSet[];
 export const ROOM_MEMBERS: readonly RoomMember[] = [...CAST, ...CATS];
 /** The style the village is in until another is chosen. */
-export const VILLAGE_STYLE: CatStyle = 'ink';
+export const VILLAGE_STYLE: CatStyle = 'paper';
 export const roomMember = (id: string): RoomMember | undefined => castMember(id) ?? catMember(id);
 
 /** The times of day the room can be looked at in, as the game counts them: 0.5 is noon, 0 midnight. */
