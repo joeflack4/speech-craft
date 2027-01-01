@@ -6,7 +6,7 @@ import { PAPERS, type Paper } from './paper-people';
 import { Pen, type Op, type P } from './paper-pen';
 
 /** Dots to a centimetre at the body. From 1.5 blocks away a centimetre is about 4.7 dots of a 1080-line screen. */
-const DOTS = 4.9;
+const DOTS = 5.3;
 const WIDE = 2048;
 /** With its smaller copies, 2048 by 3072 dots take 33 MB. */
 const MOST = 3072;

@@ -51,7 +51,7 @@ export const headSide = (v: View) => (({ 0: 'front', 45: 'q', 90: 'side', 135: '
 export type BoneName = 'hips' | 'chest' | `${'upper' | 'fore' | 'hand' | 'thigh' | 'shin' | 'foot'}${0 | 1}`;
 /** `at` is where a bone begins on the flat figure, `turn` how far it is turned from hanging down, `long` how much of its length shows. */
 interface Bone { at: P; turn: number; long: number; rest: P }
-export interface Flat { bones: Record<BoneName, Bone>; head: { at: P; turn: number; yaw: number; nod: number }; /** How near each arm's hand is, against the trunk. */ near: Two<number>; off: number; pose: Pose; build: Build; view: View }
+export interface Flat { bones: Record<BoneName, Bone>; head: { at: P; turn: number; yaw: number; nod: number }; /** How far forward of the body each hand is. */ ahead: Two<number>; off: number; pose: Pose; build: Build; view: View }
 
 const SIDE = [-1, 1] as const;
 
@@ -72,7 +72,7 @@ export function flatten(b: Build, pose: Pose, view: View, off = 0): Flat {
   const up = turned([0, b.waist - b.hip[1]], hipTurn);
   const waist: P = [pelvis[0] + up[0], pelvis[1] + up[1]];
   bones.chest = { at: waist, turn: chestTurn, long: 1 + chest.breath, rest: [0, b.waist] };
-  const near: Two<number> = [0, 0];
+  const forward: Two<number> = [0, 0];
   const onChest = (x: number, y: number, z: number): P => { const [p, q] = turned([x * cos(v) - z * sin(v), (y - b.waist) * (1 + chest.breath)], chestTurn); return [waist[0] + p, waist[1] + q]; };
 
   const bone = (from: P, dir: readonly number[], len: number, rest: P): [Bone, P] => {
@@ -96,7 +96,7 @@ export function flatten(b: Build, pose: Pose, view: View, off = 0): Flat {
     bones[`upper${i}`] = upper;
     bones[`fore${i}`] = fore;
     bones[`hand${i}`] = { at: wrist, turn: fore.turn * 0.94, long: max(0.72, fore.long), rest: [0, 0] };
-    near[i] = (sin(l) * b.arm[0] + fore3[2] * b.arm[1]) * cos(v) + s * b.shoulder[0] * sin(v);
+    forward[i] = sin(l) * b.arm[0] + fore3[2] * b.arm[1];
 
     const leg = pose.legs[i];
     const [p, q] = [leg.lift * RAD, leg.out * RAD];
@@ -113,7 +113,7 @@ export function flatten(b: Build, pose: Pose, view: View, off = 0): Flat {
   }
   const neck = onChest(0, b.chin + 3, 1);
   const { yaw, nod, roll } = pose.head;
-  return { bones, head: { at: neck, turn: chestTurn * 0.55 + lean(nod, roll), yaw: clamp(off + yaw, -24, 24), nod: nod * cos(v) }, near, off, pose, build: b, view };
+  return { bones, head: { at: neck, turn: chestTurn * 0.55 + lean(nod, roll), yaw: clamp(off + yaw, -24, 24), nod: nod * cos(v) }, ahead: forward, off, pose, build: b, view };
 }
 
 // ---------- pieces of paper ----------
@@ -170,7 +170,6 @@ function tailLine(f: Flat): { at: P; way: number }[] {
 /** Where a point of a piece is on the flat figure. */
 export function follow(f: Flat, hold: Hold): (x: number, y: number) => P {
   const { bones, build: b } = f;
-  const v = (f.view + f.off) * RAD;
   switch (hold.on) {
     case 'trunk': return (x, y) => blend(move(bones.hips, x, y), move(bones.chest, x, y), smooth(b.waist - 5, b.waist + 6, y));
     case 'hand': case 'foot': { const bone = bones[`${hold.on}${hold.i}`]; return (x, y) => move(bone, x, y); }

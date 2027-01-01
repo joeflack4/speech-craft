@@ -1,8 +1,9 @@
 /** Draws the paper cat people in the game's own sky and light, among blocks. playtest/paper-pictures.mjs takes the pictures. */
 import * as THREE from 'three';
-import { CATS, type CatId } from '@speech-craft/shared';
+import type { CatId } from '@speech-craft/shared';
 import { makeCat } from '../../packages/client/src/cats';
 import type { PaperCat } from '../../packages/client/src/cats/paper';
+import { drawSheet } from '../../packages/client/src/cats/paper-sheet';
 import { CellLight } from '../../packages/client/src/light';
 import { Sky } from '../../packages/client/src/sky';
 
@@ -57,4 +58,14 @@ async function shoot(s: Shot): Promise<void> {
   }
   renderer.render(scene, camera);
 }
-Object.assign(window, { shoot, ids: CATS.map((c) => c.id), cost: () => ({ ...renderer.info.render, ...renderer.info.memory, sheets: [...cast].map(([id, m]) => { const { width, height } = (m as unknown as { sheet: { size: number[] } }).sheet.size as never; void width; void height; return [id, (m as unknown as { sheet: { size: number[] } }).sheet.size]; }) }), time: () => { const a = performance.now(); for (let i = 0; i < 120; i++) for (const m of cast.values()) m.live(0.09, { speed: 1, mouth: 0.5 }); return (performance.now() - a) / 120 / cast.size; } });
+/** How big the sheets are, and how many milliseconds a new drawing of one person takes. */
+function cost(): object {
+  const sheets = [...cast].map(([id, m]) => [id, (m as unknown as { sheet: { size: number[] } }).sheet.size]);
+  const from = performance.now();
+  for (let i = 0; i < 120; i++) for (const m of cast.values()) m.live(0.09, { speed: 1, mouth: 0.5 });
+  const beat = (performance.now() - from) / 120 / cast.size;
+  const at = performance.now();
+  drawSheet('cat-woman').texture.dispose();
+  return { sheets, beat, drawing: performance.now() - at, calls: renderer.info.render.calls };
+}
+Object.assign(window, { shoot, cost });

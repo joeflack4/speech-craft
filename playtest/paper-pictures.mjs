@@ -47,7 +47,7 @@ try {
     }
     pictures.push([name, sheet]);
   }
-  console.log(JSON.stringify(await page.evaluate(() => [window.cost(), window.time()])));
+  console.log(JSON.stringify(await page.evaluate(() => window.cost())));
   for (const [name, sheet] of pictures) {
     await page.setViewportSize({ width: 800, height: 600 });
     await page.setContent(`<style>body{margin:0;background:#333;width:max-content}div{display:flex}img{display:block}</style>${sheet.map((r) => `<div>${r.map((src) => `<img src="${src}">`).join('')}</div>`).join('')}`);

@@ -162,7 +162,7 @@ export class PaperCat implements VillagerModel {
       // One hand, then the other, goes up to make a point.
       const turn = smooth(0.15, 0.8, sin(t * 0.95 + i * 2.6)) * say * min(1, lively) * (1 - wide);
       const beat = sin(t * 5.1) * 6;
-      const point = { lift: 20, out: 20 + i * 4, bend: 88 + beat, inward: -16 };
+      const point = { lift: 20, out: 20 + i * 4, bend: 84 + beat, inward: -34 };
       const mixed = (k: 'lift' | 'out' | 'bend' | 'inward') => lerp(lerp(arm[k], rest[k] + (k === 'out' ? breath * 0.7 : 0), stand), point[k], turn);
       q.arms[i] = { lift: mixed('lift'), out: mixed('out'), bend: mixed('bend'), inward: mixed('inward') };
       this.shown[`hand${i}`] = turn > 0.45 ? 'open' : stand > 0.5 ? rest.hand ?? 'rest' : 'rest';
@@ -199,7 +199,10 @@ export class PaperCat implements VillagerModel {
 
   /** What is up now: one of each set, from the back to the front. */
   pieces(): Spot[] {
-    return this.sheet.views[this.view].filter((s) => !s.set || s.name === `${s.set}:${this.shown[s.set]}`).sort((a, b) => a.over - b.over);
+    const { ahead } = flatten(this.sheet.paper.build, this.pose, this.view);
+    // Seen from behind, an arm held in front of the body is hidden by it.
+    const over = (s: Spot) => (abs(this.view) > 100 && /^(hand|cuff|sleeve)/.test(s.name) && ahead[Number(/\d/.exec(s.name)![0])] > 0.34 * this.sheet.paper.build.arm[0] ? s.over - 25 : s.over);
+    return this.sheet.views[this.view].filter((s) => !s.set || s.name === `${s.set}:${this.shown[s.set]}`).sort((a, b) => over(a) - over(b));
   }
 
   /** Lays the pieces on the puppet. */

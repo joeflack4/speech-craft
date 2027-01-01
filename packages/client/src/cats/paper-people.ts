@@ -3,7 +3,7 @@
  * forest folk: linen and wool, oiled leather, collars plaited from reeds, toggles turned from wood and painted.
  */
 import type { CatId } from '@speech-craft/shared';
-import { Pen, Tube, band, dim, lerp, mix, oval, smooth, type P, type Row } from './paper-pen';
+import { Pen, Tube, dim, lerp, mix, oval, smooth, type P, type Row } from './paper-pen';
 import { EYES, MOUTHS, drawBrows, drawEar, drawEyes, drawFace, drawMouth, earFoot, type Face } from './paper-face';
 import { braided, bunches, knotted, tousled, drawBackHair, drawHair, shadowsOf, type Hair } from './paper-hair';
 import { border, braid, cloth, coil, edging, folds, hand, line, reeds, shoe, strap, tail, toggle, type Shoe, type Trim } from './paper-cloth';
@@ -11,15 +11,12 @@ import { headSide, type Build, type Piece, type Pose, type View } from './paper-
 
 export interface Paper { build: Build; pieces(view: View): Piece[]; /** How lively, and how heavy on their feet. */ manner: { pace: number; lively: number }; /** How they stand when nothing else is going on. */ stance(pose: Pose): void }
 
-/** Chin in the middle of the picture, or where the neck needs it. */
-const ahead = { front: 0, q: 5, side: 9, back: 0 } as const;
-
 function headPieces(b: Build, f: Face, hair: Hair, view: View): Piece[] {
   const side = headSide(view);
   const flip = view > 0 && view < 180 ? -1 : 1;
   const k = b.head / 100;
   // `p.at` puts a head of 100 high at its size, mirrored for the other side.
-  const on = (draw: (p: Pen) => void) => (p: Pen) => p.at(flip * ahead[side] * k * -1 + flip * ahead[side] * k * 2 - flip * ahead[side] * k, 0, 0, flip * k, k, () => draw(p));
+  const on = (draw: (p: Pen) => void) => (p: Pen) => p.at(0, 0, 0, flip * k, k, () => draw(p));
   const ear = (n: 0 | 1): P => { const [x, y] = earFoot(side, n); return [flip * x, y]; };
   const far = side === 'side' ? 1 : 0;
   const out: Piece[] = [
@@ -67,7 +64,7 @@ const tailOver = (view: View) => (Math.abs(view) > 100 ? 45 : 3);
 function woman(): Paper {
   const b: Build = { head: 25.4, chin: 144.6, shoulder: [13.9, 134.5], waist: 106, hip: [7.5, 88], arm: [26, 23], leg: [41, 38], ankle: 9, hand: 1, foot: 1, tail: 78 };
   const hair = { base: '#a5552f', lit: '#d08746', dark: '#713624' };
-  const face: Face = { age: 'adult', skin: '#f0c19c', blush: '#d9795f', lip: '#b9584f', iris: ['#3f3a14', '#9c8426', '#e8cf62'], brow: '#6b3520', eye: [1.02, 1.14], at: 42, fur: hair.base, furDark: '#4b2620', inner: '#dd9c86' };
+  const face: Face = { age: 'adult', skin: '#f0c19c', blush: '#d9795f', lip: '#b9584f', iris: ['#3f3a14', '#9c8426', '#e8cf62'], brow: '#6b3520', eye: [1.05, 1.16], at: 42, lids: 0.84, fur: hair.base, furDark: '#4b2620', inner: '#dd9c86' };
   const [dress, linen, leather] = ['#2f7274', '#f1e6cd', '#7a4a2c'];
   const trim: Trim = { ground: '#a63f30', edge: '#e2b457', mark: '#f4e3bd', step: 17, kind: 'ripple' };
   const trunkRows: Row[] = [[76, 15, 10, -1], [88, 15.6, 10.5, -1.5], [98, 13, 9, -0.5], [106, 10.8, 7.8, 0], [114, 11.8, 8.6, 0.8], [122, 13.4, 9.6, 1.3], [130, 14.4, 8.8, 0], [135, 13.4, 7.4, -1], [138.5, 8.6, 6.4, -1.3], [141.5, 5.2, 5.2, -1.2], [147, 4.7, 5, -0.4], [156, 4.7, 5, 0]];
@@ -184,12 +181,12 @@ type At2 = number | ((a: number) => number);
 // ---------- Pella and Minna: finds things, climbs things, writes down every bird ----------
 
 function girl(): Paper {
-  const b: Build = { head: 26, chin: 104, shoulder: [10.2, 95.5], waist: 77, hip: [5.2, 63], arm: [18.5, 16.5], leg: [28, 27], ankle: 8, hand: 0.74, foot: 0.8, tail: 52 };
+  const b: Build = { head: 26, chin: 104, shoulder: [10.2, 97.2], waist: 77, hip: [5.2, 63], arm: [18.5, 16.5], leg: [28, 27], ankle: 8, hand: 0.74, foot: 0.8, tail: 52 };
   const hair = { base: '#6a4434', lit: '#a67350', dark: '#452a26', tip: '#e9cfa4' };
   const face: Face = { age: 'child', skin: '#e6ae80', blush: '#d06a4c', lip: '#b4564a', iris: ['#123f3c', '#2c8f83', '#8fe0c4'], brow: '#4a2c26', eye: [1.08, 1.24], at: 39, freckles: true, fur: hair.base, furDark: '#ecd6ae', inner: '#e09a86' };
   const [dress, teal, linen, leather] = ['#dfa437', '#2f6c6e', '#f4e9d2', '#8a5532'];
   const trim: Trim = { ground: '#2f6c6e', edge: '#f4e3bd', mark: '#b9d077', step: 24, kind: 'leaf' };
-  const trunkRows: Row[] = [[54, 10.5, 8, -0.6], [63, 10.8, 8.4, -0.6], [70, 9.8, 7.8, 0], [77, 9.2, 7.3, 0.4], [84, 9.8, 7.5, 0.3], [90, 10.3, 7.2, 0], [95, 9.8, 6.4, -0.6], [98.5, 6.8, 5.4, -0.9], [101, 4.1, 4.2, -0.9], [106, 3.7, 4, -0.4], [115, 3.7, 4, 0]];
+  const trunkRows: Row[] = [[54, 10.5, 8, -0.6], [63, 10.8, 8.4, -0.6], [70, 9.8, 7.8, 0], [77, 9.2, 7.3, 0.4], [84, 9.8, 7.5, 0.3], [91, 10.3, 7.2, 0], [97, 9.8, 6.4, -0.6], [100.5, 6.8, 5.4, -0.9], [103, 4.1, 4.2, -0.9], [107, 3.7, 4, -0.4], [115, 3.7, 4, 0]];
   const skirtRows: Row[] = [[34, 19.5, 18, -1.6], [48, 17, 15, -1.2], [63, 13.6, 11.2, -0.8], [72, 10.8, 8.6, 0], [79, 9.4, 7.5, 0.4]];
   const armRows: Row[] = [[-35.5, 2, 1.8], [-28, 2.5, 2.3], [-19, 2.7, 2.6], [-10, 3, 3], [-4, 3.1, 3.3], [-1, 2.7, 3.1], [1, 1.9, 2.4], [2.2, 0.7, 1.2]];
   const legRows: Row[] = [[-57, 2.9, 3], [-48, 3.5, 3.8], [-40, 4.1, 4.4, -0.3], [-29, 3.9, 4.1], [-15, 5, 5.3], [3, 5.6, 6.2]];
@@ -218,10 +215,10 @@ function girl(): Paper {
         }));
       }
       out.push({ name: 'trunk', hold: { on: 'trunk' }, over: 20, draw(p) {
-        cloth(p, trunk, { top: 114, bottom: 98 }, face.skin, { line: 0.3, shade: 1.2, dark: mix(dim(face.skin, 0.62), face.blush, 0.22) });
-        cloth(p, trunk, { top: (a) => 99.8 - 2.2 * Math.cos(a / 57), bottom: 74, more: 0.5 }, dress, { shade: 1.5 }, () => folds(p, trunk, dress, [[40, 78, 88, 10, 6], [-40, 78, 88, 10, -6], [150, 78, 90, 10, 0], [-150, 78, 90, 10, 0]], 0.5));
-        line(p, trunk, '0 96, 0 86, 0 78', 0.3, { from: 1 }, 0.5);
-        if (trunk.facing(0) > 0.2) for (const [h, c] of [[92, '#c9503a'], [86, '#2f6c6e']] as const) toggle(p, trunk.at(0, h, 1.2), trunk.facing(0), c, 3.6);
+        cloth(p, trunk, { top: 114, bottom: 100 }, face.skin, { line: 0.3, shade: 1.2, dark: mix(dim(face.skin, 0.62), face.blush, 0.22) });
+        cloth(p, trunk, { top: (a) => 101.8 - 2.2 * Math.cos(a / 57), bottom: 74, more: 0.5 }, dress, { shade: 1.5 }, () => folds(p, trunk, dress, [[40, 78, 88, 10, 6], [-40, 78, 88, 10, -6], [150, 78, 90, 10, 0], [-150, 78, 90, 10, 0]], 0.5));
+        line(p, trunk, '0 98, 0 86, 0 78', 0.3, { from: 1 }, 0.5);
+        if (trunk.facing(0) > 0.2) for (const [h, c] of [[93.5, '#c9503a'], [86.5, '#2f6c6e']] as const) toggle(p, trunk.at(0, h, 1.2), trunk.facing(0), c, 3.6);
       } });
       out.push({ name: 'skirt', hold: { on: 'skirt', hem: 38 }, over: 25, draw(p) {
         cloth(p, skirt, { top: 72, bottom: (a) => hem(a) - 2.6, more: -0.8 }, linen, { shade: 1.6 });
@@ -233,12 +230,12 @@ function girl(): Paper {
       out.push({ name: 'belt', hold: { on: 'trunk' }, over: 28, draw(p) {
         reeds(p, trunk, 76, 79.2, '#e5c77d', 0.9, 1);
         // The strap of her bag, over the right shoulder.
-        strap(p, trunk, '-52 98, -24 93, 10 84, 48 76, 88 70', 1.9, leather, { shade: 0.5 }, 1.2);
-        strap(p, trunk, '-62 98, -110 94, -160 86, -215 77, -268 70', 1.9, leather, { shade: 0.5 }, 1.2);
+        strap(p, trunk, '-52 100, -24 94, 10 84, 48 76, 88 70', 1.9, leather, { shade: 0.5 }, 1.2);
+        strap(p, trunk, '-62 100, -110 96, -160 86, -215 77, -268 70', 1.9, leather, { shade: 0.5 }, 1.2);
       } });
       out.push({ name: 'collar', hold: { on: 'trunk' }, over: 42, draw(p) {
         // Two round wings of linen.
-        for (const [lo, hi] of [[1, 178], [-178, -1]] as const) cloth(p, trunk, { lo, hi, top: (a) => 100.6 - 2 * Math.cos(a / 57), bottom: (a) => 94.4 - 1.6 * Math.cos(a / 57) + 2.4 * smooth(26, 0, Math.abs(a)) + 2.4 * smooth(150, 179, Math.abs(a)), more: 1.3 }, linen, { shade: 0.9, line: 0.36 }, () => line(p, trunk, around(view, (a) => 95.9 - 1.6 * Math.cos(a / 57)), 0.34, { ink: '#c9503a', from: 1, to: 1 }, 1.3));
+        for (const [lo, hi] of [[1, 178], [-178, -1]] as const) cloth(p, trunk, { lo, hi, top: (a) => 102.8 - 2 * Math.cos(a / 57), bottom: (a) => 96.6 - 1.6 * Math.cos(a / 57) + 2.4 * smooth(26, 0, Math.abs(a)) + 2.4 * smooth(150, 179, Math.abs(a)), more: 1.3 }, linen, { shade: 0.9, line: 0.36 }, () => line(p, trunk, around(view, (a) => 98.1 - 1.6 * Math.cos(a / 57)), 0.34, { ink: '#c9503a', from: 1, to: 1 }, 1.3));
       } });
       const bag = 92;
       const seen = trunk.facing(bag);
@@ -349,7 +346,7 @@ function boy(): Paper {
 function man(): Paper {
   const b: Build = { head: 26.2, chin: 155.8, shoulder: [18, 144.4], waist: 112, hip: [8.4, 94], arm: [29.5, 26], leg: [44, 40.5], ankle: 9.5, hand: 1.16, foot: 1.1, tail: 84 };
   const hair = { base: '#2f3448', lit: '#6c7fa6', dark: '#1d1f2e' };
-  const face: Face = { age: 'adult', man: true, skin: '#a8714c', blush: '#a04a34', lip: '#7d3f34', iris: ['#1f4028', '#4c9455', '#b6e08a'], brow: '#1d1f2e', eye: [0.96, 0.92], at: 43, fur: '#2f3448', furDark: '#151722', inner: '#a8685a' };
+  const face: Face = { age: 'adult', man: true, skin: '#a8714c', blush: '#a04a34', lip: '#7d3f34', iris: ['#1f4028', '#4c9455', '#b6e08a'], brow: '#1d1f2e', eye: [0.96, 0.92], at: 43, lids: 0.85, beard: '#2b2c3c', fur: '#2f3448', furDark: '#151722', inner: '#a8685a' };
   const [coat, lining, linen, leather, trousers] = ['#34456f', '#d09a3e', '#efe6d2', '#74482c', '#7d6a52'];
   const trim: Trim = { ground: '#d09a3e', edge: '#f4e3bd', mark: '#7c2f28', step: 15, kind: 'rungs' };
   const trunkRows: Row[] = [[80, 15, 11.5, -1], [94, 14.4, 11.2, -1], [104, 13.3, 10, -0.2], [112, 12.7, 9.4, 0.4], [122, 14.8, 10.8, 1], [132, 17, 11.8, 1.6], [140, 17.6, 10.8, 0.6], [146, 15.4, 8.8, -0.8], [150, 10.8, 7.4, -1.3], [153.4, 6.4, 6.3, -1.1], [159, 5.8, 6, -0.4], [168, 5.8, 6, 0]];
@@ -441,4 +438,3 @@ function man(): Paper {
 }
 
 export const PAPERS: Record<CatId, () => Paper> = { 'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man };
-void band;

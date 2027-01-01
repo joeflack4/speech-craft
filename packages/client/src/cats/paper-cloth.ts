@@ -59,7 +59,11 @@ export function border(p: Pen, t: Tube, low: At, wide: number, trim: Trim, { lo,
 }
 /** The same border along an edge that runs up and down: angle by height. */
 export function edging(p: Pen, t: Tube, path: Path, wide: number, trim: Trim, more = 0.5): void {
-  for (const run of t.runs(path, more)) {
+  const line = trace(path);
+  const heights = line.map(([, h]) => h);
+  // At the edge of what is seen it goes out of sight with the cloth it is on.
+  const [seen] = t.patch({ top: Math.max(...heights) + 2, bottom: Math.min(...heights) - 3, more });
+  p.within(seen, () => { for (const run of t.runs(line, more)) {
     if (run.length < 3) continue;
     const ring = band(run, wide);
     p.form(ring, trim.ground, { line: 0.3, shade: 0.5 }, () => {
@@ -78,7 +82,7 @@ export function edging(p: Pen, t: Tube, path: Path, wide: number, trim: Trim, mo
       const off = (k: number): P[] => run.map(([x, y], i) => { const [a, b] = [run[Math.max(0, i - 1)], run[Math.min(n - 1, i + 1)]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - ((b[1] - a[1]) / l) * k, y + ((b[0] - a[0]) / l) * k]; });
       for (const k of [-0.4, 0.4]) p.fill(band(off(k * wide), wide * 0.09), trim.edge);
     });
-  }
+  } });
 }
 
 /** A collar or belt plaited from reeds. */

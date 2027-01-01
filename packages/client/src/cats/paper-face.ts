@@ -22,10 +22,13 @@ export interface Face {
   /** Height of the middle of the eyes. */
   at: number;
   freckles?: boolean;
+  /** How far the upper lids are up when the eyes are open; 1 if not said. */
+  lids?: number;
+  /** Colour of a short beard. */
+  beard?: string;
   fur: string; furDark: string; inner: string;
 }
 
-const scaled = (path: Path, k: number, from = 0): P[] => trace(path, true).map(([x, y]) => [x * k, from + (y - from)]);
 
 export function outlineOf(f: Face, side: Side): P[] {
   const child = f.age === 'child';
@@ -71,6 +74,17 @@ export function drawFace(p: Pen, f: Face, side: Side, hair: readonly Path[] = []
       for (const [x, y] of dots) p.fill(oval(x, y, 0.85), dim(f.blush, 0.8), 0.75);
     }
   });
+  if (f.beard) {
+    const b = f.beard;
+    const ring = { front: '-37 46!, -35 30, -30 12, -14 -3, 0 -5, 14 -3, 30 12, 35 30, 37 46!, 32.5 36, 27 22!, 22 17, 14 17.5!, 11 21.5, 5 22.6, 0 21.4, -5 22.6, -11 21.5, -14 17.5!, -22 17, -27 22!, -32.5 36', q: '-27 46!, -25 28, -20 14, -6 2, 10 -5, 20 -4, 28 8, 30.5 20!, 28 18!, 27 21.5, 22 22.8, 18 21.5, 13 22.4, 9 20, 7.5 16.5!, 0 16, -8 20!, -16 30', side: '-15 46!, -12 30, -6 18, 4 6, 20 -3, 32 -4, 38 4, 36.5 10, 36 14!, 30 14.6!, 30 18!, 37 20.6!, 36.6 23.6!, 30 23, 24 19!, 16 17, 6 21!, -4 32', back: '' }[side];
+    if (ring) p.within(outlineOf(f, side), () => {
+      p.fill(ring, b);
+      // Skin round the mouth.
+      if (side === 'front') p.fill('-9 17!, 0 18.6, 9 17!, 9.4 12, 5 9.4, 0 9, -5 9.4, -9.4 12', mix(f.skin, b, 0.12));
+      if (side === 'q') p.fill('10.6 17!, 18 18.6, 25.4 17!, 25.4 12, 22 9.4, 18 9, 14 9.4, 10.8 12', mix(f.skin, b, 0.12));
+      for (const [x, y] of side === 'front' ? [[-26, 15], [-20, 8], [-9, 3], [9, 3], [20, 8], [26, 15]] : side === 'q' ? [[-15, 18], [-8, 10], [2, 4], [12, 2], [23, 6]] : [[0, 18], [8, 10], [17, 5], [26, 4]]) p.ink([[x, y + 3], [x + 0.6, y], [x, y - 2.6]], 0.26, { ink: dim(b, 1.1) });
+    });
+  }
   const line = { ink: dim(mix(f.skin, INK, 0.55), 0.5) };
   if (side === 'front') {
     p.fill(`${nose[0] + 0.6} ${nose[1] + 9}!, ${nose[0] + 3.8} ${nose[1] + 0.8}!, ${nose[0] + 0.3} ${nose[1] - 1.2}!`, shade);
@@ -90,9 +104,8 @@ export function drawFace(p: Pen, f: Face, side: Side, hair: readonly Path[] = []
 /** One eye with its outer corner to the right, in a box about 20 wide. */
 function oneEye(p: Pen, f: Face, set: EyeSet, look = 0): void {
   const [ew, eh] = f.eye;
-  const open = { open: 1, half: 0.52, shut: 0, glad: 0 }[set];
+  const open = { open: f.lids ?? 1, half: 0.5, shut: 0, glad: 0 }[set];
   const lash = f.man ? 0.72 : 1;
-  const brow = dim(f.brow, 0.4);
   p.at(0, 0, 0, ew, eh, () => {
     if (!open) {
       if (set === 'glad') {
@@ -132,7 +145,6 @@ function oneEye(p: Pen, f: Face, set: EyeSet, look = 0): void {
     if (!f.man) { p.fill(path([10.2, 3], [14.6, 5.6], [11.6, 1]), INK); p.fill(path([7.2, 5.6], [11.8, 9], [9.6, 3.6]), INK); }
     p.ink('10.4 0, 8.4 -4.6, 3 -6.7, -2.5 -6', 0.24, { from: 0.6, to: 0 });
     p.ink(path([-5.5, 8.4], [0, 10.4], [6.5, 9.4], [10, 7]), 0.2, { ink: dim(mix(f.skin, INK, 0.6), 0.3) });
-    void brow;
   });
 }
 
@@ -143,7 +155,7 @@ export function drawEyes(p: Pen, f: Face, side: Side, set: EyeSet): void {
     p.at(24.5, f.at, 0, ew * 0.95, eh, () => {
       if (set === 'shut') return void p.fill('6.4 -3.2!, 0 -5, -8.5 0.4!, -1 -3.2', INK);
       if (set === 'glad') return void p.fill('6.4 -2.4!, 1 3.4, -8.5 -1.4!, 0 1', INK);
-      const k = set === 'half' ? 0.45 : 1;
+      const k = set === 'half' ? 0.45 : f.lids ?? 1;
       const y = (n: number) => lerp(-3.4, n, k);
       const white = `5.4 ${y(4.6)}!, 0 ${y(4.4)}, -6 ${y(0.4)}!, -1 -4.8, 4 -6!, 5.8 -1`;
       p.fill(white, '#fdf6ec');
