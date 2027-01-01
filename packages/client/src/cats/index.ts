@@ -9,7 +9,7 @@ const STYLES: Record<CatStyle, (id: CatId) => Promise<VillagerModel>> = {
   paper: standIn,
   ink: standIn,
   paint: standIn,
-  semi: standIn,
+  semi: async (id) => (await import('./semi')).makeSemi(id),
   life: standIn,
 };
 

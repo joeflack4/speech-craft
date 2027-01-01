@@ -4,6 +4,7 @@
 //   npm run villager-pictures -- real            the realistic ones in the game's light: villagers-real/sheet.png
 //   npm run villager-pictures -- real boy man    only those. --cost also says what six of them cost to draw,
 //                                                --files <folder> takes the .glb files from elsewhere
+//   npm run villager-pictures -- cats semi       the cat people in one style, all or those named: cats-semi/sheet.png
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -12,7 +13,8 @@ import { startBrowser } from './lib/quiet.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'playtest', 'out');
 const wanted = process.argv.slice(2);
-const real = wanted[0] === 'real' && !!wanted.shift();
+const cats = wanted[0] === 'cats' && wanted.splice(0, 2)[1];
+const real = !!cats || (wanted[0] === 'real' && !!wanted.shift());
 const option = (name, much) => { const i = wanted.indexOf(name); return i < 0 ? undefined : wanted.splice(i, much)[much - 1]; };
 const files = option('--files', 2) ?? path.join(root, 'packages', 'client', 'villagers-dev');
 const cost = option('--cost', 1);
@@ -47,20 +49,20 @@ try {
 
 /** A row of pictures for each person, and all six together by day and towards evening. */
 async function realOnes(page) {
-  const folder = path.join(out, 'villagers-real');
+  const folder = path.join(out, cats ? `cats-${cats}` : 'villagers-real');
   fs.mkdirSync(folder, { recursive: true });
-  const all = await page.evaluate(() => window.ids);
+  const all = await page.evaluate((c) => (c ? window.cats : window.ids), !!cats);
   const shoot = async (name, shot) => {
-    await page.evaluate((s) => window.shoot(s), shot);
+    await page.evaluate((s) => window.shoot(s), cats ? { style: cats, ...shot } : shot);
     await page.locator('canvas').screenshot({ path: path.join(folder, `${name}.png`) });
     return path.join(folder, `${name}.png`);
   };
   const rows = [];
   for (const id of wanted.length ? wanted : all) {
-    const child = id === 'girl' || id === 'boy';
+    const child = /girl|boy/.test(id);
     const tall = child ? 1.5 : 2;
     const whole = { ids: [id], w: 420, h: 800, at: [0, tall * 0.46, 0], tall };
-    const head = { ids: [id], head: true, w: 620, h: 800, at: [0, 0.07, 0], tall: child ? 0.34 : 0.38 };
+    const head = { ids: [id], head: true, w: 620, h: 800, at: [0, cats ? 0.09 : 0.07, 0], tall: (child ? 0.34 : 0.38) * (cats ? 1.15 : 1) };
     rows.push([
       await shoot(`${id}-1-whole`, { ...whole, round: 0 }),
       await shoot(`${id}-2-quarter`, { ...whole, round: 0.75 }),
