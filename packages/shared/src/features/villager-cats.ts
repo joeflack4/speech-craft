@@ -1,15 +1,16 @@
 /**
  * The cat people of the villager test room (docs/villager-room.md): an invented folk with a cat's ears and tail. Nobody
- * old yet. Each is drawn in three styles, to choose between; the voices are those of the cast.
+ * old yet. Each is made in five styles, to choose between; the voices are those of the cast.
  */
 import type { CastAccent, CastAge, CastGender } from './villager-cast';
 
 export type CatId = 'cat-girl' | 'cat-woman' | 'cat-boy' | 'cat-man';
 /**
- * `ink`: a drawing come to life, with inked lines and flat colours. `paint`: the same people in soft watercolour with
- * thin lines. `semi`: the proportions and materials of a real person, with the face of a drawn one.
+ * From the flattest to the most lifelike. `paper`: real 2D drawings, cut out, that turn to you. `ink`: inked lines and flat
+ * colours on a solid figure. `paint`: soft watercolour with thin lines. `semi`: a real person's proportions and materials
+ * with a drawn one's face. `life`: as if such people lived.
  */
-export const CAT_STYLES = ['ink', 'paint', 'semi'] as const;
+export const CAT_STYLES = ['paper', 'ink', 'paint', 'semi', 'life'] as const;
 export type CatStyle = (typeof CAT_STYLES)[number];
 
 export interface CatMember {

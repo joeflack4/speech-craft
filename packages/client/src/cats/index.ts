@@ -5,7 +5,13 @@ import type { VillagerModel } from '../villager-models';
 /** Until a style is drawn: the chibi person of the same age. */
 const standIn = async (id: CatId): Promise<VillagerModel> => (await import('../villager-models')).makeVillager(id.slice(4) as 'girl' | 'woman' | 'boy' | 'man', 'chibi');
 
-const STYLES: Record<CatStyle, (id: CatId) => Promise<VillagerModel>> = { ink: standIn, paint: standIn, semi: standIn };
+const STYLES: Record<CatStyle, (id: CatId) => Promise<VillagerModel>> = {
+  paper: standIn,
+  ink: standIn,
+  paint: standIn,
+  semi: standIn,
+  life: standIn,
+};
 
 export const makeCat = (id: CatId, style: CatStyle): Promise<VillagerModel> => {
   if (!catMember(id)) throw new Error(`no cat called ${id}`);
