@@ -1,11 +1,11 @@
 /** What the clothes of the inked cat people have in common: folds, hems, borders, shadows, and the things they carry. */
-import { Body } from './ink-body';
+import { Body, PROPS } from './ink-body';
 import type { FaceLook } from './ink-face';
 import { INK, type Draw, type Pen, type Spot } from './ink-paint';
-import { add, lerp, type Kind, type Look, type Tube, type V } from './ink-shape';
+import { add, tube, type Kind, type Look, type Tube, type V, type Weights } from './ink-shape';
 import type { Side } from './ink-body';
 
-const { sin, cos, PI, max, min } = Math;
+const { sin, cos, PI, min } = Math;
 export type P = [number, number];
 
 /** How somebody moves: where the hands rest, and how lively they are. Places are from the middle of the hips, in metres. */
@@ -118,22 +118,54 @@ export function hook(b: Body, look: Look, on: Tube, u: number, v: number): void 
   b.shape.lock([at(0, 0.05), at(0, 0), at(0, -0.045)], () => 0.006, () => o, { ...look, line: 0.8 }, () => p.w, { steps: 4, thick: 1 });
   for (const s of [-1, 1]) b.shape.lock([at(0, -0.035), at(s * 0.02, -0.055), at(s * 0.042, -0.035), at(s * 0.046, -0.005)], (t) => 0.007 * (1 - t) ** 0.5, () => o, { ...look, line: 0.8 }, () => p.w, { steps: 7, thick: 1 });
 }
-export function braid(b: Body, look: Look, path: V[], count: number, wide: number): void {
-  const last = path.length - 1;
-  const at = (t: number): V => { const k = Math.min(last - 1e-4, max(0, t * last)); const i = Math.floor(k); return [0, 1, 2].map((c) => lerp(path[i][c], path[i + 1][c], k - i)) as V; };
-  const bones = (t: number) => (t < 0.33 ? { hair1: 1 - t * 1.5, hair2: t * 1.5 } : t < 0.66 ? { hair2: 1 - (t - 0.33) * 1.5, hair3: (t - 0.33) * 1.5 } : { hair3: 1 }) as Record<string, number>;
-  for (let i = 0; i < count; i++) for (const s of [-1, 1]) {
-    const t = (i + (s > 0 ? 0.5 : 0)) / count;
-    const [a, m, c] = [at(t - 0.02), at(t + 0.07), at(t + 0.17)];
-    const w = wide * (1 - 0.35 * t);
-    // Which way is out: away from the body, forward and to their left.
-    const out: V = t < 0.25 ? [-0.9, 0.1, 0.3] : [-0.45, 0.1, -0.9];
-    const side: V = [out[2], 0, -out[0]];
-    b.shape.lock([add(add(a, side, s * w * 0.95), out, -0.004), add(add(m, side, s * w * 0.5), out, w * 0.42), add(add(c, side, -s * w * 0.3), out, w * 0.1)], (k) => w * 0.72 * sin(PI * (0.14 + 0.8 * k)) ** 0.7, () => out, look, () => bones(t + 0.05), { steps: 6, thick: 0.75 });
-  }
-}
-export function feather(b: Body, path: V[], pale: string, dark: string): void {
-  const spot = b.spot(0.05, 0.16, (pen) => { pen.fill(pale); pen.fill(dark, 0, 0.72, 1, 1).brush([[0.5, 0], [0.5, 1]], 1.6); for (let i = 0; i < 12; i++) { const y = 0.1 + i * 0.07; pen.brush([[0.5, y], [0.1, y + 0.08]], 0.9).brush([[0.5, y], [0.9, y + 0.08]], 0.9); } });
-  b.lock(path, 0.045, { spot, kind: 'cloth', line: 0.8 }, { thick: 0.12, belly: 0.6, root: 0.3 });
-}
 
+
+
+/** What they can have in their hands, each on a bone of its own, which is shrunk to nothing while it isn't in use. */
+export function held(b: Body, size: number, { wood, cord, straw, band, deep }: { wood: string; cord: string; straw: string; band: string; deep: string }): void {
+  const { shape: S } = b;
+  const on = (bone: string) => (): Weights => ({ [bone]: 1 });
+  const up = (bone: keyof typeof PROPS, rows: readonly (readonly [number, number])[]): Tube => tube(rows.map(([y, r]) => ({ at: [0, PROPS[bone][1] + y, 0], w: r, f: r, bones: { [bone]: 1 } })));
+  const stick = flat(b, wood, 'leather', 0.9, (pen) => { pen.brush([[0.3, 0], [0.36, 0.5], [0.3, 1]], 1.6).brush([[0.7, 0.1], [0.66, 0.6]], 1.4); }, 0.04, 0.3);
+  const bound = flat(b, cord, 'cloth', 0.9, (pen) => { for (let i = 0; i < 5; i++) pen.brush([[-0.02, 0.1 + i * 0.2], [1.02, 0.16 + i * 0.2]], 1.6); });
+
+  // A round basket of split willow with a hoop over it, and what is in it today.
+  const k = size;
+  const weave = b.spot(0.62, 0.17, (pen) => {
+    pen.fill(straw);
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 26; i++) { const x = (i + (j % 2) / 2) / 26; pen.brush([[x, (j + 0.95) / 7], [x + 0.018, (j + 0.2) / 7], [x + 0.036, (j + 0.95) / 7]], 2.6, INK, { from: 0.6, to: 0.6 }); }
+    pen.fill(band, 0, 0.42, 1, 0.56).seam([[0, 0.42], [1, 0.42]], 2).seam([[0, 0.56], [1, 0.56]], 2);
+    pen.fill(deep, 0, 0, 1, 0.1).seam([[0, 0.1], [1, 0.1]], 2.4);
+    shaded(pen, 0.14, 24, { colour: INK, teeth: 0.08 });
+  });
+  const cup = up('basket', [[0.085 * k, 0.15 * k], [0.03 * k, 0.15 * k], [-0.05 * k, 0.134 * k], [-0.09 * k, 0.11 * k]]);
+  S.cloth(cup.surface, 20, 4, (s, t) => [s, t], { spot: weave, kind: 'leather' }, { round: true, out: 0, thick: 0.009 });
+  S.lump({ p: [0, 1 - 0.086 * k, 0], w: { basket: 1 } }, [0.11 * k, 0.008, 0.11 * k], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], { spot: weave, kind: 'leather' }, { nu: 16, nv: 4 });
+  S.lock((t) => { const a = PI * t; return [cos(a) * 0.15 * k, 1 + (0.06 + 0.17 * sin(a)) * k, 0]; }, () => 0.011, (p) => [p[0], p[1] - 1, 0], { spot: bound.spot, kind: 'leather' }, on('basket'), { steps: 12, thick: 0.8, bow: 0 });
+  const pear = flat(b, '#c9a53f', 'cloth', 0.9, (pen) => { pen.fill('#a4563a', 0, 0, 0.45, 1); });
+  const green = flat(b, '#6d8445', 'cloth', 0.9);
+  for (const [x, z, r, l] of [[0.05, 0.03, 0.05, 0], [-0.055, 0.02, 0.052, 1], [0, -0.065, 0.05, 0], [0.01, 0.075, 0.046, 1]] as const) S.lump({ p: [x * k, 1 + 0.065 * k, z * k], w: { basket: 1 } }, [r * k, r * 0.92 * k, r * k], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], l ? green : pear, { nu: 9, nv: 6 });
+
+  // A rod, its line, and a quill for a float. The line has a bone too, so that it hangs down however the rod is held.
+  const rod = up('rod', [[-0.2, 0.011], [0, 0.011], [0.4, 0.008], [1, 0.0055], [1.45, 0.003]]);
+  S.tube(rod, 6, 12, stick, { caps: 'both' });
+  for (const y of [-0.1, 0.25, 0.7, 1.1]) S.cloth(rod.surface, 6, 1, (s, t) => [s, (y + 0.2 + t * (y < 0 ? 0.16 : 0.022)) / 1.65], bound, { round: true, out: 0, thick: 0.003, inside: false });
+  const tip = PROPS.line[1];
+  S.lock([[0, tip, 0], [0.01, tip - 0.5, 0], [0, tip - 1.1, 0]], () => 0.0012, () => [0, 0, -1], { ...flat(b, INK, 'leather', 0.35), line: 0.35 }, on('line'), { steps: 6, thick: 1, bow: 0 });
+  S.lock([[0, tip - 1.02, 0], [0, tip - 1.1, 0], [0, tip - 1.18, 0]], (t) => 0.011 * sin(PI * (0.1 + 0.85 * t)), () => [0, 0, -1], flat(b, '#e9dfca', 'leather', 0.9, (pen) => { pen.fill('#b8452f', 0, 0, 1, 0.45); }), on('line'), { steps: 7, thick: 1, bow: 0 });
+
+  // A flute of elder wood.
+  const pipe = up('flute', [[-0.02, 0.0115], [0.2, 0.0112], [0.38, 0.0125], [0.4, 0.0155]]);
+  const holes = b.spot(0.08, 0.42, (pen) => { pen.fill(wood); for (let i = 0; i < 6; i++) pen.dot(0.5, 0.34 + i * 0.085, 7); pen.brush([[0.2, 0], [0.24, 0.5], [0.2, 1]], 1.6); pen.fill(cord, 0, 0.14, 1, 0.2).fill(cord, 0, 0.88, 1, 0.93); });
+  S.tube(pipe, 8, 8, { spot: holes, kind: 'leather' }, { caps: 'both' });
+
+  // A broom of birch twigs. Its end is at the bottom.
+  S.tube(up('broom', [[1.0, 0.013], [0.5, 0.0125], [-0.02, 0.014]]), 6, 5, stick, { caps: 'both' });
+  const twigs = b.spot(0.34, 0.3, (pen) => {
+    pen.fill(straw);
+    for (let i = 0; i < 34; i++) { const x = (i + pen.roll() * 0.7) / 34; pen.brush([[x, 0.16], [x + 0.01, 0.5], [x + 0.03 * (pen.roll() - 0.5), 1.02]], i % 4 ? 1.8 : 4.4, i % 3 ? INK : deep, { from: 0.4, belly: 0.8, to: 0.8 }); }
+    pen.fill(cord, 0, 0.12, 1, 0.2).fill(cord, 0, 0.27, 1, 0.33);
+  });
+  const brush = up('broom', [[0.04, 0.02], [-0.03, 0.03], [-0.15, 0.062], [-0.27, 0.085]]);
+  S.cloth(brush.surface, 14, 6, (s, t) => [s, t * (0.9 + 0.1 * Math.abs(((s * 7) % 1) * 2 - 1))], { spot: twigs, kind: 'leather' }, { round: true, out: 0, thick: 0.006 });
+}

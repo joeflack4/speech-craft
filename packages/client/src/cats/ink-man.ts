@@ -2,7 +2,7 @@
 import { Body, type Frame } from './ink-body';
 import { INK } from './ink-paint';
 import { add, lerp, smooth, type Look, type V } from './ink-shape';
-import { border, both, drape, flat, fold, hair, shaded, strokesOfFur, wrinkles, type P, type Person } from './ink-tailor';
+import { border, both, drape, flat, fold, hair, held, shaded, strokesOfFur, wrinkles, type P, type Person } from './ink-tailor';
 
 const { sin, cos, PI, abs } = Math;
 const RUSSET = '#a4603a';
@@ -157,6 +157,8 @@ export function man(detail: number): Person {
   // The point of the beard.
   const beard = flat(b, '#7a4226', 'hair', 0.7);
   for (const [a, l] of [[-9, 0.05], [0, 0.085], [9, 0.05]] as const) S.lock([b.skull(a, 0.05, 0.99), add(b.skull(a * 1.1, 0.02, 1.02), [0, -0.014, -0.004]), add(b.skull(a * 0.7, 0, 1.0), [0, -l * 0.5, -0.006])], (t) => 0.019 * cos(t * PI / 2) ** 0.8, () => [0, 0, -1], { ...beard, shade: (p) => [p[0], -0.1, -1] }, () => ({ head: 1 }), { steps: 5, thick: 0.6 });
+
+  held(b, 1.1, { wood: '#a87a4c', cord: MUSTARD, straw: STRAW, band: SLATE2, deep: HIDE2 });
 
   return {
     body: b,

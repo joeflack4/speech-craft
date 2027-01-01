@@ -2,7 +2,7 @@
 import { Body, type Frame } from './ink-body';
 import { INK, type Pen } from './ink-paint';
 import { add, lerp, smooth, type Look, type V } from './ink-shape';
-import { both, drape, fish, flat, fold, hair, shaded, strokesOfFur, wrinkles, type Person } from './ink-tailor';
+import { both, drape, fish, flat, fold, hair, held, shaded, strokesOfFur, wrinkles, type Person } from './ink-tailor';
 
 const { sin, cos, PI, abs, min } = Math;
 
@@ -149,6 +149,8 @@ export function girl(detail: number): Person {
   S.lock([add(caught, [-0.01, -0.02, 0.01]), add(caught, [0.03, 0.03, 0.016]), add(caught, [0.05, 0.075, 0.012])], (t) => 0.004 * (1.2 - t), () => [0.5, 0.2, -1], twig, () => ({ head: 1 }), { steps: 5, thick: 0.9 });
   S.lock([add(caught, [0.024, 0.02, 0.01]), add(caught, [0.05, 0.03, 0]), add(caught, [0.078, 0.022, -0.006])], (t) => 0.014 * sin(PI * (0.1 + 0.9 * t)), () => [0.5, 0.6, -1], leaf, () => ({ head: 1 }), { steps: 6, thick: 0.25 });
 
+  held(b, 0.8, { wood: '#8a6240', cord: TEAL, straw: STRAW, band: PLUM, deep: HIDE });
+
   return {
     body: b,
     face: {
@@ -265,6 +267,8 @@ export function boy(detail: number): Person {
   for (const [a, h, out, w, dark] of [[150, 0.8, 1.62, 0.1, 0], [185, 0.66, 1.58, 0.11, 1], [218, 0.8, 1.6, 0.1, 0], [118, 0.66, 1.5, 0.09, 0], [245, 0.64, 1.52, 0.09, 0], [168, 0.46, 1.5, 0.1, 0], [204, 0.44, 1.5, 0.1, 0]] as const) lock([[a, min(0.97, h + 0.3), 1.02], [a, h + 0.16, 1.26], [a, h, out]], w, dark ? bark : wheat, { belly: 0.35, root: 0.8, steps: 7 });
   const crown = b.skull(0, 1, 1);
   for (const [x, y, z, w] of [[0.012, 0.085, 0.02, 0.016], [-0.03, 0.07, 0.03, 0.017], [0.045, 0.055, 0.03, 0.016], [-0.008, 0.06, -0.035, 0.014]] as const) S.lock([add(crown, [x * 0.3, -0.02, z * 0.4]), add(crown, [x * 0.6, y * 0.55, z * 0.6]), add(crown, [x * 1.5, y, z * 1.7])], (t) => w * (t < 0.3 ? 1 : cos(((t - 0.3) / 0.7) * PI / 2)), () => [0, 0.1, -1], { ...wheat, shade: b.ball }, () => ({ head: 1 }), { steps: 6, thick: 0.7 });
+
+  held(b, 0.8, { wood: '#a5793f', cord: RED, straw: WICKER, band: SEA, deep: HIDE });
 
   return {
     body: b,

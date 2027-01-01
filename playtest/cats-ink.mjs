@@ -1,6 +1,7 @@
 // Pictures of the inked cat people, in a browser nobody sees, to playtest/out/cats-ink.
 //   node playtest/cats-ink.mjs                     every set for everybody
-//   node playtest/cats-ink.mjs turn,face cat-man   only those sets, only him. Sets: turn, face, talk, walk, far, close, pose, light, all
+//   node playtest/cats-ink.mjs turn,face cat-man   only those sets, only him. Sets: turn, face, talk, walk, far, close, poses,
+//   around, light, cost, film-<pose>, all
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -18,6 +19,9 @@ const { outputFiles } = await build({
   loader: { '.css': 'empty' }, define: { 'import.meta.url': '"http://localhost/"', 'import.meta.env': '{}' }, logLevel: 'silent',
 });
 
+/** What they do, when to look, what they hold, and how fast they go. */
+const POSES = [['stand', 1], ['walk', 1.3, undefined, 1.4], ['sit', 2], ['ground', 2], ['stretch', 1.3], ['yawn', 1.4], ['dance', 0.9], ['reach', 0.6], ['carry', 1.2, 'basket', 1.2], ['nap', 3], ['fish', 2, 'fish'], ['flute', 2, 'flute'], ['stalk', 1.5, undefined, 0.6], ['sweep', 0.7, 'broom'], ['pounce', 0.33]];
+const STEP = { pounce: 0.6, reach: 0.8, walk: 1, carry: 1, sweep: 1.5, fish: 5, nap: 4, yawn: 3, stretch: 3 };
 function rows(set, id) {
   const t = TALL[id];
   const whole = { ids: [id], w: 430, h: 900, y: t * 0.555, tall: t * 1.2 };
@@ -28,9 +32,11 @@ function rows(set, id) {
     talk: [[0.5, 1.1, 1.7, 2.3, 2.9].map((seconds, i) => ({ ...whole, turn: [0, 20, -30, 40, 0][i], mouth: 0.8, seconds: 0.6 }))],
     walk: [[70, 70, 30, -60, 160].map((turn) => ({ ...whole, turn, speed: 1.3, seconds: 0.85 }))],
     far: [[0, 42, 90, 180].map((turn) => ({ ids: [id], w: 300, h: 330, y: t / 2, tall: 2, far: 6, above: 0.1, turn, plain: false })), [0, 42].map((turn) => ({ ids: [id], w: 600, h: 660, y: t * 0.6, tall: 2, far: 2.6, above: 0.1, turn, plain: false, time: turn ? 0.0 : 0.4 }))],
-    pose: [[{ pose: 'sit', turn: 30 }, { pose: 'sit', turn: 90 }, { pose: 'sit', turn: 150 }, { pose: 'ground', turn: 40 }, { pose: 'ground', turn: 90 }, { pose: 'reach', turn: 40 }].map((s) => ({ ...whole, w: 560, ...s }))],
+    poses: [POSES.slice(0, 7), POSES.slice(7)].map((r) => r.map(([pose, seconds, holds, speed = 0]) => ({ ...whole, w: 460, h: 620, y: t * 0.56, tall: t * 1.36, turn: 32, pose, seconds, holds, speed }))),
+    around: [['sit', 2], ['ground', 2], ['nap', 2], ['fish', 2, 'fish']].map(([pose, seconds, holds]) => [0, 90, 180, -60].map((turn) => ({ ...whole, w: 560, h: 430, y: t * 0.33, tall: t * 0.95, turn, pose, seconds, holds }))),
     light: [[0, 42, 90, 180, -42].map((turn) => ({ ...whole, turn, light: true })), [0, 38, 90].map((turn) => ({ ...head, turn, light: true }))],
     close: [[{ y: t * 0.72, turn: 20 }, { y: t * 0.47, turn: -35 }, { y: t * 0.16, turn: 30 }].map((s) => ({ ids: [id], w: 760, h: 760, tall: 0.62, ...s }))],
+    ...Object.fromEntries(POSES.map(([pose, , holds, speed = 0]) => [`film-${pose}`, [0, 1].map((row) => Array.from({ length: 10 }, (_, i) => ({ ...whole, w: 300, h: 420, y: t * 0.56, tall: t * 1.4, turn: 32, pose, holds, speed, seconds: (row * 10 + i + 0.5) * (STEP[pose] ?? 2) / 12 })))])),
   }[set];
 }
 

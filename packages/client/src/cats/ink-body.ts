@@ -16,7 +16,11 @@ export const PARENT: Record<string, string> = {
   ...Object.fromEntries(SIDES.flatMap((s) => [[`upper${s}`, 'chest'], [`fore${s}`, `upper${s}`], [`hand${s}`, `fore${s}`], [`fingers${s}`, `hand${s}`], [`thigh${s}`, 'hips'], [`shin${s}`, `thigh${s}`], [`foot${s}`, `shin${s}`]])),
   tail1: 'hips', tail2: 'tail1', tail3: 'tail2', tail4: 'tail3', tail5: 'tail4',
 };
+/** Cloth that hangs from the hips swings on its own bones, and what they hold has one each. */
+Object.assign(PARENT, { skirtL: 'hips', skirtR: 'hips', hemL: 'skirtL', hemR: 'skirtR', basket: '', rod: '', line: 'rod', flute: '', broom: '' });
 export const BONES = Object.keys(PARENT);
+/** Where the things they hold are while they are made: far enough apart that none is in another's way. */
+export const PROPS: Record<'basket' | 'rod' | 'line' | 'flute' | 'broom', V> = { basket: [0, 1, 0], rod: [0, 1, 0], line: [0, 2.45, 0], flute: [0, 1, 0], broom: [0, 1, 0] };
 
 /** A smooth line through rows of numbers, the first of which says where each stands. It never swings past them. */
 export function curve(rows: readonly (readonly number[])[]): (x: number) => number[] {
@@ -98,12 +102,15 @@ export class Body {
       j[`thigh${s}`] = [side * hx, hy, 0];
       j[`shin${s}`] = [side * hx, f.knee, 0];
       j[`foot${s}`] = [side * hx, f.ankle, 0];
+      j[`skirt${s}`] = [side * hx, hy, 0];
+      j[`hem${s}`] = [side * hx, f.knee, 0];
       j[`ear${s}`] = this.skull(side * f.earAt.az, f.earAt.h, 1);
       const [az, h, r] = f.locks ?? [56, 0.6, 1.1];
       j[`lock${s}`] = this.skull(side * az, h, r);
     }
     f.tail.slice(0, 5).forEach((p, i) => { j[`tail${i + 1}`] = p; });
     [0, 1, 2].forEach((i) => { j[`hair${i + 1}`] = f.hair[i]; });
+    Object.assign(j, PROPS);
     this.torso = tube(Array.from({ length: 17 }, (_, i) => {
       const y = lerp(f.torso[0][0], f.torso[f.torso.length - 1][0], i / 16);
       const [w, a, b, z] = curve([...f.torso].reverse())(y);
@@ -148,7 +155,7 @@ export class Body {
   }
 
   /** The swinging part of a dress: it hangs from the hips, and the legs carry it along. Rows are like those of the torso. */
-  skirt(rows: readonly (readonly [number, number, number, number, number])[], held = 0.9): Tube {
+  skirt(rows: readonly (readonly [number, number, number, number, number])[], held = 1): Tube {
     const at = curve([...rows].reverse());
     const [y0, y1] = [rows[0][0], rows[rows.length - 1][0]];
     const many = 12;
@@ -162,9 +169,9 @@ export class Body {
       const side = sin(u * 2 * PI);
       const right = smooth(-0.55, 0.55, side);
       const y = p.p[1];
-      const much = held * smooth(this.f.hip[1] + 0.06, this.f.hip[1] - 0.16, y) * (cos(u * 2 * PI) > 0 ? 0.82 : 1);
-      const low = smooth(this.f.knee + 0.04, this.f.knee - 0.12, y) * 0.5;
-      const leg = (s: string) => ({ [`thigh${s}`]: 1 - low, [`shin${s}`]: low });
+      const much = held * smooth(this.f.hip[1] + 0.05, this.f.hip[1] - 0.1, y);
+      const low = smooth(this.f.knee + 0.05, this.f.knee - 0.08, y) * 0.9;
+      const leg = (s: string) => ({ [`skirt${s}`]: 1 - low, [`hem${s}`]: low });
       return { ...p, w: mixW({ hips: 1 }, mixW(leg('L'), leg('R'), right), much) };
     } };
   }

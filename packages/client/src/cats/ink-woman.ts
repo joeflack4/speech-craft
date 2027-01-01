@@ -2,7 +2,7 @@
 import { Body, end, type Frame, type Side } from './ink-body';
 import { INK } from './ink-paint';
 import { add, lerp, smooth, type Look, type V } from './ink-shape';
-import { border, both, coil, drape, flat, fold, hair, hook, leaves, shaded, waves, wrinkles, type P, type Person } from './ink-tailor';
+import { border, both, coil, drape, flat, fold, hair, held, hook, leaves, shaded, waves, wrinkles, type P, type Person } from './ink-tailor';
 
 const { sin, cos, PI, abs } = Math;
 
@@ -230,6 +230,8 @@ export function woman(detail: number): Person {
   const pinned = add(top, [-0.02, 0.0, 0.0]);
   const quill = b.spot(0.05, 0.16, (pen) => { pen.fill(LINEN); pen.fill(INK, 0, 0.72, 1, 1).brush([[0.5, 0], [0.5, 1]], 1.6); for (let i = 0; i < 12; i++) { const y = 0.1 + i * 0.07; pen.brush([[0.5, y], [0.1, y + 0.08]], 0.9).brush([[0.5, y], [0.9, y + 0.08]], 0.9); } });
   S.lock([add(pinned, [0.05, -0.02, 0.01]), add(pinned, [-0.06, 0.035, 0.02]), add(pinned, [-0.16, 0.1, 0.05])], (t) => 0.06 * H * (t < 0.5 ? 0.35 + 1.3 * t : cos(((t - 0.5) / 0.5) * PI / 2)), () => [0, 0.2, 1], { spot: quill, kind: 'cloth', line: 0.8 }, () => ({ head: 1 }), { steps: 8, thick: 0.15 });
+
+  held(b, 1, { wood: '#8a6240', cord: RUST, straw: STRAW, band: MOSS2, deep: LEATHER2 });
 
   return {
     body: b,

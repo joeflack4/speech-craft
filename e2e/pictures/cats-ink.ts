@@ -1,6 +1,6 @@
 /** Draws the inked cat people in the game's own sky and light. `node playtest/cats-ink.mjs` takes the pictures. */
 import * as THREE from 'three';
-import { CATS, type CatId } from '@speech-craft/shared';
+import { CATS, type CatHold, type CatId, type CatPose } from '@speech-craft/shared';
 import { InkCat } from '../../packages/client/src/cats/ink';
 import type { Gaze, Mouth } from '../../packages/client/src/cats/ink-face';
 import { CellLight } from '../../packages/client/src/light';
@@ -19,18 +19,9 @@ const cast = new Map<string, InkCat>();
 const stage = new THREE.Group();
 scene.add(stage);
 
-export interface Shot { ids: CatId[]; w: number; h: number; /** Degrees they are turned to their left. */ turn?: number; /** The middle of the picture, and how much of the height it shows. */ y: number; tall: number; x?: number; above?: number; far?: number; face?: [Gaze, Mouth]; speed?: number; mouth?: number; seconds?: number; time?: number; plain?: boolean; gap?: number; /** Sat on a block, on the ground with the knees up, or reaching up and forward: to see what the clothes do. */ pose?: 'sit' | 'ground' | 'reach'; light?: boolean }
+export interface Shot { ids: CatId[]; w: number; h: number; /** Degrees they are turned to their left. */ turn?: number; /** The middle of the picture, and how much of the height it shows. */ y: number; tall: number; x?: number; above?: number; far?: number; face?: [Gaze, Mouth]; speed?: number; mouth?: number; seconds?: number; time?: number; plain?: boolean; gap?: number; /** What they do, for `seconds`. */ pose?: CatPose; holds?: CatHold; light?: boolean; }
 
-function pose(m: InkCat, how: 'sit' | 'ground' | 'reach'): void {
-  const { bones: b } = m;
-  const k = m.height / 1.7;
-  if (how === 'reach') { m.reach(1, [0.16 * k, 1.62 * k, -0.3 * k], [1, -0.6, 0.2]); m.reach(-1, [-0.06 * k, 1.1 * k, -0.34 * k], [1, -0.6, 0.2], 0, 1.8); m.reach(1, [0.06 * k, 1.1 * k, -0.34 * k], [1, -0.6, 0.2], 0, 1.8); return; }
-  const [thigh, shin, seat] = how === 'sit' ? [1.5, -1.45, 0.5 + 0.07] : [2.05, -2.15, 0.1];
-  b.hips.position.set(0, seat * (how === 'sit' ? 1 : k), 0);
-  for (const s of ['L', 'R']) { b[`thigh${s}`].rotation.set(thigh, 0, 0); b[`shin${s}`].rotation.set(shin, 0, 0); b[`foot${s}`].rotation.set(0, 0, 0); }
-  b.tail1.rotation.set(how === 'sit' ? 0.3 : 0.9, 0.3, 0);
-  for (const s of [-1, 1] as const) m.reach(s, [s * 0.1 * k, seat + 0.14 * k + (how === 'sit' ? 0 : 0.18 * k), -0.26 * k], [1, -0.3, 0.3]);
-}
+const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.9).translate(0, 0.25, 0), new THREE.MeshLambertMaterial({ color: 0xb9ad98 }));
 
 function shoot(s: Shot): HTMLCanvasElement {
   stage.clear();
@@ -41,9 +32,9 @@ function shoot(s: Shot): HTMLCanvasElement {
     m.object.position.set((i - (s.ids.length - 1) / 2) * -(s.gap ?? 0.85), 0, 0);
     m.object.rotation.y = ((s.turn ?? 0) * Math.PI) / 180;
     stage.add(m.object);
-    for (let k = 0; k < (s.seconds ?? 1) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0 });
+    for (let k = 0; k < (s.seconds ?? 1) * 60; k++) m.live(1 / 60, { speed: s.speed ?? 0, mouth: s.mouth ?? 0, ...(s.pose ? { pose: s.pose, since: k / 60, holds: s.holds } : {}) });
     if (s.face) m.show(...s.face);
-    if (s.pose) pose(m, s.pose);
+    if (s.pose === 'sit') { const on = seat.clone(); on.position.copy(m.object.position); stage.add(on); }
   });
   const white = s.plain ?? true;
   sky.shadows(renderer, scene, false);
