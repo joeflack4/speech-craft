@@ -106,6 +106,18 @@ export const reed = (c: string, band?: string): Paint => (b) => {
   b.pool('bottom', deeper(c, 0.55), h * 0.08, 0.5);
 };
 
+/** Split willow, woven over and under. */
+export const wicker = (c: string): Paint => (b) => {
+  const { w, h } = b;
+  b.wash(c, deeper(c, 0.85));
+  const [n, rows] = [18, 9];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    const [x, y, s, t] = [((i + (j & 1) * 0.5) / n) * w, (j / rows) * h, w / n, h / rows];
+    b.blot(b.shape([[x, y + t * 0.5], [x + s * 0.5, y + t * 0.08], [x + s, y + t * 0.5], [x + s * 0.5, y + t * 0.92]]), deeper(c, 0.86 + b.any() * 0.14), 0.75, 2);
+  }
+  b.pool('bottom', deeper(c, 0.5), h * 0.15, 0.4);
+};
+
 /** Soft leather or felt, a little worn: paler where it rubs, creased where it bends. */
 export const leather = (c: string, o: { creases?: number; stitch?: string } = {}): Paint => (b) => {
   const { w, h } = b;
@@ -149,7 +161,7 @@ export const ear = (fur: string, tip: string, inner: string): Paint => (b) => {
   ctx.fillRect(w * 0.5, -9, w * 0.5 + 9, h + 18);
   b.cloud(w * 0.75, h * 0.2, h * 0.5, '#c65f62', 0.45).cloud(w * 0.75, h * 0.75, h * 0.3, '#fff0e2', 0.4);
   // Long pale hairs fan out from the base, and the rim of fur comes round to the front.
-  for (let i = 0; i < 22; i++) { const k = (i / 21 - 0.5) * 2; b.line([[w * (0.75 + k * 0.17), -6], [w * (0.75 + k * 0.17) + k * 5, h * 0.2], [w * (0.75 + k * 0.13) + k * 9, h * (0.34 + b.any() * 0.28 * (1 - 0.5 * k * k))]], 6, i % 3 ? '#fff6ea' : '#f0c8b8', 0.85); }
+  for (let i = 0; i < 22; i++) { const k = (i / 21 - 0.5) * 2; b.line([[w * (0.75 + k * 0.17), -6], [w * (0.75 + k * 0.17) + k * 5, h * 0.2], [w * (0.75 + k * 0.13) + k * 9, h * (0.46 + b.any() * 0.26 * (1 - 0.5 * k * k))]], 6, i % 3 ? '#fff6ea' : '#f0c8b8', 0.85); }
   for (const x of [0.5, 1]) { const k = x === 1 ? -1 : 1; b.blot(b.shape([[w * x - k * 9, -9], [w * x + k * w * 0.045, -9], ...Array.from({ length: 9 }, (_, i): P => [w * x + k * w * (i % 2 ? 0.03 : 0.055), h * ((i + 1) / 9)]), [w * x - k * 9, h + 9]]), fur, 0.95, 1); }
 };
 export const fur = (c: string, o: { bands?: string; tip?: string; from?: number; under?: string } = {}): Paint => (b) => {
@@ -177,10 +189,9 @@ export const face = (skin: string, blush: string, o: { brow?: number; freckles?:
     if (o.freckles) for (let i = 0; i < 6; i++) { const [x, y] = at(k * (20 + b.any() * 20), 0.25 + b.any() * 0.06); b.spot(x, y, 1.6, 1.4, o.freckles, 0.7, 0.5); }
   }
   b.cloud(...at(0, 0.195), w * 0.014, blush, 0.55).cloud(...at(0, 0.03), w * 0.03, blush, 0.25);
-  const shade = o.shadow ?? ((az) => (o.brow ?? 0.63) + 0.028 * sin(az * 0.16) + 0.02 * sin(az * 0.37 + 1) - 0.16 * Math.max(0, Math.abs(az) / 90 - 0.35));
+  const shade = o.shadow ?? ((az) => (o.brow ?? 0.63) + 0.02 * sin(az * 0.09 + 0.6) - 0.16 * Math.max(0, Math.abs(az) / 90 - 0.35));
   const edge = Array.from({ length: 50 }, (_, i): P => at(-170 + i * (340 / 49), shade(-170 + i * (340 / 49))));
-  b.blot(b.shape([...edge, [w + 9, -20], [-9, -20]]), '#b06a86', 0.36, 2);
-  b.line(edge, 2.5, '#d98d70', 0.35);
+  b.blot(b.shape([...edge, [w + 9, -20], [-9, -20]]), '#b06a86', 0.34, 1);
 };
 export const bare = (skin: string, blush: string): Paint => (b) => { b.wash(skin); b.cloud(b.w / 2, b.h * 0.9, b.h * 0.3, blush, 0.3); };
 export const plain = (c: string): Paint => (b) => { b.wash(c).pool('bottom', deeper(c, 0.6), b.h * 0.15, 0.4); };

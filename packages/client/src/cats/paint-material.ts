@@ -107,12 +107,14 @@ const LIGHT = `
   vec3 glaze = mix(vec3(1.0), mix(vec3(0.66, 0.56, 0.79), vec3(0.79, 0.57, 0.68), skinny), dark * strong);
   glaze *= mix(vec3(1.0), vec3(0.78, 0.76, 0.9), deep * strong);
   glaze *= mix(vec3(1.0), vec3(1.04, 0.91, 0.86), bleed * strong * (0.8 - 0.3 * skinny));
+  // A wash dries darkest along its own edge.
+  glaze *= 1.0 - 0.13 * strong * smoothstep(0.045, 0.0, abs(facing - 0.045));
   // Hair catches the light in one pale band round the head.
   float hairy = step(0.95, vPaint.z);
   float up = dot(here, normalize(viewMatrix[1].xyz)) + (cloudy.b - 0.5) * 0.2;
   // Each stroke of it as long as its own brush had paint for.
   vec3 stroke = texture2D(paper, vec2(vPage.x * 2.3, vPage.y * 0.1)).rgb;
-  float reach = max(0.0, stroke.g - 0.4) * 0.55;
+  float reach = max(0.0, stroke.g - 0.36) * 0.75;
   float band = hairy * smoothstep(0.6 - reach, 0.63 - reach, up) * (1.0 - smoothstep(0.6 + reach * 0.5, 0.63 + reach * 0.5, up)) * step(0.02, reach) * (1.0 - dark);
   vec3 wash = reflectedLight.indirectDiffuse + pigment * RECIPROCAL_PI * sunAll * 0.95;
   vec3 pale = (reflectedLight.indirectDiffuse / max(pigment, 0.01) + RECIPROCAL_PI * sunAll) * vec3(1.0, 0.96, 0.9);

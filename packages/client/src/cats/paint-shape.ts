@@ -89,6 +89,8 @@ export class Solid {
   readonly bone: number[] = [];
   readonly weight: number[] = [];
   readonly index: number[] = [];
+  /** Those with a pencil line round them. */
+  readonly lined: number[] = [];
   constructor(private readonly names: readonly string[]) {}
 
   get corners(): number { return this.pos.length / 3; }
@@ -144,7 +146,11 @@ export class Solid {
         this.weight.push(held[i] ? held[i][1] / whole : 0);
       }
     });
-    for (const [a, b, c] of faces) this.index.push(first + a, ...(way > 0 ? [first + b, first + c] : [first + c, first + b]));
+    for (const [a, b, c] of faces) {
+      const face = [first + a, ...(way > 0 ? [first + b, first + c] : [first + c, first + b])];
+      this.index.push(...face);
+      if (s.line !== 0) this.lined.push(...face);
+    }
   }
 
   /** A round shape along a line. `r` gives its half width along `side` and the other way, by how far along and the angle. */
@@ -169,7 +175,8 @@ export class Solid {
     this.surface({ ...t, nu: t.nu ?? 12, nv, at, uv: t.uv ?? ((u, v) => [u, along(v)]) });
   }
 
-  geometry(): THREE.BufferGeometry {
+  /** The solid, and what of it the pencil goes round. They share their corners. */
+  geometry(): [THREE.BufferGeometry, THREE.BufferGeometry] {
     const g = new THREE.BufferGeometry();
     const put = (name: string, list: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
     put('position', this.pos, 3);
@@ -180,6 +187,9 @@ export class Solid {
     put('skinWeight', this.weight, 4);
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.bone, 4));
     g.setIndex(this.index);
-    return g;
+    const line = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) line.setAttribute(name, a);
+    line.setIndex(this.lined);
+    return [g, line];
   }
 }

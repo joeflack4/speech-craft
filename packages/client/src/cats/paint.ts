@@ -18,13 +18,13 @@ const { sin, cos, abs, max, min } = Math;
 const DRAWINGS = 12;
 
 /** What a figure is made of. Everybody of one kind shares it, and the last to leave lets go of it. */
-interface Kept { geometry: THREE.BufferGeometry; page: THREE.Texture; features: THREE.Texture; pivots: Record<string, V>; users: number }
+interface Kept { shapes: [THREE.BufferGeometry, THREE.BufferGeometry]; page: THREE.Texture; features: THREE.Texture; pivots: Record<string, V>; users: number }
 const kept = new Map<CatId, Kept>();
 function take(id: CatId): Kept {
   let one = kept.get(id);
   if (!one) {
     const { figure, page } = drawn(id);
-    kept.set(id, (one = { geometry: figure.s.geometry(), page: page.finish(), features: features(FOLK[id].features), pivots: figure.pivots, users: 0 }));
+    kept.set(id, (one = { shapes: figure.s.geometry(), page: page.finish(), features: features(FOLK[id].features), pivots: figure.pivots, users: 0 }));
   }
   one.users++;
   return one;
@@ -32,7 +32,7 @@ function take(id: CatId): Kept {
 function giveBack(id: CatId): void {
   const one = kept.get(id);
   if (!one || --one.users) return;
-  one.geometry.dispose();
+  for (const g of one.shapes) g.dispose();
   one.page.dispose();
   one.features.dispose();
   kept.delete(id);
@@ -92,7 +92,7 @@ export class PaintCat implements VillagerModel {
     this.manner = manner;
     this.hipHigh = build.hip[1];
     this.kept = take(id);
-    const { geometry, page, features: own, pivots } = this.kept;
+    const { shapes, page, features: own, pivots } = this.kept;
     for (const name of JOINTS) {
       const bone = (this.bones[name] = Object.assign(new THREE.Bone(), { name }));
       const from = PARENTS[name];
@@ -110,7 +110,7 @@ export class PaintCat implements VillagerModel {
     this.made = [new Paint(this.face), new Paint(this.face, true)];
     const skeleton = new THREE.Skeleton(JOINTS.map((n) => this.bones[n]));
     this.meshes = this.made.map((material, i) => {
-      const mesh = new THREE.SkinnedMesh(geometry, material);
+      const mesh = new THREE.SkinnedMesh(shapes[i], material);
       mesh.bind(skeleton, new THREE.Matrix4());
       // Nobody is further from their middle than this, however they move.
       mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.height / 2, 0), this.height);
