@@ -1,0 +1,8 @@
+/* The villager test room (docs/villager-room.md). */
+.villager-corner { position: fixed; top: 8px; left: 72px; z-index: 5; padding: 5px 10px; border-radius: 8px; background: rgba(42, 36, 48, 0.75); color: #fff6e4; font: 13px system-ui, sans-serif; pointer-events: none; }
+.villager-panel { display: flex; flex-direction: column; gap: 10px; min-width: 340px; }
+.villager-panel h2 { margin: 0; }
+.vr-row { display: flex; gap: 8px; align-items: center; }
+.vr-row label { min-width: 64px; }
+.vr-row input[type='text'] { flex: 1; }
+.vr-status { margin: 0; min-height: 1.4em; }

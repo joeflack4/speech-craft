@@ -1,0 +1,98 @@
+{
+  "girl": {
+    "american": [
+      "Hi! I'm Wren. Want to see the frog I found? He's very polite for a frog.",
+      "I ran all the way around the village, and then I did it again!",
+      "When the lamps come on, I get to stay out for one more game.",
+      "I'm building a fort by the well. You can help if you know the password.",
+      "Did you know the flowers by the gate are my favorite? I water them every morning."
+    ],
+    "british": [
+      "Hello, I'm Linnet. Would you like to hear about my snail? He's called Gerald.",
+      "Mum says I may stay out until the lamps come on, so there's still heaps of time.",
+      "I've counted every flag by the gate. There are seven, unless it's windy.",
+      "Excuse me, have you seen my red ball? It rolled off towards the garden.",
+      "I'm learning to whistle. I can very nearly do it, listen!"
+    ]
+  },
+  "woman": {
+    "american": [
+      "Morning! I'm Juniper. The first loaves just came out, so your timing is perfect.",
+      "If you bring me wheat from the fields, I'll save you the crusty end.",
+      "I tried putting berries in the bread today. Nobody's complained yet.",
+      "Come in out of the sun a while. You've been building all morning.",
+      "The oven and I have an understanding. It behaves, and I don't kick it."
+    ],
+    "british": [
+      "Hello, love. I'm Tamsin. There's soup on, if you've got five minutes.",
+      "I've three rooms to make up and a goat in the parlour, so ask me quickly.",
+      "Wipe your boots, sit yourself down, and tell me where you've been.",
+      "The rain always brings them in. Best night's trade is a wet one.",
+      "There's a bed upstairs for you whenever it gets dark, no bother at all."
+    ]
+  },
+  "old-woman": {
+    "american": [
+      "Well now, sit a minute. I'm Bryony, and I've got all afternoon.",
+      "I planted that tree when it was no taller than your knee.",
+      "You look like you could use a warm drink and a slice of something.",
+      "My knees say rain by Thursday. They're right about half the time.",
+      "There's no hurry, dear. A good wall goes up one block at a time."
+    ],
+    "british": [
+      "Ha! Crept up on you, didn't I? I'm Orla, and I'm older than the well.",
+      "If anybody asks, I was nowhere near the pie. Nowhere near it.",
+      "These old bones creak, but they still get to the market first.",
+      "I'll tell you a secret about this village, if you can keep your face straight.",
+      "Hid his hat up the chimney once. He's still looking, bless him."
+    ]
+  },
+  "boy": {
+    "american": [
+      "Hey! I'm Perrin! I can jump over the whole flower bed, watch!",
+      "I bet I can stack blocks higher than you. Way higher!",
+      "I heard something in the old mine. I'm going to go look. Maybe tomorrow.",
+      "Race you to the gate! Ready, set, I already started!",
+      "When I grow up I'm going to have a boat with two flags."
+    ],
+    "british": [
+      "Alright? I'm Ferris. You didn't see me up on that roof, did you?",
+      "I wasn't doing nothing. The bucket just fell over by itself, honest.",
+      "Bet you a shiny stone you can't find where I've hid.",
+      "Old Merrin says there's treasure past the hill. I'm having it first.",
+      "Give us a hand with this, will you? It's heavier than it looked."
+    ]
+  },
+  "man": {
+    "american": [
+      "Good to see you. I'm Alder. Got a tool that needs mending?",
+      "Iron's no different from people. Warm it up before you try to change it.",
+      "I made the gate hinges myself. Hear that? Not a squeak.",
+      "Take a light if you're going down the mine. I mean it.",
+      "Forge is hot and the kettle's next to it. Best seat in the village."
+    ],
+    "british": [
+      "Now then! I'm Rowan. Lovely bit of weather for the barley, this.",
+      "Them sheep have got out again. Third time since breakfast!",
+      "You can't rush a pumpkin. I've tried shouting, and it doesn't help.",
+      "Come by at harvest. There's cider, music, and far too much pie.",
+      "I'll trade you a basket of carrots for an hour of your back."
+    ]
+  },
+  "old-man": {
+    "american": [
+      "Name's Hollis. I'd get up, but I just got this chair the way I like it.",
+      "I've seen a lot of houses go up around here. Some of them stayed up.",
+      "The fish and I have been at it for years. They're ahead.",
+      "You're in an awful hurry for somebody with nowhere to be.",
+      "Sure, I could tell you how it's done. It'd be more fun to watch you try."
+    ],
+    "british": [
+      "Hello there. I'm Merrin. Speak up a touch, my dear, the ears aren't what they were.",
+      "I walked to those ruins once. Took me all day, and all week to get over it.",
+      "It's a comfort, having somebody to talk to of an afternoon.",
+      "When I was young the village was three houses and a very cross goose.",
+      "Mind how you go now. And do close the gate behind you."
+    ]
+  }
+}

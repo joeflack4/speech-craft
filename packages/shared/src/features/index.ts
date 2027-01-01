@@ -28,3 +28,4 @@ export * from './water';
 export * from './villagers';
 export * from './friendly-fire';
 export * from './villager-cast';
+export * from './villager-room';

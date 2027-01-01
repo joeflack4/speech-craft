@@ -25,7 +25,7 @@ export const open = new Set();
  *   window      for a real run: { x, y, width, height } of the window, in the screen's own units
  *   fullscreen  for a real run: full screen on the screen that window is on
  */
-export async function startGame({ name, world, window, fullscreen = false } = {}) {
+export async function startGame({ name, world, window, fullscreen = false, env, query = '' } = {}) {
   const out = path.join(root, 'playtest', 'out', name);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -40,9 +40,10 @@ export async function startGame({ name, world, window, fullscreen = false } = {}
     parts = await openDesktop(data, out, { window, fullscreen, oldCapture: run.oldCapture });
     parts.window = fullscreen ? 'full screen' : window;
   } else {
-    const server = await startServer(data, path.join(out, 'server.log'));
+    // `env` adds to the server's variables, and `query` to the address the page opens.
+    const server = await startServer(data, path.join(out, 'server.log'), undefined, env);
     const browser = await startBrowser(run);
-    const { context, page } = await openPage(browser, server.url, out, run);
+    const { context, page } = await openPage(browser, server.url + query, out, run);
     parts = { server, browser, context, page, input: new BrowserInput(page) };
   }
   return new Game({ ...parts, out, data });

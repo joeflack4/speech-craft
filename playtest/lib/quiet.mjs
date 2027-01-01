@@ -24,22 +24,22 @@ async function pickPort() {
 const KEPT = ['PATH', 'Path', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LANG'];
 
 /** `from`: the folder of the game to run, when not this one (playtest/frames.mjs runs an older commit's). */
-export async function startServer(data, log, from = root) {
+export async function startServer(data, log, from = root, more = {}) {
   // Somebody else may take the port between the look and the start: then any free one.
-  try { return await serve(data, log, await pickPort(), from); } catch (err) {
+  try { return await serve(data, log, await pickPort(), from, more); } catch (err) {
     if (!/stopped/.test(err.message)) throw err;
-    return serve(data, log, 0, from);
+    return serve(data, log, 0, from, more);
   }
 }
 
-async function serve(data, log, port, from) {
+async function serve(data, log, port, from, more) {
   const bundle = path.join(from, 'packages', 'server', 'dist', 'server.cjs');
   if (!fs.existsSync(bundle)) throw new Error('No built game. Run "npm run build" first.');
   const env = Object.fromEntries(KEPT.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
   const child = spawn(process.execPath, [bundle], {
     // The server reads .env from the folder it starts in, and the data folder has none.
     cwd: data,
-    env: { ...env, PORT: String(port), HOST: '127.0.0.1', FRIENDS_HOST: '127.0.0.1', DATA_DIR: data, CLIENT_DIR: path.join(from, 'packages', 'client', 'dist'), EFFECTS_DECIDERS: 'rules', EFFECTS_REPLIES: 'templates' },
+    env: { ...env, PORT: String(port), HOST: '127.0.0.1', FRIENDS_HOST: '127.0.0.1', DATA_DIR: data, CLIENT_DIR: path.join(from, 'packages', 'client', 'dist'), EFFECTS_DECIDERS: 'rules', EFFECTS_REPLIES: 'templates', ...more },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const lines = fs.createWriteStream(log);

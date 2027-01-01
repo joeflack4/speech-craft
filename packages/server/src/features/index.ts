@@ -12,6 +12,7 @@ import './garden';
 import './raid';
 import './animals';
 import './villagers';
+import './villager-room';
 import './furniture';
 import './friendly-fire';
 import './map';

@@ -10,6 +10,7 @@ import { BrowserCode, browserAddresses, onlyHere } from './door';
 import { useNameCheck } from './features/animals';
 import { useMarkerCheck } from './features/map';
 import './features';
+import { villagerRoom } from './features/villager-room';
 import { TICK } from './game';
 import type { HostingHooks } from './hosting';
 import { Online, onlineAddress, type SecretBox } from './online';
@@ -54,6 +55,8 @@ export async function startServer(options: ServerOptions = {}) {
   const host = options.host ?? '127.0.0.1';
   const hooks = options.hosting ?? {};
   const settings = readSettings(options.env);
+  // The developer's villager room (docs/villager-room.md). Never at a host.
+  villagerRoom.on = (options.env ?? process.env).VILLAGER_ROOM === '1' && !settings.hosted;
   const worlds = new Worlds(dataDir, options.seed ?? 1337, settings.hosted ? 'Starter world' : 'My world');
   const helper: Helper = options.agent ? { agent: options.agent, offline: options.offlineAgent ?? options.agent, online: options.offlineAgent ? ['a model'] : [], kind: 'custom', deciders: [], health: options.health } : await makeHelper(dataDir, options.env);
   const parents = new Parents(dataDir);
@@ -81,7 +84,7 @@ export async function startServer(options: ServerOptions = {}) {
     friendsHost: (options.friendsHost ?? process.env.FRIENDS_HOST) || '0.0.0.0',
     connect: (ws, world, from) => connections.connect(ws, { from, owner: false, invitedTo: world }),
   });
-  const http = createServer(makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, pulse, clientDir: options.clientDir, changeCode: connections.changeCode }));
+  const http = createServer(makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, pulse, clientDir: options.clientDir, changeCode: connections.changeCode, dataDir, env: options.env ?? process.env }));
   connections.attach(http);
 
   // A limit ends with its day, with nobody asking anything.

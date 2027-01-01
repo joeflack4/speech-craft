@@ -14,6 +14,7 @@ import { Entities } from './entities';
 import './features';
 import { weatherDetail } from './features/weather';
 import { countFrame, showFps } from './fps-meter';
+import { openVillagerRoom } from './features/villager-room';
 import { bindFullscreen } from './fullscreen';
 import { setPipOptions } from './features/pip';
 import { openTutorial, tutorialLabel } from './features/tutorial';
@@ -197,6 +198,8 @@ async function submit(text: string): Promise<void> {
     else addLog('system', '', 'Type to talk to Pip, or "/say hello" to talk to other players. Press Esc for help.');
     return;
   }
+  // A feature may take the words for itself.
+  if (each((f) => f.said?.(clientGame, clean.slice(0, 300), () => parents.mayGoOnline()))) return;
   hush();
   asked = { text: clean.slice(0, 300), at: performance.now() };
   const request = { type: 'agent_request' as const, text: asked.text, view: currentView() };
@@ -676,6 +679,8 @@ const handlers: Handlers = {
     for (const e of msg.events) worldEvent(e.name, true, e.payload, e.elapsed);
     drawHotbar();
     if (before) return addLog('system', '', 'Back in the world.');
+    // The developer's villager room has no Pip to greet anybody.
+    if (inVillagerRoom) return;
     flashHint(onTouch() ? TOUCH_HINT : 'Point somewhere, press T and say "build me a house here"', 8);
     addLog('agent', HELPER, `Hi ${msg.name}! I'm ${HELPER}. ${onTouch() ? 'Ask' : 'Point somewhere and ask'} me to build something.`);
   },
@@ -871,6 +876,16 @@ title.problem(sessionStorage.getItem(GOODBYE) ?? '');
 sessionStorage.removeItem(GOODBYE);
 
 bindMenu();
+// The developer's villager room goes straight in, with Pip out of the way and no music over the voices.
+let inVillagerRoom = false;
+void openVillagerRoom().then((open) => {
+  if (!open) return;
+  inVillagerRoom = true;
+  settings.avatar = false;
+  settings.music = false;
+  avatar.visible = false;
+  enter('', 'main');
+});
 const creator = new Creator(characters);
 const showMe = ['character', 'menucharacter'].map((id) => characterButton($(id), characters, creator));
 characters.changed = () => {

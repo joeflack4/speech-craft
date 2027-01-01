@@ -92,6 +92,8 @@ export interface ClientFeature {
   edited?(game: ClientGame, edit: Edit): void;
   /** Pip finished something this player asked for. */
   pipDid?(game: ClientGame, results: CallResult[]): void;
+  /** The player typed or spoke this. Return true to keep it from Pip. `online` asks, as for Pip, whether it may go to a model. */
+  said?(game: ClientGame, text: string, online: () => Promise<boolean>): boolean | void;
   /** While playing. Return true to stop the usual action. `down` is false on release; `at` is when, in ms. */
   key?(game: ClientGame, code: string, down: boolean, at: number): boolean | void;
   /** Button 0 is left, 2 is right. `block` and `entity` are what is under the crosshair. Return true to stop the usual action. */

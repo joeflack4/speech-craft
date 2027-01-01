@@ -16,6 +16,7 @@ import './block-picker';
 import './containers';
 import './animals';
 import './villagers';
+import './villager-room';
 import './thinking';
 import './furniture';
 import './friendly-fire';

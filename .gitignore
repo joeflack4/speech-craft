@@ -13,4 +13,6 @@ coverage/
 .claude/
 *.tsbuildinfo
 playtest/out/
+# The villager test room's own world, made voice lines and window.
+.villager-room/
 e2e/artifacts/

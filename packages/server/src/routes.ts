@@ -8,6 +8,7 @@ import type { Access } from './access';
 import type { Helper, Moderate } from './agent';
 import { CODE_PLEASE, CODE_WAIT } from './connection';
 import type { BrowserCode } from './door';
+import { villagerRoom, villagerRoomRoutes } from './features/villager-room';
 import type { HostingHooks } from './hosting';
 import { onlineRoutes, type Online } from './online';
 import { OFF, parentRoutes, type Parents } from './parents';
@@ -44,9 +45,11 @@ export interface RouteDeps {
   clientDir?: string;
   /** A new invite code for browsers. */
   changeCode(): void;
+  dataDir: string;
+  env: NodeJS.ProcessEnv;
 }
 
-export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, pulse, clientDir, changeCode }: RouteDeps): Express {
+export function makeRoutes({ settings, rooms, worlds, parents, access, browserCode, helper, pip, party, moderate, hooks, online, pulse, clientDir, changeCode, dataDir, env }: RouteDeps): Express {
   const isOwner = (req: IncomingMessage) => access.isOwner(req);
   let sttRunning = 0;
   void sweepRecordings();
@@ -196,6 +199,9 @@ export function makeRoutes({ settings, rooms, worlds, parents, access, browserCo
       sttRunning--;
     }
   });
+  if (villagerRoom.on) {
+    villagerRoomRoutes(app, { dataDir, parents, env, guard: (req, res, next) => (isOwner(req) && access.sameOrigin(req) ? next() : void res.status(403).json({ message: 'Not allowed.' })) });
+  }
   if (clientDir && existsSync(join(clientDir, 'index.html'))) {
     app.use(express.static(clientDir, {
       // The page is always fetched anew, so that a new version is seen. Its files have their contents in their names.

@@ -10,7 +10,8 @@ const { hosted } = readSettings();
 const clientDir = process.env.CLIENT_DIR
   || [resolve('packages/client/dist'), resolve(dirname(process.argv[1] ?? '.'), '../../client/dist')].find((p) => existsSync(p));
 
-const dataDir = resolve(process.env.DATA_DIR || 'data');
+// The villager room has a throwaway world in a folder of its own, whatever DATA_DIR says.
+const dataDir = resolve(process.env.VILLAGER_ROOM === '1' && !hosted ? process.env.VILLAGER_ROOM_DATA || '.villager-room/data' : process.env.DATA_DIR || 'data');
 
 // At a host the saved worlds are fetched first: the disk there is empty whenever the server wakes.
 /** Set once the server runs. Another copy taking the saves over stops this one, as a host's own stop does. */
