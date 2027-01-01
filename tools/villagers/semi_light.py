@@ -75,6 +75,8 @@ def light(p):
         elif name == 'fur':
             q = used(q, [f for f in q.faces if round(min(q.uv[t, 0] for _, t in f) / 16) in LAYERS])
         q = copy.copy(q)
+        if q.name in ('dress', 'shirt', 'sleeves') and any(o.name in ('vest', 'coat') for o in p.parts):
+            q.points = q.points - q.normal * 0.055  # with fewer points it would come through what is over it
         as_ = AS[name]
         if name != 'fur':
             key = name
