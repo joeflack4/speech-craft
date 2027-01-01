@@ -9,40 +9,43 @@ import { look as scenery } from '../look';
 import type { VillagerModel } from '../villager-models';
 import { BONES, PARENT, type Side } from './ink-body';
 import { GAZES, MOUTHS, faces, placeOf, type Gaze, type Mouth } from './ink-face';
-import { FOLK, type Person } from './ink-folk';
+import { FOLK } from './ink-folk';
+import type { Person } from './ink-tailor';
 import { InkMaterial } from './ink-material';
 import { clamp, lerp, type V } from './ink-shape';
 
-const { sin, cos, abs, min, max, PI, sqrt, acos, exp } = Math;
+const { sin, cos, abs, min, max, PI, sqrt, exp } = Math;
 /** How many drawings a second. */
 const DRAWINGS = 12;
 
 /** What those who look the same share. It goes when the last of them does. */
 interface Kept { person: Person; body: THREE.BufferGeometry; face: THREE.BufferGeometry; cloth: THREE.Texture; faces: THREE.Texture; triangles: number; users: number }
-const kept = new Map<CatId, Kept>();
-function take(id: CatId): Kept {
-  let k = kept.get(id);
+const kept = new Map<string, Kept>();
+/** How finely they are made: all of it, or for a headset, which draws everything twice. */
+export type Detail = 'full' | 'light';
+const FINE: Record<Detail, number> = { full: 1, light: 0.6 };
+function take(id: CatId, detail: Detail): Kept {
+  const key = `${id} ${detail}`;
+  let k = kept.get(key);
   if (!k) {
-    const person = FOLK[id]();
+    const person = FOLK[id](FINE[detail]);
     const face = person.body.features();
     person.body.sheet.settle(person.body.shape.uv);
     k = { person, body: person.body.shape.geometry(), face: face.geometry(), cloth: person.body.sheet.paint(), faces: faces(person.face), triangles: person.body.shape.triangles, users: 0 };
-    kept.set(id, k);
+    kept.set(key, k);
   }
   k.users++;
   return k;
 }
-function giveBack(id: CatId): void {
-  const k = kept.get(id);
+function giveBack(key: string): void {
+  const k = kept.get(key);
   if (!k || --k.users) return;
   for (const o of [k.body, k.face, k.cloth, k.faces]) o.dispose();
-  kept.delete(id);
+  kept.delete(key);
 }
 /** How many shapes are in use, for tests. */
 export const inkKept = (): number => kept.size;
 
-const X = new THREE.Vector3(1, 0, 0);
-const Y = new THREE.Vector3(0, 1, 0);
 
 export class InkCat implements VillagerModel {
   readonly object = new THREE.Group();
@@ -66,9 +69,9 @@ export class InkCat implements VillagerModel {
   private readonly beat = 3.2 + Math.random() * 1.6;
   private gone = false;
 
-  constructor(private readonly id: CatId) {
+  constructor(private readonly id: CatId, private readonly detail: Detail = 'full') {
     this.height = catMember(id)!.height;
-    const k = (this.k = take(id));
+    const k = (this.k = take(id, detail));
     this.joints = k.person.body.joints;
     for (const name of BONES) {
       const bone = Object.assign(new THREE.Bone(), { name });
@@ -167,7 +170,6 @@ export class InkCat implements VillagerModel {
     const a = this.step;
     const lean = manner.lean * still;
     const lf = this.joints;
-    const legLong = lf.thighL[1] - lf.footL[1];
     bones.hips.position.set(0.018 * lean, lf.hips[1] - 0.004 * lean + walk * (0.014 * abs(sin(a)) - 0.018) + breath * 0.001, 0);
     bones.hips.rotation.set(0, walk * sin(a) * 0.12, -0.05 * lean + walk * cos(a) * 0.03);
     for (const [s, side, ph] of [['L', -1, 0], ['R', 1, PI]] as const) {
@@ -183,7 +185,6 @@ export class InkCat implements VillagerModel {
       shin.rotation.x = -walk * (lift * 0.95 + 0.1) - loose * 0.2;
       foot.rotation.set(walk * (-sw * 0.3 + lift * 0.3) + loose * 0.09, 0, -side * 0.012 * still);
     }
-    void legLong;
 
     // ---- trunk, head
     const sway = calm ? 0 : sin(p * 0.6) * 0.012 * still;
@@ -235,7 +236,6 @@ export class InkCat implements VillagerModel {
     const c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
     const mid = from.clone().addScaledVector(way, c * l1).addScaledVector(pole, sqrt(1 - c * c) * l1);
     const wrist = from.clone().addScaledVector(way, d);
-    void acos;
     // Each bone turns from the way it was cut to the way it must go; the bend of the elbow is kept in one plane.
     const cut = fore.position.clone().normalize();
     const turned = (a: THREE.Vector3, b: THREE.Vector3) => {
@@ -267,9 +267,8 @@ export class InkCat implements VillagerModel {
     this.faceShape.dispose();
     this.skeleton.dispose();
     for (const m of this.materials) m.dispose();
-    giveBack(this.id);
+    giveBack(`${this.id} ${this.detail}`);
   }
 }
-void X; void Y; void cos;
 
-export const makeInk = async (id: CatId): Promise<VillagerModel> => new InkCat(id);
+export const makeInk = async (id: CatId, detail?: Detail): Promise<VillagerModel> => new InkCat(id, detail);

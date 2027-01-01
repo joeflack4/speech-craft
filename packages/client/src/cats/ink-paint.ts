@@ -55,7 +55,7 @@ export class Pen {
       const [a, b] = [way[max(0, i - 1)], way[min(n, i + 1)]];
       const l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const swell = k < belly ? from + (1 - from) * sin((k / belly) * PI / 2) : to + (1 - to) * cos(((k - belly) / (1 - belly)) * PI / 2);
-      const half = max(0.16, (mm * this.mm * swell * (1 + shake * sin(k * f1 * 3 + f2))) / 2);
+      const half = max(0.16, (mm * (colour === INK ? 1.2 : 1) * this.mm * swell * (1 + shake * sin(k * f1 * 3 + f2))) / 2);
       const [nx, ny] = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
       left.push([x + nx * half, y + ny * half]);
       right.push([x - nx * half, y - ny * half]);

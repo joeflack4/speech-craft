@@ -1,6 +1,6 @@
 // Pictures of the inked cat people, in a browser nobody sees, to playtest/out/cats-ink.
 //   node playtest/cats-ink.mjs                     every set for everybody
-//   node playtest/cats-ink.mjs turn,face cat-man   only those sets, only him. Sets: turn, face, talk, walk, far, close, all
+//   node playtest/cats-ink.mjs turn,face cat-man   only those sets, only him. Sets: turn, face, talk, walk, far, close, pose, light, all
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -28,6 +28,8 @@ function rows(set, id) {
     talk: [[0.5, 1.1, 1.7, 2.3, 2.9].map((seconds, i) => ({ ...whole, turn: [0, 20, -30, 40, 0][i], mouth: 0.8, seconds: 0.6 }))],
     walk: [[70, 70, 30, -60, 160].map((turn) => ({ ...whole, turn, speed: 1.3, seconds: 0.85 }))],
     far: [[0, 42, 90, 180].map((turn) => ({ ids: [id], w: 300, h: 330, y: t / 2, tall: 2, far: 6, above: 0.1, turn, plain: false })), [0, 42].map((turn) => ({ ids: [id], w: 600, h: 660, y: t * 0.6, tall: 2, far: 2.6, above: 0.1, turn, plain: false, time: turn ? 0.0 : 0.4 }))],
+    pose: [[{ pose: 'sit', turn: 30 }, { pose: 'sit', turn: 90 }, { pose: 'sit', turn: 150 }, { pose: 'ground', turn: 40 }, { pose: 'ground', turn: 90 }, { pose: 'reach', turn: 40 }].map((s) => ({ ...whole, w: 560, ...s }))],
+    light: [[0, 42, 90, 180, -42].map((turn) => ({ ...whole, turn, light: true })), [0, 38, 90].map((turn) => ({ ...head, turn, light: true }))],
     close: [[{ y: t * 0.72, turn: 20 }, { y: t * 0.47, turn: -35 }, { y: t * 0.16, turn: 30 }].map((s) => ({ ids: [id], w: 760, h: 760, tall: 0.62, ...s }))],
   }[set];
 }
@@ -52,7 +54,7 @@ try {
     if (set === 'all') {
       const group = { ids: ['cat-girl', 'cat-woman', 'cat-man', 'cat-boy'], w: 1700, h: 1000, y: 0.98, tall: 2.25, gap: 0.95 };
       await save('all', [[{ ...group, turn: 8 }], [{ ...group, turn: -35, h: 900, plain: false, time: 0.4 }]]);
-    } else if (set === 'cost') console.log(JSON.stringify(await page.evaluate(() => window.cost()), null, 1));
+    } else if (set === 'cost') console.log(await page.evaluate(() => window.cost()).then((l) => l.map((x) => JSON.stringify(x)).join('\n'))));
     else for (const id of ids) await save(`${id}-${set}`, rows(set, id));
   }
 } finally { await browser?.close(); if (lock) fs.rmdirSync(lock); }

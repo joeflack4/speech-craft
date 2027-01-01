@@ -1,9 +1,10 @@
 /**
- * How an inked drawing takes the light. Each thing has one colour and one hard shadow, which falls from the upper left of
- * the picture wherever the sun is, and black where it is deepest, with the strokes of a brush at its edge. The sun, the
+ * How an inked drawing takes the light. Each thing has one colour and one hard shadow, on the side of them that the sun is
+ * not on, wherever you look from, and black where it is deepest, with the strokes of a brush at its edge. The sun, the
  * sky and the lamps only make the whole drawing lighter or darker.
  */
 import * as THREE from 'three';
+import { MOUTHS_FROM, SLIDE } from './ink-face';
 
 type Before = THREE.Material['onBeforeCompile'];
 /** Counts up now and then, and the lines are drawn anew, a little differently. */
@@ -14,6 +15,8 @@ const VERTEX = `
   attribute vec2 ink;
   varying vec3 vShade;
   varying vec2 vInk;
+  varying vec3 vAhead;
+  varying vec3 vAside;
   uniform float redrawn;
   float rough(vec3 p) { return sin(p.x * 61.0 + redrawn * 1.7) * sin(p.y * 47.0 + redrawn * 2.9) + 0.6 * sin(p.z * 53.0 + p.y * 23.0 + redrawn); }
 `;
@@ -24,6 +27,17 @@ const SHADE = `
     shadeTurned = skinMatrix * shadeTurned;
   #endif
   vShade = normalMatrix * shadeTurned.xyz;
+  vAhead = normalMatrix * vec3(0.0, 0.0, -1.0);
+  vAside = normalMatrix * vec3(1.0, 0.0, 0.0);
+`;
+/** A mouth slides round to the side it is seen from, as it does in drawings. Each eye of a headset works it out for itself. */
+const SLIDING = `
+  #ifdef USE_SKINNING
+    vec3 ahead = normalMatrix * (skinMatrix * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
+    vec3 aside = normalMatrix * (skinMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
+    float seen = clamp(atan(dot(-mvPosition.xyz, aside), dot(-mvPosition.xyz, ahead)) * 0.7, -1.0, 1.0);
+    if (vMapUv.x > ${MOUTHS_FROM.toFixed(5)}) vMapUv.x += seen * ${SLIDE.toFixed(5)};
+  #endif
 `;
 /** The line is a shell a little bigger than the body, seen from inside. How much bigger depends on where the brush pressed. */
 const LINE = `
@@ -39,13 +53,17 @@ const LINE = `
 const FRAGMENT = `
   varying vec3 vShade;
   varying vec2 vInk;
+  varying vec3 vAhead;
+  varying vec3 vAside;
   float chance(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   /** Strokes that lie side by side across \`at\`, each of its own length. */
-  float strokes(float at) {
+  float row(float at) {
     float cell = floor(at);
-    float in1 = abs(fract(at) - 0.5) * 2.0;
-    return (1.0 - in1) * (0.35 + 0.65 * chance(cell));
+    float in1 = clamp(abs(fract(at) - 0.3 - 0.4 * chance(cell + 7.0)) * 2.2, 0.0, 1.0);
+    float much = chance(cell);
+    return (1.0 - in1) * much * much;
   }
+  float strokes(float at) { return max(row(at), max(0.9 * row(at * 0.61 + 9.3), 0.45 * row(at * 1.9 + 3.7))); }
 `;
 /** All the light there is, as if it came from everywhere: what it shines on is flat paper. */
 const PAPER = `
@@ -82,13 +100,22 @@ export class InkMaterial extends THREE.MeshLambertMaterial {
     const line = this.part === 'line';
     shader.vertexShader = (body || line ? VERTEX : '') + shader.vertexShader
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>\n${body || line ? SHADE : ''}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${line ? LINE : ''}${this.pull ? `
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${line ? LINE : ''}${body || line ? '' : SLIDING}${this.pull ? `
         // Nearer than it is, for the depth alone: eyes show through the hair in front of them.
         vec4 nearer = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ${this.pull.toFixed(3)}, 0.0));
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;` : ''}`);
     const colour = body ? `
       vec3 n = normalize(vShade);
-      float lit = dot(n, normalize(vec3(-0.42, 0.62, 0.66)));
+      // The light stands still in the world: it comes from above and from the side the sun is on. Their fronts and their
+      // backs are both lit, so nobody is a black shape against the sun, and the shadow lies along their other side.
+      vec3 sky = normalize(viewMatrix[1].xyz);
+      float from = 1.0;
+      #if NUM_DIR_LIGHTS > 0
+        from = dot(directionalLights[0].direction, normalize(vAside));
+        from /= abs(from) + 0.12;
+      #endif
+      float front = dot(n, normalize(vAhead));
+      float lit = 0.44 * from * dot(n, normalize(vAside)) + 0.58 * dot(n, sky) + 0.64 * sqrt(front * front + 0.01);
       float hair = step(0.5, vInk.y) * step(vInk.y, 1.5);
       float skin = step(1.5, vInk.y) * step(vInk.y, 2.5);
       float leather = step(2.5, vInk.y);
@@ -96,14 +123,14 @@ export class InkMaterial extends THREE.MeshLambertMaterial {
       float side = mix(at.y * 120.0 + at.x * 30.0, at.x * 130.0, hair);
       float fine = fwidth(side);
       // From far away the strokes run together, so they fade into their middle.
-      float stroke = mix(strokes(side), 0.33, smoothstep(0.35, 0.9, fine));
-      float edge = lit + 0.10 * stroke * (1.0 - skin) - mix(0.27, 0.03, skin) + 0.07 * hair;
+      float stroke = mix(strokes(side), 0.25, smoothstep(0.35, 0.9, fine));
+      float edge = lit + 0.16 * stroke * (1.0 - skin) - mix(0.27, 0.03, skin) - 0.02 * hair;
       float w = max(fwidth(lit), 0.004);
       float shadow = 1.0 - smoothstep(-w, w, edge);
       vec3 flatColour = diffuseColor.rgb;
       vec3 deep = flatColour * mix(mix(vec3(0.50, 0.47, 0.56), vec3(0.72, 0.52, 0.47), skin), vec3(0.48, 0.43, 0.52), hair);
       diffuseColor.rgb = mix(flatColour, deep, shadow);
-      float black = lit + 0.62 * stroke + mix(0.30, 0.2, leather) + 0.15 * hair + 2.0 * skin;
+      float black = lit + 0.62 * stroke + mix(0.40, 0.3, leather) + 0.15 * hair + 2.0 * skin;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.007, 0.006, 0.006), 1.0 - smoothstep(-0.03, 0.03, black));
     ` : line ? `
       diffuseColor.rgb = vec3(0.006, 0.005, 0.005);

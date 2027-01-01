@@ -10,8 +10,11 @@ export type Mouth = (typeof MOUTHS)[number];
 
 /** Places on a face are in heads: 0 is the chin and the middle, 1 the crown. */
 export const EYES = { x: 0.4, y0: 0.2, y1: 0.66 };
-export const LIPS = { x: 0.16, y0: 0.045, y1: 0.245 };
-const TILE = { eyes: [640, 368] as P, lips: [256, 160] as P };
+export const LIPS = { x: 0.24, y0: 0.045, y1: 0.245 };
+const TILE = { eyes: [640, 368] as P, lips: [384, 160] as P };
+/** Right of this on the sheet are the mouths, and that far to a side a mouth can slide. */
+export const MOUTHS_FROM = (2 * 640) / (2 * 640 + 384);
+export const SLIDE = (0.075 / 0.48) * (1 - MOUTHS_FROM);
 const SIZE: P = [2 * TILE.eyes[0] + TILE.lips[0], Math.max(3 * TILE.eyes[1], 6 * TILE.lips[1])];
 /** Where a drawing is on the sheet of faces. */
 export const placeOf = (what: 'eyes' | 'lips', n: number): { x: number; y: number; w: number; h: number } => {
@@ -73,7 +76,7 @@ function eyes(pen: FacePen, f: FaceLook, gaze: Gaze): void {
       pen.clipTo(white, () => {
         const look = gaze === 'left' ? 0.15 : gaze === 'right' ? -0.15 : 0;
         const a = (q: number) => q + side * look - 0.02;
-        const r = 0.27;
+        const r = 0.3;
         const ball = (k: number, up = 0) => round([at(a(-r * k), up), at(a(-r * 0.7 * k), 0.4 * k + up), at(a(0), 0.56 * k + up), at(a(r * 0.7 * k), 0.4 * k + up), at(a(r * k), up), at(a(r * 0.7 * k), -0.4 * k + up), at(a(0), -0.54 * k + up), at(a(-r * 0.7 * k), -0.4 * k + up)]);
         pen.shape(ball(1.13), INK).shape(ball(0.96), f.iris);
         pen.clipTo(ball(0.96), () => {
@@ -129,7 +132,7 @@ function lips(pen: FacePen, f: FaceLook, mouth: Mouth): void {
     if (mouth !== 'little') pen.shape(round([[half * 0.7, at - low], [0, at - low * 0.45], [-half * 0.7, at - low], [0, at - low * 1.7]]), '#c8645c');
     if (mouth !== 'round') {
       const t = mouth === 'little' ? 0.01 : 0.017;
-      pen.shape([[0.2, at + 0.06], [-0.2, at + 0.06], [-0.2, at + up - t], [-half * 0.62, at + up - t], [-half * 0.5, at + up - t * 2.3], [-half * 0.38, at + up - t], [half * 0.38, at + up - t], [half * 0.5, at + up - t * 2.3], [half * 0.62, at + up - t], [0.2, at + up - t]], '#f6efe2');
+      pen.shape([[0.2, at + 0.06], [-0.2, at + 0.06], [-0.2, at + up - t], [-half * 0.62, at + up - t], [-half * 0.5, at + up - t * 1.75], [-half * 0.38, at + up - t], [half * 0.38, at + up - t], [half * 0.5, at + up - t * 1.75], [half * 0.62, at + up - t], [0.2, at + up - t]], '#f6efe2');
     }
   });
   pen.brush([[half * 1.06, at + corner], [half * 0.5, at + up + corner * 0.3], [0, at + up * 0.8], [-half * 0.5, at + up + corner * 0.3], [-half * 1.06, at + corner]], 12, INK, { from: 0.4, to: 0.4, belly: 0.5 });

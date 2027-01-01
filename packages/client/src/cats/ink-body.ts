@@ -64,18 +64,20 @@ export interface Frame {
 export const ARM_OUT = 0.3;
 
 export class Body {
-  readonly shape = new Shape(BONES);
+  readonly shape: Shape;
   readonly sheet = new Sheet();
   readonly joints: Record<string, V> = {};
   readonly torso: Tube;
   private readonly skullAt: (h: number) => number[];
 
-  constructor(readonly f: Frame) {
+  /** `detail` is how many faces everything has, 1 being all of them. */
+  constructor(readonly f: Frame, detail = 1) {
+    this.shape = new Shape(BONES, detail);
     // Height, half width, how far the front and the back reach, and where between them it is widest.
     const jaw = f.jaw ?? 1;
     const wide = f.face ?? 1;
     this.skullAt = curve([
-      [0, 0.036 * jaw, 0.3, -0.22, 0.26], [0.02, 0.078 * jaw, 0.328, -0.17, 0.25], [0.06, 0.13 * jaw, 0.34, -0.09, 0.22], [0.13, 0.204 * jaw, 0.342, 0.02, 0.16], [0.22, 0.266 * (0.5 + 0.5 * jaw), 0.346, 0.18, 0.1], [0.32, 0.312, 0.352, 0.33, 0.04], [0.44, 0.345, 0.35, 0.42, 0],
+      [0, 0.03 * jaw, 0.272, -0.2, 0.235], [0.02, 0.078 * jaw, 0.315, -0.17, 0.24], [0.06, 0.13 * jaw, 0.336, -0.09, 0.21], [0.1, 0.172 * jaw, 0.326, -0.03, 0.19], [0.15, 0.216 * jaw, 0.339, 0.05, 0.15], [0.22, 0.266 * (0.5 + 0.5 * jaw), 0.342, 0.18, 0.1], [0.32, 0.312, 0.352, 0.33, 0.04], [0.44, 0.345, 0.35, 0.42, 0],
       [0.56, 0.362, 0.374, 0.46, 0], [0.7, 0.358, 0.378, 0.45, 0], [0.82, 0.318, 0.328, 0.39, 0], [0.91, 0.24, 0.24, 0.29, 0], [0.97, 0.14, 0.135, 0.17, 0], [1, 0, 0, 0, 0],
     ].map(([h, w, ...z]) => [h, w * wide, ...z]));
     const { joints: j } = this;
@@ -187,7 +189,7 @@ export class Body {
   }
   private nose(x: number, h: number): number {
     const up = h > 0.262 ? exp(-(((h - 0.262) / 0.085) ** 2)) : exp(-(((h - 0.262) / 0.022) ** 2));
-    return 0.042 * up * exp(-((x / 0.036) ** 2)) + 0.007 * exp(-(((h - 0.155) / 0.03) ** 2)) * exp(-((x / 0.09) ** 2));
+    return 0.042 * up * exp(-((x / 0.036) ** 2)) + 0.009 * exp(-(((h - 0.15) / 0.022) ** 2)) * exp(-((x / 0.09) ** 2));
   }
   /** Shadow falls on a face as on an egg. */
   private egg = (p: V, n: V): V => {
@@ -196,7 +198,8 @@ export class Body {
     return [p[0] * 1.05, (p[1] - (chin + 0.42 * H)) * 0.3, p[2] - 0.02 * H];
   };
 
-  head(skin: string, deep: string): void {
+  /** The skull; `more` is painted on it, going round from the back (0) by the face (0.5), and down from the crown. */
+  head(skin: string, deep: string, more?: Draw): void {
     const look: Look = {
       kind: 'skin', shade: this.egg, line: 0.8,
       spot: this.spot(0.5, 0.26, (pen) => {
@@ -205,9 +208,10 @@ export class Body {
         const t = (h: number) => 1 - h;
         pen.shape([[0.22, t(1)], [0.22, t(0.5)], [0.27, t(0.4)], [0.3, t(0.62)], [0.36, t(0.58)], [0.4, t(0.66)], [0.45, t(0.6)], [0.5, t(0.68)], [0.55, t(0.61)], [0.6, t(0.66)], [0.64, t(0.58)], [0.7, t(0.62)], [0.73, t(0.4)], [0.78, t(0.5)], [0.78, t(1)]], deep);
         pen.fill(deep, 0, 0, 0.24, 1).fill(deep, 0.76, 0, 1, 1);
+        more?.(pen);
       }),
     };
-    this.shape.sheet(36, 28, (s, t) => {
+    this.shape.sheet(this.shape.n(36, 24), this.shape.n(28, 20), (s, t) => {
       const a = s * 2 * PI;
       const h = 1 - t;
       const p = this.onSkull(sin(a), -cos(a), h, 1);
@@ -219,14 +223,16 @@ export class Body {
 
   /** The two drawings on the face, eyes and mouth, as a shape of their own. */
   features(): Shape {
-    const face = new Shape(BONES);
+    const face = new Shape(BONES, this.shape.detail);
     for (const [what, box] of [['eyes', EYES], ['lips', LIPS]] as const) {
       const at = placeOf(what, 0);
-      const spot: Spot = { uv: (s, t) => [at.x + s * at.w, at.y - t * at.h] };
+      // The mouth has room at its sides, as it slides towards whoever looks (ink-material.ts).
+      const wider = what === 'lips' ? 0.16 / LIPS.x : 1;
+      const spot: Spot = { uv: (s, t) => [at.x + (0.5 + (s - 0.5) * wider) * at.w, at.y - t * at.h] };
       const wide = (h: number) => this.skullAt(h)[0] * 0.97;
-      face.sheet(what === 'eyes' ? 22 : 8, what === 'eyes' ? 12 : 7, (s, t) => {
+      face.sheet(face.n(what === 'eyes' ? 22 : 8, 6), face.n(what === 'eyes' ? 12 : 7, 5), (s, t) => {
         const h = lerp(box.y1, box.y0, t);
-        const x = lerp(box.x, -box.x, s);
+        const x = lerp(box.x, -box.x, s) * wider;
         const on = this.onFace(clamp(x, -wide(h), wide(h)), h);
         const out = unit([on[0] * 0.8, 0, on[2]]);
         return { p: add(on, out, 0.0016), w: { head: 1 } };
@@ -245,7 +251,7 @@ export class Body {
     const { belly = 0.35, bones = () => ({ head: 1 }), root = 0.55 } = more;
     const mid: V = [0, this.f.chin + this.f.head * 0.5, this.f.neck.z * 0.35 + 0.004];
     const H = this.f.head;
-    this.shape.lock(path.map((p) => this.hang(p)), (t) => wide * H * (t < belly ? lerp(root, 1, sin((t / belly) * PI / 2)) : cos(((t - belly) / (1 - belly)) * PI / 2) ** 0.85), (p) => unit([p[0] - mid[0], (p[1] - mid[1]) * (p[1] > mid[1] ? 1 : 0), p[2] - mid[2]]), { ...look, shade: look.shade ?? this.ball }, bones, more);
+    this.shape.lock((t) => this.hang(throughV(path, t * (path.length - 1))), (t) => wide * H * (t < belly ? lerp(root, 1, sin((t / belly) * PI / 2)) : cos(((t - belly) / (1 - belly)) * PI / 2) ** 0.85), (p) => unit([p[0] - mid[0], (p[1] - mid[1]) * (p[1] > mid[1] ? 1 : 0), p[2] - mid[2]]), { ...look, shade: look.shade ?? this.ball }, bones, more);
   }
   /** Hair takes the shadow as one round mass, with only a little of each lock in it. */
   ball = (p: V, n: V): V => {
@@ -254,7 +260,7 @@ export class Body {
   };
   /** What covers the skull under the locks: down to `low` at each place round the head. */
   scalp(low: (az: number) => number, look: Look, r = 1.05): void {
-    this.shape.sheet(32, 16, (s, t) => {
+    this.shape.sheet(this.shape.n(32, 20), this.shape.n(16, 9), (s, t) => {
       const az = (s - 0.5) * 360;
       // From the crown down; the last row turns in under the edge.
       const last = t > 0.99;
@@ -373,8 +379,8 @@ export class Body {
       for (let i = 0; i < 6; i++) { const x = 0.14 + i * 0.144; pen.brush([[x, 0.02], [x + (0.5 - x) * 0.2, 0.3], [x + (0.5 - x) * 0.45, 0.5 + 0.15 * pen.roll()]], 2); }
       pen.brush([[0.03, 0.1], [0.06, 0.55], [0.3, 0.92]], 2.4).brush([[0.97, 0.1], [0.94, 0.55], [0.7, 0.92]], 2.4);
     });
-    this.shape.sheet(10, 10, (q, t) => at(2 * q - 1, t * 0.985, 0.95), { spot: outside, kind: 'hair', shade }, { flip: true });
-    this.shape.sheet(10, 10, (q, t) => at(2 * q - 1, t * 0.985, 0.42), { spot: inside, kind: 'skin', shade: (p) => [p[0] * 0.2, 0.25, -1], line: 0 }, { flip: false });
+    this.shape.sheet(this.shape.n(10, 6), this.shape.n(10, 6), (q, t) => at(2 * q - 1, t * 0.985, 0.95), { spot: outside, kind: 'hair', shade }, { flip: true });
+    this.shape.sheet(this.shape.n(10, 6), this.shape.n(10, 6), (q, t) => at(2 * q - 1, t * 0.985, 0.42), { spot: inside, kind: 'skin', shade: (p) => [p[0] * 0.2, 0.25, -1], line: 0 }, { flip: false });
     // Fur: three pale locks from the inner root, and dark ones at the tip.
     const fur = (path: V[], ww: number, look: Look) => this.shape.lock(path, (t) => ww * H * cos(t * PI / 2) ** 0.8, () => front, { ...look, line: 0.7, shade }, () => w, { steps: 6, thick: 0.35 });
     const spotAt = (q: number, t: number, f: number): V => add(at(q, t, 0.42).p, front, f * H);

@@ -101,7 +101,9 @@ export class Shape {
   readonly index: number[] = [];
   /** The faces that have a line round them: not the insides of clothes. */
   readonly lined: number[] = [];
-  constructor(readonly names: readonly string[]) {}
+  constructor(readonly names: readonly string[], readonly detail = 1) {}
+  /** So many faces at this detail, but never under `least`. */
+  n(many: number, least: number): number { return Math.round(max(min(many, least), many * this.detail)); }
 
   /** A sheet of `nu` by `nv` faces. `s` and `t` go over it, and over its spot on the painted sheet. */
   sheet(nu: number, nv: number, point: (s: number, t: number) => Point, look: Look, { flip = false, mirrorPaint = false } = {}): void {
@@ -150,6 +152,7 @@ export class Shape {
 
   /** A tube as it is, from `v0` to `v1`, closed at the ends that are asked for. */
   tube(t: Tube, nu: number, nv: number, look: Look, { v0 = 0, v1 = 1, out = 0, caps = '', mirrorPaint = false }: { v0?: number; v1?: number; out?: number; caps?: '' | 'top' | 'end' | 'both'; mirrorPaint?: boolean } = {}): void {
+    [nu, nv] = [this.n(nu, 5), this.n(nv, 4)];
     const top = caps === 'top' || caps === 'both' ? 1 : 0;
     const end = caps === 'end' || caps === 'both' ? 1 : 0;
     const rows = nv + top + end;
@@ -163,7 +166,8 @@ export class Shape {
   }
 
   /** A sheet with a thickness, lying on a surface: `where` says what place each part of it is over. */
-  cloth(on: Surface, nu: number, nv: number, where: (s: number, t: number) => [number, number], look: Look, { out = 0.004, thick = 0.006, mirrorPaint = false, round = false, lift }: { out?: number; thick?: number; mirrorPaint?: boolean; /** It goes all the way round. */ round?: boolean; lift?: (s: number, t: number) => number } = {}): void {
+  cloth(on: Surface, nu: number, nv: number, where: (s: number, t: number) => [number, number], look: Look, { out = 0.004, thick = 0.006, mirrorPaint = false, round = false, inside = true, lift }: { out?: number; thick?: number; mirrorPaint?: boolean; /** It goes all the way round. */ round?: boolean; /** Its inner side can be seen. */ inside?: boolean; lift?: (s: number, t: number) => number } = {}): void {
+    [nu, nv] = [this.n(nu, round ? 9 : 2), this.n(nv, 1)];
     // The front, and then round the rim to the back, in one sheet: its first and last rows and columns fold under.
     const [mu, mv] = [nu + (round ? 0 : 2), nv + 2];
     const place = (s: number, t: number, side: number): Point => { const [u, v] = where(s, t); return on(u, v, out + (lift?.(s, t) ?? 0) + side * thick); };
@@ -177,28 +181,30 @@ export class Shape {
       const edge = (!round && (i < 0 || i > nu)) || j < 0 || j > nv;
       return place(clamp(i / nu), clamp(j / nv), edge ? 0 : 1);
     }, { ...look, spot }, { flip: !back, mirrorPaint });
-    this.sheet(nu, nv, (s, t) => place(s, t, 0), { ...look, line: 0 }, { flip: back, mirrorPaint });
+    if (inside) this.sheet(nu, nv, (s, t) => place(s, t, 0), { ...look, line: 0 }, { flip: back, mirrorPaint });
   }
 
   /** A sharp lock: a blade that is thickest in its middle and ends in a point. `outward` is the way its flat side looks. */
-  lock(path: readonly V[], wide: (t: number) => number, outward: (p: V) => V, look: Look, bones: (t: number, p: V) => Weights, { steps = 9, thick = 0.42, bow = 0.2 }: { steps?: number; thick?: number; bow?: number } = {}): void {
-    const at = (t: number) => throughV(path, clamp(t) * (path.length - 1));
-    // The seven corners of a slice: a flat back and a ridged front.
-    const slice: [number, number][] = [[-1, -0.1], [-0.55, 0.62], [0, 1], [0.55, 0.62], [1, -0.1], [0, -0.45], [-1, -0.1]];
-    this.sheet(6, steps, (s, t) => {
+  lock(path: readonly V[] | ((t: number) => V), wide: (t: number) => number, outward: (p: V) => V, look: Look, bones: (t: number, p: V) => Weights, { steps = 9, thick = 0.42, bow = 0.2 }: { steps?: number; thick?: number; bow?: number } = {}): void {
+    const at = typeof path === 'function' ? (t: number) => path(clamp(t)) : (t: number) => throughV(path, clamp(t) * (path.length - 1));
+    // The corners of a slice: a flat back and a rounded front.
+    const slice: [number, number][] = this.detail < 0.8 ? [[-1, -0.15], [0, 1], [1, -0.15], [-1, -0.15]] : [[-1, -0.1], [-0.42, 0.85], [0.42, 0.85], [1, -0.1], [0, -0.45], [-1, -0.1]];
+    const sides = slice.length - 1;
+    this.sheet(sides, this.n(steps, 5), (s, t) => {
       const c = at(t);
       const dir = unit(sub(at(t + 0.03), at(t - 0.03)));
       const o = outward(c);
       const up = unit(sub(o, times(dir, dot(o, dir))));
       const side = cross(dir, up);
       const w = t >= 0.999 ? 0 : wide(t);
-      const [x, y] = slice[Math.round(s * 6)];
+      const [x, y] = slice[Math.round(s * sides)];
       return { p: add(add(c, side, x * w), up, y * w * thick - x * x * w * bow), w: bones(t, c) };
     }, { line: (_, t) => 1 - 0.75 * t ** 3, kind: 'hair', ...look });
   }
 
   /** A small smooth lump, such as a button, a bead or a buckle. */
   lump(at: Point, size: V, axes: [V, V, V], look: Look, { nu = 10, nv = 6, n = 2 } = {}): void {
+    [nu, nv] = [this.n(nu, 6), this.n(nv, 4)];
     const e = 2 / n;
     const pow = (x: number) => sign(x) * abs(x) ** e;
     this.sheet(nu, nv, (s, t) => {
