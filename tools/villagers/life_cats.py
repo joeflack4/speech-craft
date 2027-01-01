@@ -50,17 +50,18 @@ def sleeve_cut(p, share, side, past=0.0):
     """The plane that ends a sleeve, at a share of the forearm."""
     a, b = joint(p, f'lowerarm01.{side}'), joint(p, f'wrist.{side}')
     s = 1 if side == 'L' else -1
-    return a + (b - a) * share, unit(a - b), lambda q: (q[:, 0] * s > 1.2 * p.build) & (q[:, 1] < joint(p, 'upperarm01.L')[1] - 0.6 * p.k)
+    return a + (b - a) * share, unit(a - b), lambda q, b: (b == 0) & (q[:, 0] * s > 1.2 * p.build) & (q[:, 1] < joint(p, 'upperarm01.L')[1] - 0.6 * p.k)
 
 
 def sleeveless(p):
     """The body, and as much of the arms as an armhole is cut from."""
     l, r = joint(p, 'upperarm01.L'), joint(p, 'upperarm01.R')
-    return lambda q, b: (b == 2) | (b == 0) & (np.minimum(np.linalg.norm(q - l, axis=1), np.linalg.norm(q - r, axis=1)) < 1.3 * p.build)
+    return lambda q, b: (b > 0) | (b == 0) & (np.minimum(np.linalg.norm(q - l, axis=1), np.linalg.norm(q - r, axis=1)) < 1.3 * p.build)
 
 
 def rolled(p, bolt, over, share, colour, width=0.5, fat=0.06, seed=3):
     """A sleeve rolled up: three soft turns."""
+    over = [cloth.only(p, q, 'arm') for q in over]
     for side in 'LR':
         a, b = joint(p, f'lowerarm01.{side}'), joint(p, f'wrist.{side}')
         d = unit(b - a)
@@ -122,7 +123,7 @@ def woman():
         if tag.startswith('arm'):
             amp = 0.25 + 0.75 * np.exp(-((s - arm_l) / 0.9) ** 2)
             h = ridges(a, s, 3, 1.5) * amp
-            z = 0.1 * h + seam(a * 0.5 - 0.1)
+            z = 0.1 * h + 0.4 * seam(np.minimum(np.abs(a - 0.2), 2) * 0.5)
         else:
             h = long_folds(a, s, 4, 9) * 0.5
             z = 0.05 * h + seam((a) * 0.9)
@@ -153,8 +154,10 @@ def woman():
         z = z - 0.03 * smooth(0.11 - slit, 0, 0.03) + 0.03 * np.exp(-((slit - 0.17) / 0.05) ** 2)
         st = np.maximum(st, stitch(np.abs(slit - 0.13), q[..., 1]))
         return mix(c, rgb(0xcdbb8a), st * 0.55), z + 0.008 * st
-    bodice = cloth.sewn(p, bolt, 'bodice', 'wool', sleeveless(p), lambda q, n, b: np.full(len(q), 0.17), bodice_paint,
+    bodice = cloth.sewn(p, bolt, 'bodice', 'wool', sleeveless(p), lambda q, n, b: np.full(len(q), 0.17), bodice_paint, sleeves=False, legs=False,
                         hem=[((0, waist - 0.28, 0), (0, 1, 0)), ((0, neck[1] + 0.02, neck[2]), (0, -1, -0.42)), (cloth.armhole(p, 'L'), None), (cloth.armhole(p, 'R'), None)], relax=40, least=0.14)
+
+    cloth.under(p, shirt, bodice)
 
     def skirt_paint(u, v, x, y, q):
         c = wool(x, y, q)
@@ -178,6 +181,7 @@ def woman():
         c = mix(c, rgb(0xd9ccb0), st * 0.9)
         return c * (0.8 + 0.3 * h)[..., None], 0.05 * h + 0.014 * patch + 0.01 * (band + st) + 0.02 * np.exp(-((up - 0.16) / 0.03) ** 2) * -1
     shape = people.tights(p)
+    cloth.tuck(p, legs, hip - 1.6)
     dress = cloth.skirt(p, bolt, [shape], waist, joint(p, 'foot.L')[1] + 1.55, 0.55, skirt_paint, folds=(9, 0.13))
 
     # The half apron, of waxed cloth, cracked pale where it folds.
@@ -253,7 +257,7 @@ def scalp(p, s, low=0.0):
     line = np.interp(a, [0, 0.4, 0.75, 1.0, 1.25, 1.5, 1.9, 2.4, 3.2], [0.64, 0.6, 0.45, 0.2, -0.12, -0.42, -0.5, -0.62, -0.72]) + low + 0.05 * noise3(h, 2.5, 8)
     on = smooth(h[:, 1] - line, -0.03, 0.12)
     head = np.array([p.rig.names[i].startswith(('head', 'neck', 'temporalis', 'special')) for i in s.weights[:, :len(p.rig.names)].argmax(1)])
-    return on * head, line
+    return on * head * (h[:, 1] > -1.0), line
 
 
 # ---- Corin, or Bram: who makes saddles and boats, or is the ferryman
@@ -291,8 +295,8 @@ def man():
             z = z + 0.06 * np.maximum(one, two) * on
             dark = np.maximum(dark, on * (1 - np.clip(np.maximum(one, two) * 1.5, 0, 1)))
         return c * (0.88 + 0.2 * h - 0.28 * dark)[..., None], z
-    jersey = cloth.sewn(p, bolt, 'shirt', 'knit', lambda q, b: (b == 0) | (b == 2), lambda q, n, b: np.where(b == 0, 0.12, 0.07), jersey_paint,
-                        hem=[sleeve_cut(p, 0.55, 'L'), sleeve_cut(p, 0.55, 'R'), ((0, neck[1] + 0.05, neck[2]), (0, -1, -0.3)), ((0, neck[1] - 2.3, 0), (0, 1, 0), lambda q: np.abs(q[:, 0]) < 1.3 * p.build)], relax=10, least=0.06)
+    jersey = cloth.sewn(p, bolt, 'shirt', 'knit', lambda q, b: (b == 0) | ((b == 2) & (q[:, 1] > neck[1] - 2.6)), lambda q, n, b: np.where(b == 0, 0.12, 0.07), jersey_paint,
+                        hem=[sleeve_cut(p, 0.55, 'L'), sleeve_cut(p, 0.55, 'R'), ((0, neck[1] + 0.05, neck[2]), (0, -1, -0.3))], relax=10, least=0.06)
 
     def rib(u, v, x, y, q):
         r = 0.5 + 0.5 * np.cos(u * np.pi * 2 * 34)
@@ -333,8 +337,10 @@ def man():
         c = mix(c, rgb(0x5d4528), smooth(noise3(q, 0.9, 45), 0.15, 0.9) * 0.35)
         over_ = np.exp(-(f / 0.02) ** 2)
         return mix(c * (0.86 + 0.24 * h)[..., None] * (1 - 0.45 * over_)[..., None], rgb(0xe6d3a2), st * 0.75), 0.06 * h + seam(side) + 0.02 * smooth(-f, 0, 0.02) + 0.012 * smooth(1.5 - neck[1] + q[..., 1], 0, 0.02) * 0
-    jerkin = cloth.sewn(p, bolt, 'bodice', 'waxed', sleeveless(p), lambda q, n, b: np.full(len(q), 0.25), jerkin_paint,
+    jerkin = cloth.sewn(p, bolt, 'bodice', 'waxed', sleeveless(p), lambda q, n, b: np.full(len(q), 0.25), jerkin_paint, sleeves=False, legs=False,
                         hem=[((0, waist - 0.25, 0), (0, 1, 0)), ((0, neck[1] + 0.0, neck[2]), (0, -1, -0.5)), (cloth.armhole(p, 'L', low=1.05), None), (cloth.armhole(p, 'R', low=1.05), None)], relax=30, least=0.22)
+
+    cloth.under(p, jersey, jerkin)
 
     def jerkin_skirt(u, v, x, y, q):
         h = long_folds(u * 2 * np.pi, y, 46, 8) * (0.35 + 0.65 * v)
@@ -350,6 +356,7 @@ def man():
             c = c * (1 - 0.35 * np.exp(-(e / 0.02) ** 2))[..., None]
         return mix(c * (0.82 + 0.28 * h)[..., None], rgb(0xe6d3a2), st * 0.75), 0.05 * h - 0.02 * np.exp(-((up - 0.17) / 0.03) ** 2)
     lower = cloth.skirt(p, bolt, [shape, trousers], waist + 0.12, joint(p, 'upperleg01.L')[1] - 1.75, 0.3, jerkin_skirt, kind='waxed', folds=(8, 0.1), rows=11, cols=65, lift=0.1)
+    cloth.tuck(p, trousers, joint(p, 'upperleg01.L')[1] - 1.5)
     toggles(p, bolt, [jerkin], np.linspace(waist + 0.65, neck[1] - 1.05, 4))
     b1 = cloth.belt(p, bolt, [jerkin, lower], waist + 0.1, colour=0x5b3a22, half=0.24)
     buckle(p, b1, 0x9c9a92, 0.25)
@@ -383,7 +390,7 @@ def hair_man(p, s, coat):
     def back(at, t, n):
         to = tie - at
         return unit(to) * (0.5 + 1.1 * t) + np.stack([0.12 * np.sign(at[:, 0]), np.full(len(at), 0.55 * (1 - t) ** 2), np.full(len(at), -0.6 * (1 - t))], 1)
-    for count, width, lift, far, columns in ((240, 0.37, 0.06, 1.0, (3, 4)), (290, 0.28, 0.12, 1.0, (2, 8)), (90, 0.14, 0.14, 0.97, (1, 8))):
+    for count, width, lift, far, columns in ((210, 0.39, 0.06, 1.0, (3, 4)), (240, 0.3, 0.12, 1.0, (2, 8)), (75, 0.14, 0.14, 0.97, (1, 8))):
         roots = fur.roots_on(p, s, share, count, r)
         h = fur.head_at(p, roots)
         c = coat(h, 'hair')
@@ -408,7 +415,7 @@ def beard(p, s, coat, r):
     z = p.head_size
     on = wear.beard_region(p, s, 0.0) * (s.points[:, 2] > joint(p, 'eye.L')[2] - 0.75)
     eye, m = wear.face_region(p, s)
-    roots_n = 680
+    roots_n = 560
     s.tint = s.tint * (1 - 0.45 * np.clip(on, 0, 1))[:, None]
     tri = s.points[s.tris]
     k = on[s.tris].mean(1) * np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
@@ -498,8 +505,10 @@ def girl():
         c, st, z = patches(u, v, x, s, q, 8, 3)
         h = 0.5 * ridges(a, s, 57, 0.9)
         return mix(c * (0.85 + 0.25 * h)[..., None], rgb(0xe3d3a6), st * 0.75), z + 0.05 * h
-    bodice = cloth.sewn(p, bolt, 'bodice', 'wool', sleeveless(p), lambda q, n, b: np.full(len(q), 0.15), bodice_paint,
+    bodice = cloth.sewn(p, bolt, 'bodice', 'wool', sleeveless(p), lambda q, n, b: np.full(len(q), 0.15), bodice_paint, sleeves=False, legs=False,
                         hem=[((0, waist - 0.28 * k, 0), (0, 1, 0)), ((0, neck[1] + 0.02, neck[2]), (0, -1, -0.42)), (cloth.armhole(p, 'L', low=1.1), None), (cloth.armhole(p, 'R', low=1.1), None)], relax=24, least=0.12)
+
+    cloth.under(p, shirt, bodice)
 
     def skirt_paint(u, v, x, y, q):
         c, st, z = patches(u, v, x, y, q, 10, 3)
@@ -510,6 +519,7 @@ def girl():
         cross = np.exp(-((np.abs((x % 0.16) - 0.08) - np.abs(up - 0.34) * 0.9) / 0.012) ** 2) * (np.abs(up - 0.34) < 0.08)
         return mix(c * (0.8 + 0.3 * h)[..., None], rgb(0xe3d3a6), np.maximum(st * 0.75 * (1 - hem), cross * 0.9)), z * (1 - hem) + 0.05 * h
     shape = people.tights(p)
+    cloth.tuck(p, legs, joint(p, 'upperleg01.L')[1] - 1.2 * k)
     dress = cloth.skirt(p, bolt, [shape], waist, joint(p, 'lowerleg01.L')[1] - 0.25, 0.5, skirt_paint, folds=(10, 0.12), rows=15, cols=65, lift=0.08)
     sash(p, bolt, [dress, bodice], waist + 0.02, 0xc9a24a)
     satchel(p, bolt, [bodice, shirt, dress], 0x7a5230)
@@ -618,7 +628,7 @@ def boy():
         band = smooth(np.sin(q[..., 1] * 2 * np.pi / 0.36), 0.0, 0.15)
         c = mix(dyed(0xddd0b2, 74)(a, x, q), dyed(0x9a4632, 75)(a, x, q), band)
         return c * (0.82 + 0.2 * rib_)[..., None], 0.014 * rib_
-    socks = cloth.sewn(p, bolt, 'stockings', 'knit', lambda q, b: (b == 1) & (q[:, 1] < joint(p, 'lowerleg01.L')[1]), lambda q, n, b: np.full(len(q), 0.05), socks_paint,
+    socks = cloth.sewn(p, bolt, 'stockings', 'knit', lambda q, b: (b == 1) & (q[:, 1] < joint(p, 'foot.L')[1] + 2.3 * k), lambda q, n, b: np.full(len(q), 0.05), socks_paint,
                        hem=[((0, joint(p, 'foot.L')[1] + 0.2, 0), (0, 1, 0))], relax=3, sub=False, fine=0.8)
 
     def trousers_paint(tag, a, x, s, q):
@@ -660,7 +670,7 @@ def boy():
             z = 0.06 * h - 0.03 * slit
             c = c * (1 - 0.5 * slit)[..., None]
         return mix(c * (0.82 + 0.3 * h)[..., None], rgb(0xe6e0cf), st * 0.85), z
-    smock = cloth.sewn(p, bolt, 'bodice', 'linen', lambda q, b: (b == 0) | (b == 2), lambda q, n, b: np.where(b == 0, 0.1, 0.13), smock_paint,
+    smock = cloth.sewn(p, bolt, 'bodice', 'linen', lambda q, b: b >= 0, lambda q, n, b: np.where(b == 0, 0.1, 0.13), smock_paint, legs=False,
                        hem=[sleeve_cut(p, 0.3, 'L'), sleeve_cut(p, 0.3, 'R'), ((0, neck[1] - 0.02, neck[2]), (0, -1, -0.42)), ((0, waist - 0.25, 0), (0, 1, 0))], relax=14, least=0.11)
 
     def tail_paint(u, v, x, y, q):
@@ -672,6 +682,7 @@ def boy():
     lower = cloth.skirt(p, bolt, [shape, trousers], waist + 0.1, hip - 1.0 * k, 0.28, tail_paint, kind='linen', folds=(9, 0.1), rows=9, cols=57, lift=0.07)
 
     rolled(p, bolt, [smock], 0.26, 0x5b6e88, width=0.42 * k, fat=0.05)
+    cloth.tuck(p, trousers, hip - 0.9 * k)
     rope_belt(p, bolt, [smock, lower], waist + 0.05, 0xcbb487)
     kerchief(p, bolt, [smock], 0xc28b35, full=0.13, seed=9, dots=None)
     floats(p, bolt, [smock], 0x8a4b2c)
@@ -705,7 +716,7 @@ def hair_boy(p, s, coat):
 
         def go(at, t, n):
             return out * 0.8 + turn + np.stack([0.45 * ahead, 0.35 * ahead - 0.75 * t, 0.25 * ahead], 1) + n * 0.35 * (1 - t)
-        fur.lay(p, skull, roots, go, z * long * (0.75 + 0.5 * r.random(count)) * (0.4 + 0.6 * smooth(h[:, 1], -0.45, 0.1)), lift * (0.6 + 0.9 * r.random(count)), width, c * 0.72, c * (1.08 + 0.3 * r.random((count, 1))), r, segs=5, bump=0.5, cling=0.15, stiff=0.2, taper=0.75, columns=columns, jitter=0.16)
+        fur.lay(p, skull, roots, go, z * long * (0.75 + 0.5 * r.random(count)) * (0.4 + 0.6 * smooth(h[:, 1], -0.45, 0.1)), lift * (0.6 + 0.9 * r.random(count)), width, c * 0.72, c * (1.08 + 0.3 * r.random((count, 1))), r, segs=6, bump=0.5, cling=0.15, stiff=0.45, taper=0.75, columns=columns, jitter=0.16)
 
 
 # ---- things they carry
@@ -898,6 +909,7 @@ def kerchief(p, bolt, over, colour, low=0.0, full=0.16, seed=4, dots=0xe6d5ae):
 
 
 def cuffs(p, bolt, over, share, paint_, width=0.42, fat=0.05):
+    over = [cloth.only(p, q, 'arm') for q in over]
     for side in 'LR':
         a, b = joint(p, f'lowerarm01.{side}'), joint(p, f'wrist.{side}')
         d = unit(b - a)
@@ -930,15 +942,6 @@ def collar(p, bolt, over, paint_, tall=0.42, fat=0.07):
     grid = np.concatenate([up, down])
     grid[:, -1] = grid[:, 0]
     cloth.panel(p, bolt, 'collar', 'knit', grid, paint_, near=over, wrap=True, thick=0.03, judge=5)
-
-
-def strap_over(p, bolt, over, points, name, kind, paint_, half=0.13, lift=0.05, fine=1.2, cols=3):
-    """A strap laid on the clothes along a few places (x, y, and 1 for in front or -1 for behind)."""
-    line = []
-    for x, y, side in points:
-        q = wear.surface(over, np.array([[x, y]]), 2, side)[0]
-        line.append(q)
-    return ribbon_on(p, bolt, over, np.array(line), name, kind, paint_, half, lift, fine, cols)
 
 
 def ribbon_on(p, bolt, over, line, name, kind, paint_, half, lift, fine=1.2, cols=3):
@@ -978,11 +981,6 @@ def toggles(p, bolt, over, heights):
         loop = np.array([front_of(over[0], *q_) for q_ in pts]) + [0, 0, 0.035]
         q, f, u = wear.tube(np.concatenate([loop, loop[:1]]), 0.02, 5)
         cloth.thing(p, None, 'cord', 'cord', q, f, u, 'root', 0x4a3524, near=over)
-
-
-def rope_paint(colour, seed=12):
-    c = rgb(colour)
-    return lambda u, v, x, y, q: (np.broadcast_to(c, q.shape) * (0.85 + 0.25 * noise3(q, 9, seed))[..., None], 0 * x)
 
 
 def rope(p, bolt, line, thick, colour, near, sides=6, to=None):
@@ -1062,7 +1060,7 @@ def satchel(p, bolt, over, colour):
     """A small satchel on a long strap, with a jay's feather stuck in it."""
     hip_ = joint(p, 'upperleg01.L')[1] + 0.55 * p.k
     line = over_shoulder(p, over, (-0.98 * p.build, hip_ + 0.5), (-0.95 * p.build, hip_ + 0.5), 0.55 * p.build)
-    ribbon_on(p, bolt, over, line, 'strap', 'leather', cloth.strap_paint(colour, 9), 0.075, 0.05)
+    ribbon_on(p, bolt, over, line, 'strap', 'leather', cloth.strap_paint(colour, 9), 0.075, 0.1)
     c = (line[0] + line[-1]) / 2
     x = min(c[0], -1.45 * p.build)
     c = np.array([x - 0.1, hip_ + 0.05, c[2] + 0.1])
@@ -1153,7 +1151,7 @@ CATS = {'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man}
 
 def trim(p):
     """Fewer triangles in what is small, flat or hardly seen."""
-    less = {'teeth': 0.28, 'shoes': 0.5, 'shirt': 0.6, 'bodice': 0.55, 'kerchief': 0.7, 'stockings': 0.7, 'boot': 0.7, 'belt': 0.55, 'metal': 0.8, 'tongue': 0.5, 'skirt': 0.8, 'trousers': 0.55, 'cuff': 0.8, 'rope': 0.8, 'collar': 0.8, 'eyes': 0.7}
+    less = {'teeth': 0.28, 'shoes': 0.5, 'shirt': 0.6, 'bodice': 0.5, 'kerchief': 0.7, 'stockings': 0.7, 'boot': 0.7, 'belt': 0.55, 'metal': 0.8, 'tongue': 0.5, 'skirt': 0.8, 'trousers': 0.45, 'cuff': 0.8, 'rope': 0.8, 'collar': 0.8, 'eyes': 0.7}
     for q in p.parts:
         if q.name in less and len(q.tris) > 60:
             thin(q, int(len(q.tris) * less[q.name]), None, [q.morphs['jaw']] if 'jaw' in q.morphs else [])
@@ -1174,7 +1172,7 @@ def main():
         p.shade()
         for q in p.parts:
             if q.look['name'] in cloth.KINDS:
-                q.shade = np.maximum(q.shade, 0.6 if q.name in ('collar', 'kerchief') else 0.35)
+                q.shade = np.maximum(q.shade, {'collar': 0.6, 'kerchief': 0.8}.get(q.name, 0.35))
             if q.look['name'] == 'hair':
                 q.shade = np.maximum(0.3 + 0.7 * q.shade, getattr(q, 'open', 0))
         p.write(os.path.join(out, f'life-{name}.glb'))

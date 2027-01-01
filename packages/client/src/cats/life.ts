@@ -35,7 +35,7 @@ function dress(gltf: GLTF): void {
     const grain = mesh.geometry.getAttribute('uv1');
     if (grain) { mesh.geometry.setAttribute('grain', grain); mesh.geometry.deleteAttribute('uv1'); }
     mesh.castShadow = mesh.receiveShadow = true;
-    if (['lashes', 'brows', 'fur', 'tongue', 'teeth'].includes(from.name)) mesh.castShadow = false;
+    if (['lashes', 'brows', 'tongue', 'teeth'].includes(from.name)) mesh.castShadow = false;
     // Nobody is further from their middle than this, however they move.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
     if (from.name !== 'fur') continue;
@@ -99,6 +99,10 @@ const WAYS: Record<CatId, { quick: number; much: number; blink: number; glance: 
 const drift = (t: number, from: number) => Math.sin(t * 0.71 + from) * 0.5 + Math.sin(t * 1.13 + from * 2.3) * 0.3 + Math.sin(t * 0.37 + from * 4.1) * 0.2;
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
+/** Everybody who is about: when one speaks, the ears of the others turn to them. */
+const about = new Set<LifeCat>();
+const FAR = 10;
+
 /** A way to hold the body, for some of its bones: turns about the model's axes in radians. `lift` raises the hips, in blocks; `tail` is how far up its tail is held. */
 export interface Pose { turns: Partial<Record<(typeof LIFE_BONES)[number], [number, number, number]>>; lift?: number; tail?: number }
 
@@ -134,6 +138,8 @@ export class LifeCat implements VillagerModel {
   private swish = 0;
   private gone = false;
   private readonly half = new THREE.Quaternion();
+  private readonly at = new THREE.Vector3();
+  private readonly heard = { from: new THREE.Vector3(), until: -1 };
 
   constructor(private readonly id: CatId, scene: THREE.Object3D) {
     this.height = catMember(id)!.height;
@@ -150,13 +156,26 @@ export class LifeCat implements VillagerModel {
       // The copy gives every mesh a skeleton of its own, and each would be worked out and sent to the card.
       this.skeleton ??= mesh.skeleton;
       if (mesh.skeleton !== this.skeleton) { mesh.skeleton.dispose(); mesh.skeleton = this.skeleton; }
+      const fur = mesh.geometry as THREE.InstancedBufferGeometry;
+      if (fur.isInstancedBufferGeometry) {
+        // Fewer layers from further away, and one is enough for a shadow.
+        mesh.onBeforeRender = (_r, _s, camera) => { fur.instanceCount = camera.position.distanceTo(this.at.setFromMatrixPosition(mesh.matrixWorld)) < 5 ? LAYERS : 5; };
+        mesh.onBeforeShadow = () => { fur.instanceCount = 1; };
+      }
       if (mesh.morphTargetDictionary) this.faces.push({ mesh, at: mesh.morphTargetDictionary });
     });
     this.skirted = !!this.bones.hang0a;
     this.leg = this.rest.hips.y + this.rest.thighL.y;
     this.blinkAt = this.clock + 1 + Math.random() * 3;
     for (const e of this.ears) { e.at += this.clock; e.flickAt += this.clock; }
+    about.add(this);
     this.live(0, { speed: 0, mouth: 0 });
+  }
+
+  /** Something made a sound at a place in the world: for a moment the ears turn that way. */
+  hear(from: THREE.Vector3): void {
+    this.heard.from.copy(from);
+    this.heard.until = this.clock + 0.9 + Math.random() * 0.8;
   }
 
   live(dt: number, { speed, mouth }: { speed: number; mouth: number }): void {
@@ -232,6 +251,10 @@ export class LifeCat implements VillagerModel {
 
     // Speaking: the mouth is as open as the voice is loud, in a new shape a few times a second, and the head goes along.
     const loud = clamp(mouth, 0, 1);
+    if (loud > 0.15 && this.talking < 0.6) {
+      this.object.getWorldPosition(this.at);
+      for (const other of about) if (other !== this && other.object.position.distanceTo(this.object.position) < FAR) other.hear(this.at);
+    }
     this.jaw = ease(this.jaw, loud, loud > this.jaw ? 32 : 18);
     this.talking = ease(this.talking, loud > 0.04 ? 1 : 0, loud > 0.04 ? 6 : 1.6);
     if (this.clock > this.shapeAt && loud > 0.03) {
@@ -246,6 +269,10 @@ export class LifeCat implements VillagerModel {
     head.rotation.set(this.turned.pitch * 0.6 - nod * 0.028 * say - this.jaw * 0.02 + breath * 0.004, this.turned.yaw * 0.55 + drift(t * 0.8, 4) * 0.02 * lively, drift(t * 0.55, 6) * 0.035 * lively + drift(t * 1.9, 3) * 0.045 * say);
 
     // Ears: each turns by itself to whatever it hears, forward when they speak, and flicks as if at a fly.
+    const listening = this.clock < this.heard.until;
+    // Where the sound is from, beside the way they face: positive is to their left.
+    const towards = listening ? this.object.worldToLocal(this.at.copy(this.heard.from)) : this.at;
+    const bearing = listening ? Math.atan2(-towards.x, -towards.z) : 0;
     for (const [i, e] of this.ears.entries()) {
       const out = i ? -1 : 1; // which way is outward for it
       if (this.clock > e.at) {
@@ -254,6 +281,8 @@ export class LifeCat implements VillagerModel {
       }
       if (this.clock > e.flickAt) { e.flickAt = this.clock + way.ears * (1.5 + Math.random() * 3); e.flick = 0; }
       e.flick = Math.min(1, e.flick + dt / 0.28);
+      // An ear can turn from a little inward to half way back.
+      if (listening) e.to = clamp(bearing * out, -0.3, 1) * calm;
       e.yaw = ease(e.yaw, e.to * (1 - this.talking * 0.8), 9);
       const flick = Math.sin(e.flick * Math.PI * 3) * (1 - e.flick) * calm;
       bones[`ear${SIDES[i]}`].rotation.set(-0.05 + e.yaw * 0.22 - flick * 0.16, out * (e.yaw + flick * 0.28), out * (e.yaw * 0.16 + flick * 0.12 + this.talking * 0.03 * Math.sin(t * 2 + i)), 'YXZ');
@@ -261,7 +290,7 @@ export class LifeCat implements VillagerModel {
 
     const { pose } = this;
     if (pose) {
-      for (const [bone, turn] of Object.entries(pose.turns)) bones[bone].rotation.set(...turn);
+      for (const [bone, turn] of Object.entries(pose.turns)) bones[bone].rotation.set(...(turn as [number, number, number]));
       hips.position.y = rest.hips.y + (pose.lift ?? 0);
     }
     this.follow(dt, speed, t, lively);
@@ -337,6 +366,7 @@ export class LifeCat implements VillagerModel {
   dispose(): void {
     if (this.gone) return;
     this.gone = true;
+    about.delete(this);
     this.object.removeFromParent();
     this.skeleton?.dispose();
     this.object.traverse((o) => {

@@ -144,7 +144,7 @@ export class Life extends THREE.MeshLambertMaterial {
           // Threads, as far away as they can be told apart.
           vec2 dx = dFdx(vGrain), dy = dFdy(vGrain);
           float wide = max(length(dx), length(dy));
-          grained = 1.0 - smoothstep(0.004, 0.011, wide);
+          grained = 1.0 - smoothstep(0.0035, 0.009, wide);
           float here = weave(vGrain);
           if (grained > 0.0) {
             vec2 rise = vec2(weave(vGrain + vec2(0.004, 0.0)), weave(vGrain + vec2(0.0, 0.004))) - here;

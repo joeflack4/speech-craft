@@ -281,7 +281,7 @@ def eyes(p, outer, inner, lid=0.9, big=1.0, slit=0.5, size=512):
         iris = mix(np.broadcast_to(rgb(inner), d.shape), rgb(outer), smooth(t + 0.13 * fibre, 0.45, 0.85))
         iris = iris * (1 + 0.38 * fibre * smooth(t, 0.2, 0.6))[:, None] * (0.75 + 0.45 * smooth(-y, -0.45, 0.45))[:, None]  # light falls through to the lower half
         iris = mix(iris, rgb(0x120d0a), smooth(t, 0.84, 1.0) * 0.92)
-        pupil = np.hypot(x / (0.235 * slit * 2 * big), y / (0.235 * big * 1.12))
+        pupil = np.hypot(x / (0.31 * slit * big), y / (0.31 * big))
         iris = mix(iris, rgb(inner) * 1.15, np.exp(-((pupil - 1.25) / 0.16) ** 2) * 0.35)
         iris = mix(rgb(0x050404) + iris * 0, iris, smooth(pupil, 0.9, 1.1))
         white = np.array([226.0, 212, 198]) * (1 - 0.35 * smooth(np.abs(x), 0.55, 0.95))[:, None] * (1 - 0.03 * noise3(d, 6, 63))[:, None]
@@ -340,7 +340,9 @@ class Skull:
         self.az, self.el = np.linspace(-np.pi, np.pi, 73), np.linspace(-1.55, 1.55, 41)
         a, l = np.meshgrid(self.az[:-1], self.el, indexing='ij')
         d = np.stack([np.sin(a) * np.cos(l), np.sin(l), np.cos(a) * np.cos(l)], -1)
-        r = wear.rays(self.c, d.reshape(-1, 3), parts).reshape(a.shape)
+        low = joint(p, 'neck01')[1] - 0.5 * p.k  # hands are skin too, but no part of a head
+        near = [type('Near', (), {'points': q.points, 'tris': q.tris[(q.points[q.tris][:, :, 1] > low).all(1)]})() for q in parts]
+        r = wear.rays(self.c, d.reshape(-1, 3), near).reshape(a.shape)
         r[r == 0] = np.median(r[r > 0])
         for _ in range(soft):
             r = np.maximum(r, (np.roll(r, 1, 0) + np.roll(r, -1, 0) + 2 * r) / 4)
@@ -386,7 +388,7 @@ def strand_sheet(size=(1024, 512), columns=8, seed=3, tip=0.5, count=46, wave=0.
             start = 0.05 * r.random() ** 2
             x = x0 + (x1 - x0) * t ** 1.5 + wave * np.sin(t * (5 + 4 * r.random()) + r.random() * 6) * t
             pts = [((c + np.clip(a, 0.03, 0.97)) * step, (start + b * (end - start)) * (h - 6)) for a, b in zip(x, t)]
-            g = int(np.clip(118 + 88 * (r.random() * (0.35 + 0.65 * i / n)) - 45 * (1 - i / n), 50, 235))
+            g = int(np.clip(128 + 80 * (r.random() * (0.35 + 0.65 * i / n)) - 38 * (1 - i / n), 70, 235))
             thick = int(k * (1.3 + 2.0 * r.random()))
             dl.line(pts, fill=g, width=thick + 2, joint='curve')
             cut = int(len(pts) * 0.72)
@@ -432,7 +434,7 @@ def lay(p, skull, roots, field, length, lift, width, root_colour, tip_colour, r,
         before = unit(nxt - at)
         at = nxt
         line[:, k], norm[:, k] = at, m
-    for _ in range(2):
+    for _ in range(4):
         line[:, 1:-1] = (line[:, :-2] + 2 * line[:, 1:-1] + line[:, 2:]) / 4
     way = unit(np.gradient(line, axis=1))
     across = unit(np.cross(way, norm))

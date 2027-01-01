@@ -160,9 +160,9 @@ def along(line, q):
     return best
 
 
-def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035, thick=0.05, sub=True, shape=None, seams=None, fine=1.0):
+def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035, thick=0.05, sub=True, shape=None, sleeves=True, legs=True, fine=1.0):
     """A garment: the body's shape let out by `loose(q, n, where)`, smoothed as cloth smooths over hollows, kept where
-    `keep(q, where)` says and cut straight at each plane of `hem` (a point and a direction: the cloth is on the side it points to; and for which places, if not all).
+    `keep(q, where)` says and cut straight at each plane of `hem` (a point and a direction: the cloth is on the side it points to; and for which places (and limbs), if not all).
     Or a function that says how far inside each place is, and None."""
     pts, quads, nrm, w = tights(p)
     names = p.rig.names
@@ -184,6 +184,8 @@ def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035
         n = normals(pts, np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]))
         at = at + n * np.maximum(least - ((at - pts) * n).sum(1), 0)[:, None]
     good = keep(at, belongs)
+    if not legs:  # it ends at the hips, and is all of one piece there
+        belongs = np.where(belongs == 1, 2, belongs)
     f = [list(q) for q in quads if good[q].all()]
     for o, d, *only in hem:
         f, at, w, belongs = clip(f, at, w, belongs, o if callable(o) else np.array(o, float), unit(np.array(d, float)) if d is not None else None, only[0] if only else None)
@@ -227,8 +229,14 @@ def sewn(p, bolt, name, kind, keep, loose, paint_, hem=(), relax=10, least=0.035
             ids2 = np.arange(start, len(uv))
             u = np.array(uv[start:])
             pieces.append((ids2, tag + s, r, y0, u[:, 0].max(), u[:, 1].max()))
-    weights = w
-    part = Part(name, at, faces, np.array(uv), weights, bolt.look(kind))
+    if not sleeves:  # what has none stays on the body when an arm goes up
+        w = w.copy()
+        for side in 'LR':
+            arm = [i for i, n in enumerate(p.rig.names) if n.startswith(('upperarm', 'lowerarm', 'wrist', 'finger', 'metacarpal')) and n.endswith(side)]
+            w[:, p.rig.index['spine01']] += w[:, arm].sum(1) * 0.7
+            w[:, p.rig.index[f'clavicle.{side}']] += w[:, arm].sum(1) * 0.3
+            w[:, arm] = 0
+    part = Part(name, at, faces, np.array(uv), w, bolt.look(kind))
     tri = part.tris
     if shape:
         part.points = shape(part.points, part.normal)
@@ -246,7 +254,7 @@ def clip(faces, at, w, belongs, o, d, only):
     far = o(at) if callable(o) else (at - o) @ d
     far = np.where(np.abs(far) < 0.015, 0, far)  # no slivers
     if only is not None:
-        far = np.where(only(at), far, 1.0)
+        far = np.where(only(at, belongs), far, 1.0)
     new, a0, a1, share = {}, [], [], []
     out = []
     for f in faces:
@@ -280,7 +288,7 @@ def armhole(p, side, low=1.0, wide_=0.95, deep=0.5, out=0.12):
     c = joint(p, f'upperarm01.{side}') + [out if side == 'L' else -out, -0.22, 0]
     r = np.array([deep, low, wide_]) * p.build
     s = 1 if side == 'L' else -1
-    return lambda q: np.minimum((np.linalg.norm((q - c) / r, axis=1) - 1) * deep, 1.5 * p.build - q[:, 0] * s)
+    return lambda q: np.minimum((np.linalg.norm((q - c) / r, axis=1) - 1) * deep, np.where(q[:, 1] > c[1] - 1.25 * p.build, 1.5 * p.build - q[:, 0] * s, 9))
 
 
 def finer(at, quads, w, pts, belongs):
@@ -337,7 +345,7 @@ def lining(p, part, bolt, kind, thick):
             if v in index:
                 inner[index[v]] += part.points[o1] + part.points[o2] - 2 * part.points[v]
                 cnt[index[v]] += 2
-    pts[2 * m:] += unit(inner) * 0.25
+    pts[2 * m:] += unit(inner) * 0.1
     uv = np.concatenate([part.uv[[tx[v] for v in ids]]] * 3)
     faces = []
     for a, b in e:
@@ -422,9 +430,10 @@ def skirt(p, bolt, over, waist, hem, flare, paint_, kind='wool', folds=(9, 0.12)
     f = np.sin(angles * folds[0] + ph[0] + 0.7 * np.sin(angles * 2 + ph[1])) * 0.6 + np.sin(angles * (folds[0] * 2 - 3) + ph[2]) * 0.25 + np.sin(angles * 5 + ph[3]) * 0.3
     f = (f - f.min()) / (f.max() - f.min())
     r = r + lift + flare * k[:, None] ** 1.1 + folds[1] * f[None] * (gather + k[:, None]) ** 0.8 * 2
+    r[0] -= 0.2 * p.k  # its top turns in under the belt
     grid = np.stack([np.sin(angles)[None] * r, np.repeat(heights[:, None], cols, 1), np.cos(angles)[None] * r], 2)
     grid[..., 2] += np.array([centre(h)[1] for h in heights])[:, None]
-    hip, kn = joint(p, 'upperleg01.L')[1] + 0.55 * p.k, joint(p, 'lowerleg01.L')[1] + 0.3 * p.k
+    hip, kn = joint(p, 'upperleg01.L')[1] + 0.75 * p.k, joint(p, 'lowerleg01.L')[1] + 0.3 * p.k
     for i in range(ROUND):
         a = i / ROUND * 2 * np.pi
         for h, t in ((hip, 'a'), (kn, 'b')):
@@ -435,7 +444,7 @@ def skirt(p, bolt, over, waist, hem, flare, paint_, kind='wool', folds=(9, 0.12)
     t = (angles / (2 * np.pi) * ROUND) % ROUND
     lo = np.floor(t).astype(int) % ROUND
     m = smooth(t - np.floor(t), 0, 1)
-    top = smooth(hip + 0.45 * p.k - heights, 0, 0.9 * p.k)
+    top = smooth(hip + 0.05 * p.k - heights, 0, 0.8 * p.k)
     low = smooth(kn + 0.5 * p.k - heights, 0, p.k)
     for c in range(cols):
         for j, s in ((lo[c], 1 - m[c]), ((lo[c] + 1) % ROUND, m[c])):
@@ -550,6 +559,45 @@ def tail_sleeve(p, bolt, tail, kind, paint_, over, long=0.55, name='sleeve'):
             ids = wear_near(part.points, q.points)
             q.weights = part.weights[ids]
     return part
+
+
+def only(p, part, limb):
+    """The part of a garment that is on the arms, or on the legs: for what is fixed to it there."""
+    which = {'arm': ('upperarm', 'lowerarm', 'wrist'), 'leg': ('upperleg', 'lowerleg', 'foot')}[limb]
+    on = part.weights[:, [i for i, n in enumerate(p.rig.names) if n.startswith(which)]].sum(1) > 0.5
+    some = type('Some', (), {})()
+    index = np.cumsum(on) - 1
+    some.points, some.weights, some.tris = part.points[on], part.weights[on], index[part.tris[on[part.tris].all(1)]]
+    return some
+
+
+def under(p, part, cover, gap=0.06, near=0.35):
+    """Presses cloth in where other cloth lies over it, so that it never comes through."""
+    from scipy.spatial import cKDTree
+    d, k = cKDTree(cover.points).query(part.points)
+    off = part.points - cover.points[k]
+    n = cover.normal[k]
+    out = (off * n).sum(1)
+    arm = part.weights[:, [i for i, b in enumerate(p.rig.names) if b.startswith(('upperarm02', 'lowerarm'))]].sum(1)  # a sleeve only hangs beside it
+    beside = np.linalg.norm(off - out[:, None] * n, axis=1)
+    part.points = part.points - n * (np.maximum(out + gap, 0) * (1 - smooth(beside, near * 0.5, near)) * (1 - smooth(out, 0.2, 0.4)) * (1 - arm))[:, None]
+    part.normal = normals(part.points, part.tris)
+
+
+def tuck(p, part, low, much=0.45):
+    """Draws in what a skirt covers, above `low`, so that no hip comes through it when they sit."""
+    # Above the joint it stays with the hips.
+    names = p.rig.names
+    legs = [i for i, n in enumerate(names) if n.startswith(('upperleg', 'lowerleg'))]
+    hip = joint(p, 'upperleg01.L')[1]
+    w = part.weights.copy()
+    stay = smooth(part.points[:, 1], hip - 0.1 * p.k, hip + 0.45 * p.k)
+    w[:, names.index('root')] += w[:, legs].sum(1) * stay
+    w[:, legs] *= (1 - stay)[:, None]
+    part.weights = w
+    q = part.points
+    top = q[:, 1].max()
+    part.points = q - part.normal * (smooth(q[:, 1], low, low + 0.6 * p.k) * much * p.k)[:, None]
 
 
 def close_weights(p, q, parts):
