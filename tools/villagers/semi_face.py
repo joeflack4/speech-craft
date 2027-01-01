@@ -110,30 +110,38 @@ class SemiPerson(Person):
         eye, mouth, chin = self.eye0, self.mouth0, self.chin0
         out = q.copy()
         # The lids go apart and the corners out, by no more than this, and what is round them makes room.
-        wide, high = f.get('open', (0.075, 0.06))
-        near = [1 - smooth(np.linalg.norm((q - eye * [s, 1, 1]) * [1, 1, 0.8], axis=1), 0.15, 0.62) for s in (1, -1)]
+        wide, high = f.get('open', (0.11, 0.088))
+        near = [1 - smooth(np.linalg.norm((q - eye * [s, 1, 1]) * [1, 1, 0.8], axis=1), 0.17, 0.7) for s in (1, -1)]
         for s, w in zip((1, -1), near):
             r = q - eye * [s, 1, 1]
             w = w / np.maximum(1, near[0] + near[1])
-            out[:, 0] += w * (wide * np.tanh(r[:, 0] / 0.12) + s * f.get('apart', 0.0))
+            out[:, 0] += w * (wide * np.tanh(r[:, 0] / 0.12) + s * f.get('apart', 0.035))
             out[:, 1] += w * (high * np.tanh(r[:, 1] / 0.05) + f.get('slant', 0.1) * np.clip(r[:, 0] * s, -0.2, 0.2) + f.get('eye_down', -0.05))
             out[:, 2] -= w * f.get('eye_in', 0.0)
         front = smooth(q[:, 2], -0.1, 0.7)
         # Narrower from the cheekbones down to a small chin.
-        t = smooth(eye[1] - 0.12 - q[:, 1], 0, eye[1] - chin - 0.1) * (1 - smooth(chin - q[:, 1], 0.0, 0.35))
+        k = (eye[1] - q[:, 1]) / (eye[1] - chin)
+        t = smooth(k, f.get('from', 0.42), 1.02) * (1 - smooth(chin - q[:, 1], 0.0, 0.35))
         out[:, 0] *= 1 - f.get('jaw', 0.2) * t * front
+        # Full cheeks, lower and softer than a grown person's.
+        x = np.abs(q[:, 0])
+        full = np.exp(-(((x - 0.5) / 0.3) ** 2 + ((k - 0.56) / 0.3) ** 2)) * smooth(q[:, 2], eye[2] - 0.75, eye[2] - 0.25)
+        out[:, 0] += np.sign(q[:, 0]) * full * f.get('cheeks', 0.05)
+        out[:, 2] += full * f.get('cheeks', 0.05) * 0.9
+        # A small chin that comes forward under a small mouth.
+        out[:, 2] += f.get('chin', 0.07) * np.exp(-((x / 0.3) ** 2 + ((q[:, 1] - chin - 0.1) / 0.2) ** 2)) * smooth(q[:, 2], eye[2] - 0.3, eye[2])
         # A short lower face: everything under the eyes comes up a little.
-        out[:, 1] += f.get('short', 0.12) * np.maximum(0, eye[1] - 0.2 - np.maximum(q[:, 1], chin - 0.1)) * front * (1 - smooth(chin - q[:, 1], 0.0, 0.5))
+        out[:, 1] += f.get('short', 0.11) * np.maximum(0, eye[1] - 0.2 - np.maximum(q[:, 1], chin - 0.1)) * front * (1 - smooth(chin - q[:, 1], 0.0, 0.5))
         # A smaller, shorter mouth and nose, drawn a little into the face.
         r = q - mouth
         w = np.exp(-((r[:, 0] / 0.5) ** 2 + (r[:, 1] / 0.3) ** 2) ** 1.2) * front
-        out[:, 0] -= r[:, 0] * w * (1 - f.get('mouth', 0.84))
-        out[:, 1] -= r[:, 1] * w * (1 - f.get('lips', 0.74))
+        out[:, 0] -= r[:, 0] * w * (1 - f.get('mouth', 0.7))
+        out[:, 1] -= r[:, 1] * w * (1 - f.get('lips', 0.5))
         nose = np.array([0, eye[1] * 0.55 + mouth[1] * 0.45, 0])
         r = q - nose
         w = np.exp(-((r[:, 0] / 0.34) ** 2 + (r[:, 1] / 0.36) ** 2)) * front
-        out[:, 0] -= r[:, 0] * w * (1 - f.get('nose', 0.84))
-        out[:, 2] -= np.maximum(0, q[:, 2] - eye[2] - 0.2) * w * (1 - f.get('nose_out', 0.82))
+        out[:, 0] -= r[:, 0] * w * (1 - f.get('nose', 0.72))
+        out[:, 2] -= np.maximum(0, q[:, 2] - eye[2] - 0.2) * w * (1 - f.get('nose_out', 0.8))
         # The whole head, from the neck up.
         big = f.get('head', 1.05)
         base = self.neck0 + [0, 0.35, 0.25]
@@ -142,23 +150,32 @@ class SemiPerson(Person):
         return np.where(q[:, 1:2] > base[1] - 0.3, out, q)
 
 
-def even(p, part, rounds=14):
-    """Light falls on a drawn face as on a simpler shape than it has: the way it faces is smoothed, less at lids and lips."""
+def even(p, part, rounds=26):
+    """Light falls on a drawn face as on a simpler shape than it has: the way it faces is smoothed, lids and lips too: those are painted on."""
     e = np.concatenate([part.tris[:, [0, 1]], part.tris[:, [1, 2]], part.tris[:, [2, 0]]])
     e = np.unique(np.r_[e, e[:, ::-1]], axis=0)
     count = np.maximum(np.bincount(e[:, 0], minlength=len(part.points)), 1)[:, None]
     eye, m = wear.joint(p, 'eye.L'), mouth_at(p)
     q = part.points
     x = np.abs(q[:, 0])
-    near = np.maximum(1 - smooth(np.hypot(x - eye[0], q[:, 1] - eye[1]), 0.1, 0.26), 1 - smooth(np.hypot(x / 1.5, q[:, 1] - m[1]), 0.1, 0.2))
-    on = ((1 - 0.75 * near) * (q[:, 1] > eye[1] - 1.1))[:, None]
+    on = (q[:, 1] > eye[1] - 1.1).astype(float)[:, None]
     n = part.normal
     for _ in range(rounds):
         s = np.zeros_like(n)
         np.add.at(s, e[:, 0], n[e[:, 1]])
         n = n + (s / count - n) * 0.6 * on
         n = n / np.linalg.norm(n, axis=1, keepdims=True)
-    part.normal = n
+    # The front of the face is lit as if it were a plain round one, so that the shade is one clean shape.
+    c = np.array([0, eye[1] - 0.1, eye[2] - 1.0])
+    round_ = (q - c) * [1, 0.45, 1]
+    round_ /= np.linalg.norm(round_, axis=1, keepdims=True)
+    k = 0.66 * smooth(q[:, 2], eye[2] - 0.6, eye[2] - 0.1) * smooth(q[:, 1], m[1] - 0.45, m[1] - 0.2)
+    # Round the mouth wholly so, or the crease beside it would be a line.
+    k = k + (1 - k) * 0.97 * (1 - smooth(x, 0.35, 0.6)) * smooth(q[:, 1], m[1] - 0.4, m[1] - 0.2) * (1 - smooth(q[:, 1], m[1] + 0.05, m[1] + 0.13)) * smooth(q[:, 2], eye[2] - 0.5, eye[2] - 0.2)
+    n = n * (1 - k[:, None]) + round_ * k[:, None]
+    part.normal = n / np.linalg.norm(n, axis=1, keepdims=True)
+    # The light on it doesn't change with lids and lips either: a shut eye is a line on a smooth face.
+    part.still = True
 
 
 # ---- skin
@@ -244,8 +261,8 @@ def skin_paint(p, tone, look):
         eye, m = wear.joint(p, 'eye.L'), mouth_at(p)
         low = paint.blur(np.where(good[..., None], atlas, atlas[good].mean(0)), 9)
         level = low / low[good].mean(0)
-        level = np.clip(1 + (level - 1) * look.get('real', 0.3), 0.8, 1.15)
-        c = np.ones_like(atlas) * rgb(tone) * level
+        level = np.clip(1 + (level - 1) * look.get('real', 0.16), 0.8, 1.15)
+        c = np.ones_like(atlas) * rgb(tone) * (1 + (level - 1) * smooth(np.hypot(x - eye[0], y - eye[1]), 0.3, 0.5)[..., None])
         face = (hands < 0.5) & (y > eye[1] - 1.3) & (z > eye[2] - 0.8)
 
         def over(colour, much):
@@ -258,17 +275,20 @@ def skin_paint(p, tone, look):
             much = np.clip(much, 0, 1)[..., None]
             c = c * (1 - much) + rgb(colour) * much
         g = lambda a, b, ra, rb: np.exp(-(((x - a) / ra) ** 2 + ((y - b) / rb) ** 2)) * face * (z > eye[2] - 0.75)
-        blush = look.get('blush', (246, 176, 166))
-        over(blush, 0.34 * look.get('rosy', 1) * g(eye[0] + 0.13, eye[1] - 0.3, 0.2, 0.13))
+        blush = look.get('blush', (250, 178, 166))
+        over(blush, 0.42 * look.get('rosy', 1) * g(eye[0] + 0.13, eye[1] - 0.3, 0.2, 0.13))
         over(blush, 0.2 * g(0, (eye[1] + m[1]) / 2 - 0.02, 0.09, 0.08) + 0.25 * g(0, m[1] - 0.33, 0.14, 0.07))
         over(blush, 0.75 * tip)
         # Shadow in the fold over the eye, and a warm edge below it.
-        over(look.get('shade', (214, 150, 138)), 0.22 * g(eye[0], eye[1] + 0.2, 0.22, 0.06) + 0.15 * g(eye[0] + 0.02, eye[1] - 0.17, 0.17, 0.045))
+        over(look.get('shade', (214, 150, 138)), 0.0 * x + 0.08 * g(eye[0] + 0.02, eye[1] - 0.17, 0.17, 0.045))
         over((226, 170, 158), 0.6 * np.exp(-((x / 0.5) ** 2 + ((y - m[1] + 0.52) / 0.12) ** 2)) * (hands < 0.5) * (z < eye[2] + 0.02))
         # Lips: full colour in the middle, soft at the edge.
         on = smooth(lip, 0.25, 0.6) * face
-        cover(look.get('lips', 0xd98a80), on * 0.72)
-        over((178, 84, 84), face * (x < 0.3) * np.exp(-((y - m[1]) / 0.014) ** 2) * smooth(lip, 0.02, 0.2) * 0.8)
+        cover(look.get('lips', 0xd98a80), on * 0.34)
+        # One short line for a mouth, turned up a little at its ends.
+        half = look.get('smile', 0.12)
+        line = np.array([[0, -0.006], [half * 0.5, -0.008], [half * 0.85, 0.004], [half, 0.014]])
+        cover(0x8c4440, face * smooth(-stroke(x, y - m[1], line, np.array([0.009, 0.01, 0.008, 0.002])), -0.008, 0.005) * 0.9)
         # Where an open mouth shows its inside.
         front_ = part.points[(lips[part.used] > 0.5)][:, 2].max()
         cover(0x7c3430, face * smooth(front_ - 0.3 - z, 0, 0.05) * (np.abs(y - m[1]) < 0.2) * (x < 0.15) * (z > eye[2] - 0.7) * (lip > 0.02))
@@ -288,7 +308,7 @@ def skin_paint(p, tone, look):
             k = np.linspace(0, 1, 30)
             fold = edge + np.c_[0.015 * k, 0.034 + 0.028 * np.sin(np.pi * k ** 0.8)]
             here = face * (sx == s)
-            over((168, 104, 96), here * smooth(-stroke(x, y, fold, 0.006 * np.sin(np.pi * np.clip(k + 0.06, 0, 1)) + 0.001), -0.007, 0.004) * 0.45)
+            over((168, 104, 96), here * smooth(-stroke(x, y, fold, 0.005 * np.sin(np.pi * np.clip(k * 1.3 - 0.2, 0, 1)) - 0.001), -0.007, 0.004) * 0.14)
             cover(look.get('liner', 0x2c1a1a), here * smooth(-stroke(x, y, edge, np.full(30, 0.007)), -0.01, 0.006) * 0.85)
             e = p.posed[lid(p, False, side)]
             edge = curve(np.c_[np.abs(e[:, 0]), e[:, 1]], 30)
@@ -311,7 +331,7 @@ def iris(size, colour, deep, light, shine=(-0.34, 0.4), slit=0.5, white=0xf3eeea
     n = size
     y, x = np.mgrid[0:n, 0:n]
     x, y = (x + 0.5) / n * 2 - 1, 1 - (y + 0.5) / n * 2
-    r0 = 0.53  # of the picture: how big the iris is
+    r0 = 0.6  # of the picture: how big the iris is
     r, a = np.hypot(x, y) / r0, np.arctan2(y, x)
     px = 2.2 / n / r0
     c = np.ones((n, n, 3)) * rgb(white)
@@ -346,7 +366,7 @@ def eyes(p, colour, deep, light, slit=0.5):
     for k, s in enumerate((1, -1)):
         c = p.eye0 * [s, 1, 1]
         f = p.spec['face']
-        size_ = np.array(f.get('ball', (1.48, 1.84, 1.0)))
+        size_ = np.array(f.get('ball', (1.72, 2.16, 1.0)))
         pts, uv, faces = [c + [0, 0, 0.149 * size_[2]]], [[0.25 + k * 0.5, 0.5]], []
         for i in range(1, rings + 1):
             th = np.radians(80) * i / rings

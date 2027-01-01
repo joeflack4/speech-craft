@@ -1,5 +1,6 @@
-"""The light version of a finished `semi` person, for a headset: about half the triangles, six meshes, no normal maps, and
-all pictures on one sheet, but for the fur, which repeats."""
+"""The light version of a finished `semi` person, for a headset: about half the triangles, three meshes (the face,
+which changes shape, all the rest, and the fur), no normal maps, and all pictures on one sheet, but for the fur, which
+repeats. What a place on the sheet is made of, the game tells by where it is (SHEET in packages/client/src/cats/semi.ts)."""
 import copy
 
 import numpy as np
@@ -13,9 +14,8 @@ SIZE = 2048
 PLACES = {'cloth': (0, 0, 1408, 1408), 'locks': (0, 1408, 1024, 640), 'skin': (1408, 0, 640, 840), 'eyes': (1408, 840, 512, 256), 'lashes': (1408, 1096, 256, 256),
           'tufts': (1664, 1096, 256, 128), 'shoes': (1408, 1352, 384, 384), 'tuft2': (1664, 1224, 256, 128)}
 PLAIN = (1984, 1984, 64, 64)  # one grey, for what has only its own colour
-# What each look is drawn as: the six of them.
-AS = {'skin': 'skin', 'tongue': 'skin', 'eyes': 'eyes', 'teeth': 'eyes', 'lashes': 'lashes', 'cloth': 'cloth', 'shoes': 'cloth', 'leather': 'cloth', 'linen': 'cloth', 'wool': 'cloth', 'knit': 'cloth', 'metal': 'cloth',
-      'locks': 'locks', 'tufts': 'locks', 'fur': 'fur'}
+# What each look is drawn as, if not with the rest.
+AS = {'skin': 'face', 'tongue': 'face', 'lashes': 'face', 'fur': 'fur'}
 ENOUGH = {'skin': 4600, 'dress': 1100, 'sleeves': 1100, 'cuffs': 260, 'tights': 420, 'skirt': 1500, 'under': 450, 'trousers': 1500, 'shafts': 620, 'shirt': 700, 'vest': 1100, 'coat': 1200, 'shoes': 700, 'collar': 420, 'sash': 400, 'scarf': 600}
 LAYERS = (0, 3, 5)  # of the fur
 
@@ -41,6 +41,7 @@ def used(part, faces):
                {m: d[ids] for m, d in part.morphs.items()}, part.tint[ids], part.normal[ids])
     new.shade = part.shade[ids]
     new.own = part.own[ids] if part.own is not None else None
+    new.still = getattr(part, 'still', False)
     return new
 
 
@@ -53,6 +54,8 @@ def light(p):
         a = np.asarray(image.convert('RGBA').resize((w, h), Image.LANCZOS)).copy()
         if alpha is not None:
             a[..., 3] = alpha
+        if place == PLACES['lashes']:
+            a[..., 3] = 255 * (a[..., 3] / 255) ** 0.4
         sheet[y:y + h, x:x + w] = a
     paste(Image.new('RGBA', (8, 8), (205, 205, 205, 90)), PLAIN)
     done, tufts = {}, []
@@ -76,8 +79,10 @@ def light(p):
             q = used(q, [f for f in q.faces if round(min(q.uv[t, 0] for _, t in f) / 16) in LAYERS])
         q = copy.copy(q)
         if q.name in ('dress', 'shirt', 'sleeves') and any(o.name in ('vest', 'coat') for o in p.parts):
-            q.points = q.points - q.normal * 0.055  # with fewer points it would come through what is over it
-        as_ = AS[name]
+            q.points = q.points - q.normal * 0.08  # with fewer points it would come through what is over it
+        as_ = AS.get(name, 'sheet')
+        if name == 'lashes':  # they are cut out here, not laid over the skin, so they stand a little before it
+            q.points = q.points + [0, 0, 0.035]
         if name != 'fur':
             key = name
             if name == 'tufts':
@@ -95,9 +100,12 @@ def light(p):
                 q.uv = np.full(q.uv.shape, 0.0) + (np.array(PLAIN[:2]) + 32) / SIZE
             if name == 'teeth':
                 q.morphs, q.tint = {}, np.full(q.tint.shape, 1.0)
+        if as_ == 'face':  # what is drawn as one changes shape as one
+            q.morphs = {m: q.morphs.get(m, np.zeros(q.points.shape)) for m in next(o for o in p.parts if o.name == 'skin').morphs}
         q.look = looks.setdefault(as_, {'name': as_, 'colour': look['colour'] if as_ == 'fur' else None})
         out.parts.append(q)
     image = Image.fromarray(sheet)
+    out.parts.sort(key=lambda q: q.name != 'skin')
     for k, v in looks.items():
         if k != 'fur':
             v['colour'] = image

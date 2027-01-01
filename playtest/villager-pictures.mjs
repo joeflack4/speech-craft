@@ -5,7 +5,8 @@
 //   npm run villager-pictures -- real boy man    only those. --cost also says what six of them cost to draw,
 //                                                --files <folder> takes the .glb files from elsewhere
 //   npm run villager-pictures -- cats semi       the cat people in one style, all or those named: cats-semi/sheet.png
-//                                                --light takes the light version of them
+//                                                --light takes the light version of them, --poses shows each of them in
+//                                                every pose instead, from two sides: cats-semi/poses-<who>.png
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -20,6 +21,7 @@ const option = (name, much) => { const i = wanted.indexOf(name); return i < 0 ? 
 const files = option('--files', 2) ?? path.join(root, 'packages', 'client', 'villagers-dev');
 const cost = option('--cost', 1);
 const light = option('--light', 1);
+const poses = option('--poses', 1);
 
 /** On the edge of a block, with both hands held out in front. */
 const legs = { thighL: [1.5, 0, 0.1], thighR: [1.4, 0, -0.1], shinL: [-1.5, 0, 0], shinR: [-1.3, 0, 0], footL: [0, 0, 0], footR: [0, 0, 0] };
@@ -64,6 +66,30 @@ async function realOnes(page) {
     await page.locator('canvas').screenshot({ path: path.join(folder, `${name}.png`) });
     return path.join(folder, `${name}.png`);
   };
+  if (poses) {
+    // What they do, when it is looked at, and how fast they go.
+    const shown = [['stand', 2], ['walk', 2.3, 1.3], ['sit', 2], ['ground', 2], ['stretch', 1.5], ['stretch', 3.3], ['yawn', 2.3], ['dance', 1.4], ['dance', 3.1], ['reach', 0.6], ['reach', 0.6, 0, 'basket'], ['carry', 1.9, 1.1],
+      ['nap', 3], ['fish', 3, 0, 'fish'], ['fish', 8.9, 0, 'fish'], ['flute', 3, 0, 'flute'], ['stalk', 2.2, 0.6], ['pounce', 0.3], ['pounce', 0.72], ['sweep', 2.2, 0, 'broom'], ['sweep', 3.1, 0, 'broom'], ['stand', 2, 0, 'fish'], ['stand', 2, 0, 'flute'], ['stand', 2, 0, 'broom']];
+    const only = process.env.POSES?.split(',');
+    if (only) shown.splice(0, shown.length, ...shown.filter(([pose]) => only.includes(pose)));
+    for (const id of wanted.length ? wanted : all) {
+      const files = [];
+      for (const [pose, seconds, speed = 0, holds] of shown) for (const round of [0.55, pose === 'nap' ? Math.PI : 2.1]) {
+        await page.evaluate((s) => window.shoot(s), { style: cats, light: !!light, ids: [id], now: { pose: 'stand' }, seconds: 1, w: 8, h: 8, at: [0, 1, 0], tall: 2, round: 0 });
+        const child = /girl|boy/.test(id);
+        files.push(await shoot(`pose-${id}-${files.length}`, { ids: [id], w: 310, h: 330, at: [0, pose === 'nap' ? 0.2 : child ? 0.72 : 0.9, 0], tall: pose === 'nap' ? 1.25 : child ? 1.85 : 2.4, round, above: pose === 'nap' ? 0.8 : 0.22, now: { pose, holds }, speed, seconds, seat: pose === 'sit' }));
+      }
+      const image = (f) => `<img src="data:image/png;base64,${fs.readFileSync(f, 'base64')}">`;
+      const sheet = await browser.newPage();
+      await sheet.setViewportSize({ width: 1860, height: 600 });
+      await sheet.setContent(`<style>body{margin:0;background:#333;font:13px sans-serif;display:flex;flex-wrap:wrap}div{position:relative}img{display:block;height:330px}b{position:absolute;left:5px;top:4px}</style>${files.map((f, i) => `<div><b>${shown[i >> 1][0]}${shown[i >> 1][3] ? `, ${shown[i >> 1][3]}` : ''}</b>${image(f)}</div>`).join('')}`);
+      await sheet.screenshot({ path: path.join(folder, `poses-${id}.png`), fullPage: true });
+      await sheet.close();
+      for (const f of files) fs.rmSync(f);
+      console.log(path.join(folder, `poses-${id}.png`));
+    }
+    return;
+  }
   const rows = [];
   for (const id of wanted.length ? wanted : all) {
     const child = /girl|boy/.test(id);
