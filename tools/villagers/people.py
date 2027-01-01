@@ -42,8 +42,8 @@ def face(p, hair, hair_look, brows, brow_colour, eyes, lashes='eyelashes01', las
     jaw = p.parts[-1].morphs['jaw']
     below = jaw[:, 1] < -0.02
     jaw[below] *= [1, 1.35, 1]
-    jaw[below, 2] -= 0.05
-    jaw[~below, 1] -= 0.035
+    jaw[below] -= [0, 0.06, 0.05]
+    jaw[~below, 1] -= 0.065
     t = mh.Fitted('tongue/tongue01')
     p.fitted('tongue', t, {'name': 'tongue', 'colour': paint.image(paint.load(t.texture(), 256)[..., :3])}, morph=True)
     if hair:
@@ -68,7 +68,7 @@ def scalp(p, skin, colour, reach=0.3):
     eyes = wear.joint(p, 'eye.L')
     near = np.zeros(len(skin.points))
     for i, q in enumerate(skin.points):
-        if q[1] < eyes[1] - 1.2 or (q[2] > eyes[2] - 0.45 and q[1] < eyes[1] + 0.75):
+        if q[1] < eyes[1] - 0.7 or (q[1] < eyes[1] + 0.3 and q[2] > eyes[2] - 1.15) or (q[2] > eyes[2] - 0.45 and q[1] < eyes[1] + 0.75):
             continue
         d = cloud - q
         out = d @ skin.normal[i]
@@ -183,7 +183,7 @@ def girl():
     h = p.fitted('hair', hair, look, cap, squash=lambda q: np.c_[q[:, :2], np.maximum(q[:, 2], back - 0.1)])  # without the stub of the tail
     scalp(p, face_, (0.85, 0.5, 0.3))
     # A light fringe, combed to the sides.
-    mop(p, face_, 0x6e2a10, 0xe07f3c, 260, (0.22, 0.5), lambda q, az: wear.smooth(0.75 - az, 0, 0.15) * wear.smooth(0.95 - q[:, 1], 0, 0.15), (0.3, -0.95, 0.35), 0.05, 0.16)
+    mop(p, face_, 0x6e2a10, 0xe07f3c, 260, (0.22, 0.5), lambda q, az: wear.smooth(0.75 - az, 0, 0.15) * wear.smooth(0.95 - q[:, 1], 0, 0.15), (0.12, -0.95, 0.35), 0.05, 0.14, 0.3)
     bunch(p, h, 0x6e2a10, 0xe07f3c)
     wear.straps(p, np.array([-0.5, chest - 0.02, 0]) + front(p, skirt, -0.5), np.array([0.5, chest - 0.02, 0]) + front(p, skirt, 0.5), chest - 0.1, [top], skirt, 'wool', green, 2.6, 'pinafore', 0.15, 0.0)
     wear.belt(p, 0xd69a2d, [skirt], wear.joint(p, 'spine04')[1] + 0.1, 'linen', 0.09, 0.03, None)
@@ -267,10 +267,11 @@ def man():
     face_ = skin(p, [shirt, boots], {'middleage_african_male/middleage_darkskinned_male_diffuse.png': 1}, (1.0, 0.93, 0.88))
     face(p, None, None, 'eyebrow012', 0x0d0807, 'brown', 'eyelashes01')
     on = wear.beard_region(p, face_)
+    lip = wear.face_region(p, face_)[1]
     crown(p, face_, (0.3, 0.26, 0.25))
     face_.tint *= 1 - 0.72 * on[:, None]
-    card = {'name': 'curls', 'colour': paint.image(wear.curl_cards(0x0e0908, 0x59443a))}
-    wear.tufts(p, face_, on, lambda q, n: np.array([0, -1, 0.15]), card, 1500, (0.2, 0.2), stand=0.4, out=-0.04, spin=0.6)
+    card = {'name': 'curls', 'colour': paint.image(wear.curl_cards(0x0c0807, 0x3f3029))}
+    wear.tufts(p, face_, on, lambda q, n: np.array([0, -1, 0.15]), card, 1750, (0.18, 0.19), stand=0.4, out=-0.04, spin=0.6, long=lambda q: 0.6 if q[1] > lip[1] + 0.03 and abs(q[0]) < 0.42 else 1)
     wear.locs(p, face_, 0x0b0808, 0x42332c)
     waist = wear.joint(p, 'spine04')[1] + 0.1
     wear.apron(p, 0x8a5532, [top], wear.joint(p, 'spine01')[1] + 0.25, wear.joint(p, 'lowerleg01.L')[1] - 0.3, 'leather', waist=waist, bib=1.05, wide=1.25, tile=4)
@@ -279,7 +280,7 @@ def man():
     return p
 
 
-def mop(p, part, dark, lit, count=620, size=(0.3, 0.46), only=None, flow=(0.25, -0.5, 0.15), stand=0.1, spin=0.2):
+def mop(p, part, dark, lit, count=620, size=(0.3, 0.46), only=None, flow=(0.25, -0.5, 0.15), stand=0.1, spin=0.2, apart=1.0):
     """Loose locks over the pack's cap of hair, so that its edge isn't cut with scissors."""
     hair = next(q for q in p.parts if q.name == 'hair')
     eye = wear.joint(p, 'eye.L')
@@ -295,7 +296,7 @@ def mop(p, part, dark, lit, count=620, size=(0.3, 0.46), only=None, flow=(0.25, 
     flat = type(hair)('hair', hair.points, hair.faces, hair.uv, hair.weights, hair.look, normal=n)
     # Out from the crown, and to one side over the forehead.
     whorl = c + [0.15, 1.3, -0.45]
-    wear.tufts(p, flat, on, lambda at, m: (at - whorl) * [1, 0.6, 1] / np.linalg.norm(at - whorl) + flow, card, count, size, stand=stand, out=-0.02, spin=spin, name='hair')
+    wear.tufts(p, flat, on, lambda at, m: (at - whorl) * [apart, 0.6, 1] / np.linalg.norm(at - whorl) + flow, card, count, size, stand=stand, out=-0.02, spin=spin, name='hair')
 
 
 def crown(p, part, colour, low=0.55):
@@ -313,7 +314,7 @@ def crown(p, part, colour, low=0.55):
 
 def old_woman():
     """A silver bun, round spectacles, a red shawl and a navy skirt."""
-    p = Person('old-woman', dict(gender='female', years=78, races={'caucasian': 1}, muscle=0.4, weight=0.56, height=0.5, tall=1.6, stoop=13, arms=(9, 4, 30), astride=1.0,
+    p = Person('old-woman', dict(gender='female', years=78, races={'caucasian': 1}, muscle=0.4, weight=0.56, height=0.5, tall=1.6, stoop=13, arms=(9, 2, 22), astride=1.0,
                                  mood={'mouth-corner-puller': 0.45, 'eye-*-slit': 0.15, 'eyebrows-*-up': 0.45, 'eyebrows-*-inner-up': 0.2}, details={'head/head-age-incr': 0.3, 'mouth/mouth-laugh-lines-in': 0.0}))
     shirt, look, faces = outfit(p, 'female_elegantsuit01', drop=(1,), colours={None: dict(colour=0xeadfca, folds=0.15, fine=0.0)})
     top = p.fitted('clothes', shirt, look, faces)
@@ -344,7 +345,9 @@ def old_man():
     coat, look, faces = outfit(p, 'male_casualsuit05', drop=(0, 1, 2, 3, 9, 10, 11, 14), colours={None: dict(colour=0x3b6144, folds=0.35, fine=0.2, weave='wool')}, name='waistcoat')
     over = p.fitted('waistcoat', coat, look, faces, lift=0.03)
     boots = shoes(p, 0x664531, 0x8a7a64)
-    face_ = skin(p, [shirt, boots], {'old_caucasian_male/old_lightskinned_male_diffuse.png': 1}, (1.0, 0.93, 0.85), (cheeks(p, 0.12),), rough=0.04)
+    eye = wear.joint(p, 'eye.L')
+    bald = lambda q: wear.smooth(q[:, 1] - eye[1] - np.interp(np.abs(np.arctan2(q[:, 0], q[:, 2] - (eye[2] - 0.95))), [0, 0.6, 0.9, 1.2, 1.5, 3.2], [0.55, 0.5, 0.32, 0.12, -0.1, -0.6]), 0, 0.2) * (q[:, 1] > eye[1] - 0.7)
+    face_ = skin(p, [shirt, boots], {'old_caucasian_male/old_lightskinned_male_diffuse.png': 1}, (1.0, 0.93, 0.85), (wear.wash(bald, (205, 152, 116)), cheeks(p, 0.12)), rough=0.03)
     face(p, None, None, 'eyebrow009', 0xd8d4cc, 'grey', 'eyelashes01', 0x8a7a70)
     on = wear.beard_region(p, face_)
     card = {'name': 'locks', 'colour': paint.image(wear.strand_cards(0xcfcac1, 0xffffff, wave=0.05, tip=0.5))}
@@ -360,7 +363,7 @@ def old_man():
     az = np.abs(np.arctan2(q[:, 0], q[:, 2] - (eye[2] - 0.95)))
     y = q[:, 1] - eye[1]
     side = wear.smooth(az, 1.2, 1.45) * wear.smooth(y, np.interp(az, [1.2, 1.5, 1.9, 2.4, 3.2], [0.1, 0.1, 0.05, -0.55, -0.6]), np.interp(az, [1.2, 1.5, 1.9, 2.4, 3.2], [0.2, 0.2, 0.2, -0.4, -0.45])) * wear.smooth(0.75 + 0.1 * np.sin(az * 9) - y, 0, 0.2)
-    ear = (np.abs(q[:, 0]) > np.abs(q[y > 0.5][:, 0]).max() * 0.99) & (y < 0.25)
+    ear = (np.abs(q[:, 0]) > np.abs(q[y > 0.5][:, 0]).max() * 0.97) & (y < 0.45)
     side = side * ~ear
     wear.tufts(p, face_, side, lambda a, n: np.array([0, -1, -0.55]), card, 620, (0.28, 0.5), stand=0.08, spin=0.12, name='hair')
     wear.stick(p)

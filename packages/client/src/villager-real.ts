@@ -22,8 +22,9 @@ const SURFACES = {
   skin: `vec3 wrap = vec3(0.38, 0.16, 0.1);
     vec3 lit = clamp((nl + wrap) / ((1.0 + wrap) * (1.0 + wrap * 0.5)), 0.0, 1.0);
     shine = (pow(nh, 14.0) * 0.06 + pow(nh, 48.0) * 0.05) * (0.5 + fresnel * 2.0);`,
-  hair: `vec3 lit = vec3(clamp((nl + 0.3) / 1.3, 0.0, 1.0));
-    shine = pow(nh, 16.0) * min(0.16, dot(material.diffuseColor, vec3(0.5)));`,
+  /** Strands shine in their own colour. */
+  hair: `vec3 lit = vec3(clamp((nl + 0.3) / 1.3, 0.0, 1.0) + pow(nh, 14.0) * 0.55);
+    shine = 0.004;`,
   cloth: `vec3 lit = vec3(clamp(nl, 0.0, 1.0));
     shine = 0.0;`,
   leather: `vec3 lit = vec3(clamp(nl, 0.0, 1.0));
@@ -174,6 +175,7 @@ class RealVillager implements VillagerModel {
   readonly height: number;
   private readonly bones: Record<string, THREE.Bone> = {};
   private readonly rest: Record<string, THREE.Vector3> = {};
+  private skeleton?: THREE.Skeleton;
   private readonly faces: { mesh: THREE.SkinnedMesh; at: Partial<Record<Morph, number>> }[] = [];
   private readonly way: (typeof WAYS)[keyof typeof WAYS];
   private readonly leg: number;
@@ -205,6 +207,10 @@ class RealVillager implements VillagerModel {
         this.rest[o.name] = o.position.clone();
       }
       const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      // The copy gives every mesh a skeleton of its own, and each would be worked out and sent to the card.
+      this.skeleton ??= mesh.skeleton;
+      if (mesh.skeleton !== this.skeleton) { mesh.skeleton.dispose(); mesh.skeleton = this.skeleton; }
       if (mesh.morphTargetDictionary) this.faces.push({ mesh, at: mesh.morphTargetDictionary });
     });
     this.leg = this.rest.hips.y + this.rest.thighL.y;
@@ -325,10 +331,10 @@ class RealVillager implements VillagerModel {
     if (this.gone) return;
     this.gone = true;
     this.object.removeFromParent();
+    this.skeleton?.dispose();
     this.object.traverse((o) => {
       const mesh = o as THREE.SkinnedMesh;
       if (!mesh.isSkinnedMesh) return;
-      mesh.skeleton.dispose();
       // The copies made to light them (light.ts), not the ones everybody shares.
       if (!(mesh.material as Real).userData.shared) (mesh.material as Real).dispose();
     });

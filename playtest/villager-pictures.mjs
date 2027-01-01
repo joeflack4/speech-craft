@@ -1,6 +1,9 @@
-// Pictures of the six villagers of the test room, beside a player, in a browser nobody sees.
-//   npm run villager-pictures              the sheet, the faces, more sides and from 8 blocks away, to playtest/out
-//   npm run villager-pictures -- faces     only that one: sheet, faces, more or far
+// Pictures of the six villagers of the test room, in a browser nobody sees, to playtest/out.
+//   npm run villager-pictures                    beside a player: the sheet, the faces, more sides and from 8 blocks away
+//   npm run villager-pictures -- faces           only that one: sheet, faces, more or far
+//   npm run villager-pictures -- real            the realistic ones in the game's light: villagers-real/sheet.png
+//   npm run villager-pictures -- real boy man    only those. --cost also says what six of them cost to draw,
+//                                                --files <folder> takes the .glb files from elsewhere
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -9,22 +12,74 @@ import { startBrowser } from './lib/quiet.mjs';
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'playtest', 'out');
 const wanted = process.argv.slice(2);
+const real = wanted[0] === 'real' && !!wanted.shift();
+const option = (name, much) => { const i = wanted.indexOf(name); return i < 0 ? undefined : wanted.splice(i, much)[much - 1]; };
+const files = option('--files', 2) ?? path.join(root, 'packages', 'client', 'villagers-dev');
+const cost = option('--cost', 1);
+
 const { outputFiles } = await build({
-  entryPoints: [path.join(root, 'e2e', 'pictures', 'villagers.ts')], bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: path.join(root, 'tsconfig.base.json'),
+  entryPoints: [path.join(root, 'e2e', 'pictures', real ? 'villagers-real.ts' : 'villagers.ts')], bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: path.join(root, 'tsconfig.base.json'),
   loader: { '.css': 'empty' }, define: { 'import.meta.url': '"http://localhost/"', 'import.meta.env': '{}' }, logLevel: 'silent',
 });
 fs.mkdirSync(out, { recursive: true });
-const browser = await startBrowser({ software: true });
+const browser = await startBrowser({ software: !real });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   page.on('pageerror', (e) => console.error(e.stack));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error(m.text()); });
-  await page.setContent('<!doctype html><body></body>');
+  if (real) {
+    // An address of its own that nothing answers but this, so that the page can ask for the files as it does in the game.
+    await page.route('http://villagers.test/**', (r) => {
+      const { pathname } = new URL(r.request().url());
+      return pathname.endsWith('.glb') ? r.fulfill({ path: path.join(files, path.basename(pathname)) }) : r.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' });
+    });
+    await page.goto('http://villagers.test/');
+  } else await page.setContent('<!doctype html><body></body>');
   await page.addScriptTag({ content: outputFiles[0].text });
-  for (const set of wanted.length ? wanted : ['sheet', 'faces', 'more', 'far']) {
+  if (real) await realOnes(page);
+  else for (const set of wanted.length ? wanted : ['sheet', 'faces', 'more', 'far']) {
     const data = await page.evaluate((name) => window.villagers(name), set);
     const file = path.join(out, `villagers-${set}.png`);
     fs.writeFileSync(file, Buffer.from(data.slice(data.indexOf(',') + 1), 'base64'));
     console.log(file);
   }
 } finally { await browser.close(); }
+
+/** A row of pictures for each person, and all six together by day and towards evening. */
+async function realOnes(page) {
+  const folder = path.join(out, 'villagers-real');
+  fs.mkdirSync(folder, { recursive: true });
+  const all = await page.evaluate(() => window.ids);
+  const shoot = async (name, shot) => {
+    await page.evaluate((s) => window.shoot(s), shot);
+    await page.locator('canvas').screenshot({ path: path.join(folder, `${name}.png`) });
+    return path.join(folder, `${name}.png`);
+  };
+  const rows = [];
+  for (const id of wanted.length ? wanted : all) {
+    const child = id === 'girl' || id === 'boy';
+    const tall = child ? 1.5 : 2;
+    const whole = { ids: [id], w: 420, h: 800, at: [0, tall * 0.46, 0], tall };
+    const head = { ids: [id], head: true, w: 620, h: 800, at: [0, 0.07, 0], tall: child ? 0.34 : 0.38 };
+    rows.push([
+      await shoot(`${id}-1-whole`, { ...whole, round: 0 }),
+      await shoot(`${id}-2-quarter`, { ...whole, round: 0.75 }),
+      await shoot(`${id}-3-face`, { ...head, round: 0, face: { blink: 0, jaw: 0, wide: 0, round: 0, smile: 0.25, brows: 0 } }),
+      await shoot(`${id}-4-mouth`, { ...head, round: 0.35, face: { blink: 0, jaw: 0.6, wide: 0.1, round: 0 } }),
+      await shoot(`${id}-5-side`, { ...head, round: 1.45, tall: head.tall * 1.3, face: { blink: 0, jaw: 0 } }),
+      await shoot(`${id}-6-back`, { ...whole, round: 3.5 }),
+      await shoot(`${id}-7-blink`, { ...head, round: -0.4, face: { blink: 1, jaw: 0, round: 0.9 } }),
+      await shoot(`${id}-8-walk`, { ...whole, round: 1.1, speed: 1.3, seconds: 2.3 }),
+    ]);
+  }
+  if (!wanted.length) {
+    const group = { ids: all, w: 1640, h: 760, at: [0, 0.93, 0], tall: 2.35 };
+    rows.push([await shoot('all', { ...group, round: 0.12 }), await shoot('all-evening', { ...group, round: -0.2, time: 0.7 })]);
+  }
+  if (cost) console.log(JSON.stringify(await page.evaluate(() => window.cost()), null, 1));
+  const image = (f) => `<img src="data:image/png;base64,${fs.readFileSync(f, 'base64')}">`;
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.setContent(`<style>body{margin:0;background:#333;width:max-content}div{display:flex}img{height:640px;display:block}</style>${rows.map((r) => `<div>${r.map(image).join('')}</div>`).join('')}`);
+  await page.screenshot({ path: path.join(folder, 'sheet.png'), fullPage: true });
+  console.log(path.join(folder, 'sheet.png'));
+}

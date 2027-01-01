@@ -15,3 +15,5 @@ docs
 playtest/out
 *.log
 wiki-site
+# The realistic people of the villager test room: for development only.
+packages/client/villagers-dev

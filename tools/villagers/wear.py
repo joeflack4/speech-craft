@@ -42,10 +42,13 @@ def skin_look(p, skins, tint=(1, 1, 1), paintings=(), rough=0.025):
         assert px + w <= wide and py + h <= tall, ('skin does not fit', k, px + w, py + h)
         m = 6
         ys, xs = np.mgrid[py - m:py + h + m, px - m:px + w + m]
-        sx = (lo[0] * size + (xs - px) / scale[k]).clip(0, size - 1).astype(int)
-        sy = (lo[1] * size + (ys - py) / scale[k]).clip(0, size - 1).astype(int)
-        cut = full[sy, sx]
-        uv[ids] = (np.array([px, py]) + (p.uv[ids] - lo) * size * scale[k] + 0.5) / [wide, tall]
+        # Between the dots, or a grid would show.
+        sx = (lo[0] * size + (xs + 0.5 - px) / scale[k] - 0.5).clip(0, size - 1.001)
+        sy = (lo[1] * size + (ys + 0.5 - py) / scale[k] - 0.5).clip(0, size - 1.001)
+        ix, iy = sx.astype(int), sy.astype(int)
+        fx, fy = (sx - ix)[..., None], (sy - iy)[..., None]
+        cut = (full[iy, ix] * (1 - fx) + full[iy, ix + 1] * fx) * (1 - fy) + (full[iy + 1, ix] * (1 - fx) + full[iy + 1, ix + 1] * fx) * fy
+        uv[ids] = (np.array([px, py]) + (p.uv[ids] - lo) * size * scale[k]) / [wide, tall]
         here = paint.mask((wide, tall), [[uv[t] for _, t in p.faces[i]] for i in isl], 4)
         view = (slice(py - m, py + h + m), slice(px - m, px + w + m))
         sel = here[view]
@@ -53,11 +56,14 @@ def skin_look(p, skins, tint=(1, 1, 1), paintings=(), rough=0.025):
         good |= here
     p.uv = uv
     atlas = atlas * np.array(tint)
+    atlas = paint.spread(atlas, good)
     light = paint.grey(atlas)
     for f in paintings:
         atlas = f(p, atlas)
     fine = light - paint.blur(light, 5)
-    fine = np.where(good, fine, 0)
+    # Level at the edges of the pieces, where two of them meet on the skin.
+    edge_ = np.clip(paint.blur(good.astype(float), 5) * 2.2 - 1.15, 0, 1)
+    fine = fine * edge_
     atlas = paint.spread(atlas, good)
     # Pores and lines stand out of the picture itself.
     p.look = {'name': 'skin', 'colour': paint.image(atlas), 'normal': paint.image(paint.normal_from(paint.blur(fine, 1.0), rough))}
@@ -335,6 +341,17 @@ def apron(person, colour, over, top, hem, kind='linen', bib=0.9, wide=1.15, name
     r = soften(r, 4)
     hang = np.maximum.accumulate(np.where(heights[:, None] < waist, r, 0), 0)
     r = np.maximum(r, hang)
+    # The bib is pulled straight from its top to the waist.
+    up = np.nonzero(heights >= waist - 0.1)[0]
+    for j in range(len(angles)):
+        q = r[up, j].copy()
+        for a_ in range(len(up)):
+            for b_ in range(a_ + 2, len(up)):
+                t = np.arange(1, b_ - a_) / (b_ - a_)
+                q[a_ + 1:b_] = np.maximum(q[a_ + 1:b_], r[up[a_], j] * (1 - t) + r[up[b_], j] * t)
+        for _ in range(4):
+            q[1:-1] = (q[:-2] + q[1:-1] * 2 + q[2:]) / 4
+        r[up, j] = np.maximum(q, r[up, j] - 0.02)
     grid = np.zeros((rows, cols, 3))
     for i, h in enumerate(heights):
         # Half its width in decimetres, measured round the body.
@@ -439,7 +456,8 @@ def strand_cards(dark, lit, size=512, seed=3, wave=0.02, tip=0.45):
             x1 = np.clip(0.5 + (x0 - 0.5) * (0.5 + 0.5 * r.random()) + r.normal(0, 0.05), 0.06, 0.94)
             end = (1 - tip * r.random() ** 1.5) * 0.97
             x = x0 + (x1 - x0) * t ** 1.3 + wave * np.sin(t * 9 + r.random() * 6) * (0.3 + t)
-            pts = [(ox + np.clip(a, 0.03, 0.97) * half, oy + (0.015 + b * end) * half) for a, b in zip(x, t)]
+            first = 0.16 * r.random() ** 1.5  # roots aren't in one row
+            pts = [(ox + np.clip(a, 0.03, 0.97) * half, oy + (0.015 + first + b * (end - first)) * half) for a, b in zip(x, t)]
             k = np.clip(0.15 + 0.85 * r.random() ** 1.2 * (0.4 + 0.6 * i / 230), 0, 1)
             c = rgb(dark) * (1 - k) + rgb(lit) * k
             d.line(pts, fill=(*[int(v) for v in c], 255), width=int(2 + 2.5 * r.random()), joint='curve')
@@ -809,14 +827,17 @@ def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, ou
     n = (skin.normal[skin.tris[pick]] * b[..., None]).sum(1)
     n /= np.linalg.norm(n, axis=1, keepdims=True)
     points, uv, faces, ns, root = [], [], [], [], []
+    middle = joint(person, 'eye.L') * [0, 1, 1] - [0, 0.2, 0.95]
+    round_ = (at - middle) / np.linalg.norm(at - middle, axis=1, keepdims=True)
     for i in range(count):
         way = along(at[i], n[i]) + r.normal(0, spin, 3)
-        way = way - n[i] * (way @ n[i]) * 1.0
+        lift_ = way @ n[i]
+        way = way - n[i] * (lift_ - np.clip(lift_, 0, 0.25))  # never into the skin, and not far off it
         way /= np.linalg.norm(way)
         across = np.cross(way, n[i])
         tip = way * np.cos(stand) + n[i] * np.sin(stand)
         k = 1 + vary * r.normal()
-        k = np.clip(k, 0.5, 1.6) * (0.6 + 0.4 * share[pick[i]])
+        k = np.clip(k, 0.5, 1.6) * (0.4 + 0.6 * share[pick[i]])
         w, l = size[0] * k, size[1] * k * (long(at[i]) if long else 1)
         q = r.integers(4)
         o = np.array([q % 2, q // 2]) * 0.5
@@ -828,7 +849,7 @@ def tufts(person, skin, region, along, look, count, size, seed=7, stand=0.25, ou
             for s in (-1, 1):
                 points.append(c + twist * s * w / 2)
                 uv.append(o + [0.25 + s * 0.24, 0.01 + t * 0.48])
-                ns.append(n[i] + mood + across * s * 0.35)
+                ns.append(n[i] * 0.4 + round_[i] * 0.8 + mood + across * s * 0.3 + [0, 0.4, 0])  # lit as one round mass
                 root.append(skin.tris[pick[i]][b[i].argmax()])
         for j in (0, 2):
             faces.append([(m + j, m + j), (m + j + 2, m + j + 2), (m + j + 3, m + j + 3), (m + j + 1, m + j + 1)])
@@ -863,12 +884,12 @@ def beard_region(person, skin, high=0.0):
     # The line on the cheek goes from the ear down to the corner of the mouth.
     line = 0.02 + high + 0.5 * smooth(x, 0.28, 0.75)
     on = smooth(line - y, 0.0, 0.14)
-    lip = (x / 0.33) ** 2 + ((y + 0.005) / 0.135) ** 2
+    lip = (x / 0.35) ** 2 + ((y + 0.005) / 0.15) ** 2
     on = np.where((x < 0.36) & (y > 0.02) & (y < 0.27), smooth(0.25 - y, 0, 0.06) * smooth(y, 0.07, 0.12), on)
     on *= smooth(lip, 0.9, 1.35)
     neck = eye[1] - 1.38
     on *= smooth(skin.points[:, 1], neck, neck + 0.25)
-    on *= smooth(z, -1.15, -0.95) * smooth(skin.normal[:, 2] * 0.6 + skin.normal[:, 1] * -0.5 + np.abs(skin.normal[:, 0]) * 0.8, 0.1, 0.35)
+    on *= smooth(z, -0.95, -0.8) * smooth(skin.normal[:, 2] * 0.6 + skin.normal[:, 1] * -0.5 + np.abs(skin.normal[:, 0]) * 0.8, 0.1, 0.35)
     return on
 
 
@@ -987,4 +1008,22 @@ def freckles(where, seed, count, colour=(0.72, 0.52, 0.42)):
             k = np.exp(-((xs[box] - x) ** 2 + (ys[box] - y) ** 2) / (2 * s * s))[..., None] * (0.35 + 0.45 * r.random())
             out[box] *= 1 - k * (1 - np.array(colour))
         return out
+    return put
+
+
+def wash(where, colour, keep=0.35):
+    """Paints skin over, such as the shaved hair that the pack's pictures of old men have: `where(points)` is 0 to 1."""
+    def put(p, atlas):
+        from PIL import Image, ImageDraw
+        on = where(p.points)
+        im = Image.new('L', (atlas.shape[1], atlas.shape[0]), 0)
+        d = ImageDraw.Draw(im)
+        for c, t in zip(p.corners, p.tris):
+            k = on[t].mean()
+            if k > 0.01:
+                d.polygon([(p.uv[x[1]][0] * atlas.shape[1], p.uv[x[1]][1] * atlas.shape[0]) for x in c], fill=int(k * 255), outline=int(k * 255))
+        k = paint.blur(np.asarray(im) / 255.0, 6)[..., None].clip(0, 1)
+        wide = paint.blur(atlas, 10)
+        to = np.array(colour) * (1 + keep * (atlas - wide) / np.maximum(wide, 30)) * (1 + 0.15 * (wide - wide.mean(2, keepdims=True)) / 255)
+        return atlas * (1 - k) + to * k
     return put

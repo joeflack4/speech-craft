@@ -1,4 +1,4 @@
-/** The page that look.mjs takes its pictures in: the game's own sky and light, and one person or all of them. */
+/** Draws the realistic villagers in the game's own sky and light. `npm run villager-pictures -- real` takes the pictures. */
 import * as THREE from 'three';
 import { CAST, type CastId } from '@speech-craft/shared';
 import { makeReal } from '../../packages/client/src/villager-real';
@@ -83,11 +83,14 @@ async function cost(): Promise<object> {
   };
   const drawn = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   const withThem = time(true);
+  sky.shadows(renderer, scene, false);
+  renderer.render(scene, camera);
+  const noShadows = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ...time(true) };
   for (const m of cast.values()) m.object.visible = false;
   const without = time(false);
   for (const m of cast.values()) m.object.visible = true;
   const info = gl.getExtension('WEBGL_debug_renderer_info');
-  return { ...drawn, withThem, without, card: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL) };
+  return { ...drawn, withThem, noShadows, without, card: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL) };
 }
 
 Object.assign(window, { shoot, cost, ids: CAST.map((c) => c.id) });

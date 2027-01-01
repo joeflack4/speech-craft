@@ -146,12 +146,18 @@ class Person:
                 if finger == 1:
                     return mh.turn(np.cross(t - h, place(f'finger2-1{b[-2:]}') - h), 10 if joint < 3 else 14)
                 across = place(f'finger5-1{b[-2:]}') - place(f'finger2-1{b[-2:]}')
-                curl = (10 + 4 * finger, 18 + 3 * finger, 12)[joint - 1] * (s.get('curl', 1) if side > 0 else s.get('curl_right', s.get('curl', 1)))
+                curl = (12 + 4 * finger, 22 + 3 * finger, 16)[joint - 1] * (s.get('curl', 1) if side > 0 else s.get('curl_right', s.get('curl', 1)))
                 palm = np.cross(t - h, across) * side
                 t2 = mh.turn(across, curl)
                 # The way that closes the hand is towards the thumb's side of the palm.
                 thumb = place(f'finger1-3{b[-2:]}') - h
-                return t2 if (t2 @ (t - h) - (t - h)) @ (thumb - across * (thumb @ across) / (across @ across)) > 0 else mh.turn(across, -curl)
+                near = np.eye(3)
+                if joint == 1 and finger != 3:  # at rest the fingers lie together
+                    f3 = place(f'finger3-1{b[-2:]}', 'tail') - place(f'finger3-1{b[-2:]}')
+                    f3, own = f3 / np.linalg.norm(f3), (t - h) / np.linalg.norm(t - h)
+                    near = mh.between(own, own * 0.35 + f3 * 0.65)
+                back = mh.turn(across, -curl)
+                return t2 @ near if (t2 @ (t - h) - (t - h)) @ (thumb - across * (thumb @ across) / (across @ across)) > 0 else back @ near
             return None
         return rig.pose(body, turns)
 
@@ -252,7 +258,7 @@ class Person:
                     np.add.at(c, p.tris[:, a], 1)
                 s = n / c
             # Eyes and teeth lie in a hollow, but wet things catch what light there is.
-            p.shade = np.maximum(s, {'eyes': 0.72, 'lashes': 0.5, 'brows': 0.7, 'teeth': 0.25, 'tongue': 0.25, 'beard': 0.5, 'hair': 0.25, 'spectacles': 0.6, 'earrings': 0.6, 'buckle': 0.7}.get(p.name, 0.08))
+            p.shade = np.maximum(s, {'eyes': 0.72, 'lashes': 0.5, 'brows': 0.7, 'teeth': 0.25, 'tongue': 0.25, 'beard': 0.7, 'hair': 0.25, 'spectacles': 0.6, 'earrings': 0.6, 'buckle': 0.7}.get(p.name, 0.08))
 
     # ---- writing it down
 
@@ -278,7 +284,7 @@ class Person:
         out.skeleton(bones)
         count = 0
         looks = {}
-        for p in self.parts:
+        for p in self.together():
             merged = np.zeros((len(p.points), len(BONES)))
             np.add.at(merged.T, owner, p.weights.T)
             order = np.argsort(-merged, 1)[:, :4]
@@ -303,7 +309,27 @@ class Person:
             out.mesh(p.name, looks[p.look['name']], (place(p.points) - shift)[at], n[at], p.uv[tx], tris, order[at], w[at], colour, morphs)
         bytes_ = out.save(path)
         high = {p.name: (place(p.points)[:, 1].max()).round(3) for p in self.parts if p.name in ('skin', 'hair')}
-        print(f'{self.name}: {bytes_ / 1e6:.2f} MB, {count} triangles, {len(self.parts)} parts, top {high}')
+        print(f'{self.name}: {bytes_ / 1e6:.2f} MB, {count} triangles, {len(self.together())} meshes, top {high}')
+
+    def together(self):
+        """Parts that look alike are drawn as one. The face stays apart, for only it changes shape."""
+        groups = collections.OrderedDict()
+        for p in self.parts:
+            groups.setdefault((p.look['name'], bool(p.morphs)), []).append(p)
+        out = []
+        for ps in groups.values():
+            if len(ps) == 1:
+                out.append(ps[0])
+                continue
+            faces, v, t = [], 0, 0
+            for p in ps:
+                faces += [[(a + v, b + t) for a, b in f] for f in p.faces]
+                v, t = v + len(p.points), t + len(p.uv)
+            q = Part(ps[0].name, *(np.concatenate([getattr(p, k) for p in ps]) if k != 'faces' else faces for k in ('points', 'faces', 'uv', 'weights')), ps[0].look,
+                     {m: np.concatenate([p.morphs[m] for p in ps]) for m in ps[0].morphs}, np.concatenate([p.tint for p in ps]), np.concatenate([p.normal for p in ps]))
+            q.shade = np.concatenate([p.shade for p in ps])
+            out.append(q)
+        return out
 
     def posed_joint_body(self):
         return self.posed

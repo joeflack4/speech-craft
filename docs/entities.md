@@ -109,6 +109,8 @@ On the client, `person-shape.ts` makes the shape: everything somebody has on is 
 
 The villagers of the test room have an age, and a face that speaks. `villager-chibi.ts` draws each of the six from the same pieces in a player's size, `villager-rig.ts` fits that to their age with a `Frame` (heights, head, stoop) and moves it, and the mouth, brows and eyelids are morphs of the one mesh. `makeVillager(id, style)` in `villager-models.ts` makes one in a style; a new style is one more function in `STYLES` there. `npm run villager-pictures` puts pictures of them in `playtest/out`.
 
+The `real` style (`villager-real.ts`) loads one file for each of the six from `packages/client/villagers-dev`. That folder is outside `public`, so the development server has it at `/villagers-dev/` and no build, image or installer does. `python tools/villagers/make.py` makes the files (Python 3 with numpy and Pillow) from MakeHuman's free data, which is not in the repository: `VILLAGER_SOURCE` says where it is. `people.py` there says who they are, `wear.py` makes what the data doesn't have. `npm run villager-pictures -- real` shows them in the game's own light.
+
 `characters.ts` keeps up to five characters in the browser, and `creator.ts` is their window. `hello` carries the name and look; the message `character` changes them. The server's `change` (`connection.ts`) has a player with a new name leave and come in again where they stand, through `playerLeft` and `playerJoined`. So what a feature keeps by name must be put away in the first and taken out in the second.
 
 ## Armor and shield (`features/armor.ts`)

@@ -19,8 +19,8 @@ const inChibi = async (id: CastId): Promise<VillagerModel> => {
   return { object: talker.root, height: talker.height, live: (dt, now) => talker.live(dt, now), dispose: () => talker.dispose() };
 };
 
-/** A style is one way to make somebody. `real` has none of its own yet: put the one that loads its files here. */
-const STYLES: Record<CastStyle, (id: CastId) => Promise<VillagerModel>> = { chibi: inChibi, real: inChibi };
+/** A style is one way to make somebody. The code and the files of `real` are only fetched when somebody asks for one. */
+const STYLES: Record<CastStyle, (id: CastId) => Promise<VillagerModel>> = { chibi: inChibi, real: async (id) => (await import('./villager-real')).makeReal(id) };
 
 /** May take a moment: the `real` ones load files. */
 export const makeVillager = (id: CastId, style: CastStyle): Promise<VillagerModel> => STYLES[style](id);
