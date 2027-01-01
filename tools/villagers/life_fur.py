@@ -307,8 +307,8 @@ def face(p, brow_colour, brows='eyebrow001', lashes='eyelashes01', lash=1.0):
     a = paint.load(t.texture(), 512)
     at = t.at(p.body)
     z = at[:, 2]
-    seen = [f for f in t.faces if np.mean([z[v] for v, _ in f]) > z.min() + 0.4 * (z.max() - z.min())]
-    part = p.fitted('teeth', t, {'name': 'teeth', 'colour': paint.image(a[..., :3] * [0.98, 0.92, 0.82])}, seen, morph=True)
+    seen = [f for f in t.faces if np.mean([z[v] for v, _ in f]) > z.min() + 0.55 * (z.max() - z.min())]
+    part = p.fitted('teeth', t, {'name': 'teeth', 'colour': paint.image(np.clip(a[..., :3] * [1.0, 0.95, 0.84], 0, 255))}, seen, morph=True)
     jaw = part.morphs['jaw']
     below = jaw[:, 1] < -0.02
     jaw[below] *= [1, 1.3, 1]

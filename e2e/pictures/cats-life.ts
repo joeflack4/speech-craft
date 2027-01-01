@@ -26,7 +26,7 @@ const stage = new THREE.Group();
 stage.rotation.y = Math.PI;
 scene.add(stage);
 
-const both = (b: string, [x, y, z]: [number, number, number]) => ({ [`${b}L`]: [x, y, z], [`${b}R`]: [x, -y, -z] });
+const both = (b: string, [x, y, z]: [number, number, number]): Record<string, [number, number, number]> => ({ [`${b}L`]: [x, y, z], [`${b}R`]: [x, -y, -z] });
 /** Ways to bend everything as far as it goes, to see that nothing breaks. */
 const POSES: Record<string, Pose & { seat?: number }> = {
   sit: { turns: { ...both('thigh', [1.5, 0, -0.06]), ...both('shin', [-1.5, 0, 0]), ...both('fore', [0.9, 0, 0]), ...both('arm', [0.25, 0, 0]) }, lift: 0, tail: 0.9, seat: 0.5 },

@@ -51,7 +51,7 @@ interface Look { surface: Surface; weave?: Weave; deep?: number; bright?: number
 export const LOOKS: Record<string, Look> = {
   skin: { surface: 'skin' }, ear: { surface: 'skin' }, eyes: { surface: 'eyes', bright: 1.0 },
   lashes: { surface: 'cloth', soft: true }, brows: { surface: 'cloth', soft: true }, hair: { surface: 'hair', cards: 0.36 }, plait: { surface: 'hair' }, fur: { surface: 'fur' },
-  teeth: { surface: 'wet', bright: 0.9 }, tongue: { surface: 'wet', bright: 0.85 }, shoes: { surface: 'leather' },
+  teeth: { surface: 'wet', bright: 1.5 }, tongue: { surface: 'wet', bright: 0.85 }, shoes: { surface: 'leather' },
   wool: { surface: 'wool', weave: 'wool', deep: 0.5 }, linen: { surface: 'cloth', weave: 'linen', deep: 0.35 }, knit: { surface: 'wool', weave: 'knit', deep: 1.1 }, waxed: { surface: 'waxed', weave: 'linen', deep: 0.12 },
   leather: { surface: 'leather', weave: 'leather', deep: 0.25 }, rope: { surface: 'cloth', weave: 'rope', deep: 0.8 }, cord: { surface: 'cloth' }, metal: { surface: 'metal' }, horn: { surface: 'wet', glow: 0.55 },
 };

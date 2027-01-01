@@ -181,7 +181,7 @@ def woman():
         c = mix(c, rgb(0xd9ccb0), st * 0.9)
         return c * (0.8 + 0.3 * h)[..., None], 0.05 * h + 0.014 * patch + 0.01 * (band + st) + 0.02 * np.exp(-((up - 0.16) / 0.03) ** 2) * -1
     shape = people.tights(p)
-    cloth.tuck(p, legs, hip - 1.6)
+    cloth.tuck(p, legs, hip - 3.4, 0.6)
     dress = cloth.skirt(p, bolt, [shape], waist, joint(p, 'foot.L')[1] + 1.55, 0.55, skirt_paint, folds=(9, 0.13))
 
     # The half apron, of waxed cloth, cracked pale where it folds.
@@ -1151,7 +1151,7 @@ CATS = {'cat-girl': girl, 'cat-woman': woman, 'cat-boy': boy, 'cat-man': man}
 
 def trim(p):
     """Fewer triangles in what is small, flat or hardly seen."""
-    less = {'teeth': 0.28, 'shoes': 0.5, 'shirt': 0.6, 'bodice': 0.5, 'kerchief': 0.7, 'stockings': 0.7, 'boot': 0.7, 'belt': 0.55, 'metal': 0.8, 'tongue': 0.5, 'skirt': 0.8, 'trousers': 0.45, 'cuff': 0.8, 'rope': 0.8, 'collar': 0.8, 'eyes': 0.7}
+    less = {'teeth': 0.42, 'shoes': 0.5, 'shirt': 0.6, 'bodice': 0.5, 'kerchief': 0.7, 'stockings': 0.7, 'boot': 0.7, 'belt': 0.55, 'metal': 0.8, 'tongue': 0.5, 'skirt': 0.8, 'trousers': 0.45, 'cuff': 0.8, 'rope': 0.8, 'collar': 0.8, 'eyes': 0.7}
     for q in p.parts:
         if q.name in less and len(q.tris) > 60:
             thin(q, int(len(q.tris) * less[q.name]), None, [q.morphs['jaw']] if 'jaw' in q.morphs else [])
