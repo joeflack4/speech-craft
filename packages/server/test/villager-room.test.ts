@@ -28,6 +28,7 @@ describe('the villager room', () => {
       expect(state.world.serializeEdits()).toEqual([]);
       expect((await fetch(url)).status).toBe(404);
       expect((await post(`${url}/answer`, { who: 'man', text: 'Hi' })).status).toBe(404);
+      expect((await fetch(new URL('/villagers-dev/man.glb', url))).status).toBe(404);
     });
   });
 
@@ -54,6 +55,17 @@ describe('the villager room', () => {
       const before = cast.map((e) => [...e.pos]);
       for (let i = 0; i < 100; i++) game.tick(0.05);
       cast.forEach((e, i) => expect(Math.hypot(e.pos[0] - before[i]![0]!, e.pos[2] - before[i]![2]!)).toBeLessThan(0.01));
+    });
+  });
+
+  it('hands out the realistic people, one file each, and nothing beside them', async () => {
+    await withServer({ VILLAGER_ROOM: '1' }, async (_server, url) => {
+      for (const { id } of CAST) {
+        const file = await fetch(new URL(`/villagers-dev/${id}.glb`, url));
+        expect(file.status, id).toBe(200);
+        expect(Buffer.from(await file.arrayBuffer()).toString('latin1', 0, 4)).toBe('glTF');
+      }
+      expect((await fetch(new URL('/villagers-dev/%2e%2e/package.json', url))).status).not.toBe(200);
     });
   });
 

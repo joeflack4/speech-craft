@@ -11,7 +11,7 @@ const tts = process.env.VILLAGER_TTS_URL;
 const game = await startGame({
   name: 'villager-room',
   query: '/?villagers',
-  env: { VILLAGER_ROOM: '1', AGENT: 'stub', VILLAGER_LINES: path.join(root, 'packages', 'server', 'villager-lines.json'), ...(tts ? { VILLAGER_TTS_URL: tts } : {}) },
+  env: { VILLAGER_ROOM: '1', AGENT: 'stub', VILLAGER_LINES: path.join(root, 'packages', 'server', 'villager-lines.json'), VILLAGER_PEOPLE: path.join(root, 'packages', 'client', 'villagers-dev'), ...(tts ? { VILLAGER_TTS_URL: tts } : {}) },
 });
 const cast = () => [...window.speechcraft.game.entities.values()].filter((e) => e.kind === 'cast').map((e) => ({ id: e.id, who: e.state.who, style: e.state.style, pos: e.pos }));
 const spoken = [];

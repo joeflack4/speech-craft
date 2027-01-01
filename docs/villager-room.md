@@ -34,6 +34,8 @@ The microphone is the game's own: it needs the speech-to-text of [the game](voic
   (restart the room after changing that). A missing clip gives a babble and "voice not here yet".
 - **A model:** change `packages/client/src/villager-chibi.ts` (the drawing), `villager-rig.ts` (ages and movement) or
   `villager-models.ts` (the styles). The page is rebuilt as you save; press G, "Reload".
+  The realistic people are files in `packages/client/villagers-dev`, made by `tools/villagers/make.py` and moved by
+  `villager-real.ts`. Only this room hands them out; the game's builds leave them out.
 - **Server code** (the courtyard, the answers): close the window and start again.
 
 ## The voices
@@ -50,3 +52,8 @@ The clips belong to a private repository. Never copy them into this one.
 
 `npm run build && node playtest/villager-room.mjs` enters the room in a browser nobody sees, clicks everybody and leaves
 pictures in `playtest/out/villager-room/`.
+
+## A film of everybody
+
+`node playtest/villager-video.mjs`, after `npm run build` and with `VILLAGER_TTS_URL` set to a running speech service,
+films each person in each accent and style with the real sound, to `playtest/out/villager-video/villagers.mp4`.

@@ -87,6 +87,8 @@ registerBehaviour(CAST_KIND, (e, game) => { game.face(e, nearestCast(game.player
 // ---------- the lines ----------
 
 export type RoomLines = Record<CastId, Record<CastAccent, string[]>>;
+/** The realistic people's files. No build has them, so the room's own server hands them out. */
+export const peopleFolder = (): string => resolve(process.env.VILLAGER_PEOPLE || 'packages/client/villagers-dev');
 export const linesFile = (): string => resolve(process.env.VILLAGER_LINES || 'packages/server/villager-lines.json');
 
 /** Read afresh each time, so that a change to the file is heard at the next reload. */
@@ -196,6 +198,7 @@ export function villagerRoomRoutes(app: Express, { dataDir, parents, guard, env 
   const accentOf = (v: unknown): CastAccent => (v === 'british' ? 'british' : 'american');
   const json = express.json({ limit: '4kb' });
 
+  app.use('/villagers-dev', express.static(peopleFolder(), { index: false, cacheControl: false }));
   app.get('/api/villager-room', guard, async (req, res) => {
     let lines: RoomLines;
     try { lines = readLines(); } catch (err) { res.status(500).json({ message: `The lines file can't be read: ${(err as Error).message}` }); return; }

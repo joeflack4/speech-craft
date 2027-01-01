@@ -126,6 +126,8 @@ function dress(gltf: GLTF): void {
 /** Everybody of one kind shares one file's shapes and pictures, and the last to leave lets go of them. */
 const kept = new Map<CastId, { file: Promise<GLTF>; users: number }>();
 const loader = new GLTFLoader();
+// Pictures as the page's own rules let them in: as images. The loader would fetch them, which its server doesn't allow.
+loader.register((parser) => { parser.textureLoader = new THREE.TextureLoader(loader.manager); return { name: 'pictures-as-images' }; });
 
 function release(id: CastId): void {
   const one = kept.get(id);
